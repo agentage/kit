@@ -143,7 +143,7 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
   with a host off `AGENTAGE_AUDIENCE`, the part does not start. Each route asks
   for its OpenAPI operation's access, each `tools/call` for its tool's `scope` (read when
   undeclared). The test servers (`startTestServer`, `startTestMcp`) run without a check and
-  `createTestContext` gives a fixed caller. Under `up` the tokens name the issuer
+  `createTestContext` gives a fixed caller. `tokenIdOf(caller)` reads the jti of a verified bearer caller (tools and routes; `undefined` for none). Under `up` the tokens name the issuer
   `http://issuer:3000` (the parts reach it there) while the host mints at `localhost:4281`.
 - `up` names its compose project per working copy; scripts reach it with
   `-f .agentage/compose.json`, never `-p`. The ui CSP allows the dev issuer only when

@@ -21,6 +21,10 @@ export interface Caller {
 // The token id beside a caller, never on it: the log's session when the client sends no agsid.
 const tokenIds = new WeakMap<Caller, string>();
 
+// The token id (jti) of a verified bearer; undefined for a caller with none (a session, a test caller).
+export const tokenIdOf = (caller: Caller | null | undefined): string | undefined =>
+  caller ? tokenIds.get(caller) : undefined;
+
 export const withJti = (caller: Caller, jti: string | undefined): Caller => {
   if (jti !== undefined) tokenIds.set(caller, jti);
   return caller;
@@ -42,7 +46,7 @@ export const setCaller = (request: object, caller: Caller | null): void => {
   const scope = requestScope.getStore();
   if (!scope || !caller) return;
   scope.sub = caller.sub;
-  scope.session ??= tokenIds.get(caller) ?? null;
+  scope.session ??= tokenIdOf(caller) ?? null;
 };
 
 export const callerOf = (request: object): Caller | null => callers.get(request) ?? null;

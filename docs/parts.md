@@ -57,6 +57,8 @@ export function create({ out, args }: CliContext) {
 export const create = (ctx: PagesContext): PagesSite => ({ '/': versionPage(ctx) });
 ```
 
+`tokenIdOf(caller)` returns the token id (jti) of a verified bearer caller, in a tool handler and in a route handler alike, and `undefined` for a caller with none (null, a token with no jti, a test caller). It never returns the token, and the id cannot be set from outside the kit.
+
 The pages part maps each path to a page:
 
 - A value is text or bytes. Its content type comes from the path's extension. A path with no

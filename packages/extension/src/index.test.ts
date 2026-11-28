@@ -31,6 +31,7 @@ describe('public surface', () => {
       'siteFromDir',
       'startTestMcp',
       'startTestServer',
+      'tokenIdOf',
       'toolResult',
       'versionPage',
     ]);

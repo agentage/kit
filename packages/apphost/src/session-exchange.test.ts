@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { askAuth } from './auth-answer.js';
 import { createAddressLimit, createExchange } from './auth-exchange.js';
 
 const SESSION = 'better-auth.session_token=s1.sig';
@@ -93,6 +94,41 @@ describe('the auth exchange: cache and levels (J.4.4 row 2)', () => {
     const exchange = createExchange({ issuer: ISSUER, fetcher });
     expect(await exchange({ cookie: SESSION }, 'ext', ['admin', 'write'])).toBeNull();
     expect(seen).toHaveLength(1);
+  });
+
+  it('a 400 on admin (level not offered for the extension) falls through to a write token', async () => {
+    const { seen, fetcher } = counted((access) =>
+      access === 'admin' ? new Response('{}', { status: 400 }) : tokenAt(LATER())
+    );
+    const exchange = createExchange({ issuer: ISSUER, fetcher });
+    expect((await exchange({ cookie: SESSION }, 'ext', ['admin', 'write']))?.token).toBe('t');
+    expect(seen).toEqual(['admin', 'write']);
+  });
+
+  it('a 400 on every level is denied, cached 240 s, not re-asked per request', async () => {
+    let clock = 0;
+    const { seen, fetcher } = counted(() => new Response('{}', { status: 400 }));
+    const exchange = createExchange({ issuer: ISSUER, fetcher, now: () => clock });
+    const c = { cookie: SESSION };
+    expect(await exchange(c, 'ext', ['admin', 'write'])).toBeNull();
+    clock = 200_000;
+    await exchange(c, 'ext', ['admin', 'write']);
+    expect(seen).toEqual(['admin', 'write']);
+    clock = 250_000;
+    await exchange(c, 'ext', ['admin', 'write']);
+    expect(seen).toHaveLength(4);
+  });
+
+  it('askAuth maps 400 and 403 to false, 401 to null, 503 to an outage', async () => {
+    const ask = (status: number) =>
+      askAuth(
+        { issuer: ISSUER, timeoutMs: 1000, fetcher: async () => new Response('{}', { status }) },
+        { cookie: SESSION },
+        'ext',
+        'admin'
+      );
+    expect([await ask(400), await ask(403), await ask(401)]).toEqual([false, false, null]);
+    await expect(ask(503)).rejects.toMatchObject({ status: 503, code: 'UNAVAILABLE' });
   });
 
   it('a failed admin probe (429) still serves write; a refused admin is not asked again for minutes', async () => {

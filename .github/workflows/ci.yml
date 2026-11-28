@@ -175,6 +175,7 @@ jobs:
       - name: Image smoke - the probe extension on this kit, every part through up
         env:
           PROBE_REF: ${{ vars.PROBE_REF }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/pack
@@ -185,7 +186,7 @@ jobs:
           branch="${PROBE_REF:-master}"
           # The base counts only when it is another PR's branch: a PR on master falls to the variable.
           base="${GITHUB_BASE_REF:-}"
-          if [ "$base" = "${{ github.event.repository.default_branch }}" ]; then base=""; fi
+          if [ "$base" = "$DEFAULT_BRANCH" ]; then base=""; fi
           for ref in "$base" "${GITHUB_HEAD_REF:-}"; do
             if [ -n "$ref" ] && git ls-remote --exit-code --heads "$probe" "$ref" >/dev/null; then branch="$ref"; fi
           done
@@ -314,12 +315,13 @@ jobs:
         id: probe-ref
         env:
           PROBE_REF: ${{ vars.PROBE_REF }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           branch="${PROBE_REF:-master}"
           probe=https://github.com/agentage/examples.git
           # The base counts only when it is another PR's branch: a PR on master falls to the variable.
           base="${GITHUB_BASE_REF:-}"
-          if [ "$base" = "${{ github.event.repository.default_branch }}" ]; then base=""; fi
+          if [ "$base" = "$DEFAULT_BRANCH" ]; then base=""; fi
           for ref in "$base" "${GITHUB_HEAD_REF:-}"; do
             if [ -n "$ref" ] && git ls-remote --exit-code --heads "$probe" "$ref" >/dev/null; then branch="$ref"; fi
           done
@@ -332,11 +334,12 @@ jobs:
         env:
           E2E_REF: ${{ vars.E2E_REF }}
           GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           branch="${E2E_REF:-master}"
           # The base counts only when it is another PR's branch: a PR on master falls to the variable.
           base="${GITHUB_BASE_REF:-}"
-          if [ "$base" = "${{ github.event.repository.default_branch }}" ]; then base=""; fi
+          if [ "$base" = "$DEFAULT_BRANCH" ]; then base=""; fi
           for ref in "$base" "${GITHUB_HEAD_REF:-}"; do
             if [ -n "$ref" ] && gh api "repos/agentage/e2e/branches/$ref" --silent 2>/dev/null; then branch="$ref"; fi
           done

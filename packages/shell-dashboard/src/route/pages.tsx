@@ -1,5 +1,5 @@
 import { EmptyState } from '@agentage/components/empty-state';
-import { CircleSlash, PanelLeft } from 'lucide-react';
+import { CircleSlash } from 'lucide-react';
 export { NoExtensions } from '../frame/no-extensions.js';
 
 const I = { className: 'i', 'aria-hidden': true } as const;
@@ -20,17 +20,6 @@ export const Removed = ({ title }: { title: string }) => (
       icon={<CircleSlash {...I} />}
       title={`${title} was removed`}
       description="Pick another app in the nav, or install it again."
-    />
-  </div>
-);
-
-// `/` with apps installed: the shell has no page of its own.
-export const Home = () => (
-  <div className="empty-main" data-page="home">
-    <EmptyState
-      icon={<PanelLeft {...I} />}
-      title="Open an app"
-      description="Pick one in the nav."
     />
   </div>
 );

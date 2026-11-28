@@ -36,6 +36,12 @@ export const navigate = (href: string): void => {
   listeners.forEach((fn) => fn());
 };
 
+// Swaps the current history entry, so Back does not return to the redirecting path.
+export const replacePath = (href: string): void => {
+  history.replaceState(null, '', href);
+  listeners.forEach((fn) => fn());
+};
+
 // Opens or closes the aside: one reserved key in the query, the path stays.
 export const setAside = (key: AsideKey | null): void => {
   const params = new URLSearchParams(location.search);

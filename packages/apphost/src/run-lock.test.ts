@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -44,7 +45,7 @@ describe.runIf(process.platform === 'linux')('a left-over run/{id}/store.lock (C
     const { runDir, lock } = await runFolder();
     const child = sleeper(runDir);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await once(child, 'spawn');
       await writeFile(lock, String(child.pid));
       await clearRunLock(lock, runDir);
       expect(existsSync(lock)).toBe(true);

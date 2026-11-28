@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Entries } from './entries.js';
 import {
   DOC_READ_MS,
@@ -77,9 +77,10 @@ describe('readChildDocument: an answer from outside the daemon', () => {
     const server = createServer(() => undefined);
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const started = Date.now();
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
     expect(await readChildDocument(at((server.address() as AddressInfo).port))).toBeUndefined();
-    expect(Date.now() - started).toBeLessThan(DOC_READ_MS + 1_000);
+    expect(timeout.mock.calls).toEqual([[DOC_READ_MS]]);
+    timeout.mockRestore();
     server.closeAllConnections();
   });
 

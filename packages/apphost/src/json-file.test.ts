@@ -53,13 +53,18 @@ describe('json files of the daemon', () => {
     const file = join(await tempDir(), 'installation.json');
     await writeFile(`${file}.lock`, String(process.ppid));
     const fn = vi.fn(async () => undefined);
+    // A clock that moves 10 ms per read: the deadline is checked in clock time, not machine speed.
     const started = Date.now();
+    let now = started;
+    vi.spyOn(Date, 'now').mockImplementation(() => (now += 10));
     await expect(withFileLock(file, fn, 120)).rejects.toMatchObject({
       status: 503,
       code: 'UNAVAILABLE',
       message: `installation.json is locked by process ${process.ppid}: waited 120 ms`,
     });
-    expect(Date.now() - started).toBeLessThan(1_000);
+    vi.restoreAllMocks();
+    expect(now - started).toBeGreaterThanOrEqual(120);
+    expect(now - started).toBeLessThan(160);
     expect(fn).not.toHaveBeenCalled();
   });
 

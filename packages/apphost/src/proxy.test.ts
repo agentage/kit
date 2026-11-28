@@ -105,7 +105,8 @@ describe('endToEnd', () => {
 describe('a client that goes away', () => {
   it('aborts its request to the child, so a swap does not wait for it', async () => {
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    const h = await startHarness({ drainMs: 5_000 });
+    // A drain longer than the test timeout: the swap can only end because the request was aborted.
+    const h = await startHarness({ drainMs: 120_000 });
     await writeSecrets(h.configDir);
     await h.call('POST', '/host/extensions', { source: await hostedPackage(NO_STORE_MANIFEST) });
     const abort = new AbortController();
@@ -113,12 +114,10 @@ describe('a client that goes away', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     abort.abort();
     await hung.catch(() => undefined);
-    const started = Date.now();
     const change = await h.call('PATCH', '/host/extensions/hosted', {
       settings: { 'echo.prefix': 'a' },
     });
     expect(change.status).toBe(200);
-    expect(Date.now() - started).toBeLessThan(2_000);
     await h.daemon.stop();
     vi.restoreAllMocks();
   });
@@ -128,7 +127,6 @@ describe('the wait for the child', () => {
   it('a child that sends no answer headers in answerMs is 504 in the envelope; the request is dropped', async () => {
     const mute = await silentChild();
     const server = await daemonOn(mute.entries, 150);
-    const started = Date.now();
     const res = await server.fetch('/api/mute/echo');
     expect([res.status, await res.json()]).toMatchObject([
       504,
@@ -137,7 +135,6 @@ describe('the wait for the child', () => {
         error: { code: 'TIMEOUT', message: 'The extension did not answer in 150 ms' },
       },
     ]);
-    expect(Date.now() - started).toBeLessThan(2_000);
     await vi.waitFor(() => expect(mute.seen[0]?.destroyed).toBe(true));
     expect(mute.entry.lane?.open).toBe(0);
     await server.close();

@@ -82,7 +82,7 @@ describe('POST /host/extensions/{id}/reload (D14)', () => {
     await linked(slow.launch);
     await nextBuild('two');
     await reload();
-    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    await vi.waitFor(() => expect(slow.events).toHaveLength(3), { timeout: 20_000 });
     expect(slow.events).toEqual(['start 1000', 'exit 1000', 'start 1001']);
   });
 

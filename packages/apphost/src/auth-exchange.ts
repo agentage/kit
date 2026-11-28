@@ -128,7 +128,7 @@ const levelsOf =
         return false as const;
       });
       if (data) return data;
-      // Only a 403 (admin needs an admin account) falls through; a signed-out 401 stops at once.
+      // Only an unavailable level (403 or 400) falls through; a signed-out 401 stops at once.
       if (data === null) return null;
     }
     return null;

@@ -11,7 +11,7 @@ export interface ExchangeAnswer {
   expiresAt: string;
 }
 
-// The token of one extension: null when signed out, false when auth refused the access (403).
+// The token of one extension: null when signed out, false when the level is refused (403) or not offered (400).
 export type Outcome = ExchangeAnswer | null | false;
 
 export interface AskOptions {
@@ -51,7 +51,7 @@ const post = (options: AskOptions, credential: Credential, id: string, access: A
       throw authDown('auth is unreachable');
     });
 
-// One exchange at auth: 201 the token, 403 refused, 429 or 5xx down, any other status signed out.
+// One exchange at auth: 201 the token, 403 or 400 this level unavailable, 429 or 5xx down, any other status signed out.
 export const askAuth = async (
   options: AskOptions,
   credential: Credential,
@@ -62,7 +62,7 @@ export const askAuth = async (
   if (res.status === 201) return answerOf(res);
   // The body of any other status is not read: free the connection.
   void res.body?.cancel().catch(() => undefined);
-  if (res.status === 403) return false;
+  if (res.status === 403 || res.status === 400) return false;
   if (res.status === 429 || res.status >= 500) throw authDown('auth cannot exchange now');
   return null;
 };

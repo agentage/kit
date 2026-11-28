@@ -14,8 +14,8 @@ import { createNotices, unreadOf, useNotices } from './notices/notices.js';
 import { navSectionView } from './route/nav-section.js';
 import { pageItems } from './route/page-items.js';
 import { appRows, navRowsOf, type AppExtension } from './route/nav-rows.js';
-import { Home, NoExtensions, NotFound, Removed } from './route/pages.js';
-import { navigate, setAside, useRoute, type Route } from './route/router.js';
+import { NoExtensions, NotFound, Removed } from './route/pages.js';
+import { navigate, replacePath, setAside, useRoute, type Route } from './route/router.js';
 import { createPorts, initials } from './shell-ports.js';
 
 const ASIDE_TITLE: Record<AsideKey, string> = {
@@ -54,9 +54,16 @@ export const ShellApp = ({ deps, version }: { deps: ShellDeps; version: string }
     if (inboxOpen) notices.markAllRead();
   }, [inboxOpen, notices]);
 
+  const first = rows[0];
+  const toFirst = !!first && !route.id && !!discovery;
+  useEffect(() => {
+    if (toFirst) replacePath(`/${first.id}${location.search}`);
+  }, [toFirst, first?.id]);
+
   const removed = !row && discovery && seen[route.id];
   const title = row?.app.title ?? (route.id ? (removed ? removed : 'Not found') : 'Home');
   let page = null;
+  // `/` opens the first row (lowest order) at once; a row the user may not use answers inside its own app.
   // The app waits for the session: its adapter follows the host kind.
   if (row && session)
     page = (
@@ -74,7 +81,7 @@ export const ShellApp = ({ deps, version }: { deps: ShellDeps; version: string }
   else if (row || !discovery) page = null;
   else if (removed) page = <Removed title={removed} />;
   else if (route.id) page = <NotFound path={location.pathname} />;
-  else page = rows.length ? <Home /> : <NoExtensions />;
+  else page = rows.length ? null : <NoExtensions />;
 
   return (
     <Toasts notices={notices}>

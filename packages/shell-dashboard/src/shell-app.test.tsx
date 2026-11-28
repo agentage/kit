@@ -59,16 +59,46 @@ afterEach(() => {
 describe('ShellApp', () => {
   it('lists the app rows by order with their icons, and the signed-in user', async () => {
     await start('/');
-    const rows = [...el().querySelectorAll('[data-region="nav"] a.row')];
+    const rows = [...el().querySelectorAll('[data-region="nav"] a.row')].slice(0, 3);
     expect(rows.map((r) => r.textContent)).toEqual(['Probe', 'Fixture', 'Throws']);
     expect(rows[0]?.querySelector('[data-icon="radar"]')).not.toBeNull();
     expect(el().querySelector('[data-region="account"]')?.textContent).toContain(
       'lab@example.test'
     );
-    expect(el().querySelector('[data-region="actions"]')?.textContent).toContain('Home');
+    expect(el().querySelector('[data-region="actions"]')?.textContent).toContain('Probe');
     await click('Fixture');
     expect(location.pathname).toBe('/fixture');
     expect(main().querySelector('h1')?.textContent).toBe('Fixture');
+  });
+
+  it('/ opens the first row by order in place and keeps the query', async () => {
+    await start('/?details=1');
+    expect(location.pathname).toBe('/probe');
+    expect(location.search).toBe('?details=1');
+    expect(main().textContent).toContain('Probe one');
+  });
+
+  it('/ with no app row keeps the empty state and stays on /', async () => {
+    host = fakeHost({ ...DOC, extensions: [{ id: 'plain', version: '1.0.0' }] });
+    await start('/');
+    expect(location.pathname).toBe('/');
+    expect(main().textContent).toContain('No extensions');
+  });
+
+  it('/ with a first row the user cannot use: the app card shows, the nav still works', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    host.state.doc = {
+      ...DOC,
+      extensions: DOC.extensions.map((x) =>
+        x.id === 'throws' ? { ...x, app: { ...x.app!, order: 1 } } : x
+      ),
+    };
+    await start('/');
+    expect(location.pathname).toBe('/throws');
+    expect(main().querySelector('[role="alert"]')?.textContent).toContain('lab app throws');
+    await click('Probe');
+    expect(main().textContent).toContain('Probe one');
+    vi.restoreAllMocks();
   });
 
   it('signed out on a cloud host: a Sign in link to a safe session signIn; else the hint', async () => {

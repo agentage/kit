@@ -39,8 +39,9 @@ The host serves `dist/*` at `/shell/*` (one mapping, `shellFileOf` in `scripts/b
 - No built-in nav row: the left menu holds Search and one row per installed app (`agentage.app` in
   the extension's `package.json`). The inbox is a bell button in the nav foot, beside the account
   menu (region `notices`; on a phone, the bell in `mobile-header`).
-- When no extension is open, `main` shows the components empty state (`EmptyState`): "No
-  extensions" with the install command when none is installed, else "Open an app" on `/`.
+- `/` opens the first nav row (lowest `order`) with the path replaced, so Back works. With no app
+  row, `main` shows the components empty state: "No extensions" with the install command. The
+  shell does not check access: a first row the user may not use shows its own app error card.
 - Signed out: when `/shell/session` has `signIn` (a cloud app host: its auth page; the
   daemon: `/shell/sign-in`), the account region is a "Sign in" link
   to it, in the same box as the account menu (no layout shift; on a phone, the avatar). With no

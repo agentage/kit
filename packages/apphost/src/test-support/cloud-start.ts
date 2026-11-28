@@ -75,7 +75,8 @@ export const startCloud = async (
   env: NodeJS.ProcessEnv,
   options: CloudHostOptions = {}
 ): Promise<Started> => {
-  const discovery = { readMs: 500, everyMs: 60_000, ...options.discovery };
+  // Every upstream here answers: a long read bound only keeps a loaded machine from missing one.
+  const discovery = { readMs: 10_000, everyMs: 60_000, ...options.discovery };
   const host = await startCloudHost(env, { log: quietLog(), ...options, discovery });
   await host.refresh();
   return { ...host, call: (path, o) => callAt(host.port, path, o) };

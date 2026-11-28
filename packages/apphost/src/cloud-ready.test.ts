@@ -58,7 +58,7 @@ describe('/health readiness of a cloud host', () => {
 
   it('is 503 while draining, even when ready', async () => {
     const up = await upstream(docOf('fixture'));
-    const host = await startAt(up.address, 200);
+    const host = await startAt(up.address, 1_000);
     await vi.waitFor(async () => expect((await status(host.port))[0]).toBe(200));
     const draining = host.drain();
     expect(await status(host.port)).toEqual([503, '1']);

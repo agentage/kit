@@ -105,8 +105,9 @@ compiles its Tailwind classes. It writes four kinds of file to `dist/app`:
 
 - The build keeps the files of the previous build: an open page can still import them.
 - `esbuild`, `postcss`, `@tailwindcss/postcss`, `tailwindcss` and `@agentage/components` are
-  required for an app part (the extension template adds them as dev dependencies). The tool takes the extension's own copy first,
-  then the copy beside the kit. If one is missing, the build stops at once and names it.
+  required for an app part (the extension template adds them as dev dependencies). The tool takes
+  the extension's own copy first, then the copy beside the kit. If one is missing, the build stops
+  at once and names it.
 - The `@agentage/components` tokens, imported as reference, give utilities such as `bg-primary`.
   They read the shell's variables; the sheet holds no values of its own.
 - `appBuilder(dir)` from `@agentage/extension/tool` keeps esbuild warm: `rebuild()` on each save,

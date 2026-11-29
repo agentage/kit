@@ -64,7 +64,8 @@ while an app puts content in it through `Region name="side"`; the shell puts not
 
 - Tokens: only the Default theme of `@agentage/components` (`styles/tokens.css`, imported by
   `src/styles/shell.css`), dark; nothing overrides it. `frame.css` reads only the token names
-  (`--color-background`, `--color-card`, `--color-accent` = hover surface, `--color-primary` = amber).
+  (`--color-background`, `--color-card`, `--color-accent` = hover surface,
+  `--color-primary` = amber).
   The prototype copy uses the same Default dark values, so the pixel diff compares layout.
 - No layout shift: the pre-paint script in `index.html` sets `--nav-full`, `--aside-w`, `--bot-h`
   and the `nh` (nav hidden) and `bo` (bottom open) classes from `localStorage` (`ag.nav`,

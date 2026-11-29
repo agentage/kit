@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import type * as Esbuild from 'esbuild';
 import { APP_DIR, APP_META_FILE } from '../manifest/parts.js';
 import { exists } from './stage.js';
-import { loadFrom, packageDir, requireBuildDeps, resolveFrom } from './app-load.js';
+import { loadFrom, needed, packageDir, requireBuildDeps, TOKENS } from './app-load.js';
 
 // K4: one React and one @agentage/extension/app for the shell and every app, given by the import map.
 export const APP_EXTERNALS = [
@@ -61,22 +61,14 @@ export const libSources = (dir: string, metafile?: Esbuild.Metafile): string[] =
     .filter((file) => LIB.test(file))
     .map((file) => resolve(dir, file));
 
-// The components tokens as reference: names, @utility and keyframes; the shell gives the values.
-const libTokens = (dir: string): string[] => {
-  const file = resolveFrom(dir, '@agentage/components/styles/tokens.css');
-  return file ? [`@import "${file}" reference;`] : [];
-};
-
 // Utilities only, no preflight and no theme variables: the shell owns both.
-// Token names only (reference): utilities like bg-primary exist; the shell gives the values.
+// The components tokens as reference: names, @utility and keyframes; the shell gives the values.
 const cssInput = (dir: string, extra: string[]): string => {
   const tw = packageDir(dir, 'tailwindcss');
-  const tokens = resolveFrom(dir, '@agentage/extension/app/theme.css');
   return [
     '@layer theme, utilities;',
     `@import "${join(tw, 'theme.css')}" layer(theme) theme(reference inline);`,
-    ...libTokens(dir),
-    ...(tokens ? [`@import "${tokens}" layer(theme) theme(reference);`] : []),
+    `@import "${needed(dir, TOKENS)}" reference;`,
     `@import "${join(tw, 'utilities.css')}" layer(utilities) source(none);`,
     `@source "${join(dir, 'src', 'app')}";`,
     ...extra.map((file) => `@source "${file}";`),

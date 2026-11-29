@@ -14,7 +14,7 @@ export const resolveFrom = (dir: string, name: string): string | undefined => {
   return undefined;
 };
 
-const needed = (dir: string, name: string): string => {
+export const needed = (dir: string, name: string): string => {
   const file = resolveFrom(dir, name);
   if (!file) throw new Error(`the app part needs ${name}: npm install --save-dev ${name}`);
   return file;
@@ -29,11 +29,21 @@ export const loadFrom = async <T>(dir: string, name: string): Promise<T> => {
 export const packageDir = (dir: string, name: string): string =>
   dirname(needed(dir, `${name}/package.json`));
 
-const BUILD_DEPS = ['esbuild', 'postcss', '@tailwindcss/postcss', 'tailwindcss'];
+export const TOKENS = '@agentage/components/styles/tokens.css';
+
+const BUILD_DEPS = [
+  'esbuild',
+  'postcss',
+  '@tailwindcss/postcss',
+  'tailwindcss',
+  '@agentage/components',
+];
+// The library root is ESM only, so a require lookup probes its tokens file.
+const PROBE: Record<string, string> = { '@agentage/components': TOKENS };
 
 // One clear error, before any work, for the build tools the extension did not install.
 export const requireBuildDeps = (dir: string, find = resolveFrom): void => {
-  const missing = BUILD_DEPS.filter((name) => !find(dir, name));
+  const missing = BUILD_DEPS.filter((name) => !find(dir, PROBE[name] ?? name));
   if (missing.length)
     throw new Error(
       `the app build needs ${missing.join(', ')}: npm install --save-dev ${missing.join(' ')}`

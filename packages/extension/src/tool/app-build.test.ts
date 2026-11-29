@@ -111,8 +111,16 @@ describe('the build tools (S1.2.2 row 7)', () => {
   it('a missing tool stops the build with one error naming every missing one', () => {
     const find = (_dir: string, name: string) => (name === 'esbuild' ? 'x' : undefined);
     expect(() => requireBuildDeps('/d', find)).toThrow(
-      'the app build needs postcss, @tailwindcss/postcss, tailwindcss: npm install --save-dev postcss @tailwindcss/postcss tailwindcss'
+      'the app build needs postcss, @tailwindcss/postcss, tailwindcss, @agentage/components: npm install --save-dev postcss @tailwindcss/postcss tailwindcss @agentage/components'
     );
     expect(() => requireBuildDeps('/d', () => 'x')).not.toThrow();
+  });
+
+  it('an app part without @agentage/components stops with the same clear error', () => {
+    const find = (_dir: string, name: string) =>
+      name.startsWith('@agentage/components') ? undefined : 'x';
+    expect(() => requireBuildDeps('/d', find)).toThrow(
+      'the app build needs @agentage/components: npm install --save-dev @agentage/components'
+    );
   });
 });

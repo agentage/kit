@@ -32,7 +32,7 @@ export const hostEnvOf = (env: Env) => {
     dataDir: env['AGENTAGE_DATA_DIR'] ?? '',
     // C2: the daemon's run/{id}; the store lock goes there (a sealed child cannot write beside data/{id}).
     runDir: env['AGENTAGE_RUN_DIR'] ?? '',
-    settings: env['AGENTAGE_SETTINGS'] ? parseObject(env['AGENTAGE_SETTINGS']) : {},
+    settings: env['AGENTAGE_SETTINGS'] ? parseObject(env['AGENTAGE_SETTINGS'], env) : {},
     secretsDir: env['AGENTAGE_SECRETS_DIR'] || SECRETS_DIR,
     origin: env['AGENTAGE_ORIGIN'] || `http://127.0.0.1${port ? `:${port}` : ''}`,
     platform: platformOf(env),

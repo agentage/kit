@@ -55,4 +55,22 @@ export default function Probe() { return <Button>Ping</Button>; }
     expect(css).not.toMatch(/:root|data-theme/);
     expect(css.match(OLD_HEX) ?? []).toEqual([]);
   });
+
+  it('a 0.22 table row gets the on-accent rule; its root token comes from the shell', async () => {
+    const real = dirname(
+      createRequire(import.meta.url).resolve('@agentage/components/package.json')
+    );
+    const dir = await tempPackage({
+      'package.json': json(PKG),
+      'src/app/index.tsx': `import { TableRow } from '@agentage/components/table';
+export default function Probe() { return <TableRow />; }
+`,
+    });
+    await mkdir(join(dir, 'node_modules/@agentage'), { recursive: true });
+    await symlink(real, join(dir, 'node_modules/@agentage/components'), 'dir');
+    const css = await cssOf(dir);
+    expect(css).toMatch(/on-accent[^{]*\{[^}]*--color-muted-foreground:\s*color-mix/);
+    expect(css).toContain('var(--color-destructive-on-accent');
+    expect(css).not.toMatch(/:root|data-theme/);
+  });
 });

@@ -119,11 +119,11 @@ describe('core-client the address', () => {
     let resolved = 0;
     const url = () =>
       new Promise<string>((done) =>
-        setTimeout(() => ((resolved = Date.now()), done(stub.url)), 1_800)
+        setTimeout(() => ((resolved = Date.now()), done(stub.url)), 1_000)
       );
     const answer = await createCoreClient({ url, timeoutMs: 2_000 }).market.latest('x');
-    // 200 ms are left after the resolver; a fresh deadline per request would wait 2 s.
-    expect(Date.now() - resolved).toBeLessThan(1_500);
+    // 1 s is left after the resolver; a fresh deadline per request would wait 2 s.
+    expect(Date.now() - resolved).toBeLessThan(1_800);
     expect(stub.hits).toHaveLength(1);
     expect(answer.down).toMatchObject({ code: 'timeout' });
   });

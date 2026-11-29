@@ -37,6 +37,10 @@ test('the hovered account row with its muted version: axe 0', async ({ page }) =
 
 test('the hovered bottom header with its error count: axe 0', async ({ page }) => {
   expect(await hovered(page, '/fixture.html', '.bhead')).toEqual([]);
+  // The shell sheet defines the root token an app sheet cannot (the utility falls back without it).
+  const root = () =>
+    getComputedStyle(document.documentElement).getPropertyValue('--color-destructive-on-accent');
+  expect(await page.evaluate(root)).toMatch(/color-mix/);
 });
 
 test('the selected nav row: axe 0', async ({ page }) => {

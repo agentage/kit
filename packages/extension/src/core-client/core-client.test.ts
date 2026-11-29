@@ -14,7 +14,7 @@ import type { CoreCode } from './reason.js';
 
 const ROW = { kind: 'log' as const, msg: 'a', extension: 'x', part: 'y' };
 // A wide bound: a silent core never answers, so a missed deadline still fails here.
-const BOUND_MS = DEFAULT_TIMEOUT_MS + 5_000;
+const BOUND_MS = DEFAULT_TIMEOUT_MS + 1_500;
 
 // Each core service: its call and the typed empty answer it gives when the core is silent.
 const SERVICES = [

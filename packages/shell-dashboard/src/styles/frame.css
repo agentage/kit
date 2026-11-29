@@ -568,11 +568,6 @@ tbody tr {
 tbody tr:last-child {
   border-bottom: 0;
 }
-tbody tr:hover,
-tbody tr.sel {
-  background: var(--color-accent);
-  @apply on-accent;
-}
 .sd {
   display: inline-block;
   width: 8px;

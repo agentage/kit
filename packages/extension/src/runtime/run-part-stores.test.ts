@@ -101,7 +101,7 @@ describe('runPart store open', () => {
     const env = { AGENTAGE_STORE_URL_FILE: await urlFile(ch.url) };
     const { status, ms, checks } = await run('clickhouse', env);
     // The store answers after 20 s: a start that waited for it is far past this bound.
-    expect(ms).toBeLessThan(10_000);
+    expect(ms).toBeLessThan(5_000);
     expect([status, checks['store:clickhouse']]).toEqual([503, 'unavailable']);
   });
 

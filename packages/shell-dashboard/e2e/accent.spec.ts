@@ -50,3 +50,16 @@ test('the selected nav row: axe 0', async ({ page }) => {
   await expect(page.locator(row)).toHaveCSS('--color-muted-foreground', /color-mix/);
   expect(await axe(page, row)).toEqual([]);
 });
+
+test('the shell sheet colours highlighted code in an app (hljs rules)', async ({ page }) => {
+  await page.goto('/probe');
+  const selectors = () =>
+    [...document.styleSheets].flatMap((s) => {
+      const walk = (rules: CSSRuleList): string[] =>
+        [...rules].flatMap((r) =>
+          r instanceof CSSGroupingRule ? walk(r.cssRules) : [(r as CSSStyleRule).selectorText ?? '']
+        );
+      return walk(s.cssRules);
+    });
+  expect((await page.evaluate(selectors)).some((s) => s.includes('.hljs-keyword'))).toBe(true);
+});

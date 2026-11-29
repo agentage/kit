@@ -39,7 +39,7 @@ export type Launch = ((spec: LaunchSpec) => Promise<Child>) & {
 };
 
 const STOP_MS = 5_000;
-const PASSED = ['PATH', 'HOME', 'TMPDIR', 'LANG', 'NODE_EXTRA_CA_CERTS'];
+const PASSED = ['PATH', 'HOME', 'TMPDIR', 'LANG', 'NODE_EXTRA_CA_CERTS', 'AGENTAGE_CORE_URL'];
 
 const passedEnv = () =>
   Object.fromEntries(PASSED.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));

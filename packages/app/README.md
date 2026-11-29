@@ -4,7 +4,7 @@ This workspace (`packages/app`, private) is published only inside the kit: the k
 `dist` to `dist/vendor/app` (`scripts/inline-app.mjs`). React 19 is an optional
 peer of the kit. `Split` imports `@agentage/components` (^0.22.0): an app that renders it outside
 the shell (tests) installs it; the shell's copy is in `vendor/app.js`. The kit lists it as an
-optional peer (`^0.21 || ^0.22`).
+optional peer (`^0.21 || ^0.22 || ^0.23`).
 
 The one import of an agentage app. An app is one root component (the default export of
 `src/app/index.tsx`); the shell mounts it in the `main` region and gives it these hooks. The app has

@@ -4,7 +4,7 @@ import { type Finding } from '../check.js';
 
 const LIB = '@agentage/components';
 const OLD = '@agentage/design-system';
-const NEEDED = '^0.21 || ^0.22';
+const NEEDED = '^0.21 || ^0.22 || ^0.23';
 
 type Declared = Partial<Record<'dependencies' | 'devDependencies' | 'peerDependencies', object>>;
 

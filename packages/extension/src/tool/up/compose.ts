@@ -59,6 +59,9 @@ const partEnv = (pkg: ExtensionPackage, part: ImagePartKind | 'migrate') => ({
     : {}),
   ...(gitPart(pkg, part) ? { AGENTAGE_RUN_DIR: '/tmp' } : {}),
   ...(part === 'ui' ? { AGENTAGE_DEV_ISSUER: DEV_ISSUER } : {}),
+  ...(process.env['AGENTAGE_CORE_URL']
+    ? { AGENTAGE_CORE_URL: process.env['AGENTAGE_CORE_URL'] }
+    : {}),
 });
 
 const QUICK_CHECK = { interval: '2s', timeout: '3s', retries: 30 };

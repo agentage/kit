@@ -226,4 +226,19 @@ describe('composeFile', () => {
       expect(services[part]?.['environment']).not.toHaveProperty('AGENTAGE_STORE_URL');
     }
   });
+
+  it('passes AGENTAGE_CORE_URL to every part when the tool has it, and sets none otherwise', () => {
+    const was = process.env['AGENTAGE_CORE_URL'];
+    try {
+      process.env['AGENTAGE_CORE_URL'] = 'https://core.b.io';
+      expect(servicesOf()['api']?.['environment']).toMatchObject({
+        AGENTAGE_CORE_URL: 'https://core.b.io',
+      });
+      delete process.env['AGENTAGE_CORE_URL'];
+      expect(servicesOf()['api']?.['environment']).not.toHaveProperty('AGENTAGE_CORE_URL');
+    } finally {
+      if (was === undefined) delete process.env['AGENTAGE_CORE_URL'];
+      else process.env['AGENTAGE_CORE_URL'] = was;
+    }
+  });
 });

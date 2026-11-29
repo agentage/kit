@@ -111,7 +111,7 @@ describe('a failed write whose undo fails too', () => {
   it('says so in one warn line and in /health (unsynced, degraded) until a write of that id passes', async () => {
     await h.daemon.stop();
     // The test takes the settings lock while the secrets write waits: lockMs is that window.
-    h = await startHarness({ lockMs: 2_000, configDir: h.configDir });
+    h = await startHarness({ lockMs: 1_000, configDir: h.configDir });
     const patch = { settings: { 'echo.prefix': 'hey' } };
     const settled = lockedWhile('secrets.json', async () => {
       const call = h.call('PATCH', '/host/extensions/hosted', {

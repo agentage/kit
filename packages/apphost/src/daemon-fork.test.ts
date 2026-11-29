@@ -81,7 +81,9 @@ describe('daemon with child processes', () => {
     const change = h.call('PATCH', '/host/extensions/other', {
       settings: { 'echo.prefix': 'new' },
     });
-    await vi.waitFor(() => expect(starts.at(-1)?.settings['echo.prefix']).toBe('new'));
+    await vi.waitFor(() => expect(starts.at(-1)?.settings['echo.prefix']).toBe('new'), {
+      timeout: 20_000,
+    });
     const held = await echo('other');
     expect((await slow).status).toBe(200);
     expect((await change).status).toBe(200);

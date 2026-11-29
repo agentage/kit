@@ -78,9 +78,12 @@ describe('readChildDocument: an answer from outside the daemon', () => {
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const timeout = vi.spyOn(AbortSignal, 'timeout');
-    expect(await readChildDocument(at((server.address() as AddressInfo).port))).toBeUndefined();
-    expect(timeout.mock.calls).toEqual([[DOC_READ_MS]]);
-    timeout.mockRestore();
+    try {
+      expect(await readChildDocument(at((server.address() as AddressInfo).port))).toBeUndefined();
+      expect(timeout.mock.calls).toEqual([[DOC_READ_MS]]);
+    } finally {
+      timeout.mockRestore();
+    }
     server.closeAllConnections();
   });
 

@@ -54,7 +54,7 @@ const contextOf = async (h: Hosting, part: HostPartKind, checks: Record<string, 
       part === 'api'
         ? h.log
         : createLog({ extension: h.pkg.agentage.id, part, version: h.pkg.version }),
-    settings: settingsOf(h.pkg, h.opts.settings ?? {}, h.log),
+    settings: settingsOf(h.pkg, h.opts.settings ?? {}, h.log, process.env),
     store: h.store,
     secrets: await secretsOf(h, part),
     checks,

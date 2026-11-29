@@ -95,6 +95,7 @@ describe('the app part needs the components', () => {
     expect(await run(deps('0.22.0'))).toEqual([]);
     expect(await run(deps('^0.21 || ^0.22 || ^0.23'))).toEqual([]);
     expect(await run(deps('^0.23.0'))).toEqual([]);
+    expect(await run(deps('0.23.0'))).toEqual([]);
     expect(await run(deps('^0.24.0'))).toEqual([
       '@agentage/components ^0.24.0, the app part needs ^0.21 || ^0.22 || ^0.23',
     ]);

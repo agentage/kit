@@ -110,8 +110,8 @@ describe('forkLaunch hand-over', () => {
       const mode = (p) => statSync(p).mode & 0o777;
       const token = readFileSync(d + '/api-token', 'utf8');
       const extra = statSync(d + '/other', { throwIfNoEntry: false }) !== undefined;
-      const { TMPDIR, AGENTAGE_RUN_DIR } = process.env;
-      const seen = { d, dir: mode(d), file: mode(d + '/api-token'), token, extra, TMPDIR, AGENTAGE_RUN_DIR, keys: Object.keys(process.env) };
+      const { TMPDIR, AGENTAGE_RUN_DIR, AGENTAGE_CORE_URL } = process.env;
+      const seen = { d, dir: mode(d), file: mode(d + '/api-token'), token, extra, TMPDIR, AGENTAGE_RUN_DIR, AGENTAGE_CORE_URL, keys: Object.keys(process.env) };
       writeFileSync(${JSON.stringify(out)}, JSON.stringify(seen));
       process.send({ type: 'ready', port: 1 });
       setInterval(() => undefined, 1000);
@@ -119,6 +119,7 @@ describe('forkLaunch hand-over', () => {
     process.env['S111_NOT_PASSED'] = 'x';
     // G1: a daemon child stays on PGlite even when the daemon's own env names an estate store.
     process.env['AGENTAGE_STORE_URL_FILE'] = '/run/secrets/store-url';
+    process.env['AGENTAGE_CORE_URL'] = 'https://core.b.io';
     try {
       const secrets = { 'api-token': 'tok', other: 'not declared' };
       const child = await forkLaunch(main, undefined, undefined, OFF)({ ...SPEC, secrets });
@@ -126,6 +127,7 @@ describe('forkLaunch hand-over', () => {
     } finally {
       delete process.env['S111_NOT_PASSED'];
       delete process.env['AGENTAGE_STORE_URL_FILE'];
+      delete process.env['AGENTAGE_CORE_URL'];
     }
     const seen = JSON.parse(await readFile(out, 'utf8')) as Record<string, unknown> & { d: string };
     const run = join(SPEC.configDir, 'run', 'probe');
@@ -134,6 +136,7 @@ describe('forkLaunch hand-over', () => {
       d: join(run, 'secrets'),
       TMPDIR: join(run, 'tmp'),
       AGENTAGE_RUN_DIR: run,
+      AGENTAGE_CORE_URL: 'https://core.b.io',
     });
     await expect(access(seen.d)).rejects.toMatchObject({ code: 'ENOENT' });
     const allowed =

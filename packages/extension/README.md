@@ -36,7 +36,7 @@ the old two-underscore form, and a tool of another id.
 
 Start a new extension with `npx @agentage/cli extension create my-ext`: it pins this kit for you.
 
-Since 0.23.0, `check` asks an app part for `@agentage/components` ^0.21 (^0.21 || ^0.22 || ^0.23 since 0.25.5), the library that replaces
+Since 0.23.0, `check` asks an app part for `@agentage/components` ^0.21 (^0.21 || ^0.22 || ^0.23 since 0.25.5, ^0.24 since 0.25.6), the library that replaces
 `@agentage/design-system`.
 
 Since 0.25.5 a `{core}` setting value resolves to the core address, and `extension up` passes `AGENTAGE_CORE_URL` on to the local run.

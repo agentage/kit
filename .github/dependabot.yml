@@ -3,8 +3,7 @@ updates:
   - package-ecosystem: 'npm'
     directories: ['/', '/template']
     schedule:
-      interval: 'weekly'
-      day: 'friday'
+      interval: 'daily'
       time: '16:07'
       timezone: 'Etc/UTC'
     assignees:
@@ -22,8 +21,7 @@ updates:
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
-      interval: 'weekly'
-      day: 'friday'
+      interval: 'daily'
       time: '16:07'
       timezone: 'Etc/UTC'
     assignees:
@@ -37,8 +35,7 @@ updates:
   - package-ecosystem: 'docker'
     directory: '/packages/apphost'
     schedule:
-      interval: 'weekly'
-      day: 'friday'
+      interval: 'daily'
       time: '16:07'
       timezone: 'Etc/UTC'
     assignees:

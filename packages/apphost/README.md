@@ -19,6 +19,8 @@ import { createDaemon } from '@agentage/apphost';
 const daemon = await createDaemon({ configDir, version, startedBy: 'cli' });
 ```
 
+Since 0.8.4 the daemon child receives `AGENTAGE_CORE_URL` from the host environment.
+
 A cloud app host reads `installation.json` and `upstreams.json` of its folder. Check a folder
 before you start it. The command never listens; it prints one line per refusal and exits 0 or 1:
 

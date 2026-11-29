@@ -1,0 +1,48 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+// The page-level scans never enter a hover state; these hold the accent rows at AA.
+const axe = async (page: Page, include: string) => {
+  const r = await new AxeBuilder({ page })
+    .include(include)
+    .withTags(['wcag2a', 'wcag2aa'])
+    .analyze();
+  const ratio = (data: unknown) => (data as { contrastRatio?: number } | null)?.contrastRatio;
+  // axe leaves some measured text "incomplete" (small, on a hovered box); a ratio under 4.5 still fails.
+  const low = r.incomplete
+    .filter((v) => v.id === 'color-contrast')
+    .map((v) => ({ ...v, nodes: v.nodes.filter((n) => (ratio(n.any[0]?.data) ?? 99) < 4.5) }));
+  return [...r.violations, ...low].flatMap((v) =>
+    v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} ${ratio(n.any[0]?.data) ?? ''}`.trim())
+  );
+};
+
+const hovered = async (page: Page, url: string, selector: string) => {
+  await page.goto(url);
+  const el = page.locator(selector);
+  await el.hover();
+  await expect(el).toHaveCSS('--color-muted-foreground', /color-mix/);
+  return axe(page, selector);
+};
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+test('a hovered nav row with its shortcut: axe 0', async ({ page }) => {
+  expect(await hovered(page, '/probe', '[data-region="nav"] .row.search')).toEqual([]);
+});
+
+test('the hovered account row with its muted version: axe 0', async ({ page }) => {
+  expect(await hovered(page, '/probe', '[data-region="nav"] .acct')).toEqual([]);
+});
+
+test('the hovered bottom header with its error count: axe 0', async ({ page }) => {
+  expect(await hovered(page, '/fixture.html', '.bhead')).toEqual([]);
+});
+
+test('the selected nav row: axe 0', async ({ page }) => {
+  await page.goto('/probe');
+  const row = '[data-region="nav"] .row[aria-current="page"]';
+  await expect(page.locator(row)).toHaveCount(1);
+  await expect(page.locator(row)).toHaveCSS('--color-muted-foreground', /color-mix/);
+  expect(await axe(page, row)).toEqual([]);
+});

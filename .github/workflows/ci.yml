@@ -77,7 +77,8 @@ jobs:
           grep -qx 'package/dist/vendor/logs/index.js' /tmp/pack/files.txt
           grep -qx 'package/dist/vendor/app/index.js' /tmp/pack/files.txt
           grep -qx 'package/dist/vendor/app/test-host.js' /tmp/pack/files.txt
-          grep -qx 'package/dist/vendor/app/theme.css' /tmp/pack/files.txt
+          # The tokens come only from @agentage/components: the kit ships no theme of its own.
+          if grep -q 'theme\.css' /tmp/pack/files.txt; then echo 'a theme.css is in the kit tarball'; exit 1; fi
           # J.4.5 row 8: the shell is its own package; the kit carries no copy.
           if grep -q 'dist/shell' /tmp/pack/files.txt; then echo 'a shell copy is in the kit tarball'; exit 1; fi
           if grep -Eq '/e2e/|\.spec\.' /tmp/pack/files.txt; then echo 'shell e2e files in the tarball'; exit 1; fi

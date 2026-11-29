@@ -9,6 +9,8 @@ const PKG = {
   ...API_MANIFEST,
   agentage: { id: 'probe', parts: { api: true, app: true }, app: { title: 'Probe' } },
 };
+// The hex values of the removed kit palette: a built sheet carries none, not even as a var() fallback.
+const OLD_HEX = /#(1f2028|2e3039|3a3d4a|a9adc1|f5a623|d97706|f08a7e|5fd08f|8fa8ff|c8c9cc)\b/gi;
 const cssOf = async (dir: string) =>
   readFile(join(dir, 'dist/app', (await buildApp(dir)).css), 'utf8');
 
@@ -51,5 +53,6 @@ export default function Probe() { return <Button>Ping</Button>; }
     expect(css).toContain('.text-ui');
     expect(css).toContain('.focus-ring');
     expect(css).not.toMatch(/:root|data-theme/);
+    expect(css.match(OLD_HEX) ?? []).toEqual([]);
   });
 });

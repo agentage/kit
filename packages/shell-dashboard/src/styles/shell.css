@@ -5,9 +5,6 @@
 @import './frame.css' layer(components);
 @source '../';
 
-/* K11: the shell-samples/index.html hex values under the components token names (one source). */
-@import '@agentage/app/theme.css';
-
 /* Shell additions to the prototype layer: the React root and components wrappers fill their slot. */
 @layer components {
   #root {

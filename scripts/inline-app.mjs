@@ -9,5 +9,4 @@ cpSync(join(root, 'packages/app/dist'), vendor, {
   recursive: true,
   filter: (src) => !/\.test\./.test(src),
 });
-cpSync(join(root, 'packages/app/theme.css'), join(vendor, 'theme.css'));
 console.log('inline-app: vendor/app copied');

@@ -1,7 +1,7 @@
 # @agentage/extension/app
 
 This workspace (`packages/app`, private) is published only inside the kit: the kit build copies its
-`dist` and `theme.css` to `dist/vendor/app` (`scripts/inline-app.mjs`). React 19 is an optional
+`dist` to `dist/vendor/app` (`scripts/inline-app.mjs`). React 19 is an optional
 peer of the kit. `Split` imports `@agentage/components` (^0.21.0): an app that renders it outside
 the shell (tests) installs it; the shell's copy is in `vendor/app.js`. The kit lists it as an
 optional peer (`^0.20`).
@@ -46,9 +46,9 @@ Keys of `openAside`: `inspect`, `details`, `inbox` (the shell puts the key in th
 
 ## Theme
 
-`@agentage/extension/app/theme.css` is one Tailwind v4 `@theme` block: the shell palette (the
-prototype hex values, `packages/shell-dashboard/e2e/prototype/index.html`) under the components token names. The shell and the app
-build import it, so an app utility such as `bg-card` or `text-primary` matches the frame.
+The kit has no theme of its own. The shell and the app build take the tokens only from
+`@agentage/components` (`styles/tokens.css`, the Default theme), so an app utility such as
+`bg-card` or `text-primary` matches the frame.
 
 ## Tests
 

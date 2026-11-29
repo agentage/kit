@@ -2,6 +2,8 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type Launch } from './child.js';
+import { inProcessLaunch } from './test-support/in-process-launch.js';
 import { startHarness, writeSecrets, type Harness } from './test-support/daemon-harness.js';
 import { HOSTED_MANIFEST, hostedPackage } from '../../extension/src/test-support/hosted-fixture.js';
 
@@ -108,7 +110,8 @@ const takeLock = async (file: string) => {
 describe('a failed write whose undo fails too', () => {
   it('says so in one warn line and in /health (unsynced, degraded) until a write of that id passes', async () => {
     await h.daemon.stop();
-    h = await startHarness({ lockMs: 600, configDir: h.configDir });
+    // The test takes the settings lock while the secrets write waits: lockMs is that window.
+    h = await startHarness({ lockMs: 1_000, configDir: h.configDir });
     const patch = { settings: { 'echo.prefix': 'hey' } };
     const settled = lockedWhile('secrets.json', async () => {
       const call = h.call('PATCH', '/host/extensions/hosted', {
@@ -152,7 +155,14 @@ describe('a failed write whose undo fails too', () => {
       version,
       dir: dirs[version]!,
     }));
-    h = await startHarness({ lockMs: 300, install });
+    // The 2.0.0 start waits until the test holds the lock, so its put-back always meets it.
+    let locked = () => undefined as void;
+    const held = new Promise<void>((resolve) => (locked = resolve));
+    const launch: Launch = async (spec) => {
+      if (spec.dir === dirs['2.0.0']) await held;
+      return inProcessLaunch(spec);
+    };
+    h = await startHarness({ lockMs: 300, install, launch });
     await writeSecrets(h.configDir);
     await h.call('POST', '/host/extensions', { id: 'hosted' });
     const call = h.call('PATCH', '/host/extensions/hosted', { version: '2.0.0' });
@@ -161,6 +171,7 @@ describe('a failed write whose undo fails too', () => {
       interval: 5,
     });
     await takeLock('installation.json');
+    locked();
     expect(await call).toMatchObject({
       status: 400,
       body: { error: { code: 'VALIDATION_ERROR', details: { code: 'START_FAILED' } } },

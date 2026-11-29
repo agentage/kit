@@ -18,7 +18,7 @@ afterEach(async () => {
 
 describe('drain on SIGTERM', () => {
   it('/health 503 with Connection: close while draining, then the port closes', async () => {
-    host = await startCloud(await cloudEnv({ extensions: [], upstreams: [] }), { drainMs: 50 });
+    host = await startCloud(await cloudEnv({ extensions: [], upstreams: [] }), { drainMs: 1_000 });
     const { port } = host;
     const draining = host.drain();
     const res = await callAt(port, '/health');

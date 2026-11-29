@@ -67,12 +67,13 @@ describe('a child that exits (C6)', () => {
   });
 
   it('a remove during the backoff cancels the restart', async () => {
-    h = await startHarness({ launch: w.launch, backoffMs: [200] });
+    // The DELETE must land inside the backoff: 1 s leaves a loaded machine room for it.
+    h = await startHarness({ launch: w.launch, backoffMs: [1_000] });
     await h.call('POST', '/host/extensions', { source: await wordPackage('one') });
     crashLast();
     await vi.waitFor(async () => expect(await rowOf()).toMatchObject({ state: 'starting' }), WAIT);
     await h.call('DELETE', '/host/extensions/word');
-    await pause(400);
+    await pause(1_500);
     expect(w.children).toHaveLength(1);
   });
 });

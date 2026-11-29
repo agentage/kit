@@ -9,7 +9,7 @@ import {
 } from '../../extension/src/test-support/hosted-fixture.js';
 import { seedStore } from '../../extension/src/test-support/pglite-seed.js';
 import { alive } from '../../extension/src/test-support/processes.js';
-import { forkLaunch } from './child.js';
+import { forkLaunch, type Launch } from './child.js';
 import { dataDirOf } from './daemon-files.js';
 import { BUILT_MAIN as MAIN } from '../../extension/src/test-support/launch-spec.js';
 
@@ -17,6 +17,8 @@ import { BUILT_MAIN as MAIN } from '../../extension/src/test-support/launch-spec
 const OTHER = { ...NO_STORE_MANIFEST, agentage: { ...NO_STORE_MANIFEST.agentage, id: 'other' } };
 
 let h: Harness;
+// Each start the daemon asks for, in order: the swap test waits on the start of its new child.
+const starts: Parameters<Launch>[0][] = [];
 const echo = async (id: string) => {
   const res = await fetch(`http://127.0.0.1:${h.daemon.port}/api/${id}/echo?msg=hi`);
   return {
@@ -30,7 +32,12 @@ beforeAll(async () => {
   vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
   vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
   // A request counted on the old child before the swap is answered there: drainMs covers a busy CI.
-  h = await startHarness({ launch: forkLaunch(MAIN), drainMs: 2_000 });
+  const fork = forkLaunch(MAIN);
+  const launch: Launch = Object.assign(
+    (spec: Parameters<Launch>[0]) => (starts.push(spec), fork(spec)),
+    fork
+  );
+  h = await startHarness({ launch, drainMs: 2_000 });
   await writeSecrets(h.configDir, ['hosted', 'other']);
   await seedStore(dataDirOf(h.configDir, 'hosted'));
   await h.call('POST', '/host/extensions', { source: await hostedPackage() });
@@ -68,13 +75,15 @@ describe('daemon with child processes', () => {
 
   it('a request sent during the swap is held, then served by the new child with the new settings', async () => {
     const old = (await echo('other')).body.data!.pid;
-    // /slow ends at 300 ms, then the new child starts: an echo at ~230 ms finds the gate held.
+    // The gate is held from the PATCH until the new child is up: an echo sent at its start waits.
     const slow = fetch(`http://127.0.0.1:${h.daemon.port}/api/other/slow`);
     await pause(30);
     const change = h.call('PATCH', '/host/extensions/other', {
       settings: { 'echo.prefix': 'new' },
     });
-    await pause(200);
+    await vi.waitFor(() => expect(starts.at(-1)?.settings['echo.prefix']).toBe('new'), {
+      timeout: 20_000,
+    });
     const held = await echo('other');
     expect((await slow).status).toBe(200);
     expect((await change).status).toBe(200);

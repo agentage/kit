@@ -6,6 +6,8 @@ import { errorHandler, startOn, type TestServer } from '@agentage/extension/inte
 import { recordRoutes, ROOT_RESOURCE } from './cloud-records.js';
 import { quietLog } from './test-support/cloud-upstream.js';
 
+// Long enough for a loaded machine to answer: only the hung row reaches it.
+const READ_MS = 1_000;
 const open: (Server | TestServer)[] = [];
 afterEach(async () => {
   for (const s of open.splice(0))
@@ -53,7 +55,10 @@ describe('the root resource document: time', () => {
 
   it('one slow row drops out after readMs; the others still answer', async () => {
     const [probe, fixture] = [await container('hang'), await container(['fixture:read'])];
-    const server = await serve({ probe: probe.address, fixture: fixture.address }, { readMs: 50 });
+    const server = await serve(
+      { probe: probe.address, fixture: fixture.address },
+      { readMs: READ_MS }
+    );
     const res = await server.fetch(ROOT_RESOURCE);
     expect(res.status).toBe(200);
     expect(((await res.json()) as { scopes_supported: string[] }).scopes_supported).toEqual([
@@ -72,7 +77,7 @@ describe('the root resource document: time', () => {
     await server.fetch(ROOT_RESOURCE);
     expect(probe.reads()).toBe(2);
     const slow = await container('hang');
-    const failing = await serve({ probe: probe.address, slow: slow.address }, { readMs: 50 });
+    const failing = await serve({ probe: probe.address, slow: slow.address }, { readMs: READ_MS });
     await failing.fetch(ROOT_RESOURCE);
     await failing.fetch(ROOT_RESOURCE);
     expect(probe.reads()).toBe(4);

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fail } from '../envelope/envelope.js';
 import { createHealthHandler } from '../health/health.js';
 import { recordedLog, serveApp, type Served } from '../test-support/http.js';
@@ -10,7 +10,8 @@ const BUILD = { commit: SHA, buildTime: '2026-11-09T22:00:00Z' };
 let served: Served | undefined;
 afterEach(() => served?.close());
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+// finish fires after the client has the answer: wait for the line, never a fixed sleep.
+const WAIT = { timeout: 5_000, interval: 10 };
 
 describe('http row on a refusal', () => {
   it('a refused known route keeps its template and says why; a miss is (unmatched)', async () => {
@@ -25,14 +26,14 @@ describe('http row on a refusal', () => {
     await fetch(`${served.url}/api/probe/machines/42`);
     await fetch(`${served.url}/api/probe/machines/42`, { headers: { authorization: 'Bearer x' } });
     await fetch(`${served.url}/api/probe/elsewhere`);
-    await settle();
-    const rows = recorded.lines.filter((line) => line['kind'] === 'http');
-    expect(rows.map((r) => [r['http.route'], r['http.response.status_code']])).toEqual([
+    const rows = () => recorded.lines.filter((line) => line['kind'] === 'http');
+    await vi.waitFor(() => expect(rows()).toHaveLength(3), WAIT);
+    expect(rows().map((r) => [r['http.route'], r['http.response.status_code']])).toEqual([
       ['/api/probe/machines/{id}', 401],
       ['/api/probe/machines/{id}', 403],
       ['(unmatched)', 404],
     ]);
-    expect(rows.map((r) => r['agentage.auth.reason'])).toEqual([
+    expect(rows().map((r) => r['agentage.auth.reason'])).toEqual([
       'missing_token',
       'insufficient_scope',
       undefined,

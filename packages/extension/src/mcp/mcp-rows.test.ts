@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { withJti } from '../auth/token-check.js';
 import { fail } from '../envelope/envelope.js';
@@ -44,15 +44,17 @@ const start = async () => {
   return { post, lines: recorded.lines };
 };
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+// The rows are written on finish, after the client has the answer: wait for them.
+const WAIT = { timeout: 5_000, interval: 10 };
+const kind = (lines: Record<string, unknown>[], k: string) => lines.filter((l) => l['kind'] === k);
 
 describe('mcp rows', () => {
   it('a tools/call is one mcp row with who and outcome, and no http row', async () => {
     const { post, lines } = await start();
     for (const name of ['list', 'refuse', 'crash'])
       await post('tools/call', { name: `probe_${name}`, arguments: {} });
-    await settle();
-    const rows = lines.filter((line) => line['kind'] === 'mcp');
+    await vi.waitFor(() => expect(kind(lines, 'mcp')).toHaveLength(3), WAIT);
+    const rows = kind(lines, 'mcp');
     expect(lines.filter((line) => line['kind'] === 'http')).toEqual([]);
     expect(rows.map((r) => [r['gen_ai.tool.name'], r['level'], r['error.type']])).toEqual([
       ['probe_list', 'info', undefined],
@@ -72,7 +74,7 @@ describe('mcp rows', () => {
   it('a tools/call to an unknown tool keeps its http row', async () => {
     const { post, lines } = await start();
     await post('tools/call', { name: 'probe_nope', arguments: {} });
-    await settle();
+    await vi.waitFor(() => expect(lines).toHaveLength(1), WAIT);
     expect(lines.map((line) => [line['kind'], line['http.route']])).toEqual([['http', '/mcp']]);
   });
 
@@ -81,8 +83,8 @@ describe('mcp rows', () => {
     const clientInfo = { name: 'claude-code\u0000\n', version: '2.1.0' };
     await post('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo });
     await post('tools/list', {});
-    await settle();
-    const rows = lines.filter((line) => line['kind'] === 'http');
+    await vi.waitFor(() => expect(kind(lines, 'http')).toHaveLength(2), WAIT);
+    const rows = kind(lines, 'http');
     expect(rows.map((r) => [r['http.route'], r['agentage.client_info']])).toEqual([
       ['/mcp', 'claude-code'],
       ['/mcp', undefined],

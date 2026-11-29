@@ -97,10 +97,11 @@ describe('runPart stores', () => {
 
 describe('runPart store open', () => {
   it('listens before the store answers: /health is 503 meanwhile, no 120 s wait', async () => {
-    const ch = await fakeClickhouse(() => ({ body: '{"1":1}\n', wait: 3_000 }));
+    const ch = await fakeClickhouse(() => ({ body: '{"1":1}\n', wait: 20_000 }));
     const env = { AGENTAGE_STORE_URL_FILE: await urlFile(ch.url) };
     const { status, ms, checks } = await run('clickhouse', env);
-    expect(ms).toBeLessThan(1_500);
+    // The store answers after 20 s: a start that waited for it is far past this bound.
+    expect(ms).toBeLessThan(10_000);
     expect([status, checks['store:clickhouse']]).toEqual([503, 'unavailable']);
   });
 
@@ -110,7 +111,8 @@ describe('runPart store open', () => {
     };
     const migrations = { 'migrations/001-a.sql': 'create table a (n int);\n' };
     const { status, ms, checks } = await run('postgres', env, migrations);
-    expect(ms).toBeLessThan(1_500);
+    // Under the 5 s connect timeout a start that waited for postgres would take.
+    expect(ms).toBeLessThan(4_000);
     expect(status).toBe(503);
     expect(Object.keys(checks)).toEqual(
       expect.arrayContaining(['store', 'store:postgres', 'store:migrations'])

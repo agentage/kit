@@ -672,6 +672,10 @@ aside.insp {
 aside.insp .sep {
   left: -3px;
 }
+/* A closed aside is 0 px wide: its 6 px splitter would reach 3 px past the window. */
+.app:not(.aside-open) aside.insp .sep {
+  display: none;
+}
 .ai {
   height: 100%;
   overflow: hidden;

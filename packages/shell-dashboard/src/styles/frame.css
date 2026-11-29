@@ -202,6 +202,7 @@ nav.side .sep {
 .row:hover {
   background: var(--color-accent);
   color: var(--color-foreground);
+  @apply on-accent;
 }
 .row .lbl {
   flex: 1;
@@ -212,6 +213,7 @@ nav.side .sep {
 .row[aria-current='page'] {
   background: var(--color-accent);
   color: var(--color-foreground);
+  @apply on-accent;
 }
 .row[aria-current='page'] .i {
   color: var(--color-primary);
@@ -307,6 +309,7 @@ nav.side .sep {
 .acct:hover,
 .acct[aria-expanded='true'] {
   background: var(--color-accent);
+  @apply on-accent;
 }
 .av {
   width: 22px;
@@ -565,10 +568,6 @@ tbody tr {
 tbody tr:last-child {
   border-bottom: 0;
 }
-tbody tr:hover,
-tbody tr.sel {
-  background: var(--color-accent);
-}
 .sd {
   display: inline-block;
   width: 8px;
@@ -627,6 +626,7 @@ tbody tr.sel {
 }
 .bhead:hover {
   background: var(--color-accent);
+  @apply on-accent;
 }
 .bhead .err {
   font-weight: 400;

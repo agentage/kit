@@ -8,12 +8,13 @@ import {
   text,
   type Handler,
 } from '../test-support/core-stub.js';
-import { createCoreClient, type CoreClient } from './core-client.js';
+import { createCoreClient, DEFAULT_TIMEOUT_MS, type CoreClient } from './core-client.js';
 import type { CoreReason } from './reason.js';
 import type { CoreCode } from './reason.js';
 
 const ROW = { kind: 'log' as const, msg: 'a', extension: 'x', part: 'y' };
-const BOUND_MS = 2_500;
+// A wide bound: a silent core never answers, so a missed deadline still fails here.
+const BOUND_MS = DEFAULT_TIMEOUT_MS + 1_500;
 
 // Each core service: its call and the typed empty answer it gives when the core is silent.
 const SERVICES = [
@@ -65,7 +66,7 @@ const urlFor = async (handler: Handler | null): Promise<string> => {
 };
 
 describe.each(SERVICES)('core-client $name: the core does not answer', (service) => {
-  it.each(CASES)('$name: the empty answer in less than 2.5 s, no throw', async (c) => {
+  it.each(CASES)('$name: the empty answer within the deadline, no throw', async (c) => {
     const url = await urlFor(c.handler);
     const client = createCoreClient({ url, token: 't', warn: () => undefined });
     const started = Date.now();
@@ -115,10 +116,14 @@ describe('core-client the address', () => {
   it('one deadline covers the resolver and the requests together', async () => {
     const stub = await startStub(silent);
     stops.push(stub.close);
-    const url = () => new Promise<string>((done) => setTimeout(() => done(stub.url), 1_500));
-    const started = Date.now();
+    let resolved = 0;
+    const url = () =>
+      new Promise<string>((done) =>
+        setTimeout(() => ((resolved = Date.now()), done(stub.url)), 1_000)
+      );
     const answer = await createCoreClient({ url, timeoutMs: 2_000 }).market.latest('x');
-    expect(Date.now() - started).toBeLessThan(BOUND_MS);
+    // 1 s is left after the resolver; a fresh deadline per request would wait 2 s.
+    expect(Date.now() - resolved).toBeLessThan(1_800);
     expect(stub.hits).toHaveLength(1);
     expect(answer.down).toMatchObject({ code: 'timeout' });
   });

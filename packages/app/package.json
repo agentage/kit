@@ -34,6 +34,6 @@
     "react"
   ],
   "dependencies": {
-    "@agentage/components": "^0.21.0"
+    "@agentage/components": "^0.22.0"
   }
 }

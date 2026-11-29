@@ -197,8 +197,9 @@ describe('ShellApp', () => {
     await click('Fixture');
     expect(main().querySelector('h1')?.textContent).toBe('Fixture');
     await act(async () => {
+      const popped = new Promise((done) => addEventListener('popstate', done, { once: true }));
       history.back();
-      await new Promise((done) => setTimeout(done, 20));
+      await popped;
     });
     await flush();
     expect(location.pathname).toBe('/probe');

@@ -2,6 +2,8 @@
 @import 'tailwindcss' source(none);
 @import '@agentage/components/primitives.css';
 @import '@agentage/components/styles/tokens.css';
+/* Global hljs classes for app code blocks: once per page, here, since an app sheet holds no rules. */
+@import '@agentage/components/styles/syntax.css' layer(components);
 @import './frame.css' layer(components);
 @source '../';
 

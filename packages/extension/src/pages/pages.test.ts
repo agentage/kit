@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 import { createTestContext } from '../context/test-context.js';
 import { recordedLog, serveApp, type Served } from '../test-support/http.js';
@@ -198,7 +198,11 @@ describe('inline script hashes', () => {
     const site = { '/': '<p>home</p>', '/app/*': '<p>shell</p>' };
     served = await serveApp(createPagesApp({ pkg: PKG, build: BUILD, log: recorded.log, site }));
     for (const path of ['/', '/app/a/b', '/nope']) await fetch(`${served.url}${path}`);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The lines are written on finish, after the client has the answer.
+    await vi.waitFor(() => expect(recorded.lines).toHaveLength(3), {
+      timeout: 5_000,
+      interval: 10,
+    });
     expect(recorded.lines.map((line) => line['http.route'])).toEqual([
       '/',
       '/app/*',

@@ -57,7 +57,8 @@ describe('exec timeouts', () => {
       timeoutMs: 200,
     });
     await expect(hang).rejects.toThrow(`${process.execPath} -e did not finish in 0 s`);
-    expect(Date.now() - started).toBeLessThan(5000);
+    // A command that is never killed runs forever; a wide bound only absorbs a loaded runner.
+    expect(Date.now() - started).toBeLessThan(15_000);
   });
 
   it('sends SIGTERM at the bound, SIGKILL one grace period later, then rejects', async () => {

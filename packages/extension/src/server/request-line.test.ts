@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fail } from '../envelope/envelope.js';
 import { API_MANIFEST, SHA } from '../test-support/packages.js';
 import { recordedLog, serveApp, type Served } from '../test-support/http.js';
@@ -36,8 +36,8 @@ const start = async () => {
   return { get, requests, lines: recorded.lines };
 };
 
-// finish fires after the client has the answer: wait for the line.
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+// finish fires after the client has the answer: wait for the line, never a fixed sleep.
+const WAIT = { timeout: 5_000, interval: 10 };
 
 describe('request line', () => {
   it('writes one line per request at a level by status class, with the route template', async () => {
@@ -46,7 +46,7 @@ describe('request line', () => {
     await get('/api/probe/missing/7');
     await get('/api/probe/boom');
     await get('/api/probe/users/9/nope');
-    await settle();
+    await vi.waitFor(() => expect(requests()).toHaveLength(4), WAIT);
     const fields = requests().map((line) => [
       ...[line['level'], line['http.route'], line['http.response.status_code']],
       ...[line['http.request.method'], line['error.type']],
@@ -69,7 +69,7 @@ describe('request line', () => {
     const { get, requests, lines } = await start();
     await get('/api/probe/items/usr_42?token=secret-query');
     await get('/api/probe/boom');
-    await settle();
+    await vi.waitFor(() => expect(requests()).toHaveLength(2), WAIT);
     const text = JSON.stringify(requests());
     expect(text).not.toMatch(/secret-query|usr_42|token/);
     expect(requests().every((line) => !('exception.stacktrace' in line))).toBe(true);
@@ -80,10 +80,12 @@ describe('request line', () => {
   });
 
   it('stays silent for /health', async () => {
-    const { get, lines } = await start();
+    const { get, lines, requests } = await start();
     expect((await get('/health')).status).toBe(200);
-    await settle();
-    expect(lines).toEqual([]);
+    // A later request's line comes after any line /health would write.
+    await get('/api/probe/items/1');
+    await vi.waitFor(() => expect(requests()).toHaveLength(1), WAIT);
+    expect(lines.map((line) => line['http.route'])).toEqual(['/api/probe/items/:id']);
   });
 
   it('an absurd agcid, x-client, agsid or traceparent never reaches a line unbounded', async () => {
@@ -95,7 +97,7 @@ describe('request line', () => {
     // Other control characters never pass: the HTTP parser answers 400 before the kit.
     await send({ 'x-client': `ob\tsid\tian${'x'.repeat(10_000)}` });
     await send({ agsid: `\t${'s'.repeat(8_000)}`, traceparent: `00-${big.slice(4_000)}-01` });
-    await settle();
+    await vi.waitFor(() => expect(requests()).toHaveLength(3), WAIT);
     const [first, second, third] = requests();
     expect(requests()).toHaveLength(3);
     expect(first?.['agcid']).toMatch(/^[0-9a-f]{12}7[0-9a-f]{19}$/);

@@ -54,8 +54,10 @@ describe('the caller route of an api part image (real tokens)', () => {
     const app = createApiApp({ ...base, log: recorded.log, router: Router(), tokenCheck });
     served = await serveApp(app);
     expect((await get(served.url)).status).toBe(200);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    const row = recorded.lines.find((line) => line['kind'] === 'http');
+    // The line is written on finish, after the client has the answer.
+    const http = () => recorded.lines.find((line) => line['kind'] === 'http');
+    await vi.waitFor(() => expect(http()).toBeDefined(), { timeout: 5_000, interval: 10 });
+    const row = http();
     expect([row?.['http.route'], row?.['sub'], row?.['http.response.status_code']]).toEqual([
       '/api/probe/caller',
       'usr_9',

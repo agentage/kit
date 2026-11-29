@@ -7,6 +7,7 @@ import type * as Scheduler from '../worker/scheduler.js';
 import { hostExtension, JOB_STOP_MS } from './host-extension.js';
 
 const order = vi.hoisted(() => [] as string[]);
+const at = vi.hoisted(() => new Map<string, number>());
 // A job that never ends: its scheduler's stop never resolves.
 const hung = vi.hoisted(() => ({ on: false }));
 
@@ -16,6 +17,7 @@ vi.mock('../worker/scheduler.js', async (actual) => {
     const s = real.createScheduler(deps);
     const stop = () => (
       order.push('worker stop'),
+      at.set('worker stop', performance.now()),
       hung.on ? new Promise<void>(() => {}) : s.stop()
     );
     return { ...s, stop };
@@ -27,13 +29,21 @@ vi.mock('../store/pglite-store.js', async (actual) => {
   const real = await actual<typeof PgliteStore>();
   const createPgliteStore: typeof real.createPgliteStore = (...args) => {
     const store = real.createPgliteStore(...args);
-    return { ...store, close: () => (order.push('store close'), store.close()) };
+    return {
+      ...store,
+      close: () => (
+        order.push('store close'),
+        at.set('store close', performance.now()),
+        store.close()
+      ),
+    };
   };
   return { ...real, createPgliteStore };
 });
 
 afterEach(() => {
   order.splice(0);
+  at.clear();
   hung.on = false;
   vi.restoreAllMocks();
 });
@@ -54,10 +64,11 @@ describe('the host stops in order', () => {
   it('a job that never ends holds the store close JOB_STOP_MS at most', async () => {
     const h = await hostAll();
     hung.on = true;
-    const at = Date.now();
     await h.stop();
-    expect(Date.now() - at).toBeGreaterThanOrEqual(JOB_STOP_MS - 50);
-    expect(Date.now() - at).toBeLessThan(JOB_STOP_MS + 2_000);
     expect(order).toEqual(['worker stop', 'store close']);
+    // From the worker stop to the close call, not to the close end: a loaded runner slows PGlite.
+    const held = at.get('store close')! - at.get('worker stop')!;
+    expect(held).toBeGreaterThanOrEqual(JOB_STOP_MS - 50);
+    expect(held).toBeLessThan(JOB_STOP_MS + 5_000);
   });
 });

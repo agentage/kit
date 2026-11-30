@@ -115,6 +115,9 @@
     "agentage-extension"
   ],
   "overrides": {
+    "@agentage/cli": {
+      "@agentage/extension": "$@agentage/extension"
+    },
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"
     }

@@ -34,11 +34,18 @@ jobs:
           if [ "${#TITLE}" -le 72 ] && { [[ $TITLE =~ $scoped ]] || [[ $TITLE =~ $bare ]]; }; then exit 0; fi
           echo "::error::PR title '$TITLE' breaks the commit title rules in CLAUDE.md (type(scope): text, max 72)"; exit 1
 
-  verify:
-    name: Verify
+  verify-node:
+    name: Verify (node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     # Each CI job stays well under 8 minutes (the Docker smokes run in the Image smokes job); slower is a regression.
     timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22 is the engines floor; 24 runs the SQLite authorizer tests (setAuthorizer, Node 24.10+).
+        node-version: [22, 24]
+    env:
+      REQUIRE_SQLITE_AUTHORIZER: ${{ matrix.node-version == 24 && '1' || '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -48,7 +55,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node-version }}
           cache: 'npm'
 
       - name: Install
@@ -142,6 +149,22 @@ jobs:
           tar -tzf /tmp/pack/agentage-identity-*.tgz > /tmp/pack/identity-files.txt
           grep -qx 'package/dist/index.js' /tmp/pack/identity-files.txt
           if grep -Eq '\.test\.' /tmp/pack/identity-files.txt; then echo 'test files in the identity tarball'; exit 1; fi
+
+  # The one context named Verify (the ruleset requires it): green only when every Node leg passed.
+  verify:
+    name: Verify
+    needs: verify-node
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every Node leg passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null
 
   smokes:
     name: Image smokes

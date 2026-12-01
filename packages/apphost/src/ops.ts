@@ -110,6 +110,8 @@ export const removeExtension = async (
   );
   entries.delete(id);
   await halt(entry, deps.drainMs);
+  // No consumer keeps or opens a handle on files a purge deletes.
+  await deps.broker?.closeOwner(id);
   await unmarkReload(deps.configDir, id);
   await clearRunDir(deps.configDir, id);
   if (purge) await purgeData(deps.configDir, id);

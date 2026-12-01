@@ -5,6 +5,9 @@ import {
   SecretNameSchema,
   readManifest,
   clearOldLock,
+  parseQualifiedKey,
+  qualifiedSecretNames,
+  type ExtensionPackage,
 } from '@agentage/extension/internal';
 import { runDirOf } from './daemon-files.js';
 import { clearRunLock } from './run-lock.js';
@@ -14,6 +17,7 @@ interface RunSpec {
   dir: string;
   dataDir: string;
   secrets: Record<string, string>;
+  sharedSecrets?: Record<string, string>;
 }
 
 export interface RunFolders {
@@ -28,9 +32,22 @@ export interface RunFolders {
 export const configDirOf = (dataDir: string): string => dirname(dirname(dataDir));
 
 // Only the names the package declares now: a row can still hold one an older version declared.
-const declared = async (spec: RunSpec): Promise<[string, string][]> => {
-  const names = new Set(secretNames(await readManifest(spec.dir)));
-  return Object.entries(spec.secrets).filter(([name]) => names.has(name));
+const declared = (pkg: ExtensionPackage, spec: RunSpec): [string, string][] => {
+  const names = new Set(secretNames(pkg));
+  const given = Object.entries(spec.secrets).filter(([name]) => names.has(name));
+  return given.map(([name, value]) => [SecretNameSchema.parse(name), value]);
+};
+
+// <owner>.<name> files: only a shared.<name> it declares or an <owner>.<name> it uses (D125.3).
+const qualifiedFile = (name: string): string => {
+  const { owner, key } = parseQualifiedKey(name);
+  return `${SecretNameSchema.parse(owner)}.${SecretNameSchema.parse(key)}`;
+};
+
+const sharedFiles = (pkg: ExtensionPackage, spec: RunSpec): [string, string][] => {
+  const names = new Set(qualifiedSecretNames(pkg.agentage));
+  const given = Object.entries(spec.sharedSecrets ?? {}).filter(([name]) => names.has(name));
+  return given.map(([name, value]) => [qualifiedFile(name), value]);
 };
 
 // The folders first, so undoRun knows what this launch made; data/{id} before the fork (PGlite).
@@ -54,8 +71,9 @@ export const fillRun = async (run: RunFolders, spec: RunSpec): Promise<void> => 
   }
   await clearOldLock(`${spec.dataDir}.lock`);
   await clearRunLock(join(run.runDir, 'store.lock'), run.runDir);
-  for (const [name, value] of await declared(spec))
-    await writeFile(join(run.secretsDir, SecretNameSchema.parse(name)), value, { mode: 0o600 });
+  const pkg = await readManifest(spec.dir);
+  for (const [name, value] of [...declared(pkg, spec), ...sharedFiles(pkg, spec)])
+    await writeFile(join(run.secretsDir, name), value, { mode: 0o600 });
 };
 
 // From dir up to top, each folder only while it is empty: rmdir refuses one that is not.

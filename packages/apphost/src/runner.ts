@@ -1,4 +1,4 @@
-import { forkLaunch, type Child, type Launch, type LaunchSpec } from './child.js';
+import { forkLaunch, type Child, type ChildSpec, type Launch } from './child.js';
 import { LIMITS } from './limits.js';
 import { healthy } from './start-checks.js';
 
@@ -19,7 +19,7 @@ export interface Runner {
   readonly kind: 'child' | 'upstream';
   // A child runs from a package folder; an upstream has none (no manifest, no secrets to check).
   readonly readsPackage: boolean;
-  start(spec: LaunchSpec): Promise<Run>;
+  start(spec: ChildSpec): Promise<Run>;
 }
 
 // The port of an address: as written, else the default of its scheme.

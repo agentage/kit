@@ -24,6 +24,8 @@ export const LIMITS = {
   healthyResetMs: 600_000,
   // How often auth.json is read: a sign-in or sign-out restarts the running children.
   userPollMs: 2_000,
+  // One ctx.db() call of a sealed child on the daemon's handle; then TIMEOUT and the handle closes.
+  dbMs: 30_000,
 };
 
 export type Limits = typeof LIMITS;

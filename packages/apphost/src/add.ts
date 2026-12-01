@@ -9,6 +9,7 @@ import { runInstaller } from './installer-call.js';
 import { type InstallEntry } from './installation.js';
 import { clearRunDir, dataDirOf } from './daemon-files.js';
 import { needsSecret } from './start-checks.js';
+import { isSharedRefusal } from './shared-launch.js';
 import { startEntry, startFailed, type Entry, type SupervisorDeps } from './supervisor.js';
 
 const RESERVED_ID = 'host';
@@ -76,11 +77,11 @@ const rollBack = async (deps: SupervisorDeps, entries: Entries, entry: Entry, fr
   if (fresh) await rm(dataDirOf(deps.configDir, entry.id), { recursive: true, force: true });
 };
 
-// The first start; refused and rolled back unless it waits for a secret or the daemon stops (kept).
+// The first start; rolled back unless it waits for a secret, an owner or a declaration, or the daemon stops.
 const firstStart = async (deps: SupervisorDeps, entries: Entries, entry: Entry) => {
   const fresh = !existsSync(dataDirOf(deps.configDir, entry.id));
   const err = await startEntry(deps, entry);
-  if (!err || needsSecret(err) || deps.stopping.signal.aborted) return;
+  if (!err || needsSecret(err) || isSharedRefusal(err) || deps.stopping.signal.aborted) return;
   await rollBack(deps, entries, entry, fresh);
   throw startFailed(entry, err);
 };

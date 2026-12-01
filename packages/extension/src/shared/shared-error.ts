@@ -1,5 +1,13 @@
 export type SharedErrorCode =
-  'UNDECLARED' | 'NO_VALUE' | 'INVALID' | 'UNAVAILABLE' | 'NO_AUTHORIZER' | 'BAD_NAME' | 'BAD_SQL';
+  | 'UNDECLARED'
+  | 'NO_VALUE'
+  | 'INVALID'
+  | 'UNAVAILABLE'
+  | 'NO_AUTHORIZER'
+  | 'BAD_NAME'
+  | 'BAD_SQL'
+  | 'TIMEOUT'
+  | 'TOO_LARGE';
 
 export class SharedError extends Error {
   override readonly name = 'SharedError';

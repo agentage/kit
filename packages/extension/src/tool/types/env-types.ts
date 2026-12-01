@@ -22,7 +22,9 @@ const literal = (text: string): string =>
     : `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
 const tsType = (setting: SettingSpec): string =>
-  setting.enum ? setting.enum.map(literal).join(' | ') : TS_TYPES[setting.type];
+  setting.enum && setting.type === 'string'
+    ? setting.enum.map(literal).join(' | ')
+    : TS_TYPES[setting.type];
 
 const property = (key: string): string => (/^[A-Za-z_$][\w$]*$/.test(key) ? key : literal(key));
 

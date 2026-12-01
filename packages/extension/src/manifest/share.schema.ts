@@ -26,7 +26,7 @@ export const SettingSchema = z
     message: 'default is not one of enum',
   });
 
-// A plain name goes to every part but ui; the object form to the parts it names, or every part.
+// A plain name, or an object with no parts, goes to every part but ui; else to the parts named.
 export const SecretSchema = z.union([
   ManifestSecretNameSchema,
   z.strictObject({

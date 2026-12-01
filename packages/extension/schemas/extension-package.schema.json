@@ -321,17 +321,35 @@
           "items": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 55,
-                "pattern": "^(?:shared\\.)?[a-z][a-z0-9-]*$"
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 48,
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 55,
+                    "pattern": "^shared\\.[a-z][a-z0-9-]*$"
+                  }
+                ]
               },
               {
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": "string",
-                    "maxLength": 55,
-                    "pattern": "^(?:shared\\.)?[a-z][a-z0-9-]*$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 48,
+                        "pattern": "^[a-z][a-z0-9-]*$"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 55,
+                        "pattern": "^shared\\.[a-z][a-z0-9-]*$"
+                      }
+                    ]
                   },
                   "parts": {
                     "minItems": 1,

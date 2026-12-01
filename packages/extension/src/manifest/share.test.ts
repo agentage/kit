@@ -80,6 +80,9 @@ describe('manifest: share, uses, databases', () => {
       'secrets: a shared secret is shared.<name>',
     ]);
     expect(issuesOf({ secrets: ['other.key'] })).not.toEqual([]);
+    expect(issuesOf({ secrets: [`a${'b'.repeat(49)}`] })).not.toEqual([]);
+    expect(issuesOf({ secrets: [`shared.a${'b'.repeat(47)}`] })).toEqual([]);
+    expect(issuesOf({ secrets: [`shared.a${'b'.repeat(48)}`] })).not.toEqual([]);
   });
 
   it('refuses a use of itself, of shared, of a reserved id, and a duplicate', () => {

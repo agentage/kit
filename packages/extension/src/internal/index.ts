@@ -39,7 +39,12 @@ export {
   SecretNameSchema,
   VersionSchema,
 } from '../manifest/primitives.schema.js';
-export { parseQualifiedKey, qualify } from '../manifest/qualified-key.js';
+export {
+  isSharedKey,
+  parseDatabaseUse,
+  parseQualifiedKey,
+  qualify,
+} from '../manifest/qualified-key.js';
 export { readManifest } from '../manifest/read-manifest.js';
 export { BODY_LIMIT } from '../server/app.js';
 export { errorHandler, notFound } from '../server/errors.js';

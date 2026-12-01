@@ -79,6 +79,14 @@ describe('envTypes', () => {
     );
   });
 
+  it('types an enum of a number setting as number, not as string literals', () => {
+    const own = {
+      ...API_MANIFEST.agentage,
+      settings: { level: { type: 'integer', default: 1, enum: ['1', '2'] } },
+    } as Agentage;
+    expect(envTypes(own, new Map())).toContain('    level: number;\n');
+  });
+
   it('breaks a long union the way prettier does', async () => {
     const values = Array.from({ length: 12 }, (_, i) => `value-${i}`);
     const own = {

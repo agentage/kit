@@ -54,10 +54,13 @@ export const SecretNameSchema = z
   .regex(/^[a-z][a-z0-9-]*$/);
 
 // A manifest secret may be shared.<name>; a mounted file and a record name never have the dot.
-export const ManifestSecretNameSchema = z
-  .string()
-  .max(55)
-  .regex(/^(?:shared\.)?[a-z][a-z0-9-]*$/);
+export const ManifestSecretNameSchema = z.union([
+  SecretNameSchema,
+  z
+    .string()
+    .max(55)
+    .regex(/^shared\.[a-z][a-z0-9-]*$/),
+]);
 
 export const DatabaseNameSchema = z
   .string()

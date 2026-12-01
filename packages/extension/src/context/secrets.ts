@@ -10,7 +10,7 @@ export interface Secrets {}
 export const SECRETS_DIR = '/run/secrets';
 
 // Only a missing file reads as no value; any other error stops the part with its code.
-const valueOf = (file: string, refused: string): Promise<string> =>
+export const readSecretFile = (file: string, refused: string): Promise<string> =>
   readFile(file, 'utf8').then(
     (text) => text.replace(/\r?\n$/, ''),
     (err: NodeJS.ErrnoException) => {
@@ -40,7 +40,7 @@ export const secretsFrom = async (
 
 // Each declared name from its mounted file; a missing or empty file stops the part, named, never valued.
 export const readSecrets = (pkg: ExtensionPackage, part: Part, dir: string) =>
-  secretsFrom(pkg, part, (name) => valueOf(join(dir, name), refusal(part)(name)));
+  secretsFrom(pkg, part, (name) => readSecretFile(join(dir, name), refusal(part)(name)));
 
 // A secret of other parts throws on read, never reads empty; spread and keys skip it.
 export const withAbsent = (values: Record<string, string>, part: Part, pkg?: ExtensionPackage) => {

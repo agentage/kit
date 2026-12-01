@@ -3,6 +3,8 @@ import { requestScope } from '../agcid/current.js';
 import { loadCreate } from '../manifest/entry.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { readManifest } from '../manifest/read-manifest.js';
+import { localDatabases } from '../database/local-databases.js';
+import { ownShared, type ResolvedShared } from '../shared/resolve-shared.js';
 import { parseCommandArgs, usage, UsageError } from './args.js';
 import { cliContext, type CommandRun } from './cli-context.js';
 import { type CliContext, type CommandHandler } from './command.types.js';
@@ -18,6 +20,10 @@ export interface RunCommandOptions {
   user?: CommandRun['user'];
   client?: CommandRun['client'];
   dataDir?: string;
+  // resolveShared's answer for this extension; left out, the own manifest's defaults.
+  shared?: ResolvedShared;
+  // The package folder of each used owner by id, for its databases and their migrations.
+  owners?: Readonly<Record<string, string>>;
 }
 
 export const EXIT_OK = 0;
@@ -30,6 +36,16 @@ const writeErr: Write = (text) => void process.stderr.write(text);
 export const loadHandlers = async (dir: string, pkg: ExtensionPackage, ctx: CliContext) =>
   (await loadCreate<CliContext>(dir, pkg, 'cli'))(ctx) as Record<string, CommandHandler>;
 
+// The run's databases open on first use and close when the command ends.
+const contextOf = (o: RunCommandOptions, pkg: ExtensionPackage, run: CommandRun) => {
+  const shared = o.shared ?? ownShared(pkg.agentage);
+  const owners = { ...o.owners, [pkg.agentage.id]: o.dir };
+  const dbs = localDatabases({ dataDir: o.dataDir, owners, targets: shared.databases });
+  const { user, client, dataDir } = o;
+  const ctx = cliContext(pkg, { ...run, user, client, dataDir, shared, databases: dbs.provider });
+  return { ctx, dbs };
+};
+
 const execute = async (
   o: RunCommandOptions,
   pkg: ExtensionPackage,
@@ -41,11 +57,14 @@ const execute = async (
   const parsed = parseCommandArgs(spec, o.argv);
   if (parsed.help) return (stdout(`${usage(spec)}\n`), EXIT_OK);
   const out = createOut({ json: parsed.json, stdout, stderr });
-  const { user, client, dataDir, command } = o;
-  const ctx = cliContext(pkg, { command, args: parsed.args, out, stderr, user, client, dataDir });
-  // One agcid per command run: every log line and kit fetch of the run carries it.
-  const result = await requestScope.run({ agcid: uuidv7() }, () => handle(o, pkg, ctx));
-  return out.exitCode ?? (typeof result === 'number' ? result : EXIT_OK);
+  const { ctx, dbs } = contextOf(o, pkg, { command: o.command, args: parsed.args, out, stderr });
+  try {
+    // One agcid per command run: every log line and kit fetch of the run carries it.
+    const result = await requestScope.run({ agcid: uuidv7() }, () => handle(o, pkg, ctx));
+    return out.exitCode ?? (typeof result === 'number' ? result : EXIT_OK);
+  } finally {
+    await dbs.close();
+  }
 };
 
 const handle = async (o: RunCommandOptions, pkg: ExtensionPackage, ctx: CliContext) => {

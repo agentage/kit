@@ -46,6 +46,23 @@ export {
   qualify,
 } from '../manifest/qualified-key.js';
 export { readManifest } from '../manifest/read-manifest.js';
+export {
+  databaseFile,
+  hasAuthorizer,
+  openDatabase,
+  type OpenDatabaseInput,
+} from '../database/open-database.js';
+export { type DatabaseHandle } from '../database/sqlite-database.js';
+export { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
+export { databaseModes, qualifiedSecretNames } from '../shared/declared.js';
+export {
+  resolveShared,
+  type DatabaseTarget,
+  type ResolvedShared,
+  type SharedBuckets,
+} from '../shared/resolve-shared.js';
+export { SharedError } from '../shared/shared-error.js';
+export { type Database, type DatabaseProvider } from '../shared/shared.types.js';
 export { BODY_LIMIT } from '../server/app.js';
 export { errorHandler, notFound } from '../server/errors.js';
 export { requestLine } from '../server/request-line.js';

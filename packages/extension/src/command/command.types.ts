@@ -2,6 +2,7 @@ import { type RouteMethod } from '../api/routes.js';
 import { type Caller } from '../auth/token-check.js';
 import { type Log } from '../log/log.js';
 import { type Span } from '../log/span.js';
+import { type Shared } from '../shared/shared.types.js';
 import { type Out } from './out.js';
 import { type ArgValue } from './args.js';
 
@@ -19,8 +20,8 @@ export interface CliClient {
   tool(name: string, args?: Record<string, unknown>): Promise<unknown>;
 }
 
-// One ctx per command run: who am I, the parsed args, and output that reads like the console.
-export interface CliContext {
+// One ctx per command run; Shared gives it the members a server part has.
+export interface CliContext extends Shared {
   readonly extension: Readonly<CommandExtension>;
   readonly args: Readonly<Record<string, ArgValue>>;
   readonly out: Out;

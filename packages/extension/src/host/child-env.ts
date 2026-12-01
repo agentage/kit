@@ -1,3 +1,5 @@
+import { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
+
 // The env contract of a child of an app host: written here, read by host-env.ts.
 export interface LaunchSpec {
   id: string;
@@ -5,6 +7,10 @@ export interface LaunchSpec {
   dataDir: string;
   settings: Record<string, unknown>;
   secrets: Record<string, string>;
+  // shared.<key> and used <owner>.<key> values, qualified; own keys stay in settings.
+  sharedSettings?: Record<string, unknown>;
+  // Qualified name to value; the host writes each as the file <owner>.<name> beside the own secrets.
+  sharedSecrets?: Record<string, string>;
   origin: string;
   // The daemon's own health limit (healthMs), so one rule bounds the child's store open.
   storeOpenMs?: number;
@@ -24,6 +30,9 @@ export const childEnv = (
   AGENTAGE_SETTINGS: JSON.stringify(spec.settings),
   AGENTAGE_SECRETS_DIR: secretsDir,
   AGENTAGE_ORIGIN: spec.origin,
+  ...(Object.keys(spec.sharedSettings ?? {}).length > 0 && {
+    [SHARED_SETTINGS_ENV]: JSON.stringify(spec.sharedSettings),
+  }),
   ...(runDir && { AGENTAGE_RUN_DIR: runDir }),
   ...(spec.storeOpenMs && { AGENTAGE_STORE_OPEN_MS: String(spec.storeOpenMs) }),
   ...(spec.userSub && { AGENTAGE_USER_SUB: spec.userSub }),

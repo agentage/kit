@@ -1,5 +1,6 @@
 import { type Log } from '../log/log.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
+import { isSharedKey } from '../manifest/qualified-key.js';
 import { type Env } from '../runtime/build-info.js';
 import { resolveCore } from './core-placeholder.js';
 import { settingDefaults, type SettingValue } from './context.js';
@@ -30,7 +31,7 @@ export const settingsOf = (
   const declared = pkg.agentage.settings ?? {};
   const values = settingDefaults(pkg);
   for (const [key, value] of Object.entries(given)) {
-    const setting = declared[key];
+    const setting = isSharedKey(key) ? undefined : declared[key];
     if (!setting) log.warn('setting not declared in the manifest, ignored', { setting: key });
     else {
       const resolved = resolveCore(key, value, env);

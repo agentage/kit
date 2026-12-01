@@ -21,6 +21,12 @@ import { hostEnvOf } from '../host/host-env.js';
 import { hostStoreChecks, type HostStore } from '../host/host-url-store.js';
 import { openStore } from '../host/open-store.js';
 import { createStore } from '../store/store.js';
+import {
+  readSharedSecrets,
+  sharedSettingsFromEnv,
+  sharedValuesOf,
+} from '../shared/child-shared.js';
+import { type SharedValues } from '../shared/shared-members.js';
 import { type Store } from '../store/store.types.js';
 import { buildInfoFromEnv, portFromEnv, type Env } from './build-info.js';
 import { RUNNERS, type RunnerInput } from './part-runners.js';
@@ -42,6 +48,7 @@ interface Start {
   env: Env;
   log: Log;
   secrets: Secrets;
+  shared: SharedValues;
 }
 
 const recordFor = async (env: Env, log: Log) => {
@@ -85,6 +92,7 @@ const contextFor = (
     settings: settingsFromEnv(start.pkg, start.env, start.log),
     store,
     secrets: start.secrets,
+    shared: start.shared,
     platform: platformOf(start.env),
     checks,
   });
@@ -151,8 +159,11 @@ export const runPart = async (options: RunPartOptions): Promise<Server> => {
   const part = partOf(pkg, options.part);
   const log = createLog({ extension: pkg.agentage.id, part, version: pkg.version });
   running = log;
-  const secrets = await readSecrets(pkg, part, options.secretsDir ?? SECRETS_DIR);
-  const start = { pkg, part, env: options.env, log, secrets };
+  const secretsDir = options.secretsDir ?? SECRETS_DIR;
+  const secrets = await readSecrets(pkg, part, secretsDir);
+  const sharedSecrets = await readSharedSecrets(pkg, secretsDir);
+  const shared = sharedValuesOf(sharedSettingsFromEnv(pkg, options.env, log), sharedSecrets);
+  const start = { pkg, part, env: options.env, log, secrets, shared };
   const { app, stop } = await RUNNERS[part](await inputFor(options, start));
   if (stop)
     for (const signal of options.serve?.signals ?? ['SIGTERM', 'SIGINT'])

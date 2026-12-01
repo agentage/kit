@@ -33,6 +33,12 @@ export {
 } from './context/context.js';
 export { type Secrets } from './context/secrets.js';
 export {
+  type Databases,
+  type SecretMap,
+  type SettingMap,
+  type Settings,
+} from './context/shared-types.js';
+export {
   createTestContext,
   type ClientCall,
   type LogEntry,

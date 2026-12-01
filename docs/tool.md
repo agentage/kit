@@ -16,6 +16,7 @@ node packages/extension/dist/tool/cli.js up [--dir <ext>]       # agentage exten
 node packages/extension/dist/tool/cli.js app [--dir <ext>]      # dist/app only, no Docker
 node packages/extension/dist/tool/cli.js down [--keep-data]
 node packages/extension/dist/tool/cli.js token --scope probe:read
+node packages/extension/dist/tool/cli.js types [--check] [--owner <dir>]
 ```
 
 `build` runs these steps in order:
@@ -86,6 +87,13 @@ The guard is the store's own compare-and-swap on `update-ref`, with bounded retr
 `token` mints a dev token: `aga_` plus an EdDSA JWT, `{id}:{verb}` scopes, valid 1 hour. `--scope`
 is required. The parts of `up` check it like a deployment's. The issuer also takes `ttlSeconds`,
 `aud` and `POST /revoke { jti }`.
+
+`types` writes `src/agentage-env.d.ts`. It merges the manifest's keys into the kit's empty
+interfaces `Settings`, `Secrets`, `SettingMap`, `SecretMap` and `Databases`. It reads the manifest
+of each owner that `uses` names as data, never as code. It looks in each `--owner` folder first
+(repeat the option or give a comma list), then in `node_modules` up the tree. A used key that is
+missing or not shared stops it with a `UsesError` (`OWNER_NOT_FOUND`, `KEY_NOT_FOUND`,
+`NOT_SHARED`, `WRITE_ON_READ`). `--check` writes nothing and exits 1 when the file differs.
 
 Every docker, git and npm call has a timeout (`tool/timeouts.ts`). No call retries, so a re-run
 is safe. The cli runs the same code as `agentage extension check|build|down|token` and `up --docker`

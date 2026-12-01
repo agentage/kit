@@ -33,7 +33,7 @@
         "id": {
           "type": "string",
           "maxLength": 32,
-          "pattern": "^(?!(?:auth|www|api|sync|mail|mcp|ui|app|shell|host|health|git|setup|status|update|extension|add|remove|help|con|prn|aux|nul|com[0-9]|lpt[0-9])$)[a-z][a-z0-9-]*$"
+          "pattern": "^(?!(?:auth|www|api|shared|config|sync|mail|mcp|ui|app|shell|host|health|git|setup|status|update|extension|add|remove|help|con|prn|aux|nul|com[0-9]|lpt[0-9])$)[a-z][a-z0-9-]*$"
         },
         "parts": {
           "type": "object",
@@ -303,6 +303,10 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200
+              },
+              "share": {
+                "type": "string",
+                "const": "read"
               }
             },
             "required": [
@@ -317,17 +321,35 @@
           "items": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 48,
-                "pattern": "^[a-z][a-z0-9-]*$"
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 48,
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 55,
+                    "pattern": "^shared\\.[a-z][a-z0-9-]*$"
+                  }
+                ]
               },
               {
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": "string",
-                    "maxLength": 48,
-                    "pattern": "^[a-z][a-z0-9-]*$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 48,
+                        "pattern": "^[a-z][a-z0-9-]*$"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 55,
+                        "pattern": "^shared\\.[a-z][a-z0-9-]*$"
+                      }
+                    ]
                   },
                   "parts": {
                     "minItems": 1,
@@ -341,16 +363,70 @@
                         "worker"
                       ]
                     }
+                  },
+                  "share": {
+                    "type": "string",
+                    "const": "read"
                   }
                 },
                 "required": [
-                  "name",
-                  "parts"
+                  "name"
                 ],
                 "additionalProperties": false
               }
             ]
           }
+        },
+        "databases": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "maxLength": 32,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "share": {
+                "type": "string",
+                "enum": [
+                  "read",
+                  "write"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "uses": {
+          "type": "object",
+          "properties": {
+            "settings": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 97,
+                "pattern": "^[a-z][a-z0-9-]*\\.[a-z][A-Za-z0-9]*(?:\\.[a-z][A-Za-z0-9]*)*$"
+              }
+            },
+            "secrets": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 81,
+                "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$"
+              }
+            },
+            "databases": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 71,
+                "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*(?::write)?$"
+              }
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [

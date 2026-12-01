@@ -5,6 +5,7 @@ import {
   type ImagePartKind,
   type StoreKind,
 } from './primitives.schema.js';
+import { isSharedKey } from './qualified-key.js';
 
 interface NormalizedParts {
   code: Partial<Record<ImagePartKind | 'cli', { entry?: string }>>;
@@ -46,11 +47,25 @@ export const hostParts = (pkg: ExtensionPackage): HostPartKind[] =>
 export const entryOf = (pkg: ExtensionPackage, part: ImagePartKind | 'cli'): string =>
   normalizeParts(pkg.agentage.parts).code[part]?.entry ?? `./dist/${part}/index.js`;
 
-export const secretNames = (pkg: ExtensionPackage): string[] =>
-  (pkg.agentage.secrets ?? []).map((s) => (typeof s === 'string' ? s : s.name));
+const secretEntries = (pkg: ExtensionPackage) =>
+  (pkg.agentage.secrets ?? []).map((s) => (typeof s === 'string' ? { name: s } : s));
+
+// A shared.<name> secret is not a file of this extension, so no part mounts it.
+const ownSecrets = (pkg: ExtensionPackage) =>
+  secretEntries(pkg).filter((s) => !isSharedKey(s.name));
+
+export const secretNames = (pkg: ExtensionPackage): string[] => ownSecrets(pkg).map((s) => s.name);
 
 const scopedOf = (pkg: ExtensionPackage) =>
-  (pkg.agentage.secrets ?? []).flatMap((s) => (typeof s === 'string' ? [] : [s]));
+  ownSecrets(pkg).flatMap((s) =>
+    'parts' in s && s.parts ? [{ name: s.name, parts: s.parts }] : []
+  );
+
+// The names every part but ui mounts: the record's `secrets`.
+export const unscopedSecretNames = (pkg: ExtensionPackage): string[] =>
+  ownSecrets(pkg)
+    .filter((s) => !('parts' in s && s.parts))
+    .map((s) => s.name);
 
 export const scopedSecrets = (pkg: ExtensionPackage) =>
   Object.fromEntries(scopedOf(pkg).map((s) => [s.name, s.parts]));

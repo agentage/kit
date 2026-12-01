@@ -46,6 +46,7 @@ export {
   type TestCommandContext,
   type TestCommandOptions,
   type TestContext,
+  type TestDatabaseOptions,
   type TestContextOptions,
 } from './context/test-context.js';
 export { type DiscoveryDocument, type ExtensionRecord } from './discovery/discovery.schema.js';
@@ -90,6 +91,18 @@ export {
 export { versionPage, type PagesContext, type PagesEntry, type PagesSite } from './pages/pages.js';
 export { siteFromDir, type SiteFromDirOptions } from './pages/site-from-dir.js';
 export { type ApiCreate, type ApiHandler, type ApiPart } from './server/part.types.js';
+export { SharedError, type SharedErrorCode } from './shared/shared-error.js';
+export {
+  type Database,
+  type DatabaseMode,
+  type DatabaseProvider,
+  type Shared,
+  type SharedOf,
+  type SqlParams,
+  type SqlStep,
+  type SqlValue,
+} from './shared/shared.types.js';
+export { type SharedValues } from './shared/shared-members.js';
 export {
   clickhouseOf,
   createClickhouseStore,

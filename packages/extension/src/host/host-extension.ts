@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { type Express } from 'express';
 import { type PlatformInfo } from '../context/context.js';
+import { type DatabaseProvider } from '../shared/shared.types.js';
 import { type BuildInfo } from '../discovery/discovery.js';
 import { healthBody } from '../health/health.js';
 import { type HealthBody } from '../health/health.schema.js';
@@ -26,6 +27,10 @@ export interface HostOptions {
   runDir?: string;
   settings?: Record<string, unknown>;
   secrets?: Record<string, string>;
+  // shared.<key> and used <owner>.<key> values, qualified; secrets here only without a secrets folder.
+  shared?: { settings?: Record<string, unknown>; secrets?: Record<string, string> };
+  // ctx.db(name) of every part; left out, ctx.db() throws UNAVAILABLE.
+  databases?: DatabaseProvider;
   onExit?: () => void;
   // ctx.extension.origin; http://127.0.0.1 when left out.
   origin?: string;

@@ -99,3 +99,33 @@ In the manifest a key stays bare (`echo.prefix`). Everywhere else it is qualifie
 `<owner>.<key>`, split on the first dot (`parseQualifiedKey`, `qualify`). The ids `shared` and
 `config` are reserved. `databases` and a non-empty `uses` run on a local host only:
 `localOnlyRefusal(pkg)` returns a `LocalOnlyError` for them (`LOCAL_ONLY`).
+
+### Read shared values
+
+Every server part ctx and every command ctx has the same five members:
+
+| Member                     | Reads                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| `ctx.settings`             | own bare keys over their defaults; a `shared.` key is never in it                     |
+| `ctx.secrets`              | own secrets by their camelCase name, as before                                        |
+| `ctx.setting('<o>.<key>')` | an own key (`probe.echo.prefix`), a declared `shared.` key, or a key listed in `uses` |
+| `ctx.secret('<o>.<name>')` | the same three kinds of secret, by the manifest name (`probe.api-token`)              |
+| `ctx.db('<name>')`         | an own database by its bare name, a used one as `<owner>.<name>`                      |
+
+A read outside the manifest throws `SharedError` with the code `UNDECLARED`. Its message names the
+missing entry, such as `add "memory.url" to agentage.uses.settings in package.json`. A declared
+key the host gave no value for throws `NO_VALUE`. A host with no database throws `UNAVAILABLE`.
+`agentage-extension types` types each key; without `src/agentage-env.d.ts` any string key compiles.
+
+A database is the SQLite file `<data>/<owner>/sqlite/<name>.db` in WAL mode. Its migrations are
+`migrations/sqlite/<name>/NNN-name.sql` in the owner package, each in its own write transaction.
+`PRAGMA user_version` counts the applied files. Only an `own` handle migrates. A `read` handle is
+read-only, and a `write` handle changes data but never the schema. Every handle refuses `ATTACH`,
+`DETACH`, `VACUUM INTO` and extension loading where Node has `setAuthorizer` (24.10 or later).
+Without it a `write` handle throws `NO_AUTHORIZER`. The methods are `all`, `get`, `run` and
+`batch` (one transaction), each async.
+
+A host resolves the values with `resolveShared(own, owners, buckets)` from
+`@agentage/extension/tool`. The buckets map an owner (an extension id or `shared`) to its values.
+It checks each value against the declaring manifest and gives the qualified maps a ctx reads.
+`openDatabase` opens one file for a process that may (the cli, never a sealed child).

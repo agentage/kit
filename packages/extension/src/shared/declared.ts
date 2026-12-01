@@ -1,0 +1,35 @@
+import { type ExtensionPackage } from '../manifest/manifest.schema.js';
+import { isSharedKey, parseDatabaseUse, qualify } from '../manifest/qualified-key.js';
+import { type DatabaseMode } from './shared.types.js';
+
+export type Agentage = ExtensionPackage['agentage'];
+
+// A key such as `constructor` is never read off the prototype.
+export const ownKey = <T>(record: Readonly<Record<string, T>> | undefined, key: string) =>
+  record && Object.hasOwn(record, key) ? record[key] : undefined;
+
+export const secretNamesOf = (agentage: Agentage): string[] =>
+  (agentage.secrets ?? []).map((s) => (typeof s === 'string' ? s : s.name));
+
+// The own secret names a part may mount: never a shared.<name>.
+export const ownSecretNames = (agentage: Agentage): string[] =>
+  secretNamesOf(agentage).filter((name) => !isSharedKey(name));
+
+export const sharedSecretNames = (agentage: Agentage): string[] =>
+  secretNamesOf(agentage).filter(isSharedKey);
+
+// Every database a ctx may open, by the name ctx.db() takes: own bare, used <owner>.<name>.
+export const databaseModes = (agentage: Agentage): Record<string, DatabaseMode> => {
+  const own = Object.keys(agentage.databases ?? {}).map((name) => [name, 'own'] as const);
+  const used = (agentage.uses?.databases ?? []).map((entry) => {
+    const { owner, name, write } = parseDatabaseUse(entry);
+    return [qualify(owner, name), write ? 'write' : 'read'] as const;
+  });
+  return Object.fromEntries([...own, ...used]);
+};
+
+// The qualified secret names a host fills beside the own ones: shared.<name> and used.
+export const qualifiedSecretNames = (agentage: Agentage): string[] => [
+  ...sharedSecretNames(agentage),
+  ...(agentage.uses?.secrets ?? []),
+];

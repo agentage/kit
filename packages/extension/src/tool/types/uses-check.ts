@@ -1,5 +1,6 @@
 import { type ExtensionPackage } from '../../manifest/manifest.schema.js';
 import { parseDatabaseUse, parseQualifiedKey } from '../../manifest/qualified-key.js';
+import { ownKey } from '../../shared/declared.js';
 
 export type Agentage = ExtensionPackage['agentage'];
 
@@ -25,7 +26,7 @@ const ownerOf = (owners: ReadonlyMap<string, Agentage>, owner: string, entry: st
 
 const checkSetting = (owners: ReadonlyMap<string, Agentage>, entry: string): void => {
   const { owner, key } = parseQualifiedKey(entry);
-  const setting = ownerOf(owners, owner, entry).settings?.[key];
+  const setting = ownKey(ownerOf(owners, owner, entry).settings, key);
   if (!setting) throw new UsesError('KEY_NOT_FOUND', entry, `${owner} has no setting ${key}`);
   if (setting.share !== 'read') {
     throw new UsesError('NOT_SHARED', entry, `${owner} does not share setting ${key}`);
@@ -44,7 +45,7 @@ const checkSecret = (owners: ReadonlyMap<string, Agentage>, entry: string): void
 
 const checkDatabase = (owners: ReadonlyMap<string, Agentage>, entry: string): void => {
   const { owner, name, write } = parseDatabaseUse(entry);
-  const database = ownerOf(owners, owner, entry).databases?.[name];
+  const database = ownKey(ownerOf(owners, owner, entry).databases, name);
   if (!database) throw new UsesError('KEY_NOT_FOUND', entry, `${owner} has no database ${name}`);
   if (!database.share) {
     throw new UsesError('NOT_SHARED', entry, `${owner} does not share database ${name}`);

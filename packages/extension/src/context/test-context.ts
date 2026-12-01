@@ -24,10 +24,9 @@ import {
   type ExtensionInfo,
   type PlatformInfo,
   type PartContext,
-  type SettingValue,
 } from './context.js';
-import { packageExtension, packageManifest } from './package-extension.js';
-import { withAbsent } from './secrets.js';
+import { packageExtension } from './package-extension.js';
+import { testMembers, type TestMembersOptions } from './test-members.js';
 import { recordingLog, type LogEntry } from './recording-log.js';
 import {
   commandContext,
@@ -36,6 +35,7 @@ import {
 } from './test-command-context.js';
 
 export { type LogEntry } from './recording-log.js';
+export { type TestDatabaseOptions } from './test-databases.js';
 export {
   type ClientCall,
   type TestCommandContext,
@@ -69,10 +69,8 @@ export interface ScheduledJob {
   options?: JobOptions;
 }
 
-export interface TestContextOptions {
+export interface TestContextOptions extends TestMembersOptions {
   extension?: Partial<ExtensionInfo>;
-  settings?: Record<string, SettingValue>;
-  secrets?: Record<string, string>;
   // A throwaway postgres with the package's migrations/ and seeds/ applied (dir: the package root);
   // on by default when ./package.json declares a postgres store, false turns it off.
   store?: boolean | { dir: string };
@@ -130,6 +128,7 @@ const serverContext = (options: TestContextOptions): TestContext => {
   const caller = { sub: 'usr_test', scopes: [`${extension.id}:read`] };
   const exits: number[] = [];
   const checks: Record<string, HealthCheck> = {};
+  const { members, dbs } = testMembers(options, extension.id, extension.part);
   return {
     extension,
     auth: { caller: () => caller },
@@ -137,15 +136,17 @@ const serverContext = (options: TestContextOptions): TestContext => {
     logs,
     span: createSpan(log, spans),
     spans,
-    settings: { ...options.settings },
+    ...members,
     store: store ?? NO_STORE,
-    secrets: Object.freeze(withAbsent({ ...options.secrets }, extension.part, packageManifest())),
     platform: Object.freeze({ ...(options.platform ?? NO_PLATFORM) }),
     exits,
     exit: () => void exits.push(Date.now()),
     checks,
     health: healthRegistrar(checks),
-    close: async () => store?.close(),
+    close: async () => {
+      await dbs.close();
+      await store?.close();
+    },
     ...recorders(log),
   };
 };

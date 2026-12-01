@@ -1,0 +1,49 @@
+import { type SettingValue } from '../context/context.js';
+import { type Secrets } from '../context/secrets.js';
+import {
+  type Databases,
+  type SecretMap,
+  type SettingMap,
+  type Settings,
+} from '../context/shared-types.js';
+
+export type DatabaseMode = 'own' | 'read' | 'write';
+
+export type SqlValue = null | number | bigint | string | Uint8Array;
+
+// Positional (?) or named (:name) parameters.
+export type SqlParams = readonly SqlValue[] | Readonly<Record<string, SqlValue>>;
+
+export interface SqlStep {
+  sql: string;
+  params?: SqlParams;
+}
+
+export interface Database {
+  readonly mode: DatabaseMode;
+  all<Row = Record<string, unknown>>(sql: string, params?: SqlParams): Promise<Row[]>;
+  get<Row = Record<string, unknown>>(sql: string, params?: SqlParams): Promise<Row | undefined>;
+  run(sql: string, params?: SqlParams): Promise<{ changes: number; lastInsertRowid: number }>;
+  // All steps in one transaction: every one applies, or none does.
+  batch(steps: SqlStep[]): Promise<void>;
+}
+
+// What a host gives a ctx: the database of a declared name (own, or <owner>.<name> when used).
+export type DatabaseProvider = (name: string) => Database;
+
+// With no generated src/agentage-env.d.ts the interfaces are empty: any key, the wide type.
+export type Keyed<T, F> = keyof T extends never ? F : T;
+export type KeyOf<T> = keyof T extends never ? string : Extract<keyof T, string>;
+export type ValueOf<T, K, F> = keyof T extends never ? F : K extends keyof T ? T[K] : F;
+
+export interface SharedOf<S, M, X, D> {
+  // Own bare keys; a shared.<key> value is read with setting().
+  readonly settings: Readonly<Keyed<S, Record<string, SettingValue>>>;
+  readonly secrets: Secrets;
+  // <owner>.<key>: own, shared.<key> declared in the manifest, or listed in uses.settings.
+  setting<K extends KeyOf<M>>(key: K): ValueOf<M, K, SettingValue>;
+  secret<K extends KeyOf<X>>(key: K): string;
+  db<N extends KeyOf<D>>(name: N): Database & { readonly mode: ValueOf<D, N, DatabaseMode> };
+}
+
+export type Shared = SharedOf<Settings, SettingMap, SecretMap, Databases>;

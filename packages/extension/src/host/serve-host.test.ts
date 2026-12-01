@@ -58,6 +58,7 @@ describe('hostEnvOf', () => {
       dataDir: '',
       runDir: '',
       settings: {},
+      sharedSettings: {},
       secretsDir: '/run/secrets',
       origin: 'http://127.0.0.1:8080',
       platform: { issuer: '', audience: '' },

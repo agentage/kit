@@ -1,6 +1,18 @@
 export { checkCli } from '../command/check-cli.js';
 export { runCommand, type RunCommandOptions } from '../command/run-command.js';
 export {
+  localDatabases,
+  type LocalDatabases,
+  type LocalDatabasesInput,
+} from '../database/local-databases.js';
+export {
+  databaseFile,
+  hasAuthorizer,
+  openDatabase,
+  type OpenDatabaseInput,
+} from '../database/open-database.js';
+export { type DatabaseHandle } from '../database/sqlite-database.js';
+export {
   PackageSchema,
   type CommandSpec,
   type ExtensionPackage,
@@ -23,6 +35,14 @@ export {
   type QualifiedKey,
 } from '../manifest/qualified-key.js';
 export { readManifest, validateManifest } from '../manifest/read-manifest.js';
+export {
+  ownShared,
+  resolveShared,
+  type DatabaseTarget,
+  type ResolvedShared,
+  type SharedBuckets,
+} from '../shared/resolve-shared.js';
+export { SharedError, type SharedErrorCode } from '../shared/shared-error.js';
 export {
   canonical,
   mcpSnapshot,

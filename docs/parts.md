@@ -146,7 +146,9 @@ writable (`checks.store`, `checks["store:git"]`).
 
 - `createTestContext()`: a recording log, `ctx.spans`, jobs you run with `runJob`, tools.
   `{ store: true }` gives a throwaway in-process postgres with the package's migrations and seeds.
-  `{ args }` gives a command context that records its output.
+  `{ args }` gives a command context that records its output. `{ shared }` gives qualified
+  setting and secret values. `ctx.db(name)` opens a throwaway SQLite file with the own migrations.
+  Inside the extension package the keys are checked against its manifest.
 - `startTestServer({ create })` tests an api part. `startTestMcp({ create })` tests an mcp part.
 - `mcpSnapshot(url, '2025-11-25' | '2026-07-28')` from `@agentage/extension/tool` writes the
   committed `{id}.mcpc.json`.

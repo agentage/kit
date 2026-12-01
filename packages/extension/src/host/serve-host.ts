@@ -4,6 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { createLog } from '../log/log.js';
 import { type Env } from '../runtime/build-info.js';
 import { listen, shutdownOn } from '../server/serve.js';
+import { type DatabaseProvider } from '../shared/shared.types.js';
 import { loopbackPorts } from './guard.js';
 import { guardOf, hostEnvOf } from './host-env.js';
 import { hostBuildInfo, hostWith, type HostedExtension } from './host-extension.js';
@@ -13,6 +14,8 @@ interface ServeHostDeps {
   signals?: NodeJS.Signals[];
   // Tells the parent (the daemon) the bound port: an IPC message when there is a channel.
   ready?: (port: number, stop: () => void) => void;
+  // ctx.db(name) of every part; a sealed child gets one that calls its parent.
+  databases?: DatabaseProvider;
 }
 
 export interface ServedHost {
@@ -69,6 +72,7 @@ export const serveHost = async (env: Env, deps: ServeHostDeps = {}): Promise<Ser
   const guard = guardOf(env, at);
   const hook = exitHook();
   const { dataDir, runDir, settings, origin, platform, secretsDir, storeOpenMs, storeUrlFile } = at;
+  const shared = { settings: at.sharedSettings };
   // C2: on loopback the child checks Host and Origin itself, for its own port and the daemon's.
   const local = { localOnly: at.bind === '127.0.0.1', localPorts: loopbackPorts(origin) };
   const store = { storeOpenMs, storeUrlFile };
@@ -76,6 +80,8 @@ export const serveHost = async (env: Env, deps: ServeHostDeps = {}): Promise<Ser
     dataDir,
     runDir,
     settings,
+    shared,
+    databases: deps.databases,
     origin,
     platform,
     ...store,

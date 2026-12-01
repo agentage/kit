@@ -2,6 +2,12 @@ import { type Express } from 'express';
 import { createContext, type PartContext } from '../context/context.js';
 import { readSecrets, secretsFrom } from '../context/secrets.js';
 import { settingsOf } from '../context/settings.js';
+import {
+  readSharedSecrets,
+  sharedSecretsOf,
+  sharedSettingsOf,
+  sharedValuesOf,
+} from '../shared/child-shared.js';
 import { hostedRecordOf, type BuildInfo } from '../discovery/discovery.js';
 import { readOpenapi } from '../discovery/openapi.js';
 import { migrationsOf } from '../discovery/served-extras.js';
@@ -42,6 +48,14 @@ const secretsOf = ({ pkg, opts, extras }: Hosting, part: HostPartKind) =>
     ? readSecrets(pkg, part, extras.secretsDir)
     : secretsFrom(pkg, part, async (name) => opts.secrets?.[name] ?? '');
 
+const sharedOf = async ({ pkg, opts, extras, log }: Hosting) =>
+  sharedValuesOf(
+    sharedSettingsOf(pkg, opts.shared?.settings ?? {}, log, process.env),
+    extras.secretsDir
+      ? await readSharedSecrets(pkg, extras.secretsDir)
+      : sharedSecretsOf(pkg, opts.shared?.secrets)
+  );
+
 // A ctx for each part: its own log and mounted secrets, the one store and the one map of checks.
 const contextOf = async (h: Hosting, part: HostPartKind, checks: Record<string, HealthCheck>) =>
   createContext({
@@ -57,6 +71,8 @@ const contextOf = async (h: Hosting, part: HostPartKind, checks: Record<string, 
     settings: settingsOf(h.pkg, h.opts.settings ?? {}, h.log, process.env),
     store: h.store,
     secrets: await secretsOf(h, part),
+    shared: await sharedOf(h),
+    databases: h.opts.databases,
     checks,
     onExit: h.onExit,
   });

@@ -6,6 +6,9 @@ import { type StoreKind } from '../manifest/primitives.schema.js';
 import { createLog, type Log } from '../log/log.js';
 import { createSpan, type Span } from '../log/span.js';
 import type { HealthCheck } from '../health/health.js';
+import { isSharedKey } from '../manifest/qualified-key.js';
+import { sharedMembers, type SharedValues } from '../shared/shared-members.js';
+import { type DatabaseProvider, type Shared } from '../shared/shared.types.js';
 import { type Store } from '../store/store.types.js';
 import { type Secrets } from './secrets.js';
 
@@ -30,17 +33,15 @@ export interface PlatformInfo {
 
 export const NO_PLATFORM: PlatformInfo = Object.freeze({ issuer: '', audience: '' });
 
-// The kit's subset of the host ctx.
-export interface PartContext {
+// The kit's subset of the host ctx; settings, secrets, setting(), secret() and db() come from Shared.
+export interface PartContext extends Shared {
   readonly extension: Readonly<ExtensionInfo>;
   // api only: who called, as the token check found it; null on a public route and in other parts.
   readonly auth: { caller(request: object): Caller | null };
   readonly log: Log;
   // Times fn as one span line (name, ms, ok); its value and its throw pass through.
   readonly span: Span;
-  readonly settings: Readonly<Record<string, SettingValue>>;
   readonly store: Store;
-  readonly secrets: Secrets;
   readonly platform: Readonly<PlatformInfo>;
   // Shuts the part down (SIGTERM drain) once the current answer is sent; the orchestrator restarts it.
   readonly exit: () => void;
@@ -76,7 +77,9 @@ export const NO_STORE: Store = {
 
 export const settingDefaults = (pkg: ExtensionPackage): Record<string, SettingValue> =>
   Object.fromEntries(
-    Object.entries(pkg.agentage.settings ?? {}).map(([key, setting]) => [key, setting.default])
+    Object.entries(pkg.agentage.settings ?? {})
+      .filter(([key]) => !isSharedKey(key))
+      .map(([key, setting]) => [key, setting.default])
   );
 
 export interface ContextInput {
@@ -88,6 +91,10 @@ export interface ContextInput {
   settings?: Record<string, SettingValue>;
   store?: Store;
   secrets?: Secrets;
+  // shared.<key> and used <owner>.<key> values, as the host resolved them.
+  shared?: SharedValues;
+  // ctx.db(name); left out, ctx.db() throws UNAVAILABLE.
+  databases?: DatabaseProvider;
   platform?: PlatformInfo;
   // The part's /health checks, the same object the health handler reads.
   checks?: Record<string, HealthCheck>;
@@ -109,7 +116,14 @@ export const createContext = (input: ContextInput): PartContext => {
   const log = input.log ?? createLog({ extension: pkg.agentage.id, part, version: pkg.version });
   const settings = Object.freeze({ ...settingDefaults(pkg), ...input.settings });
   const auth = Object.freeze({ caller: callerOf });
-  const secrets = input.secrets ?? {};
+  const members = sharedMembers({
+    id: pkg.agentage.id,
+    agentage: pkg.agentage,
+    settings,
+    secrets: input.secrets ?? {},
+    values: input.shared,
+    databases: input.databases,
+  });
   const span = createSpan(log);
   const platform = Object.freeze({ ...(input.platform ?? NO_PLATFORM) });
   return Object.freeze({
@@ -117,9 +131,8 @@ export const createContext = (input: ContextInput): PartContext => {
     auth,
     log,
     span,
-    settings,
+    ...members,
     store: store ?? NO_STORE,
-    secrets,
     platform,
     exit: exitAfterAnswer(input.onExit),
     health: healthRegistrar(input.checks ?? {}),

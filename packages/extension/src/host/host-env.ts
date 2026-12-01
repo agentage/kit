@@ -5,6 +5,7 @@ import { parseObject } from '../context/settings.js';
 import { readOpenapi } from '../discovery/openapi.js';
 import { type Log } from '../log/log.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
+import { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
 import { portFromEnv, type Env } from '../runtime/build-info.js';
 import { GRACE_MS } from '../server/serve.js';
 import { CONTAINER_PORT } from '../tool/container-recipe.js';
@@ -33,6 +34,7 @@ export const hostEnvOf = (env: Env) => {
     // C2: the daemon's run/{id}; the store lock goes there (a sealed child cannot write beside data/{id}).
     runDir: env['AGENTAGE_RUN_DIR'] ?? '',
     settings: env['AGENTAGE_SETTINGS'] ? parseObject(env['AGENTAGE_SETTINGS']) : {},
+    sharedSettings: env[SHARED_SETTINGS_ENV] ? parseObject(env[SHARED_SETTINGS_ENV]) : {},
     secretsDir: env['AGENTAGE_SECRETS_DIR'] || SECRETS_DIR,
     origin: env['AGENTAGE_ORIGIN'] || `http://127.0.0.1${port ? `:${port}` : ''}`,
     platform: platformOf(env),

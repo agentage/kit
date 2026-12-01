@@ -7,6 +7,7 @@ import { type CliClient, type CliContext } from '../command/command.types.js';
 import { createOut } from '../command/out.js';
 import { createSpan, type SpanRecord } from '../log/span.js';
 import { packageExtension } from './package-extension.js';
+import { testMembers, type TestMembersOptions } from './test-members.js';
 import { recordingLog, type LogEntry } from './recording-log.js';
 
 export type ClientCall =
@@ -20,9 +21,11 @@ export interface TestCommandContext extends CliContext {
   readonly spans: SpanRecord[];
   // Every ctx.client call in order; the answers come from options.client.
   readonly calls: ClientCall[];
+  // Closes the databases ctx.db() opened.
+  close(): Promise<void>;
 }
 
-export interface TestCommandOptions {
+export interface TestCommandOptions extends TestMembersOptions {
   args: Record<string, ArgValue>;
   extension?: { id?: string; version?: string };
   json?: boolean;
@@ -72,7 +75,10 @@ export const commandContext = (options: TestCommandOptions): TestCommandContext 
   const fixedUser = { sub: 'usr_test', scopes: [`${extension.id}:read`] };
   const dir = lazyDir();
   const log = recordingLog(logs);
+  const { members, dbs } = testMembers(options, extension.id, 'cli');
   return {
+    ...members,
+    close: dbs.close,
     ...{ extension, args: { ...options.args }, out, output, logs, spans, calls },
     log,
     span: createSpan(log, spans),

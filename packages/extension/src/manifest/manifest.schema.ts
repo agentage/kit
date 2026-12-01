@@ -6,13 +6,19 @@ import {
   FIRST_PARTY_IDS,
   PackageNameSchema,
   PackagePathSchema,
-  SecretNameSchema,
-  SecretPartSchema,
   SemverRangeSchema,
   SettingKeySchema,
   StoreKindSchema,
   VersionSchema,
 } from './primitives.schema.js';
+import {
+  ArgTypeSchema,
+  DatabasesSchema,
+  SecretSchema,
+  SettingSchema,
+  usesRules,
+  UsesSchema,
+} from './share.schema.js';
 
 const CodePartSchema = z.union([
   z.boolean(),
@@ -40,8 +46,6 @@ const PartsSchema = z
     message: 'at least one routed part (pages, ui, app, api or mcp)',
   });
 
-const ArgTypeSchema = z.enum(['string', 'integer', 'number', 'boolean']);
-
 const CommandSchema = z.strictObject({
   name: CommandNameSchema,
   summary: z.string().min(1).max(120),
@@ -56,26 +60,6 @@ const CommandSchema = z.strictObject({
     )
     .optional(),
 });
-
-const SettingSchema = z
-  .strictObject({
-    type: ArgTypeSchema,
-    default: z.union([z.string(), z.number(), z.boolean()]),
-    enum: z.array(z.string()).min(1).optional(),
-    description: z.string().min(1).max(200).optional(),
-  })
-  .refine((setting) => defaultFits(setting.type, setting.default), {
-    message: 'default does not match type',
-  })
-  .refine((setting) => !setting.enum || setting.enum.includes(String(setting.default)), {
-    message: 'default is not one of enum',
-  });
-
-// A plain name goes to every part but ui; the object form to the parts it names only.
-const SecretSchema = z.union([
-  SecretNameSchema,
-  z.strictObject({ name: SecretNameSchema, parts: z.array(SecretPartSchema).min(1) }),
-]);
 
 // The nav row of the app part; icon is a lucide icon name.
 export const AppMetaSchema = z.strictObject({
@@ -95,6 +79,8 @@ const AgentageBaseSchema = z.strictObject({
   commands: z.array(CommandSchema).min(1).optional(),
   settings: z.record(SettingKeySchema, SettingSchema).optional(),
   secrets: z.array(SecretSchema).optional(),
+  databases: DatabasesSchema.optional(),
+  uses: UsesSchema.optional(),
 });
 
 const AgentageSchema = AgentageBaseSchema.superRefine(crossFieldRules);
@@ -124,27 +110,31 @@ function isFirstParty(id: string): boolean {
   return (FIRST_PARTY_IDS as readonly string[]).includes(id);
 }
 
-function defaultFits(type: z.infer<typeof ArgTypeSchema>, value: unknown): boolean {
-  if (type === 'integer') return Number.isInteger(value);
-  return typeof value === type;
-}
+type Issue = (message: string, path: PropertyKey[]) => void;
 
 function crossFieldRules(manifest: z.infer<typeof AgentageBaseSchema>, ctx: z.RefinementCtx): void {
-  const issue = (message: string, path: PropertyKey[]): void =>
-    ctx.addIssue({ code: 'custom', message, path });
+  const issue: Issue = (message, path) => ctx.addIssue({ code: 'custom', message, path });
   const hasCli = isOn(manifest.parts.cli);
   if (manifest.commands && !hasCli) issue('commands need the cli part', ['commands']);
   if (hasCli && !manifest.commands) issue('the cli part needs commands', ['parts', 'cli']);
   const names = (manifest.commands ?? []).map((command) => command.name);
   if (new Set(names).size !== names.length) issue('command names must be unique', ['commands']);
-  for (const s of manifest.secrets ?? [])
-    if (typeof s === 'object' && s.parts.some((part) => !isOn(manifest.parts[part])))
-      issue(`secret ${s.name} names a part the extension does not have`, ['secrets']);
-  const ids = (manifest.secrets ?? []).map((s) => camelName(typeof s === 'string' ? s : s.name));
-  if (new Set(ids).size !== ids.length) issue('secret names must be unique', ['secrets']);
+  secretRules(manifest, issue);
   if (isOn(manifest.parts.app) !== Boolean(manifest.app))
     issue('the app part and agentage.app come together', manifest.app ? ['app'] : ['parts', 'app']);
   if (manifest.settings?.['mcp.listing'] && !isOn(manifest.parts.mcp)) {
     issue('mcp.listing needs the mcp part', ['settings', 'mcp.listing']);
   }
+  if (manifest.settings?.shared) issue('a shared setting is shared.<key>', ['settings', 'shared']);
+  usesRules(manifest.id, manifest.uses, issue);
+}
+
+function secretRules(manifest: z.infer<typeof AgentageBaseSchema>, issue: Issue): void {
+  const names = (manifest.secrets ?? []).map((s) => (typeof s === 'string' ? s : s.name));
+  for (const s of manifest.secrets ?? [])
+    if (typeof s === 'object' && s.parts?.some((part) => !isOn(manifest.parts[part])))
+      issue(`secret ${s.name} names a part the extension does not have`, ['secrets']);
+  const ids = names.map(camelName);
+  if (new Set(ids).size !== ids.length) issue('secret names must be unique', ['secrets']);
+  if (names.includes('shared')) issue('a shared secret is shared.<name>', ['secrets']);
 }

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 // Platform names, the daemon's first path segments and cli verbs, plus Windows device names: an id is a folder name on machines.
 const RESERVED_IDS =
-  'auth|www|api|sync|mail|mcp|ui|app|shell|host|health|git|setup|status|update|extension|add|remove|help|con|prn|aux|nul|com[0-9]|lpt[0-9]';
+  'auth|www|api|shared|config|sync|mail|mcp|ui|app|shell|host|health|git|setup|status|update|extension|add|remove|help|con|prn|aux|nul|com[0-9]|lpt[0-9]';
 
 export const ExtensionIdSchema = z
   .string()
@@ -51,6 +51,17 @@ export const SettingKeySchema = z
 export const SecretNameSchema = z
   .string()
   .max(48)
+  .regex(/^[a-z][a-z0-9-]*$/);
+
+// A manifest secret may be shared.<name>; a mounted file and a record name never have the dot.
+export const ManifestSecretNameSchema = z
+  .string()
+  .max(55)
+  .regex(/^(?:shared\.)?[a-z][a-z0-9-]*$/);
+
+export const DatabaseNameSchema = z
+  .string()
+  .max(32)
   .regex(/^[a-z][a-z0-9-]*$/);
 
 export const PackagePathSchema = z

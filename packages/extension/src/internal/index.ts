@@ -29,6 +29,7 @@ export { HOST_MAIN } from '../host/host-main.js';
 export { kitShellDir } from '../host/kit-shell.js';
 export { serveHost } from '../host/serve-host.js';
 export { createLog, type Log } from '../log/log.js';
+export { LOCAL_ONLY, LocalOnlyError, localOnlyRefusal } from '../manifest/local-only.js';
 export { type ExtensionPackage } from '../manifest/manifest.schema.js';
 export { hasStore, hostParts, mountedIn, secretNames } from '../manifest/parts.js';
 export {
@@ -38,6 +39,7 @@ export {
   SecretNameSchema,
   VersionSchema,
 } from '../manifest/primitives.schema.js';
+export { parseQualifiedKey, qualify } from '../manifest/qualified-key.js';
 export { readManifest } from '../manifest/read-manifest.js';
 export { BODY_LIMIT } from '../server/app.js';
 export { errorHandler, notFound } from '../server/errors.js';

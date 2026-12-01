@@ -25,6 +25,7 @@ const fakes = (failWith?: Error) => {
     ),
     down: async (options) => (calls.down.push(options), step()),
     token: async (options) => (calls.token.push(options), await step(), 'aga_x'),
+    types: async () => Promise.reject(new Error('not here')),
     out: (line) => void out.push(line),
     err: (line) => void err.push(line),
   };

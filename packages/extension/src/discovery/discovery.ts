@@ -1,6 +1,11 @@
 import { formatIssues, readJsonIfExists } from '../manifest/read-manifest.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
-import { normalizeParts, scopedSecrets, type HostPartKind } from '../manifest/parts.js';
+import {
+  normalizeParts,
+  scopedSecrets,
+  unscopedSecretNames,
+  type HostPartKind,
+} from '../manifest/parts.js';
 import { type ImagePartKind } from '../manifest/primitives.schema.js';
 import {
   ExtensionRecordSchema,
@@ -42,7 +47,7 @@ export const recordOf = (
   extras: RecordExtras = {}
 ): ExtensionRecord => {
   const { id, commands } = pkg.agentage;
-  const secrets = (pkg.agentage.secrets ?? []).filter((s) => typeof s === 'string');
+  const secrets = unscopedSecretNames(pkg);
   const { commit, buildTime } = build;
   const parts = partsOf(pkg, images, extras.migrations);
   const record: ExtensionRecord = { id, version: pkg.version, commit, buildTime, parts };

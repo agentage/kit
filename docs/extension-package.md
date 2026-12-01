@@ -82,3 +82,20 @@ Secrets: `agentage.secrets` lists names, never values. A plain name is mounted i
 but ui; `{ "name": "github-app-key", "parts": ["worker"] }` only in the parts it names. Any
 other part starts without it, and a read of `ctx.secrets.githubAppKey` there throws. A test
 takes a part's view with `createTestContext({ extension: { part: 'worker' } })`.
+The object form may leave out `parts` (every part but ui mounts it).
+
+Sharing is declared in the manifest only, with no grants in the installation file:
+
+- An owner marks a setting or a secret (object form) with `"share": "read"`.
+- A setting key or secret name that starts with `shared.` is one value for every extension that
+  declares it, such as `shared.userNickName`.
+- `databases` maps a name (`^[a-z][a-z0-9-]*$`) to `{}`, `{ "share": "read" }` or
+  `{ "share": "write" }`.
+- `uses` lists what the extension reads from others: `settings` and `secrets` as `<owner>.<key>`,
+  `databases` as `<owner>.<name>` with an optional `:write`. The owner is an extension id. An
+  entry may not name the extension itself, repeat, or start with `shared.`.
+
+In the manifest a key stays bare (`echo.prefix`). Everywhere else it is qualified as
+`<owner>.<key>`, split on the first dot (`parseQualifiedKey`, `qualify`). The ids `shared` and
+`config` are reserved. `databases` and a non-empty `uses` run on a local host only:
+`localOnlyRefusal(pkg)` returns a `LocalOnlyError` for them (`LOCAL_ONLY`).

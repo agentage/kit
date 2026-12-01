@@ -29,6 +29,7 @@ const deps = (result: BuildResult | Error = RESULT) => {
     up: async () => undefined,
     down: async () => undefined,
     token: async () => 'aga_x',
+    types: async () => ({ file: 'src/agentage-env.d.ts', changed: true }),
     out: (line) => void out.push(line),
     err: (line) => void err.push(line),
   };
@@ -77,7 +78,29 @@ describe('tool cli', () => {
     ]);
     const help = deps();
     expect(await main(['--help'], help.d)).toBe(0);
-    expect(help.out[0]).toMatch(/^usage: agentage-extension <build\|app\|up\|down\|token>/);
+    expect(help.out[0]).toMatch(/^usage: agentage-extension <build\|app\|up\|down\|token\|types>/);
+  });
+});
+
+describe('tool cli: types', () => {
+  it('passes --check and the owner folders, split on commas, and prints the file', async () => {
+    const { d, out } = deps();
+    const calls: unknown[] = [];
+    d.types = async (options) => (
+      calls.push(options),
+      { file: 'src/agentage-env.d.ts', changed: false }
+    );
+    const argv = ['types', '--check', '--owner', 'a,b', '--owner', 'c', '--dir', 'x'];
+    expect(await main(argv, d)).toBe(0);
+    expect(calls).toEqual([{ dir: 'x', check: true, owners: ['a', 'b', 'c'] }]);
+    expect(out).toEqual(['types   src/agentage-env.d.ts up to date']);
+  });
+
+  it('exits 1 when the file is out of date', async () => {
+    const { d, err } = deps();
+    d.types = async () => Promise.reject(new Error('src/agentage-env.d.ts is out of date'));
+    expect(await main(['types', '--check'], d)).toBe(1);
+    expect(err).toEqual(['types failed: src/agentage-env.d.ts is out of date']);
   });
 });
 

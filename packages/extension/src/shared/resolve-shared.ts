@@ -10,7 +10,13 @@ import {
 } from '../manifest/qualified-key.js';
 import { type Env } from '../runtime/build-info.js';
 import { checkUses } from '../tool/types/uses-check.js';
-import { databaseModes, ownSecretNames, sharedSecretNames, type Agentage } from './declared.js';
+import {
+  databaseModes,
+  ownKey,
+  ownSecretNames,
+  sharedSecretNames,
+  type Agentage,
+} from './declared.js';
 import { SharedError } from './shared-error.js';
 import { type DatabaseMode } from './shared.types.js';
 
@@ -55,23 +61,23 @@ const valueOf = (qualified: string, setting: Setting, given: unknown, env: Env):
 };
 
 const ownSettings = (own: Agentage, buckets: SharedBuckets, env: Env) => {
-  const given = buckets.settings?.[own.id] ?? {};
+  const given = ownKey(buckets.settings, own.id) ?? {};
   const declared = Object.entries(own.settings ?? {}).filter(([key]) => !isSharedKey(key));
   const settings = Object.fromEntries(
-    declared.map(([key, s]) => [key, valueOf(qualify(own.id, key), s, given[key], env)])
+    declared.map(([key, s]) => [key, valueOf(qualify(own.id, key), s, ownKey(given, key), env)])
   );
-  const ignored = Object.keys(given).filter((key) => !(key in settings));
+  const ignored = Object.keys(given).filter((key) => !Object.hasOwn(settings, key));
   return { settings, ignored };
 };
 
 const sharedSettings = (own: Agentage, owners: Owners, buckets: SharedBuckets, env: Env) => {
-  const at = (owner: string, key: string) => buckets.settings?.[owner]?.[key];
+  const at = (owner: string, key: string) => ownKey(ownKey(buckets.settings, owner), key);
   const shared = Object.entries(own.settings ?? {})
     .filter(([key]) => isSharedKey(key))
     .map(([key, s]) => [key, valueOf(key, s, at(SHARED_OWNER, parseQualifiedKey(key).key), env)]);
   const used = (own.uses?.settings ?? []).map((entry) => {
     const { owner, key } = parseQualifiedKey(entry);
-    const setting = owners.get(owner)?.settings?.[key] as Setting;
+    const setting = ownKey(owners.get(owner)?.settings, key) as Setting;
     return [entry, valueOf(entry, setting, at(owner, key), env)];
   });
   return Object.fromEntries([...shared, ...used]) as Record<string, SettingValue>;
@@ -81,7 +87,7 @@ const pairsWithValue = (pairs: [string, string | undefined][]): Record<string, s
   Object.fromEntries(pairs.filter((pair): pair is [string, string] => Boolean(pair[1])));
 
 const secretsOf = (own: Agentage, buckets: SharedBuckets) => {
-  const at = (owner: string, name: string) => buckets.secrets?.[owner]?.[name];
+  const at = (owner: string, name: string) => ownKey(ownKey(buckets.secrets, owner), name);
   const mine = ownSecretNames(own).map((name): [string, string | undefined] => [
     name,
     at(own.id, name),

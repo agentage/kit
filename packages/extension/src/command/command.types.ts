@@ -20,8 +20,7 @@ export interface CliClient {
   tool(name: string, args?: Record<string, unknown>): Promise<unknown>;
 }
 
-// One ctx per command run: who am I, the parsed args, output that reads like the console, and the
-// same settings, secrets, setting(), secret() and db() a server part gets.
+// One ctx per command run; Shared gives it the members a server part has.
 export interface CliContext extends Shared {
   readonly extension: Readonly<CommandExtension>;
   readonly args: Readonly<Record<string, ArgValue>>;

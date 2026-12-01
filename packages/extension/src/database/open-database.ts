@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { DatabaseNameSchema, ExtensionIdSchema } from '../manifest/primitives.schema.js';
 import type * as NodeSqlite from 'node:sqlite';
 import type { DatabaseSync } from 'node:sqlite';
 import { SharedError } from '../shared/shared-error.js';
@@ -46,8 +47,21 @@ const authorizerIn = (sqlite: Sqlite): boolean =>
 export const hasAuthorizer = async (): Promise<boolean> =>
   loadSqlite().then(authorizerIn, () => false);
 
-export const databaseFile = (i: Pick<OpenDatabaseInput, 'dataDir' | 'ownerId' | 'name'>): string =>
-  join(i.dataDir, i.ownerId, 'sqlite', `${i.name}.db`);
+const badName = (why: string) => new SharedError('BAD_NAME', why);
+
+// The ids are checked and the path must stay in <dataDir>/<ownerId>/sqlite/.
+export const databaseFile = (
+  i: Pick<OpenDatabaseInput, 'dataDir' | 'ownerId' | 'name'>
+): string => {
+  if (!ExtensionIdSchema.safeParse(i.ownerId).success)
+    throw badName(`database owner ${JSON.stringify(i.ownerId)} is not an extension id`);
+  if (!DatabaseNameSchema.safeParse(i.name).success)
+    throw badName(`database name ${JSON.stringify(i.name)} is not [a-z][a-z0-9-]*`);
+  const dir = resolve(i.dataDir, i.ownerId, 'sqlite');
+  const file = resolve(dir, `${i.name}.db`);
+  if (dirname(file) !== dir) throw badName(`database ${i.name} leaves ${dir}`);
+  return file;
+};
 
 // Pragmas first: the authorizer of a write handle refuses every pragma.
 const guarded = (db: DatabaseSync, mode: DatabaseMode, busyMs: number): DatabaseSync => {
@@ -93,13 +107,13 @@ const ensureMigrated = async (
 // The file of one named database: own migrates; read is read-only; write changes data, never schema.
 export const openDatabase = async (input: OpenDatabaseInput): Promise<DatabaseHandle> => {
   const { mode, busyMs = BUSY_MS } = input;
+  const file = databaseFile(input);
   const sqlite = await loadSqlite();
   if (mode === 'write' && !authorizerIn(sqlite))
     throw new SharedError(
       'NO_AUTHORIZER',
       `database ${input.ownerId}.${input.name}: write needs Node 24.10 or later`
     );
-  const file = databaseFile(input);
   const migrations = await sqliteMigrations(input.ownerDir, input.name);
   if (mode === 'own') return databaseOf(await openOwn(sqlite, file, busyMs, migrations), mode);
   await ensureMigrated(sqlite, file, busyMs, migrations);

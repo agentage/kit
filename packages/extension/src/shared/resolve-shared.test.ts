@@ -105,6 +105,25 @@ describe('resolveShared', () => {
   });
 });
 
+describe('built-in object members', () => {
+  it('are never read as a stored value', () => {
+    const own = {
+      ...OWN,
+      settings: { constructor: { type: 'string', default: 'd' } },
+      uses: undefined,
+    } as Agentage;
+    const resolved = resolveShared(own, new Map(), { settings: { tasks: { toString: 'x' } } });
+    expect(resolved.settings).toEqual({ constructor: 'd' });
+    expect(
+      resolveShared({ ...own, id: 'tasks' }, new Map(), { settings: { tasks: { toString: 'x' } } })
+        .ignored
+    ).toEqual(['toString']);
+    const none = resolveShared(OWN, OWNERS, { settings: {}, secrets: {} });
+    expect(none.values.settings['memory.url']).toBe('http://memory');
+    expect(none.secrets).toEqual({});
+  });
+});
+
 describe('ownShared', () => {
   it('reads the own manifest alone: no used value, no used database', () => {
     const resolved = ownShared(OWN);

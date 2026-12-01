@@ -1,4 +1,5 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
+import { batchStep, oneStatement } from './sql-text.js';
 import {
   type Database,
   type DatabaseMode,
@@ -32,8 +33,15 @@ const changesOf = (result: unknown) => {
   return { changes: Number(changes), lastInsertRowid: Number(lastInsertRowid) };
 };
 
+// One statement only; migrations run their files through exec, not here.
+const prepared = (db: DatabaseSync, sql: string): StatementSync => {
+  oneStatement(sql);
+  return db.prepare(sql);
+};
+
 // Sync in one tick: no other call runs between BEGIN and COMMIT.
 const transaction = (db: DatabaseSync, mode: DatabaseMode, steps: SqlStep[]): void => {
+  for (const step of steps) batchStep(step.sql);
   db.exec(mode === 'read' ? 'BEGIN' : 'BEGIN IMMEDIATE');
   try {
     for (const step of steps) RUN(db.prepare(step.sql), step.params);
@@ -47,10 +55,10 @@ const transaction = (db: DatabaseSync, mode: DatabaseMode, steps: SqlStep[]): vo
 // The async Database over one sync handle, the same shape a host serves over IPC.
 export const databaseOf = (db: DatabaseSync, mode: DatabaseMode): DatabaseHandle => ({
   mode,
-  all: async <Row>(sql: string, params?: SqlParams) => ALL(db.prepare(sql), params) as Row[],
+  all: async <Row>(sql: string, params?: SqlParams) => ALL(prepared(db, sql), params) as Row[],
   get: async <Row>(sql: string, params?: SqlParams) =>
-    GET(db.prepare(sql), params) as Row | undefined,
-  run: async (sql: string, params?: SqlParams) => changesOf(RUN(db.prepare(sql), params)),
+    GET(prepared(db, sql), params) as Row | undefined,
+  run: async (sql: string, params?: SqlParams) => changesOf(RUN(prepared(db, sql), params)),
   batch: async (steps: SqlStep[]) => transaction(db, mode, steps),
   close: () => db.close(),
 });

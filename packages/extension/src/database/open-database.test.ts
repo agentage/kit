@@ -12,6 +12,8 @@ import {
 import { type DatabaseHandle } from './sqlite-database.js';
 
 const AUTHORIZER = await hasAuthorizer();
+// The CI leg on a Node with setAuthorizer sets it: there a missing authorizer fails, never skips.
+const REQUIRED = process.env['REQUIRE_SQLITE_AUTHORIZER'] === '1';
 const NEEDS = 'needs setAuthorizer (Node 24.10 or later)';
 const NODE_22 = 'Node without setAuthorizer only';
 
@@ -84,6 +86,41 @@ describe('openDatabase own', () => {
   });
 });
 
+describe('openDatabase names and SQL', () => {
+  it('refuses an owner or a name that would leave the data dir', async () => {
+    const where = await at();
+    for (const bad of [{ name: '../../../escaped' }, { ownerId: '../x' }, { name: 'a/b' }])
+      await expect(openDatabase({ ...where, ...bad, mode: 'own' })).rejects.toMatchObject({
+        code: 'BAD_NAME',
+      });
+    expect(existsSync(join(where.dataDir, '..', '..', 'escaped.db'))).toBe(false);
+  });
+
+  it('refuses a call of two statements and keeps the table', async () => {
+    const db = await opened({ ...(await at()), mode: 'own' });
+    for (const call of [db.run, db.all, db.get])
+      await expect(
+        call("insert into notes (body) values ('a'); drop table notes")
+      ).rejects.toMatchObject({
+        code: 'BAD_SQL',
+      });
+    await expect(db.batch([{ sql: 'select 1; drop table notes' }])).rejects.toMatchObject({
+      code: 'BAD_SQL',
+    });
+    expect(await db.all("select * from notes where body = 'a;b' -- ; drop")).toEqual([]);
+    await db.run("insert into notes (body) values ('x;y');");
+  });
+
+  it('refuses transaction control inside a batch and applies none of it', async () => {
+    const db = await opened({ ...(await at()), mode: 'own' });
+    for (const sql of ['COMMIT', 'begin', 'END', 'rollback', 'savepoint s', 'release s']) {
+      const steps = [{ sql: "insert into notes (body) values ('x')" }, { sql }];
+      await expect(db.batch(steps)).rejects.toMatchObject({ code: 'BAD_SQL' });
+    }
+    expect(await db.all('select * from notes')).toEqual([]);
+  });
+});
+
 describe('openDatabase read', () => {
   it('migrates a missing file through the owner first, then refuses a write', async () => {
     const where = await at();
@@ -102,7 +139,9 @@ describe('openDatabase read', () => {
   });
 });
 
-describe.runIf(AUTHORIZER)(`the authorizer (${NEEDS})`, () => {
+describe.runIf(AUTHORIZER || REQUIRED)(`the authorizer (${NEEDS})`, () => {
+  it('is there', () => expect(AUTHORIZER).toBe(true));
+
   it('refuses ATTACH and VACUUM INTO on every handle; VACUUM INTO writes no file', async () => {
     const where = await at();
     const copy = join(where.dataDir, 'copy.db');

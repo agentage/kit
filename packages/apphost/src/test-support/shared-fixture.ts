@@ -1,3 +1,5 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { json, tempPackage } from '../../../extension/src/test-support/packages.js';
 
 // One api part for every fixture: each route answers { ok, value } or { ok: false, code, message }.
@@ -87,3 +89,23 @@ export const fixturePackage = packageOf;
 
 // Values the owner needs to start (its api part mounts both own secrets).
 export const KEEPER_SECRETS = { keeper: { token: 'tok-1234', 'private-key': 'pk-5678' } };
+
+// An owner that shares one setting and one secret to read, and a consumer of the setting.
+const GREETING = { type: 'string', default: 'hi', share: 'read' };
+export const neighborPackage = () =>
+  packageOf('neighbor', {
+    settings: { greeting: GREETING },
+    secrets: [{ name: 'token', share: 'read' }],
+  });
+export const visitorPackage = () =>
+  packageOf('visitor', { uses: { settings: ['neighbor.greeting'] } });
+
+// Rewrites the owner manifest on disk, as an author does before a reload.
+export const setShare = async (dir: string, share: boolean) => {
+  const file = join(dir, 'package.json');
+  const pkg = JSON.parse(await readFile(file, 'utf8')) as {
+    agentage: { settings: { greeting: Record<string, unknown> } };
+  };
+  pkg.agentage.settings.greeting = share ? GREETING : { type: 'string', default: 'hi' };
+  await writeFile(file, JSON.stringify(pkg));
+};

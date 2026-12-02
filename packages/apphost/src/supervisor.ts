@@ -3,7 +3,7 @@ import { type Exit } from './child.js';
 import { type CliUser } from './cli-user-watch.js';
 import { type Broker } from './db-broker.js';
 import { type Entries } from './entries.js';
-import { allSecrets } from './shared-launch.js';
+import { allSecrets, isSharedRefusal } from './shared-launch.js';
 import { readValues } from './daemon-files.js';
 import { packageOf, specOf } from './launch-of.js';
 import { type InstallEntry } from './installation.js';
@@ -46,7 +46,7 @@ export interface Entry {
   exits?: number[];
   restarts?: number;
   retry?: Retry;
-  // The shared and used values and database modes its running child was started with (D125).
+  // What its last start resolved (D125): shared and used values, or the sharing refusal.
   launched?: string;
 }
 
@@ -93,6 +93,7 @@ const launchFor = async (deps: SupervisorDeps, entry: Entry, to: Next, fresh: bo
   const got = await packageOf(deps, entry, to);
   const { dir, version } = got;
   const secrets = allSecrets(to.values, got.shared);
+  entry.launched = got.shared.print;
   const child = await deps.runner
     .start(specOf(deps, entry, to, got))
     .catch((err: Error) =>
@@ -100,7 +101,6 @@ const launchFor = async (deps: SupervisorDeps, entry: Entry, to: Next, fresh: bo
     );
   const lane = laneOf(child);
   Object.assign(entry, { dir, version, lane, state: 'running', error: undefined });
-  entry.launched = got.shared.print;
   if (fresh) resetRestarts(entry);
   // Watched only once it is the route: an exit that came before this line is seen, not lost.
   const words = (how: Exit) => redact(reasonOf(how), secrets);
@@ -117,6 +117,7 @@ const exitedEarly = (deps: SupervisorDeps, entry: Entry, lane: Lane, why: string
 
 const failed = (deps: SupervisorDeps, entry: Entry, err: unknown): void => {
   Object.assign(entry, { state: 'failed', error: (err as Error).message });
+  if (isSharedRefusal(err)) entry.launched = `refused: ${entry.error}`;
   deps.log.warn('extension failed to start', { id: entry.id, reason: entry.error });
 };
 

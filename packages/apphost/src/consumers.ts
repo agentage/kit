@@ -26,7 +26,8 @@ const restart = async (deps: SupervisorDeps, entry: Entry): Promise<void> => {
   try {
     await halt(entry, deps.drainMs);
     deps.log.info('extension restarts: its shared or used values changed', { id: entry.id });
-    await startEntry(deps, entry, true);
+    // A failed row gets one start: its own exits still count, so a crash does not loop.
+    await startEntry(deps, entry, entry.state !== 'failed');
   } finally {
     release();
   }
@@ -47,11 +48,8 @@ export const withRestarts = async <T>(
   const before = await printsOf(deps, entries);
   const value = await change();
   const after = await printsOf(deps, entries);
-  // A running child is compared with what it was started with: a reload edits the files first.
-  const was = (id: string) => {
-    const entry = entries.get(id);
-    return entry?.lane && entry.launched !== undefined ? entry.launched : before.get(id);
-  };
+  // A row is compared with what its last start resolved: a reload edits the files first.
+  const was = (id: string) => entries.get(id)?.launched ?? before.get(id);
   const ids = [...after].filter(
     ([id, print]) => id !== self && was(id) !== undefined && was(id) !== print
   );

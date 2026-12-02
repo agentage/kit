@@ -72,6 +72,10 @@ const readInstallation = async (configDir: string, notJson: NotJson) =>
     })
   );
 
+// The valid rows of installation.json for a reader: a missing file has none, a file that is not JSON is refused.
+export const readInstallationRows = async (configDir: string): Promise<InstallEntry[]> =>
+  (await readInstallation(configDir, 'refuse')).doc.extensions;
+
 // At boot an unreadable file gives no rows and its reason; the daemon then refuses every change.
 export const bootInstallation = (configDir: string) =>
   rawOf(configDir).then(

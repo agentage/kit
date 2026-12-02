@@ -43,8 +43,9 @@ const parsed = (kind: Kind, key: string) => {
   }
 };
 
+// An empty string, false and 0 are setting values; only an absent one is NO_VALUE.
 const present = <T>(kind: Kind, key: string, value: T | undefined): T => {
-  if (value === undefined || value === '') throw noValue(kind, key);
+  if (value === undefined || (kind === 'secret' && value === '')) throw noValue(kind, key);
   return value;
 };
 

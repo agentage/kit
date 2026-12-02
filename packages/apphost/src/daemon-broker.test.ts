@@ -109,7 +109,10 @@ describe.runIf(AUTHORIZER || REQUIRED)('the database broker (D125.6)', () => {
   it('refuses ATTACH and VACUUM INTO: no file appears outside data/<id>/sqlite/', async () => {
     const out = join(h.configDir, 'data', 'keeper', 'stolen.db');
     for (const sql of [`ATTACH DATABASE '${out}' AS x`, `VACUUM INTO '${out}'`])
-      expect(await db('keeper', 'notes', 'run', sql)).toMatchObject({ ok: false, code: 'BAD_SQL' });
+      expect(await db('keeper', 'notes', 'run', sql)).toMatchObject({
+        ok: false,
+        code: 'NOT_ALLOWED',
+      });
     expect(await readdir(join(h.configDir, 'data', 'keeper'))).toEqual(['sqlite']);
   });
 
@@ -125,7 +128,7 @@ describe.runIf(AUTHORIZER || REQUIRED)('the database broker (D125.6)', () => {
     ).toMatchObject({ ok: true });
     expect(await db('scribe', 'keeper.notes', 'run', 'CREATE TABLE t (x)')).toMatchObject({
       ok: false,
-      code: 'BAD_SQL',
+      code: 'NOT_ALLOWED',
     });
     expect(await db('scribe', 'keeper.notes', 'run', 'DROP TABLE notes')).toMatchObject({
       ok: false,

@@ -33,7 +33,11 @@ const WRITE_ALLOWED: ReadonlySet<number> = new Set([
 ]);
 
 // Reads only: no pragma (writable_schema), no temp table, view or trigger; BEGIN for batch.
+// A data write passes so the read-only file refuses it with SQLITE_READONLY on every Node.
 const READ_ALLOWED: ReadonlySet<number> = new Set([
+  ACTION.DELETE,
+  ACTION.INSERT,
+  ACTION.UPDATE,
   ACTION.READ,
   ACTION.SELECT,
   ACTION.TRANSACTION,

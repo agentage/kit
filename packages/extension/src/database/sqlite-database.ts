@@ -1,4 +1,5 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
+import { sqlError } from '../shared/sql-error.js';
 import { batchStep, plainStatement } from './sql-text.js';
 import {
   type Database,
@@ -52,13 +53,22 @@ const transaction = (db: DatabaseSync, mode: DatabaseMode, steps: SqlStep[]): vo
   }
 };
 
+const guard = <T>(fn: () => T): Promise<T> => {
+  try {
+    return Promise.resolve(fn());
+  } catch (err) {
+    return Promise.reject(sqlError(err));
+  }
+};
+
 // The async Database over one sync handle, the same shape a host serves over IPC.
 export const databaseOf = (db: DatabaseSync, mode: DatabaseMode): DatabaseHandle => ({
   mode,
-  all: async <Row>(sql: string, params?: SqlParams) => ALL(prepared(db, sql), params) as Row[],
-  get: async <Row>(sql: string, params?: SqlParams) =>
-    GET(prepared(db, sql), params) as Row | undefined,
-  run: async (sql: string, params?: SqlParams) => changesOf(RUN(prepared(db, sql), params)),
-  batch: async (steps: SqlStep[]) => transaction(db, mode, steps),
+  all: <Row>(sql: string, params?: SqlParams) =>
+    guard(() => ALL(prepared(db, sql), params) as Row[]),
+  get: <Row>(sql: string, params?: SqlParams) =>
+    guard(() => GET(prepared(db, sql), params) as Row | undefined),
+  run: (sql: string, params?: SqlParams) => guard(() => changesOf(RUN(prepared(db, sql), params))),
+  batch: (steps: SqlStep[]) => guard(() => transaction(db, mode, steps)),
   close: () => db.close(),
 });

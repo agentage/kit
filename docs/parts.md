@@ -144,7 +144,7 @@ writable (`checks.store`, `checks["store:git"]`).
 
 ## Tests
 
-- `createTestContext()`: a recording log, `ctx.spans`, jobs you run with `runJob`, tools.
+- `createTestContext()`: the manifest defaults in `ctx.settings` (from `./package.json` of the same id, or the `manifest` option; your `settings` win), a recording log, `ctx.spans`, jobs you run with `runJob`, tools.
   `{ store: true }` gives a throwaway in-process postgres with the package's migrations and seeds.
   `{ args }` gives a command context that records its output. `{ shared }` gives qualified
   setting and secret values. `ctx.db(name)` opens a throwaway SQLite file with the own migrations.

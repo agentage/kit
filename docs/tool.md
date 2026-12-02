@@ -7,7 +7,8 @@ Words used here:
 
 The paths below are relative to the root of this repo. `--dir <ext>` names the extension folder.
 The default is the current folder. Inside an extension, `npx agentage extension <command>` runs the
-same tool. `build` and `up` need Docker. The extension must be a git checkout with a commit.
+same tool. In a package script, `agentage-extension <verb>` is the same tool (the kit's `bin`), for
+example `agentage-extension types --check`. `build` and `up` need Docker. The extension must be a git checkout with a commit.
 
 ```bash
 node packages/extension/dist/tool/cli.js build [--push] [--dir <ext>] [--registry <host/owner>]

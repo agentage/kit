@@ -3,6 +3,7 @@ import {
   type DbOutcome,
   type DbRequest,
   SharedError,
+  sqlError,
 } from '@agentage/extension/internal';
 
 export interface ReplyCaps {
@@ -46,11 +47,11 @@ export const runCall = async (db: Database, call: DbCall, caps = REPLY_CAPS): Pr
   return capped(await db.all(sqlOf(call), call.params), caps);
 };
 
-// SQLite's own words (not authorized, no such table) are BAD_SQL; a kit refusal keeps its code.
-export const outcomeOf = (err: unknown): DbOutcome =>
-  err instanceof SharedError
-    ? { ok: false, code: err.code, message: err.message }
-    : { ok: false, code: 'BAD_SQL', message: (err as Error).message };
+// A kit refusal keeps its code; SQLite's own errors take the code the cli handle gives them.
+export const outcomeOf = (err: unknown): DbOutcome => {
+  const { code, message } = sqlError(err);
+  return { ok: false, code, message };
+};
 
 export const settled = async (fn: () => Promise<unknown>): Promise<DbOutcome> => {
   try {

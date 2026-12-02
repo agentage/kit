@@ -195,6 +195,13 @@ describe.runIf(AUTHORIZER || REQUIRED)(`the authorizer (${NEEDS})`, () => {
     expect(existsSync(join(where.dataDir, 'x.db'))).toBe(false);
   });
 
+  it('refuses a function such as load_extension with NOT_ALLOWED', async () => {
+    const db = await opened({ ...(await at()), mode: 'own' });
+    await expect(db.get("select load_extension('x')")).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+  });
+
   it('lets a write handle change data and refuses a schema change or a pragma write', async () => {
     const db = await opened({ ...(await at()), mode: 'write' });
     expect((await db.run("insert into notes (body) values ('w')")).changes).toBe(1);

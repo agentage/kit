@@ -9,8 +9,11 @@ const BY_PRIMARY: Readonly<Record<number, SharedErrorCode>> = {
 };
 
 const codeOf = (err: unknown): SharedErrorCode => {
-  const errcode = (err as { errcode?: unknown } | null)?.errcode;
-  return (typeof errcode === 'number' && BY_PRIMARY[errcode & 0xff]) || 'BAD_SQL';
+  const { errcode, message } = (err ?? {}) as { errcode?: unknown; message?: unknown };
+  const named = typeof errcode === 'number' ? BY_PRIMARY[errcode & 0xff] : undefined;
+  if (named) return named;
+  // A refused function comes as a general error (errcode 1) with SQLite's "not authorized" words.
+  return typeof message === 'string' && /not authorized/i.test(message) ? 'NOT_ALLOWED' : 'BAD_SQL';
 };
 
 // The one mapping of SQLite's own errors, for the cli handle and the daemon; the message is SQLite's, no params.

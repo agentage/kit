@@ -13,8 +13,12 @@ import { lastWords } from './last-words.js';
 import { LIMITS } from './limits.js';
 import { pipeRedacted } from './redact-stream.js';
 import { permissionFlag, sealFlags, sealOf, spawnsGit, type Seal } from './seal.js';
+import { type BrokerChannel } from './db-broker.js';
 
 export { childEnv, type LaunchSpec };
+
+// The daemon's spec: attach serves ctx.db() on the child's IPC channel, from the fork on.
+export type ChildSpec = LaunchSpec & { attach?: (channel: BrokerChannel) => () => Promise<void> };
 
 export interface Exit {
   code: number | null;
@@ -32,7 +36,7 @@ export interface Child {
 }
 
 // clockRate: the test clock every child gets (C5); seal: whether each child runs sealed on node (C2).
-export type Launch = ((spec: LaunchSpec) => Promise<Child>) & {
+export type Launch = ((spec: ChildSpec) => Promise<Child>) & {
   clockRate?: number;
   seal?: Seal;
   node?: string;
@@ -126,17 +130,17 @@ interface ForkAt {
   node: string;
 }
 
-const started = async (at: ForkAt, spec: LaunchSpec, run: RunFolders): Promise<Child> => {
+// Advanced serialization: a BLOB (Uint8Array) and a bigint cross the channel as they are.
+const started = async (at: ForkAt, spec: ChildSpec, run: RunFolders): Promise<Child> => {
   const execArgv = await execArgvOf(at.node, at.main, spec, run);
   await fillRun(run, spec);
   const stdio = ['ignore', 'pipe', 'pipe', 'ipc'] as const;
-  const child = fork(at.main, [], {
-    env: envOf(spec, run, at.clockRate),
-    execArgv,
-    stdio: [...stdio],
-  });
-  const tail = captured(child, spec.secrets);
+  const env = envOf(spec, run, at.clockRate);
+  const child = fork(at.main, [], { env, execArgv, stdio: [...stdio], serialization: 'advanced' });
+  const detach = spec.attach?.(child);
+  const tail = captured(child, { ...spec.secrets, ...spec.sharedSecrets });
   const exited = exitOf(child, tail);
+  if (detach) void exited.then(detach);
   const port = await readyOf(child, tail, at.startMs);
   return { port, pid: child.pid ?? 0, exited, stop: stopOf(child, exited) };
 };
@@ -144,7 +148,7 @@ const started = async (at: ForkAt, spec: LaunchSpec, run: RunFolders): Promise<C
 // Anything before the port (files, the seal check, the start) undoes the folders this launch made.
 const launchAt =
   (at: ForkAt) =>
-  async (spec: LaunchSpec): Promise<Child> => {
+  async (spec: ChildSpec): Promise<Child> => {
     const run = await makeRun(spec);
     try {
       return await started(at, spec, run);

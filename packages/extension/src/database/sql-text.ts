@@ -50,3 +50,12 @@ export const batchStep = (sql: string): void => {
   if (CONTROL.test(oneStatement(sql)))
     throw badSql('a batch step may not begin, end or nest a transaction');
 };
+
+// all, get and run never hold a transaction open: one left open would lock out every other handle.
+export const plainStatement = (sql: string): void => {
+  if (CONTROL.test(oneStatement(sql)))
+    throw new SharedError(
+      'NO_TRANSACTION',
+      'BEGIN, COMMIT, END, ROLLBACK, SAVEPOINT and RELEASE are refused: use batch for a transaction'
+    );
+};

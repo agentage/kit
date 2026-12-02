@@ -2,3 +2,4 @@ export { createDaemon, DAEMON_PORT, type Daemon, type DaemonOptions } from './da
 export { type Installer, type State } from './supervisor.js';
 export { withFileLock } from './json-file.js';
 export { updateInstallation, type InstallEntry, type Installation } from './installation.js';
+export { assertEstateServes, estateRefusals } from './estate-refusal.js';

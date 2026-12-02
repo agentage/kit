@@ -16,6 +16,8 @@ import { healthRoutes, type DaemonInfo } from './health-routes.js';
 import { requireHostToken } from './host-token.js';
 import { assertReadable } from './installation.js';
 import { changeExtension, removeExtension } from './ops.js';
+import { withRestarts } from './consumers.js';
+import { valuesRoutes } from './values-routes.js';
 import { type Pending, type PendingChanges } from './pending.js';
 import { waitAtMost } from './queue.js';
 import { servesPart } from './lane-routes.js';
@@ -63,8 +65,10 @@ const purge = (q: unknown) => (q as Record<string, unknown>)['purge'] === 'true'
 // Each change that went through tells the open shell pages to read discovery again (K7).
 const changes = (deps: SupervisorDeps, entries: Entries, info: DaemonInfo, events: ShellEvents) => {
   const queued = runner(deps, info, deps.pending);
+  // Each change re-resolves the other rows: a consumer of an added, removed or reloaded owner restarts.
   const run = async <T>(what: Omit<Pending, 'since'>, fn: () => Promise<T>) => {
-    const done = await queued(what, fn);
+    const changed = () => withRestarts(deps, entries, what.id, fn).then((done) => done.value);
+    const done = await queued(what, changed);
     events.send('extensions', { op: what.op, ...(what.id && { id: what.id }) });
     return done;
   };
@@ -104,6 +108,7 @@ const hostRoutes = (
   app.patch('/host/extensions/:id', json, change);
   app.delete('/host/extensions/:id', remove);
   app.post('/host/extensions/:id/reload', json, reload);
+  valuesRoutes(app, json, { deps, entries, queued: runner(deps, info, deps.pending), events });
 };
 
 // C5 and C1: /health, discovery, /host/* (host token); /api, /mcp, /connector, /files of {id} to the child; S1.2 the shell and /app.

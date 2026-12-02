@@ -7,15 +7,15 @@ import { tempDir, tempPackage } from '../test-support/packages.js';
 
 // The built module: verify builds it (tsc -b) before the tests run.
 const OPEN = fileURLToPath(new URL('../../dist/database/open-database.js', import.meta.url));
-// Each starts at one time, opens own (or read), inserts one row and prints user_version and the rows.
+// Each starts at one time, opens own (or read), inserts one row and prints the count of tables.
 const RUN = `const { openDatabase } = await import(process.argv[1]);
 const [, , dataDir, ownerDir, mode, at] = process.argv;
 await new Promise((r) => setTimeout(r, Number(at) - Date.now()));
 const db = await openDatabase({ dataDir, ownerId: 'memory', ownerDir, name: 'notes', mode });
 if (mode === 'own') await db.run("insert into notes (body) values ('x')");
-const { user_version } = await db.get('PRAGMA user_version');
+const { n } = await db.get("select count(*) as n from sqlite_master where type = 'table'");
 db.close();
-console.log(user_version);`;
+console.log(n);`;
 
 const FILES = Object.fromEntries(
   [1, 2, 3, 4, 5].map((n) => [

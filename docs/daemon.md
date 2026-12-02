@@ -118,19 +118,20 @@ older files before the daemon starts:
 
 Each wait of the daemon has a bound, a `createDaemon` option:
 
-| Option                        | Default                           | Bounds                                                                                  |
-| ----------------------------- | --------------------------------- | --------------------------------------------------------------------------------------- |
-| `startMs`                     | `60000`                           | a forked child's port report; then `SIGKILL`, "reported no port in <ms> ms: killed"     |
-| `healthMs`                    | `60000`                           | a new child's own `/health`                                                             |
-| `drainMs`                     | `10000`                           | the open requests of an old child before it stops (then `SIGTERM`, `SIGKILL` after 5 s) |
-| `gateMs`                      | `30000`                           | a request held while its extension swaps children; then 503                             |
-| `answerMs`                    | `60000`                           | a child's answer headers, from the start of the request; then 504                       |
-| `lockMs`                      | `5000`                            | a write waiting for another process's lock of a daemon file; then 503                   |
-| `installMs`                   | `660000`                          | one `Installer` call, then 504 (at boot the entry fails); a queued change, then 503     |
-| `backoffMs`                   | `[1000, 2000, 4000, 8000, 16000]` | the wait before each restart of a child that exited                                     |
-| `crashLimit`, `crashWindowMs` | `5`, `600000`                     | this many exits in the window is `failed`                                               |
-| `healthyResetMs`              | `600000`                          | a child healthy this long has its restart count reset                                   |
-| `userPollMs`                  | `2000`                            | how often the daemon reads `auth.json`                                                  |
+| Option                        | Default                           | Bounds                                                                                   |
+| ----------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------- |
+| `startMs`                     | `60000`                           | a forked child's port report; then `SIGKILL`, "reported no port in <ms> ms: killed"      |
+| `healthMs`                    | `60000`                           | a new child's own `/health`                                                              |
+| `drainMs`                     | `10000`                           | the open requests of an old child before it stops (then `SIGTERM`, `SIGKILL` after 5 s)  |
+| `gateMs`                      | `30000`                           | a request held while its extension swaps children; then 503                              |
+| `answerMs`                    | `60000`                           | a child's answer headers, from the start of the request; then 504                        |
+| `lockMs`                      | `5000`                            | a write waiting for another process's lock of a daemon file; then 503                    |
+| `installMs`                   | `660000`                          | one `Installer` call, then 504 (at boot the entry fails); a queued change, then 503      |
+| `backoffMs`                   | `[1000, 2000, 4000, 8000, 16000]` | the wait before each restart of a child that exited                                      |
+| `crashLimit`, `crashWindowMs` | `5`, `600000`                     | this many exits in the window is `failed`                                                |
+| `healthyResetMs`              | `600000`                          | a child healthy this long has its restart count reset                                    |
+| `userPollMs`                  | `2000`                            | how often the daemon reads `auth.json`                                                   |
+| `dbMs`                        | `30000`                           | one `ctx.db()` call of a child on the daemon's handle; then `TIMEOUT`, the handle closes |
 
 The 11 min of `installMs` is above the cli's npm bound (10 min) and below its client wait (12 min).
 
@@ -172,7 +173,8 @@ request with no header, or with a false one, is not stopped. `POST /host/extensi
 `hostToken` is new at each daemon start and is only in `daemon.json` (0600). The proxy drops an
 `Authorization` that carries it, so no child sees it.
 
-A child is forked with `node --permission --no-experimental-sqlite`. It may read the `node_modules`
+A child is forked with `node --permission --no-experimental-sqlite` (`node:sqlite` ignores the
+permission model, so the child has none; its `ctx.db()` goes to the daemon, see below). It may read the `node_modules`
 that holds the kit and the tree of its package (a folder row: the folder). It may read and write
 `run/{id}` and `data/{id}`. It gets no child-process, worker, addon or WASI grant, with one
 exception: a package with `store: git` gets `--allow-child-process`, because its part runs `git`. Its entry in `/health` says `seal: "partial"`; the daemon status stays `ok`. The `git`
@@ -186,7 +188,9 @@ A read grant that is the config folder, holds it, or is inside it (other than a 
 `extensions/trees`) refuses the start: `seal: the folder <path> would expose the agentage config
 folder`. A grant with a `*` refuses the start too, because Node reads it as a wildcard.
 
-The secrets the package declares go to `run/{id}/secrets` (0600 files, 0700 folder). They are
+The secrets the package declares go to `run/{id}/secrets` (0600 files, 0700 folder). A shared
+or used secret is the file `<owner>.<name>` there, only for a `shared.<name>` the package declares
+or an `<owner>.<name>` in its `uses` that the owner marks `share`. They are
 removed once the child reports its port. `TMPDIR` is `run/{id}/tmp`. The seal is on from Node
 22.22.2 (22.x), 24.14.1 (24.x) and on each even major above 24; an odd major is off. Below the
 floor the child still gets the flags where Node has `--permission` (22.13.0, 23.5.0, 24.0.0 and
@@ -198,3 +202,67 @@ pid). A start that throws before the port removes the folders it made.
 
 Limits: Node calls the permission model a seat belt, not a defence against hostile code. A symlink
 placed from outside the seal is followed. The network is open.
+
+## Shared values and databases (D125)
+
+Sharing is declared in the manifests only: the owner marks `share`, the consumer lists `uses`.
+There are no grants in `installation.json`. The daemon decides from the manifests on disk; a
+child's word is never trusted.
+
+**Files.** `settings.json` and `secrets.json` hold a row per extension id and one row `shared`
+(a reserved id) for the `shared.<key>` values. Reads and writes take the lock of each file, as
+before; `secrets.json` stays 0600.
+
+**Value API** (host token, for `agentage config`). `PATCH /host/extensions/{id}` with
+`{ settings, secrets }` of bare keys still works.
+
+| Route                       | Body or query                                                                                       | Answer                                                                                                                                                                                                                                       |
+| --------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /host/values[?owner=]` | `owner`: an id or `shared`; none lists all                                                          | `[{ owner, settings: [{ key, type, enum?, value, source: "default" \| "set", share? }], secrets: [{ key, set, share? }] }]`; the `shared` row adds `declaredBy` (and `conflict`) to each key. Never a secret value. 404 for an unknown owner |
+| `PATCH /host/values`        | `{ settings?: { "<owner>.<key>": value \| null }, secrets?: { "<owner>.<name>": string \| null } }` | `{ changed: [keys], restarted: [{ id, version, state, pid?, error? }] }`; `null` unsets                                                                                                                                                      |
+
+A key is `<id>.<key>` (declared by that installed extension, not a `shared.` key) or
+`shared.<key>` (declared by at least one installed extension). A setting value that is text
+becomes the declared type. Each key is checked before anything is written: 400
+`VALIDATION_ERROR` with the code `INVALID_SETTING`, `INVALID_SECRET`, or `SHARED_CONFLICT` when
+two installed extensions declare that `shared.<key>` with another type or enum. The answer of
+an error never holds a secret value sent.
+
+**Start.** Before the fork the daemon runs `resolveShared` with the manifests of the installed
+owners and the stored values. `AGENTAGE_SHARED_SETTINGS` gets the `shared.<key>` and used values;
+own values go in `AGENTAGE_SETTINGS` as before. With no stored `shared.<key>` each extension sees
+its own declared default; a stored one wins for all. A start is `failed` with the reason, and
+the row is kept, when a used owner is not installed (`uses keeper.color: no extension keeper is
+installed`), a key is missing or not shared, a `:write` use meets a `read` share, or the
+extension declares a `shared.<key>` that an earlier row of `installation.json` declares with
+another type or enum (`setting shared.nick: a declares string, b declares integer`). The
+redaction of the output covers the shared and used secret values too.
+
+**Restarts.** After each change (value PATCH, the old configure path, add, remove, reload or
+update) the daemon resolves every other enabled row again. A running row is compared with what
+its child was started with (kept in memory, as a reload edits the files before it runs); a row
+that does not run is compared with the files before the change. A row that differs restarts, and
+fails by name when its access is gone (`uses keeper.notes:write: keeper shares database notes to
+read only`, `uses keeper.token: keeper does not share secret token`). At boot a consumer that
+started before the folder of its owner was known starts once more after the other rows.
+
+**Databases.** A sealed child sends each `ctx.db()` call over its fork IPC channel (advanced
+serialization, so a BLOB and a bigint cross as they are). The daemon knows the child by the
+channel, never by a field of the message. It takes the database and its mode from the
+manifests at that child's start: an own database is `own`, a `uses` entry matched against the
+owner's `share` is `read` or `write`; any other name is `UNDECLARED`. Each open database of a
+child runs in its own process (`openDatabase`), so a slow query never blocks the daemon. A
+call past `dbMs` answers `TIMEOUT` and that process gets `SIGKILL` (a worker thread cannot be
+stopped inside SQLite); the next call opens again. A
+reply over 10000 rows or 16 MiB is `TOO_LARGE` (checked once SQLite has read the rows). A call over 8 MiB or with more than
+999 params is `TOO_LARGE`, and a child with 32 calls open gets `BUSY` for the next one. The handles of a child close when it exits, those
+on an owner's files close before its remove (and none opens until it starts again), and all
+close when the daemon stops. A daemon on Node with no `setAuthorizer` (below 24.10) refuses every
+call of every child with `NO_AUTHORIZER`, because without it a child could `ATTACH` a file outside its folder
+through the daemon's handle. `extension remove --purge` deletes `data/{id}/`, the `sqlite/`
+folder with it.
+
+**Estate.** A cloud or estate app host serves no `databases` and no non-empty `uses`:
+`assertEstateServes(pkg)` and `estateRefusals(pkgs)` in `packages/apphost/src/estate-refusal.ts`
+refuse them with `LOCAL_ONLY`. The cloud program reads no manifest today, so no route calls them
+yet.

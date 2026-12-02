@@ -35,12 +35,13 @@ export const purgeData = (configDir: string, id: string): Promise<void> =>
   rm(dataDirOf(configDir, id), { recursive: true, force: true });
 
 // Settings and secrets by extension id; secrets.json is 0600 and no route ever returns it.
-type ValueKind = 'settings' | 'secrets';
+export type ValueKind = 'settings' | 'secrets';
 type Values = Record<string, unknown>;
 
 const fileOf = (configDir: string, kind: ValueKind) => join(configDir, `${kind}.json`);
 
-type Rows = Record<string, Values>;
+// By owner: an extension id, or `shared` (D125.7, a reserved id).
+export type Rows = Record<string, Values>;
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -52,7 +53,7 @@ const unreadable = (kind: ValueKind, reason: string) =>
     details: { file: `${kind}.json`, reason },
   });
 
-const rowsOf = async (configDir: string, kind: ValueKind): Promise<Rows> => {
+export const readRows = async (configDir: string, kind: ValueKind): Promise<Rows> => {
   const all = await readJsonFile<unknown>(fileOf(configDir, kind), {}).catch((err: unknown) => {
     throw unreadable(kind, unreadableReason(err));
   });
@@ -62,10 +63,10 @@ const rowsOf = async (configDir: string, kind: ValueKind): Promise<Rows> => {
 };
 
 export const readValues = async (configDir: string, kind: ValueKind, id: string) =>
-  (await rowsOf(configDir, kind))[id] ?? {};
+  (await readRows(configDir, kind))[id] ?? {};
 
 // The rows of one file changed under its lock; the same object back writes nothing.
-const changeValues = (
+export const changeRows = (
   configDir: string,
   kind: ValueKind,
   change: (all: Rows) => Rows,
@@ -73,7 +74,7 @@ const changeValues = (
 ) => {
   const file = fileOf(configDir, kind);
   const write = async () => {
-    const all = await rowsOf(configDir, kind);
+    const all = await readRows(configDir, kind);
     const next = change(all);
     if (next !== all) await writeJsonFile(file, next, kind === 'secrets' ? 0o600 : 0o644);
   };
@@ -87,7 +88,7 @@ export const writeValues = (
   values?: Values,
   waitMs?: number
 ) =>
-  changeValues(
+  changeRows(
     configDir,
     kind,
     (all) => {

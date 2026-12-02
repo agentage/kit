@@ -23,6 +23,9 @@ import { runInstaller } from './installer-call.js';
 import { repairReload } from './reload-marker.js';
 import { halt } from './gate.js';
 import { startEntry, type Entry, type Installer, type SupervisorDeps } from './supervisor.js';
+import { createBroker } from './db-broker.js';
+import { processExecutor } from './db-executor.js';
+import { isSharedRefusal } from './shared-launch.js';
 
 export interface DaemonOptions extends Partial<Limits> {
   configDir: string;
@@ -35,6 +38,8 @@ export interface DaemonOptions extends Partial<Limits> {
   // The folder of a shell package: / and /shell/* serve its dist/; unset, @agentage/shell-dashboard;
   // null, no shell.
   shellDir?: string | null;
+  // The entry of the broker's database process; the tests of src name the built one.
+  dbWorker?: string;
 }
 
 export interface Daemon {
@@ -76,8 +81,12 @@ const boot = async (deps: SupervisorDeps, entries: Entries): Promise<void> => {
   const on = all.filter((e) => e.state !== 'disabled');
   const ordered = [...on.filter((e) => e.install.source), ...on.filter((e) => !e.install.source)];
   for (const entry of all) await repairReload(deps.configDir, entry, deps.log).catch(warnOf(deps));
-  for (const entry of ordered) await startEntry(deps, entry);
+  const refused = [];
+  for (const entry of ordered)
+    if (isSharedRefusal(await startEntry(deps, entry))) refused.push(entry);
   for (const entry of off) await resolveDir(deps, entry);
+  // An owner installed by version has its folder only once it started: its consumers try again.
+  for (const entry of refused) await startEntry(deps, entry);
 };
 
 const stopper = (server: Server, entries: Entries, deps: SupervisorDeps, life: AbortController) => {
@@ -86,6 +95,7 @@ const stopper = (server: Server, entries: Entries, deps: SupervisorDeps, life: A
     life.abort();
     await Promise.all([...entries.values()].map((entry) => halt(entry, deps.drainMs)));
     await stopAll(deps.stopping);
+    await deps.broker?.close();
     await closeNow(server);
     await removeDaemonFile(deps.configDir);
   };
@@ -127,6 +137,11 @@ const depsOf = (opts: DaemonOptions, launch: Launch, origin: () => string, stopp
     pending: pendingChanges(),
     unsynced: new Set<string>(),
     user: {},
+    broker: createBroker({
+      configDir: opts.configDir,
+      timeoutMs: limitsOf(opts).dbMs,
+      executor: processExecutor(opts.dbWorker),
+    }),
   }) satisfies SupervisorDeps;
 
 // A broken shell install costs the page, never the extensions.
@@ -145,6 +160,7 @@ export const startDaemon = async (opts: DaemonOptions, launch: Launch): Promise<
   const life = new AbortController();
   const deps = depsOf(opts, launch, () => `http://127.0.0.1:${port}`, stoppingOf(life.signal));
   const { entries, ...file } = await loadEntries(deps);
+  Object.assign(deps, { installed: () => entries });
   const self = { version: opts.version, pid: process.pid, protocol: DAEMON_PROTOCOL };
   const shellDir = opts.shellDir === undefined ? shellPackageDir() : opts.shellDir;
   const shell = shellDir ? { shell: await shellOf(deps, shellDir) } : {};

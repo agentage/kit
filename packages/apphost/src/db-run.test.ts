@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { type Database, SharedError } from '@agentage/extension/internal';
+import { outcomeOf, runCall, sizeOf } from './db-run.js';
+
+const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ i, text: 'x'.repeat(10) }));
+
+const fake = (all: unknown[]): Database => ({
+  mode: 'own',
+  all: async <Row>() => all as Row[],
+  get: async <Row>() => all[0] as Row,
+  run: async () => ({ changes: 1, lastInsertRowid: 1 }),
+  batch: async () => undefined,
+});
+
+describe('a database call on the daemon', () => {
+  it('refuses a reply past the row cap or the byte cap with TOO_LARGE', async () => {
+    const caps = { maxRows: 5, maxBytes: 100 };
+    await expect(runCall(fake(rows(6)), { op: 'all', sql: 's' }, caps)).rejects.toMatchObject({
+      code: 'TOO_LARGE',
+      message: expect.stringContaining('more than 5 rows'),
+    });
+    await expect(runCall(fake(rows(5)), { op: 'all', sql: 's' }, caps)).rejects.toThrow(/bytes/);
+    await expect(runCall(fake(rows(1)), { op: 'get', sql: 's' }, caps)).resolves.toEqual(
+      rows(1)[0]
+    );
+    await expect(runCall(fake([]), { op: 'batch' }, caps)).resolves.toBeUndefined();
+  });
+
+  it('sizes text, blobs and numbers', () => {
+    // Each key's length, then 2 text bytes, 4 blob bytes, 8 for a number and for null.
+    expect(sizeOf({ a: 'ab', b: new Uint8Array(4), c: 1, d: null })).toBe(4 + 2 + 4 + 8 + 8);
+  });
+
+  it('keeps a kit code and calls any other error BAD_SQL', () => {
+    expect(outcomeOf(new SharedError('BAD_NAME', 'n'))).toEqual({
+      ok: false,
+      code: 'BAD_NAME',
+      message: 'n',
+    });
+    expect(outcomeOf(new Error('not authorized'))).toMatchObject({ code: 'BAD_SQL' });
+  });
+});

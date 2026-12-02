@@ -53,6 +53,13 @@ export {
   type OpenDatabaseInput,
 } from '../database/open-database.js';
 export { type DatabaseHandle } from '../database/sqlite-database.js';
+export {
+  DB_MESSAGE,
+  DbRequestSchema,
+  type DbOutcome,
+  type DbReply,
+  type DbRequest,
+} from '../database/broker-protocol.js';
 export { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
 export { databaseModes, qualifiedSecretNames } from '../shared/declared.js';
 export {
@@ -61,8 +68,9 @@ export {
   type ResolvedShared,
   type SharedBuckets,
 } from '../shared/resolve-shared.js';
-export { SharedError } from '../shared/shared-error.js';
-export { type Database, type DatabaseProvider } from '../shared/shared.types.js';
+export { SharedError, type SharedErrorCode } from '../shared/shared-error.js';
+export { usedOwners, UsesError } from '../tool/types/uses-check.js';
+export { type Database, type DatabaseMode, type DatabaseProvider } from '../shared/shared.types.js';
 export { BODY_LIMIT } from '../server/app.js';
 export { errorHandler, notFound } from '../server/errors.js';
 export { requestLine } from '../server/request-line.js';

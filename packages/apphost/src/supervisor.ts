@@ -1,17 +1,20 @@
-import { fail, type Log, readManifest } from '@agentage/extension/internal';
+import { fail, type Log } from '@agentage/extension/internal';
 import { type Exit } from './child.js';
 import { type CliUser } from './cli-user-watch.js';
-import { dataDirOf, readValues } from './daemon-files.js';
+import { type Broker } from './db-broker.js';
+import { type Entries } from './entries.js';
+import { allSecrets } from './shared-launch.js';
+import { readValues } from './daemon-files.js';
+import { packageOf, specOf } from './launch-of.js';
 import { type InstallEntry } from './installation.js';
 import { halt } from './gate.js';
 import { laneOf, type Lane } from './lane.js';
 import { type Limits } from './limits.js';
-import { runInstaller } from './installer-call.js';
 import { type PendingChanges } from './pending.js';
 import { type Queue } from './queue.js';
 import { type Runner } from './runner.js';
 import { crashed, healthyFor, reasonOf, resetRestarts, type Retry } from './restart.js';
-import { assertSecrets, redact } from './start-checks.js';
+import { redact } from './start-checks.js';
 import { type Stopping } from './stopping.js';
 
 // Called on every boot for each entry with a version: idempotent (docs/part-image.md).
@@ -43,6 +46,8 @@ export interface Entry {
   exits?: number[];
   restarts?: number;
   retry?: Retry;
+  // The shared and used values and database modes its running child was started with (D125).
+  launched?: string;
 }
 
 export interface Values {
@@ -72,6 +77,10 @@ export interface SupervisorDeps extends Limits {
   unsynced: Set<string>;
   // The signed-in cli user each child starts with (cli-user-watch.ts).
   user: CliUser;
+  // The daemon's rows: the owners a start resolves its uses against (D125.3); none in the cloud.
+  installed?: () => Entries;
+  // Serves ctx.db() of each sealed child (D125.6); none in the cloud.
+  broker?: Broker;
 }
 
 export const valuesOf = async (configDir: string, id: string): Promise<Values> => ({
@@ -79,37 +88,22 @@ export const valuesOf = async (configDir: string, id: string): Promise<Values> =
   secrets: (await readValues(configDir, 'secrets', id)) as Record<string, string>,
 });
 
-// The package folder: the source itself, the folder an install gave, or the installer again.
-const dirOf = async (deps: SupervisorDeps, entry: Entry, install: InstallEntry, given?: string) => {
-  if (given) return given;
-  if (install.source) return install.source;
-  if (entry.dir && install.version === entry.install.version) return entry.dir;
-  return (await runInstaller(deps, { id: entry.id, version: install.version })).dir;
-};
-
 // A new run for to, ready (the runner's own check), then the route; fresh: a start the owner asked for (restarts reset).
-// The folder and version to run: read and checked when the runner runs a package, else as listed.
-const packageOf = async (deps: SupervisorDeps, entry: Entry, to: Next) => {
-  if (!deps.runner.readsPackage) return { dir: '', version: to.install.version ?? entry.version };
-  const dir = await dirOf(deps, entry, to.install, to.dir);
-  const pkg = await readManifest(dir);
-  assertSecrets(pkg, to.values.secrets);
-  return { dir, version: pkg.version };
-};
-
 const launchFor = async (deps: SupervisorDeps, entry: Entry, to: Next, fresh: boolean) => {
-  const { dir, version } = await packageOf(deps, entry, to);
-  const spec = { id: entry.id, dir, dataDir: dataDirOf(deps.configDir, entry.id), ...to.values };
+  const got = await packageOf(deps, entry, to);
+  const { dir, version } = got;
+  const secrets = allSecrets(to.values, got.shared);
   const child = await deps.runner
-    .start({ ...spec, origin: deps.origin(), storeOpenMs: deps.healthMs, userSub: deps.user.sub })
+    .start(specOf(deps, entry, to, got))
     .catch((err: Error) =>
-      Promise.reject(Object.assign(err, { message: redact(err.message, to.values.secrets) }))
+      Promise.reject(Object.assign(err, { message: redact(err.message, secrets) }))
     );
   const lane = laneOf(child);
   Object.assign(entry, { dir, version, lane, state: 'running', error: undefined });
+  entry.launched = got.shared.print;
   if (fresh) resetRestarts(entry);
   // Watched only once it is the route: an exit that came before this line is seen, not lost.
-  const words = (how: Exit) => redact(reasonOf(how), to.values.secrets);
+  const words = (how: Exit) => redact(reasonOf(how), secrets);
   void child.exited.then((how) => exitedEarly(deps, entry, lane, words(how)));
   healthyFor(deps, entry, lane);
 };

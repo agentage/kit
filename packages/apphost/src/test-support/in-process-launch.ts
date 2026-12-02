@@ -8,7 +8,7 @@ import { tempDir } from '../../../extension/src/test-support/packages.js';
 // The daemon's children in the test process: the same host code, no fork.
 export const inProcessLaunch: Launch = async (spec) => {
   const secretsDir = await tempDir('agentage-test-secrets-');
-  for (const [name, value] of Object.entries(spec.secrets))
+  for (const [name, value] of Object.entries({ ...spec.secrets, ...spec.sharedSecrets }))
     await writeFile(join(secretsDir, name), value);
   let done = () => undefined as void;
   const exited = new Promise<Exit>((resolve) => (done = () => resolve({ code: 0, signal: null })));

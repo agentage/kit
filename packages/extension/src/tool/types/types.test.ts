@@ -46,7 +46,7 @@ describe('agentage-extension types', () => {
   it('--check fails when the file on disk differs, and writes nothing', async () => {
     const dir = await consumer({ secrets: ['memory.api-key'] });
     await expect(types({ dir, check: true })).rejects.toThrow(
-      'src/agentage-env.d.ts is out of date: run agentage-extension types'
+      'src/agentage-env.d.ts is out of date: run agentage extension types'
     );
     await types({ dir });
     await writeFile(join(dir, 'src/agentage-env.d.ts'), 'stale\n');

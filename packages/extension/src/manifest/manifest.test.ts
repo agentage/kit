@@ -91,6 +91,10 @@ describe('manifest schema', () => {
     );
     const bad = { 'probe.every': { type: 'integer', default: 1.5 } };
     expect(issuesOf(withAgentage({ settings: bad }))).toContain('default does not match type');
+    const huge = { 'probe.every': { type: 'integer', default: 1e21 } };
+    expect(issuesOf(withAgentage({ settings: huge }))).toContain('default does not match type');
+    const inf = { 'probe.ratio': { type: 'number', default: 1e309 } };
+    expect(issuesOf(withAgentage({ settings: inf }))).not.toEqual([]);
     const outside = { 'probe.mode': { type: 'string', enum: ['a', 'b'], default: 'c' } };
     expect(issuesOf(withAgentage({ settings: outside }))).toEqual(['default is not one of enum']);
   });

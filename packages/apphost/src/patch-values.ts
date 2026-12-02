@@ -30,11 +30,18 @@ const PARSE: Record<string, (text: string) => unknown> = {
 const refused = (key: string, message: string) =>
   fail('VALIDATION_ERROR', `setting ${key}: ${message}`, { code: 'INVALID_SETTING' });
 
+const notValid = (setting: Setting, given: unknown, value: unknown) => {
+  const shown = JSON.stringify(given) ?? String(given);
+  const typed = setting.enum && fits({ ...setting, enum: undefined }, value);
+  return typed
+    ? `${shown} is not one of ${setting.enum?.join(', ')}`
+    : `${shown} is not a valid ${setting.type}`;
+};
+
 const valueOf = (key: string, setting: Setting | undefined, given: unknown) => {
   if (!setting) throw refused(key, 'not declared in the manifest');
   const value = typeof given === 'string' ? (PARSE[setting.type]?.(given) ?? given) : given;
-  if (!fits(setting, value))
-    throw refused(key, `${JSON.stringify(given)} is not a valid ${setting.type}`);
+  if (!fits(setting, value)) throw refused(key, notValid(setting, given, value));
   return value;
 };
 

@@ -33,7 +33,7 @@ export const types = async (options: TypesOptions = {}): Promise<TypesResult> =>
   const file = join(dir, ENV_TYPES_FILE);
   const changed = (await onDisk(file)) !== text;
   if (options.check && changed) {
-    throw new Error(`${ENV_TYPES_FILE} is out of date: run agentage-extension types`);
+    throw new Error(`${ENV_TYPES_FILE} is out of date: run agentage extension types`);
   }
   if (changed && !options.check) {
     await mkdir(dirname(file), { recursive: true });

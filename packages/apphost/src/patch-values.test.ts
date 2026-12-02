@@ -32,4 +32,25 @@ describe('checkedSettings', () => {
       checkedSettings(dir, { settings: { 'echo.prefix': 'a' } }, 'hosted')
     ).resolves.toEqual({ 'echo.prefix': 'a' });
   });
+
+  it('refuses a non-finite number, an unsafe integer and an enum miss with a clear message', async () => {
+    const typed = {
+      ...HOSTED_MANIFEST,
+      agentage: {
+        ...HOSTED_MANIFEST.agentage,
+        settings: {
+          f: { type: 'number', default: 1 },
+          n: { type: 'integer', default: 1 },
+          m: { type: 'string', enum: ['a', 'b'], default: 'a' },
+        },
+      },
+    };
+    const dir = await hostedPackage(typed);
+    const check = (settings: Record<string, unknown>) =>
+      checkedSettings(dir, { settings }, 'hosted');
+    await expect(check({ f: '1e309' })).rejects.toThrow('setting f: "1e309" is not a valid number');
+    await expect(check({ n: '99999999999999999999' })).rejects.toThrow('is not a valid integer');
+    await expect(check({ m: 'c' })).rejects.toThrow('setting m: "c" is not one of a, b');
+    await expect(check({ f: '1e3', n: '7' })).resolves.toEqual({ f: 1000, n: 7 });
+  });
 });

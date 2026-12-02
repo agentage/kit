@@ -73,7 +73,8 @@ export type SettingSpec = z.infer<typeof SettingSchema>;
 export type Uses = z.infer<typeof UsesSchema>;
 
 export function defaultFits(type: ArgType, value: unknown): boolean {
-  if (type === 'integer') return Number.isInteger(value);
+  if (type === 'integer') return Number.isSafeInteger(value);
+  if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
   return typeof value === type;
 }
 

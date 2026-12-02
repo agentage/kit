@@ -69,6 +69,7 @@ export {
   type SharedBuckets,
 } from '../shared/resolve-shared.js';
 export { SharedError, type SharedErrorCode } from '../shared/shared-error.js';
+export { sqlError } from '../shared/sql-error.js';
 export { usedOwners, UsesError } from '../tool/types/uses-check.js';
 export { type Database, type DatabaseMode, type DatabaseProvider } from '../shared/shared.types.js';
 export { BODY_LIMIT } from '../server/app.js';

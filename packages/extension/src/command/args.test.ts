@@ -41,6 +41,12 @@ describe('parseCommandArgs', () => {
     expect(parse(['hi', '--json', '-h'])).toMatchObject({ json: true, help: true });
   });
 
+  it('reads --help and -h before any argument check, so a required arg never blocks it', () => {
+    for (const argv of [['--help'], ['-h'], ['--help', '--json'], ['x', 'y', 'z', '-h']])
+      expect(parse(argv)).toMatchObject({ help: true });
+    expect(refusal([])).toBe('missing argument: msg');
+  });
+
   it('refuses a missing required arg, too many args and wrong types', () => {
     expect(refusal([])).toBe('missing argument: msg');
     expect(refusal(['a', '1', '2', 'extra'])).toBe('too many arguments: extra');

@@ -72,3 +72,32 @@ describe('createTestContext shared members', () => {
     expect(() => ctx.secret('other.none')).toThrow(expect.objectContaining({ code: 'NO_VALUE' }));
   });
 });
+
+describe('createTestContext defaults', () => {
+  it('fills the manifest defaults of ./package.json in ctx.settings and ctx.setting', async () => {
+    const agentage = {
+      ...AGENTAGE,
+      settings: { ...AGENTAGE.settings, nick: { type: 'string', default: '' } },
+    };
+    const dir = await tempPackage({ 'package.json': json({ ...API_MANIFEST, agentage }) });
+    vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    const ctx = createTestContext({ settings: { level: 5 } });
+    expect(ctx.settings).toEqual({ level: 5, nick: '' });
+    expect(ctx.setting('tasks.nick')).toBe('');
+    expect(createTestContext().settings).toEqual({ level: 1, nick: '' });
+  });
+
+  it('takes a manifest option, with explicit values winning', () => {
+    const manifest = { ...API_MANIFEST, agentage: { ...AGENTAGE, id: 'other' } };
+    const ctx = createTestContext({ manifest, extension: { id: 'other' } });
+    expect(ctx.settings).toEqual({ level: 1 });
+    expect(ctx.setting('other.level')).toBe(1);
+    expect(createTestContext({ manifest, settings: { level: 9 } }).settings).toEqual({ level: 9 });
+  });
+
+  it('gives a command ctx the defaults too', () => {
+    const manifest = { ...API_MANIFEST, agentage: AGENTAGE };
+    const ctx = createTestContext({ args: {}, manifest, extension: { id: 'tasks' } });
+    expect(ctx.settings).toEqual({ level: 1 });
+  });
+});

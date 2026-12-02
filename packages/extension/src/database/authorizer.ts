@@ -32,8 +32,11 @@ const WRITE_ALLOWED: ReadonlySet<number> = new Set([
   ACTION.RECURSIVE,
 ]);
 
-// Reads only: no pragma (writable_schema), no temp table, view or trigger; BEGIN for batch.
+// Reads only (no pragma, temp object); a data write passes so the read-only file refuses it on every Node.
 const READ_ALLOWED: ReadonlySet<number> = new Set([
+  ACTION.DELETE,
+  ACTION.INSERT,
+  ACTION.UPDATE,
   ACTION.READ,
   ACTION.SELECT,
   ACTION.TRANSACTION,

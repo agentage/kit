@@ -48,6 +48,8 @@ const parse = (spec: CommandSpec, argv: string[]) => {
 // Declared args come positional in order or as --name value; --json and --help belong to the kit.
 export const parseCommandArgs = (spec: CommandSpec, argv: string[]): ParsedArgs => {
   const { values, positionals } = parse(spec, argv);
+  // Help is read before any argument is checked, so a required one never blocks it.
+  if (values['help'] === true) return { args: {}, json: values['json'] === true, help: true };
   const queue = [...positionals];
   const args: Record<string, ArgValue> = {};
   for (const arg of spec.args ?? []) {
@@ -58,7 +60,7 @@ export const parseCommandArgs = (spec: CommandSpec, argv: string[]): ParsedArgs 
     args[arg.name] = raw === undefined ? undefined : coerce(arg, raw as string | boolean);
   }
   if (queue.length > 0) throw new UsageError(`too many arguments: ${queue.join(' ')}`);
-  return { args, json: values['json'] === true, help: values['help'] === true };
+  return { args, json: values['json'] === true, help: false };
 };
 
 export const usage = (spec: CommandSpec): string => {

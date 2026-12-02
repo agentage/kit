@@ -149,9 +149,23 @@ describe('openDatabase read', () => {
     const db = await opened({ ...where, mode: 'read' });
     expect(db.mode).toBe('read');
     expect(await db.all('select * from notes')).toEqual([]);
-    await expect(db.run("insert into notes (body) values ('x')")).rejects.toThrow(
-      /readonly|not authorized/
-    );
+    await expect(db.run("insert into notes (body) values ('x')")).rejects.toMatchObject({
+      name: 'SharedError',
+      code: 'READ_ONLY',
+      message: expect.stringContaining('readonly'),
+    });
+  });
+
+  it('names a general SQL error BAD_SQL and keeps SQLite message without the params', async () => {
+    const db = await opened({ ...(await at()), mode: 'read' });
+    await expect(db.all('select * from nope where a = ?', ['s3cret'])).rejects.toMatchObject({
+      code: 'BAD_SQL',
+      message: expect.not.stringContaining('s3cret'),
+    });
+    await expect(db.all('selec 1')).rejects.toMatchObject({
+      code: 'BAD_SQL',
+      message: expect.stringContaining('syntax error'),
+    });
   });
 
   it('migrates a file that is behind before it opens it', async () => {
@@ -174,16 +188,24 @@ describe.runIf(AUTHORIZER || REQUIRED)(`the authorizer (${NEEDS})`, () => {
       await expect(db.run(`attach '${join(where.dataDir, 'x.db')}' as x`)).rejects.toThrow(
         /not authorized/
       );
+      await expect(db.run(`attach 'x' as y`)).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
       await expect(db.run(`vacuum into '${copy}'`)).rejects.toThrow(/authoriz/);
     }
     expect(existsSync(copy)).toBe(false);
     expect(existsSync(join(where.dataDir, 'x.db'))).toBe(false);
   });
 
+  it('refuses a function such as load_extension with NOT_ALLOWED', async () => {
+    const db = await opened({ ...(await at()), mode: 'own' });
+    await expect(db.get("select load_extension('x')")).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+  });
+
   it('lets a write handle change data and refuses a schema change or a pragma write', async () => {
     const db = await opened({ ...(await at()), mode: 'write' });
     expect((await db.run("insert into notes (body) values ('w')")).changes).toBe(1);
-    await expect(db.run('create table t (a)')).rejects.toThrow(/not authorized/);
+    await expect(db.run('create table t (a)')).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     await expect(db.run('drop table notes')).rejects.toThrow(/not authorized/);
     await expect(db.run('PRAGMA user_version = 9')).rejects.toThrow(/not authorized/);
     expect(await db.all('select body from notes')).toEqual([{ body: 'w' }]);
@@ -193,9 +215,13 @@ describe.runIf(AUTHORIZER || REQUIRED)(`the authorizer (${NEEDS})`, () => {
   it('lets a read handle read only: no pragma, no temp object; batch still begins', async () => {
     const where = await at();
     const db = await opened({ ...where, mode: 'read' });
-    await expect(db.run('PRAGMA writable_schema = 1')).rejects.toThrow(/not authorized/);
+    await expect(db.run('PRAGMA writable_schema = 1')).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
     await expect(db.get('PRAGMA user_version')).rejects.toThrow(/not authorized/);
-    await expect(db.run('create temp table t (a)')).rejects.toThrow(/not authorized/);
+    await expect(db.run('create temp table t (a)')).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
     await expect(db.run('create temp view v as select 1')).rejects.toThrow(/not authorized/);
     await db.batch([{ sql: 'select count(*) from notes' }]);
     expect(await db.all('select * from notes')).toEqual([]);

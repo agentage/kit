@@ -116,6 +116,16 @@ older files before the daemon starts:
 - `withFileLock(file, fn, waitMs?)`: `fn` runs while `<file>.lock` is held, as for each daemon
   file; a live holder past `waitMs` (5 s) is 503 naming its pid.
 
+Read-only readers of the same files, for a client that has no daemon to ask (the cli). They take no
+lock and write nothing; a file that is not rows by id is refused as the daemon refuses it:
+
+- `readSettings(configDir)` and `readSecrets(configDir)`: the rows by owner (an extension id or
+  `shared`), then by bare key or secret name. A missing file has no rows.
+- `readInstalledExtensions(configDir, folderOf?)`: each row of `installation.json` with its `id`,
+  `version`, `enabled`, package folder `dir` and `manifest` (the parsed package). The folder is the
+  row's `source`; for a row installed by version, `folderOf(row)` names it. A row with no folder or
+  no readable manifest is left out, as the daemon leaves it out.
+
 Each wait of the daemon has a bound, a `createDaemon` option:
 
 | Option                        | Default                           | Bounds                                                                                   |
@@ -210,8 +220,9 @@ There are no grants in `installation.json`. The daemon decides from the manifest
 child's word is never trusted.
 
 **Files.** `settings.json` and `secrets.json` hold a row per extension id and one row `shared`
-(a reserved id) for the `shared.<key>` values. Reads and writes take the lock of each file, as
-before; `secrets.json` stays 0600.
+(a reserved id) for the `shared.<key>` values. A write is atomic (a temp file, then a rename) and
+takes the lock of the file; a read takes no lock and sees the old file or the new one, never half
+of one. `secrets.json` stays 0600.
 
 **Value API** (host token, for `agentage config`). `PATCH /host/extensions/{id}` with
 `{ settings, secrets }` of bare keys still works.

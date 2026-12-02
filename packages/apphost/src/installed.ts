@@ -9,12 +9,14 @@ export interface Installed {
   dir: string;
 }
 
+const manifestAt = (dir: string) => readManifest(dir).catch(() => undefined);
+
 // The manifest of each row with a folder, in installation.json order; an unreadable one is left out.
 export const installedManifests = async (entries?: Entries): Promise<Map<string, Installed>> => {
   const found = new Map<string, Installed>();
   for (const entry of entries?.values() ?? []) {
     const dir = entry.dir ?? entry.install.source;
-    const pkg = dir ? await readManifest(dir).catch(() => undefined) : undefined;
+    const pkg = dir ? await manifestAt(dir) : undefined;
     if (dir && pkg) found.set(entry.id, { agentage: pkg.agentage, dir });
   }
   return found;

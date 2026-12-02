@@ -37,6 +37,12 @@ describe('a database call on the daemon', () => {
       code: 'BAD_NAME',
       message: 'n',
     });
-    expect(outcomeOf(new Error('not authorized'))).toMatchObject({ code: 'BAD_SQL' });
+    expect(outcomeOf(new Error('no such table'))).toMatchObject({ code: 'BAD_SQL' });
+    const refused = Object.assign(new Error('not authorized'), { errcode: 23 });
+    expect(outcomeOf(refused)).toEqual({
+      ok: false,
+      code: 'NOT_ALLOWED',
+      message: 'not authorized',
+    });
   });
 });

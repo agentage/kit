@@ -114,7 +114,8 @@ Every server part ctx and every command ctx has the same five members:
 
 A read outside the manifest throws `SharedError` with the code `UNDECLARED`. Its message names the
 missing entry, such as `add "memory.url" to agentage.uses.settings in package.json`. A declared
-key the host gave no value for throws `NO_VALUE`. A host with no database throws `UNAVAILABLE`.
+key the host gave no value for throws `NO_VALUE`: an empty string, `false` and `0` are values, and a
+setting with a default always has one. A host with no database throws `UNAVAILABLE`.
 `agentage-extension types` types each key; without `src/agentage-env.d.ts` any string key compiles.
 
 A database is the SQLite file `<data>/<owner>/sqlite/<name>.db` in WAL mode. Its migrations are
@@ -126,6 +127,26 @@ and `RELEASE` with `NO_TRANSACTION` on every handle: `batch` is the one transact
 `DETACH`, `VACUUM INTO` and extension loading where Node has `setAuthorizer` (24.10 or later).
 Without it a `write` handle throws `NO_AUTHORIZER`. The methods are `all`, `get`, `run` and
 `batch` (one transaction), each async.
+
+Every failure of `ctx.setting`, `ctx.secret` and `ctx.db` is a `SharedError` with one of these codes,
+the same on the cli and through the daemon. A SQLite error keeps SQLite's own message and never
+holds a parameter value.
+
+| Code             | Cause                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| `UNDECLARED`     | the key, secret or database is not in the manifest                                               |
+| `NO_VALUE`       | declared, but the host gave no value                                                             |
+| `INVALID`        | a stored value does not fit its declaration                                                      |
+| `UNAVAILABLE`    | the host serves no database, or the channel is closed                                            |
+| `NO_AUTHORIZER`  | a `write` handle on a Node without `setAuthorizer`                                               |
+| `BAD_NAME`       | a database owner or name that is not valid                                                       |
+| `BAD_SQL`        | a general SQL error (syntax, no such table or column, constraint), or a malformed call           |
+| `NOT_ALLOWED`    | the authorizer refused it: `ATTACH`, a schema change on a `write` handle, `PRAGMA`, temp objects |
+| `READ_ONLY`      | a write on a `read` handle                                                                       |
+| `NO_TRANSACTION` | transaction control outside `batch`                                                              |
+| `BUSY`           | the database is locked, or too many calls are open                                               |
+| `TIMEOUT`        | the daemon did not answer in time                                                                |
+| `TOO_LARGE`      | a call or a reply over the caps                                                                  |
 
 A host resolves the values with `resolveShared(own, owners, buckets)` from
 `@agentage/extension/tool`. The buckets map an owner (an extension id or `shared`) to its values.

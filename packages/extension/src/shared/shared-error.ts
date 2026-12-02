@@ -6,6 +6,8 @@ export type SharedErrorCode =
   | 'NO_AUTHORIZER'
   | 'BAD_NAME'
   | 'BAD_SQL'
+  | 'NOT_ALLOWED'
+  | 'READ_ONLY'
   | 'TIMEOUT'
   | 'TOO_LARGE'
   | 'NO_TRANSACTION'

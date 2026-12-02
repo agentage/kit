@@ -1,5 +1,6 @@
 import { type Log } from '../log/log.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
+import { defaultFits } from '../manifest/share.schema.js';
 import { isSharedKey } from '../manifest/qualified-key.js';
 import { type Env } from '../runtime/build-info.js';
 import { resolveCore } from './core-placeholder.js';
@@ -8,8 +9,7 @@ import { settingDefaults, type SettingValue } from './context.js';
 export type Setting = NonNullable<ExtensionPackage['agentage']['settings']>[string];
 
 export const fits = (setting: Setting, value: unknown): value is SettingValue => {
-  if (setting.type === 'integer' ? !Number.isInteger(value) : typeof value !== setting.type)
-    return false;
+  if (!defaultFits(setting.type, value)) return false;
   return !setting.enum || setting.enum.includes(String(value));
 };
 

@@ -71,3 +71,13 @@ describe('settingsFromEnv', () => {
     );
   });
 });
+
+describe('settingsFromEnv number bounds', () => {
+  it('refuses Infinity and an unsafe integer', () => {
+    expect(() => from({ ratio: 1e309 })).toThrow('does not fit its declaration');
+    expect(() => from({ 'tick.every': 99999999999999999999 })).toThrow(
+      'does not fit its declaration'
+    );
+    expect(from({ 'tick.every': 5 }).values['tick.every']).toBe(5);
+  });
+});

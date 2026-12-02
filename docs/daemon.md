@@ -250,11 +250,15 @@ another type or enum (`setting shared.nick: a declares string, b declares intege
 redaction of the output covers the shared and used secret values too.
 
 **Restarts.** After each change (value PATCH, the old configure path, add, remove, reload or
-update) the daemon resolves every other enabled row again. A running row is compared with what
-its child was started with (kept in memory, as a reload edits the files before it runs); a row
-that does not run is compared with the files before the change. A row that differs restarts, and
-fails by name when its access is gone (`uses keeper.notes:write: keeper shares database notes to
-read only`, `uses keeper.token: keeper does not share secret token`). At boot a consumer that
+update) the daemon resolves every other enabled row again. Each row is compared with what its
+last start resolved (kept in memory, as a reload edits the files before it runs): the values of
+a child that started, or the refusal of a start that sharing refused. A row with no start yet is
+compared with the files before the change. A row that differs restarts, and fails by name when
+its access is gone (`uses keeper.notes:write: keeper shares database notes to read only`,
+`uses keeper.token: keeper does not share secret token`). So a failed consumer starts again when
+its owner is added, reloaded, updated or removed, or a stored value changes, and its access now
+resolves. A failed row gets at most one start for each change, and its exits are not reset: a
+row that fails for its own reason does not loop. At boot a consumer that
 started before the folder of its owner was known starts once more after the other rows.
 
 **Databases.** A sealed child sends each `ctx.db()` call over its fork IPC channel (advanced

@@ -32,6 +32,15 @@ const WRITE_ALLOWED: ReadonlySet<number> = new Set([
   ACTION.RECURSIVE,
 ]);
 
+// Reads only: no pragma (writable_schema), no temp table, view or trigger; BEGIN for batch.
+const READ_ALLOWED: ReadonlySet<number> = new Set([
+  ACTION.READ,
+  ACTION.SELECT,
+  ACTION.TRANSACTION,
+  ACTION.FUNCTION,
+  ACTION.RECURSIVE,
+]);
+
 // VACUUM INTO asks as ATTACH, so one rule keeps every handle on its own file.
 export const authorize = (
   mode: DatabaseMode,
@@ -42,5 +51,6 @@ export const authorize = (
   if (action === ACTION.ATTACH || action === ACTION.DETACH) return SQLITE_DENY;
   if (action === ACTION.FUNCTION && (arg2 ?? arg1) === 'load_extension') return SQLITE_DENY;
   if (mode === 'write' && !WRITE_ALLOWED.has(action)) return SQLITE_DENY;
+  if (mode === 'read' && !READ_ALLOWED.has(action)) return SQLITE_DENY;
   return SQLITE_OK;
 };

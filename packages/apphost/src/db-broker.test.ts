@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { tempDir } from '../../extension/src/test-support/packages.js';
-import { createBroker, type BrokerChannel, type BrokerTargets } from './db-broker.js';
+import { createBroker, REQUEST_CAPS, type BrokerChannel, type BrokerTargets } from './db-broker.js';
 import { inlineExecutor, type ExecutorOf } from './db-executor.js';
 
 // A child's IPC channel: what the daemon sends back is kept.
@@ -121,5 +121,27 @@ describe('the database broker', () => {
     expect(await c.ask('notes', 'all', 'SELECT 1')).toMatchObject({ ok: true });
     await broker.close();
     expect(closed).toBe(2);
+  });
+
+  it('refuses a call over the byte or param cap with TOO_LARGE, and the calls past the cap in flight with BUSY', async () => {
+    const stuck: ExecutorOf = () => ({
+      call: () => new Promise(() => undefined),
+      close: async () => undefined,
+    });
+    const c = channelOf();
+    (await brokerOf(stuck)).attach('keeper', await targetsOf(), c.channel);
+    const big = 'x'.repeat(REQUEST_CAPS.maxBytes + 1);
+    expect(await c.ask('notes', 'all', 'SELECT ?', [big])).toMatchObject({ code: 'TOO_LARGE' });
+    const many = Array.from({ length: REQUEST_CAPS.maxParams + 1 }, () => 1);
+    expect(await c.ask('notes', 'all', 'SELECT 1', many)).toMatchObject({ code: 'TOO_LARGE' });
+    for (let i = 0; i < REQUEST_CAPS.maxInFlight; i++)
+      c.emitter.emit('message', {
+        type: 'agentage:db',
+        id: 100 + i,
+        name: 'notes',
+        op: 'all',
+        sql: 'SELECT 1',
+      });
+    expect(await c.ask('notes', 'all', 'SELECT 1')).toMatchObject({ ok: false, code: 'BUSY' });
   });
 });

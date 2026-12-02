@@ -1,7 +1,7 @@
-import { resolveShared } from '@agentage/extension/internal';
 import { type Entries, summary } from './entries.js';
 import { halt, hold } from './gate.js';
 import { installedManifests, ownersOf, readBuckets } from './installed.js';
+import { printOf } from './shared-launch.js';
 import { startEntry, type Entry, type SupervisorDeps } from './supervisor.js';
 
 type Prints = Map<string, string>;
@@ -15,11 +15,7 @@ const printsOf = async (deps: SupervisorDeps, entries: Entries): Promise<Prints>
   const owners = ownersOf(installed);
   for (const [id, one] of installed) {
     if (entries.get(id)?.install.enabled === false) continue;
-    try {
-      prints.set(id, JSON.stringify(resolveShared(one.agentage, owners, buckets)));
-    } catch (err) {
-      prints.set(id, `refused: ${(err as Error).message}`);
-    }
+    prints.set(id, printOf(one.agentage, owners, buckets));
   }
   return prints;
 };
@@ -51,8 +47,13 @@ export const withRestarts = async <T>(
   const before = await printsOf(deps, entries);
   const value = await change();
   const after = await printsOf(deps, entries);
+  // A running child is compared with what it was started with: a reload edits the files first.
+  const was = (id: string) => {
+    const entry = entries.get(id);
+    return entry?.lane && entry.launched !== undefined ? entry.launched : before.get(id);
+  };
   const ids = [...after].filter(
-    ([id, print]) => id !== self && before.has(id) && before.get(id) !== print
+    ([id, print]) => id !== self && was(id) !== undefined && was(id) !== print
   );
   const restarted = [];
   for (const [id] of ids) {

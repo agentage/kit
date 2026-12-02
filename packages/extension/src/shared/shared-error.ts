@@ -7,7 +7,9 @@ export type SharedErrorCode =
   | 'BAD_NAME'
   | 'BAD_SQL'
   | 'TIMEOUT'
-  | 'TOO_LARGE';
+  | 'TOO_LARGE'
+  | 'NO_TRANSACTION'
+  | 'BUSY';
 
 export class SharedError extends Error {
   override readonly name = 'SharedError';

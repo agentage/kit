@@ -46,6 +46,8 @@ export interface Entry {
   exits?: number[];
   restarts?: number;
   retry?: Retry;
+  // The shared and used values and database modes its running child was started with (D125).
+  launched?: string;
 }
 
 export interface Values {
@@ -98,6 +100,7 @@ const launchFor = async (deps: SupervisorDeps, entry: Entry, to: Next, fresh: bo
     );
   const lane = laneOf(child);
   Object.assign(entry, { dir, version, lane, state: 'running', error: undefined });
+  entry.launched = got.shared.print;
   if (fresh) resetRestarts(entry);
   // Watched only once it is the route: an exit that came before this line is seen, not lost.
   const words = (how: Exit) => redact(reasonOf(how), secrets);

@@ -121,13 +121,37 @@ describe('openDatabase names and SQL', () => {
   });
 });
 
+describe('transaction control outside batch', () => {
+  it('is refused in run, all and get of own and read handles; batch still works', async () => {
+    const where = await at();
+    for (const mode of ['own', 'read'] as const) {
+      const db = await opened({ ...where, mode });
+      for (const sql of [
+        'BEGIN IMMEDIATE',
+        ' commit',
+        'END',
+        'rollback',
+        'SAVEPOINT s',
+        'release s',
+      ])
+        for (const op of ['run', 'all', 'get'] as const)
+          await expect(db[op](sql)).rejects.toMatchObject({ code: 'NO_TRANSACTION' });
+    }
+    const own = await opened({ ...where, mode: 'own' });
+    await own.batch([{ sql: "insert into notes (body) values ('b')" }]);
+    expect(await own.all('select body from notes')).toEqual([{ body: 'b' }]);
+  });
+});
+
 describe('openDatabase read', () => {
   it('migrates a missing file through the owner first, then refuses a write', async () => {
     const where = await at();
     const db = await opened({ ...where, mode: 'read' });
     expect(db.mode).toBe('read');
     expect(await db.all('select * from notes')).toEqual([]);
-    await expect(db.run("insert into notes (body) values ('x')")).rejects.toThrow(/readonly/);
+    await expect(db.run("insert into notes (body) values ('x')")).rejects.toThrow(
+      /readonly|not authorized/
+    );
   });
 
   it('migrates a file that is behind before it opens it', async () => {
@@ -135,7 +159,7 @@ describe('openDatabase read', () => {
     await mkdir(join(where.dataDir, 'memory', 'sqlite'), { recursive: true });
     (await openDatabase({ ...where, ownerDir: await tempPackage({}), mode: 'own' })).close();
     const db = await opened({ ...where, mode: 'read' });
-    expect(await db.get('PRAGMA user_version')).toEqual({ user_version: 1 });
+    expect(await db.all('select * from notes')).toEqual([]);
   });
 });
 
@@ -163,6 +187,18 @@ describe.runIf(AUTHORIZER || REQUIRED)(`the authorizer (${NEEDS})`, () => {
     await expect(db.run('drop table notes')).rejects.toThrow(/not authorized/);
     await expect(db.run('PRAGMA user_version = 9')).rejects.toThrow(/not authorized/);
     expect(await db.all('select body from notes')).toEqual([{ body: 'w' }]);
+    await expect(db.run('BEGIN IMMEDIATE')).rejects.toMatchObject({ code: 'NO_TRANSACTION' });
+  });
+
+  it('lets a read handle read only: no pragma, no temp object; batch still begins', async () => {
+    const where = await at();
+    const db = await opened({ ...where, mode: 'read' });
+    await expect(db.run('PRAGMA writable_schema = 1')).rejects.toThrow(/not authorized/);
+    await expect(db.get('PRAGMA user_version')).rejects.toThrow(/not authorized/);
+    await expect(db.run('create temp table t (a)')).rejects.toThrow(/not authorized/);
+    await expect(db.run('create temp view v as select 1')).rejects.toThrow(/not authorized/);
+    await db.batch([{ sql: 'select count(*) from notes' }]);
+    expect(await db.all('select * from notes')).toEqual([]);
   });
 });
 

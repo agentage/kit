@@ -5,7 +5,13 @@ import {
   UsesError,
 } from '@agentage/extension/internal';
 import { type BrokerTargets } from './db-broker.js';
-import { installedManifests, ownersOf, readBuckets, type Installed } from './installed.js';
+import {
+  type Agentage,
+  installedManifests,
+  ownersOf,
+  readBuckets,
+  type Installed,
+} from './installed.js';
 import { launchConflict } from './shared-declared.js';
 import { type SupervisorDeps, type Values } from './supervisor.js';
 
@@ -15,9 +21,27 @@ export interface SharedLaunch {
   sharedSettings: Record<string, unknown>;
   sharedSecrets: Record<string, string>;
   databases: BrokerTargets;
+  // What this start resolved: a later change compares against it, not against the files.
+  print: string;
 }
 
-export const NO_SHARED: SharedLaunch = { sharedSettings: {}, sharedSecrets: {}, databases: {} };
+export const NO_SHARED: SharedLaunch = {
+  sharedSettings: {},
+  sharedSecrets: {},
+  databases: {},
+  print: '',
+};
+
+type Owners = ReadonlyMap<string, Agentage>;
+
+// Own, shared and used values and database modes of one extension, or why it would not start.
+export const printOf = (own: Agentage, owners: Owners, buckets: object): string => {
+  try {
+    return JSON.stringify(resolveShared(own, owners, buckets));
+  } catch (err) {
+    return `refused: ${(err as Error).message}`;
+  }
+};
 
 // A start that the declarations refuse keeps its row: the reason names the key (failed: <why>).
 const refused = (message: string) => Object.assign(new Error(message), { code: SHARED_REFUSED });
@@ -64,7 +88,8 @@ export const sharedLaunch = async (
   const others = { settings: { ...buckets.settings, [id]: {} }, secrets: buckets.secrets };
   const r = resolved(pkg, installed, others);
   const databases = targetsOf(id, dir, installed, r.databases);
-  return { sharedSettings: r.values.settings, sharedSecrets: r.values.secrets, databases };
+  const print = printOf(pkg.agentage, ownersOf(installed), buckets);
+  return { sharedSettings: r.values.settings, sharedSecrets: r.values.secrets, databases, print };
 };
 
 // What a child was given that must never show: its own and its shared or used secret values.

@@ -8,6 +8,27 @@ import {
   hasAuthorizer,
 } from '@agentage/extension/internal';
 import { type Executor, type ExecutorOf, processExecutor } from './db-executor.js';
+import { sizeOf } from './db-run.js';
+
+// A call is bounded before it reaches a handle: its size, its parameters, and the calls a child has open.
+export const REQUEST_CAPS = { maxBytes: 8 * 1024 * 1024, maxParams: 999, maxInFlight: 32 };
+
+const paramCount = (params: DbRequest['params']) =>
+  params === undefined ? 0 : Array.isArray(params) ? params.length : Object.keys(params).length;
+
+const overCap = (req: DbRequest, who: Who): DbOutcome | undefined => {
+  const counts = [req.params, ...(req.steps ?? []).map((step) => step.params)].map(paramCount);
+  if (sizeOf(req) > REQUEST_CAPS.maxBytes)
+    return no('TOO_LARGE', `database ${req.name}: the call is over ${REQUEST_CAPS.maxBytes} bytes`);
+  if (Math.max(0, ...counts) > REQUEST_CAPS.maxParams)
+    return no('TOO_LARGE', `database ${req.name}: more than ${REQUEST_CAPS.maxParams} params`);
+  if (who.inFlight >= REQUEST_CAPS.maxInFlight)
+    return no(
+      'BUSY',
+      `database ${req.name}: ${REQUEST_CAPS.maxInFlight} calls are open: wait for one`
+    );
+  return undefined;
+};
 
 // What one child may open, by the name its ctx.db() takes: fixed by the manifests at its launch.
 export interface BrokerTarget {
@@ -47,6 +68,7 @@ export interface BrokerOptions {
 interface Who {
   id: string;
   session: string;
+  inFlight: number;
 }
 
 interface Open {
@@ -56,7 +78,8 @@ interface Open {
 }
 
 const no = (
-  code: 'NO_AUTHORIZER' | 'UNDECLARED' | 'UNAVAILABLE' | 'TIMEOUT' | 'BAD_SQL',
+  code:
+    'NO_AUTHORIZER' | 'UNDECLARED' | 'UNAVAILABLE' | 'TIMEOUT' | 'BAD_SQL' | 'TOO_LARGE' | 'BUSY',
   message: string
 ): DbOutcome => ({
   ok: false,
@@ -132,9 +155,13 @@ const listenerOf =
     if ((msg as { type?: unknown } | null)?.type !== DB_MESSAGE) return;
     const req = DbRequestSchema.safeParse(msg);
     if (!req.success) return badRequest(channel, msg);
-    void outcomeFor(s, who, targets, req.data).then((outcome) =>
-      answer(channel, req.data.id, outcome)
-    );
+    const refused = overCap(req.data, who);
+    if (refused) return void answer(channel, req.data.id, refused);
+    who.inFlight++;
+    void outcomeFor(s, who, targets, req.data).then((outcome) => {
+      who.inFlight--;
+      answer(channel, req.data.id, outcome);
+    });
   };
 
 const once = <T>(fn: () => Promise<T>) => {
@@ -150,7 +177,7 @@ const dropWhere = async (s: State, match: (one: Open) => boolean) => {
 const attacher = (s: State) => {
   let attaches = 0;
   return (id: string, targets: BrokerTargets, channel: BrokerChannel) => {
-    const who = { id, session: `${id}#${++attaches}` };
+    const who = { id, session: `${id}#${++attaches}`, inFlight: 0 };
     s.gone.delete(id);
     const listener = listenerOf(s, who, targets, channel);
     channel.on('message', listener);

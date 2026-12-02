@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import { batchStep, oneStatement } from './sql-text.js';
+import { batchStep, plainStatement } from './sql-text.js';
 import {
   type Database,
   type DatabaseMode,
@@ -33,9 +33,9 @@ const changesOf = (result: unknown) => {
   return { changes: Number(changes), lastInsertRowid: Number(lastInsertRowid) };
 };
 
-// One statement only; migrations run their files through exec, not here.
+// One statement, never transaction control; migrations run their files through exec, not here.
 const prepared = (db: DatabaseSync, sql: string): StatementSync => {
-  oneStatement(sql);
+  plainStatement(sql);
   return db.prepare(sql);
 };
 

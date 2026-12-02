@@ -40,10 +40,10 @@ export const DbRequestSchema = z.strictObject({
   id: z.number().int().nonnegative(),
   name: z.string().max(80),
   op: z.enum(DB_OPS),
-  sql: z.string().max(1_000_000).optional(),
+  sql: z.string().optional(),
   params: ParamsSchema.optional(),
   steps: z
-    .array(z.strictObject({ sql: z.string().max(1_000_000), params: ParamsSchema.optional() }))
+    .array(z.strictObject({ sql: z.string(), params: ParamsSchema.optional() }))
     .max(10_000)
     .optional(),
 });

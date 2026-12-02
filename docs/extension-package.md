@@ -120,7 +120,9 @@ key the host gave no value for throws `NO_VALUE`. A host with no database throws
 A database is the SQLite file `<data>/<owner>/sqlite/<name>.db` in WAL mode. Its migrations are
 `migrations/sqlite/<name>/NNN-name.sql` in the owner package, each in its own write transaction.
 `PRAGMA user_version` counts the applied files. Only an `own` handle migrates. A `read` handle is
-read-only, and a `write` handle changes data but never the schema. Every handle refuses `ATTACH`,
+read-only (no pragma, no temp table, view or trigger), and a `write` handle changes data but
+never the schema. `run`, `all` and `get` refuse `BEGIN`, `COMMIT`, `END`, `ROLLBACK`, `SAVEPOINT`
+and `RELEASE` with `NO_TRANSACTION` on every handle: `batch` is the one transaction. Every handle refuses `ATTACH`,
 `DETACH`, `VACUUM INTO` and extension loading where Node has `setAuthorizer` (24.10 or later).
 Without it a `write` handle throws `NO_AUTHORIZER`. The methods are `all`, `get`, `run` and
 `batch` (one transaction), each async.

@@ -27,4 +27,11 @@ describe('authorize', () => {
     for (const action of [CREATE_TABLE, DROP_TABLE, ALTER_TABLE, CREATE_TEMP_TABLE, ACTION.PRAGMA])
       expect(authorize('write', action, 't', null)).toBe(SQLITE_DENY);
   });
+
+  it('lets a read handle read only: no pragma, no temp table', () => {
+    for (const action of [ACTION.SELECT, ACTION.READ, ACTION.TRANSACTION, ACTION.RECURSIVE])
+      expect(authorize('read', action, 't', null)).toBe(SQLITE_OK);
+    for (const action of [ACTION.PRAGMA, CREATE_TEMP_TABLE, ACTION.INSERT, ACTION.SAVEPOINT])
+      expect(authorize('read', action, 't', null)).toBe(SQLITE_DENY);
+  });
 });

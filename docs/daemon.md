@@ -238,11 +238,13 @@ extension declares a `shared.<key>` that an earlier row of `installation.json` d
 another type or enum (`setting shared.nick: a declares string, b declares integer`). The
 redaction of the output covers the shared and used secret values too.
 
-**Restarts.** A change of the files restarts each other enabled row whose resolved values
-changed: after `PATCH /host/values` (the owner and its consumers), after the old configure
-path, and after an add, remove, reload or update (a consumer of an owner that came or went). A
-row that fails this way is `failed` with the reason above. At boot a consumer that started
-before the folder of its owner was known starts once more after the other rows.
+**Restarts.** After each change (value PATCH, the old configure path, add, remove, reload or
+update) the daemon resolves every other enabled row again. A running row is compared with what
+its child was started with (kept in memory, as a reload edits the files before it runs); a row
+that does not run is compared with the files before the change. A row that differs restarts, and
+fails by name when its access is gone (`uses keeper.notes:write: keeper shares database notes to
+read only`, `uses keeper.token: keeper does not share secret token`). At boot a consumer that
+started before the folder of its owner was known starts once more after the other rows.
 
 **Databases.** A sealed child sends each `ctx.db()` call over its fork IPC channel (advanced
 serialization, so a BLOB and a bigint cross as they are). The daemon knows the child by the
@@ -252,7 +254,8 @@ owner's `share` is `read` or `write`; any other name is `UNDECLARED`. Each open 
 child runs in its own process (`openDatabase`), so a slow query never blocks the daemon. A
 call past `dbMs` answers `TIMEOUT` and that process gets `SIGKILL` (a worker thread cannot be
 stopped inside SQLite); the next call opens again. A
-reply over 10000 rows or 16 MiB is `TOO_LARGE` (checked once SQLite has read the rows). The handles of a child close when it exits, those
+reply over 10000 rows or 16 MiB is `TOO_LARGE` (checked once SQLite has read the rows). A call over 8 MiB or with more than
+999 params is `TOO_LARGE`, and a child with 32 calls open gets `BUSY` for the next one. The handles of a child close when it exits, those
 on an owner's files close before its remove (and none opens until it starts again), and all
 close when the daemon stops. A daemon on Node with no `setAuthorizer` (below 24.10) refuses every
 call of every child with `NO_AUTHORIZER`, because without it a child could `ATTACH` a file outside its folder

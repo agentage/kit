@@ -1,4 +1,4 @@
-import { readdir, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import { forkLaunch } from './child.js';
 import { permissionFlag } from './seal.js';
 import { startHarness, type Harness } from './test-support/daemon-harness.js';
 import {
+  type KEEPER,
   KEEPER_SECRETS,
   keeperPackage,
   lonerPackage,
@@ -23,11 +24,15 @@ const AUTHORIZER = major > 24 || (major === 24 && minor >= 10);
 const WORKER = fileURLToPath(new URL('../dist/db-worker.js', import.meta.url));
 
 let h: Harness;
+let keeperDir = '';
 type Outcome = { ok: boolean; value?: unknown; code?: string; message?: string };
 const ask = async (id: string, path: string, q: Record<string, string> = {}) => {
   const res = await h.call('GET', `/api/${id}/${path}?${new URLSearchParams(q).toString()}`);
   return (res.body as { data: Outcome }).data;
 };
+type Row = { id: string; state: string; pid?: number; error?: string };
+const row = async (id: string) =>
+  ((await h.call('GET', '/host/extensions')).body as { data: Row[] }).data.find((e) => e.id === id);
 const db = (id: string, name: string, op: string, sql: string, params?: unknown) =>
   ask(id, 'db', { name, op, sql, ...(params !== undefined && { params: JSON.stringify(params) }) });
 
@@ -36,8 +41,9 @@ const boot = async (dbMs?: number) => {
   vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
   h = await startHarness({ launch: forkLaunch(MAIN), dbWorker: WORKER, ...(dbMs && { dbMs }) });
   await writeFile(join(h.configDir, 'secrets.json'), json(KEEPER_SECRETS), { mode: 0o600 });
-  for (const make of [keeperPackage, readerPackage, scribePackage, lonerPackage])
-    expect((await h.call('POST', '/host/extensions', { source: await make() })).status).toBe(201);
+  keeperDir = await keeperPackage();
+  for (const dir of [keeperDir, await readerPackage(), await scribePackage(), await lonerPackage()])
+    expect((await h.call('POST', '/host/extensions', { source: dir })).status).toBe(201);
 };
 
 describe.runIf(permissionFlag(NODE))('a child of the daemon has no node:sqlite (D125.6)', () => {
@@ -134,6 +140,32 @@ describe.runIf(AUTHORIZER || REQUIRED)('the database broker (D125.6)', () => {
     expect(raw.value).toMatchObject({ ok: false, code: 'UNDECLARED' });
     const vault = await ask('reader', 'raw', { name: 'keeper.vault', sql: 'SELECT 1' });
     expect(vault.value).toMatchObject({ ok: false, code: 'UNDECLARED' });
+  });
+
+  it('an owner reload that narrows its share restarts the consumers, which fail by name', async () => {
+    const pidOf = async (id: string) => (await row(id))?.pid;
+    const [readerPid, scribePid] = [await pidOf('reader'), await pidOf('scribe')];
+    const file = join(keeperDir, 'package.json');
+    const pkg = JSON.parse(await readFile(file, 'utf8')) as { agentage: typeof KEEPER };
+    pkg.agentage.databases.notes.share = 'read';
+    pkg.agentage.secrets = ['token', 'private-key', 'shared.gh'];
+    await writeFile(file, JSON.stringify(pkg));
+    expect((await h.call('POST', '/host/extensions/keeper/reload', {})).status).toBe(200);
+    expect(await row('scribe')).toMatchObject({
+      state: 'failed',
+      error: 'uses keeper.notes:write: keeper shares database notes to read only',
+    });
+    expect(await row('reader')).toMatchObject({
+      state: 'failed',
+      error: 'uses keeper.token: keeper does not share secret token',
+    });
+    expect([await pidOf('reader'), await pidOf('scribe')]).not.toContain(readerPid);
+    expect(scribePid).toBeDefined();
+    // A failed consumer serves nothing: no insert, no secret.
+    expect(
+      (await h.call('GET', '/api/scribe/db?name=keeper.notes&op=all&sql=SELECT%201')).status
+    ).toBe(503);
+    expect((await h.call('GET', '/api/reader/secret?key=keeper.token')).status).toBe(503);
   });
 
   it('removing the owner fails its consumers by name; --purge deletes its sqlite folder', async () => {

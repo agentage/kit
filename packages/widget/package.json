@@ -55,7 +55,7 @@
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {
-    "@agentage/components": "^0.22.0",
+    "@agentage/components": "^0.24.0",
     "esbuild": "^0.28.2",
     "zod": "^4.2.0"
   },

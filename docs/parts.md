@@ -105,6 +105,10 @@ A postgres store adds two folders:
 - `seeds/`: runs once, on an empty store. An empty store has no `_migrations` row and no table
   except the kit's own. If the first run fails, the next run tries the seeds again.
 
+A PGlite data folder records the PostgreSQL major that made it (`PG_VERSION`). A folder of
+another major is refused before PGlite opens it, with the code `DATA_VERSION`, both majors and
+the path; the folder is not changed. PGlite 0.5 is PostgreSQL 18, PGlite 0.6 is PostgreSQL 19.
+
 `ctx.store` is a ready connection pool. A query gets 10 s. A connection gets 5 s. A store that
 cannot answer gives `UNAVAILABLE` (503, with `Retry-After`), never a 500.
 

@@ -36,8 +36,8 @@
   },
   "devDependencies": {
     "@agentage/app": "*",
-    "@agentage/components": "^0.22.0",
-    "lucide-react": "^1.82.0"
+    "@agentage/components": "^0.24.0",
+    "lucide-react": "^1.84.0"
   },
   "keywords": [
     "agentage",

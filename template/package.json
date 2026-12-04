@@ -81,8 +81,8 @@
   },
   "devDependencies": {
     "@agentage/cli": "^0.78.2",
-    "@agentage/components": "0.22.0",
-    "@agentage/widget": "^0.7.0",
+    "@agentage/components": "0.24.0",
+    "@agentage/widget": "^0.7.1",
     "@axe-core/playwright": "4.14.1",
     "@electric-sql/pglite": "0.6.1",
     "@playwright/test": "1.65.1",

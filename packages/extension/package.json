@@ -82,13 +82,13 @@
     "@modelcontextprotocol/server": "^2.4.0",
     "cors": "^2.8.5",
     "helmet": "^8.1.0",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "pg": "^8.23.1",
     "semver": "^7.8.6",
     "zod": "^4.2.0"
   },
   "peerDependencies": {
-    "@agentage/components": "^0.21 || ^0.22 || ^0.23 || ^0.24",
+    "@agentage/components": "0.24.0",
     "@electric-sql/pglite": "^0.5.0 || ^0.6.0",
     "@tailwindcss/postcss": "^4.3.0",
     "esbuild": ">=0.25.0",

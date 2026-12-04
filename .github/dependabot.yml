@@ -11,6 +11,8 @@ updates:
       # typescript-eslint peer-caps typescript - drop when it supports the next major
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
+      # PGlite 0.5 (PostgreSQL 18) stays: the test makes an old data folder with it
+      - dependency-name: 'pglite05'
     groups:
       all-dependencies:
         patterns:

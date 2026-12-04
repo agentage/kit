@@ -41,6 +41,8 @@ Since 0.23.0, `check` asks an app part for `@agentage/components` ^0.21 (^0.21 |
 
 Since 0.25.7 the `ctx` carries `setting`, `secret` and `db` on the cli and server parts, and the manifest has `share`, `uses` and `databases`.
 
+Since 0.25.8 a PGlite data folder of another PostgreSQL major (for example one made by PGlite 0.5) is refused with `DATA_VERSION` and left unchanged, in place of `PGlite failed to initialize properly`.
+
 Since 0.25.5 a `{core}` setting value resolves to the core address, and `extension up` passes `AGENTAGE_CORE_URL` on to the local run.
 
 - The subpaths, the core client, the check report and secrets:

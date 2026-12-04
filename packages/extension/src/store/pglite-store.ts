@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { checkDataVersion, engineMajor } from './pglite-version.js';
 import { type QueryResult, type Row, type Store } from './store.types.js';
 
 interface PGliteLike {
@@ -62,6 +63,7 @@ const bound = (db: PGliteLike): Store => ({
 
 const opened = async (prepare: (store: Store) => Promise<unknown>, at: StoreAt) => {
   const { PGlite } = await loadPglite(at.from);
+  if (at.dataDir) checkDataVersion(at.dataDir, engineMajor(at.from));
   const db = new PGlite(at.dataDir);
   const store = bound(db);
   await prepare(store).catch(async (err: unknown) => {

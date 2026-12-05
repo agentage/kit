@@ -9,6 +9,8 @@ import { type DbCall, runCall, settled } from './db-run.js';
 export interface Executor {
   call(call: DbCall): Promise<DbOutcome>;
   close(): Promise<void>;
+  // The OS process of the handle, when it has one: the data service reads its memory.
+  pid?: number;
 }
 
 export type ExecutorOf = (input: OpenDatabaseInput) => Executor;
@@ -64,15 +66,27 @@ export const processExecutor =
         waiting.set(id, resolve);
         child.send({ id, call: one }, (err) => err && waiting.get(id)?.(closed));
       });
-    return { call, close: killed(child) };
+    return { call, close: killed(child), ...(child.pid !== undefined && { pid: child.pid }) };
   };
 
 // The same calls in this process: the entry of the database process, and tests.
 export const inlineExecutor: ExecutorOf = (input) => {
-  const opening: Promise<DatabaseHandle> = openDatabase(input);
-  opening.catch(() => undefined);
+  const start = (): Promise<DatabaseHandle> => {
+    const one = openDatabase(input);
+    one.catch(() => undefined);
+    return one;
+  };
+  let opening: Promise<DatabaseHandle> | undefined = start();
+  // A failed open (a migration that failed) is tried again by the next call.
+  const handle = async () => {
+    const mine = (opening ??= start());
+    return mine.catch((err: unknown) => {
+      if (opening === mine) opening = undefined;
+      throw err;
+    });
+  };
   return {
-    call: (one) => settled(async () => runCall(await opening, one)),
-    close: async () => (await opening.catch(() => undefined))?.close(),
+    call: (one) => settled(async () => runCall(await handle(), one)),
+    close: async () => (await opening?.catch(() => undefined))?.close(),
   };
 };

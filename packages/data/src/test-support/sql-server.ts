@@ -64,5 +64,5 @@ export const sqlOn =
 export const as = (sub: string, verb = 'write', ext = 'notes') =>
   token({ sub, scope: `${ext}:${verb}` });
 
-export const migrationDir = (dataDir: string, ext: string) =>
-  join(dataDir, '_migrations', ext, 'migrations', 'sqlite', 'lite');
+export const migrationDir = (dataDir: string, ext: string, name = 'lite') =>
+  join(dataDir, '_migrations', ext, name);

@@ -5,7 +5,7 @@ import { encodeValue } from './encoding.js';
 import { keyOf, type KeyRing, requireKey } from './keys.js';
 import { holdSlot, inFlight, jsonBody, sqlCallOf } from './limits.js';
 import { type SqlitePool } from './sqlite-pool.js';
-import { sqlitePath } from './sqlite-path.js';
+import { migrationsPath, sqlitePath } from './sqlite-path.js';
 import { requireUser, userOf, type UserTokenDeps } from './user-token.js';
 
 export type SqlDeps = {
@@ -49,7 +49,7 @@ const undeclared = (name: string, why: string) =>
   kit.fail('NOT_FOUND', `database ${name}: ${why}`, { code: 'UNDECLARED' });
 
 // Only an own, user (not global) database of cloud type sqlite; a use <owner>.<name> comes later.
-const ownSqlite = (file: DataFile, service: string, name: string): void => {
+const declaredSqlite = (file: DataFile, service: string, name: string): void => {
   if (/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(name))
     throw undeclared(name, 'a shared database is not served yet');
   if (!kit.DatabaseNameSchema.safeParse(name).success)
@@ -83,15 +83,17 @@ const answer = (deps: SqlDeps): RequestHandler => {
     closedDoors(req);
     const [{ service, ext }, { sub, verb }] = [keyOf(res), userOf(res)];
     const name = String(req.params['name']);
-    ownSqlite(deps.file, service, name);
+    declaredSqlite(deps.file, service, name);
     const call = sqlCallOf(req.body);
     if (!(await deps.guards()))
       throw kit.fail('UNAVAILABLE', 'this Node has no SQLite authorizer or length limit');
     const path = sqlitePath(dataDir, { sub, ext, name });
     const mode: kit.DatabaseMode = verb === 'read' ? 'read' : 'write';
-    // No ownerDir: no migration runs at open; the migrate route (with the authorizer) comes next.
+    // Pending migrations stored by the migrate route run at open, in mode own, with the authorizer.
+    const migrationsDir = migrationsPath(dataDir, { ext, name });
     const input = { dataDir, ownerId: ext, name, mode, file: path, maxBytes: deps.fileBytes };
-    const outcome = await holdSlot(res, () => deps.pool.call(input, call));
+    const withMigrations = { ...input, migrationsDir };
+    const outcome = await holdSlot(res, () => deps.pool.call(withMigrations, call));
     if (!outcome.ok) throw failOf(outcome);
     res.set('Cache-Control', 'no-store').json(kit.ok(encodeValue(outcome.value ?? null)));
   };

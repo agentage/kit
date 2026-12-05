@@ -57,3 +57,31 @@ export const authorize = (
   if (mode === 'read' && !READ_ALLOWED.has(action)) return SQLITE_DENY;
   return SQLITE_OK;
 };
+
+const MIGRATION_PRAGMAS: ReadonlySet<string> = new Set([
+  'foreign_keys',
+  'defer_foreign_keys',
+  'foreign_key_list',
+  'foreign_key_check',
+  'table_info',
+  'table_xinfo',
+  'index_list',
+  'index_info',
+  'index_xinfo',
+]);
+const REFUSED_FUNCTIONS: ReadonlySet<string> = new Set(['load_extension', 'fts3_tokenizer']);
+
+// A migration changes the schema, but never leaves its file, its transaction or its limits.
+export const authorizeMigration = (
+  action: number,
+  arg1: string | null,
+  arg2: string | null
+): number => {
+  if (action === ACTION.ATTACH || action === ACTION.DETACH) return SQLITE_DENY;
+  if (action === ACTION.TRANSACTION) return SQLITE_DENY;
+  if (action === ACTION.FUNCTION && REFUSED_FUNCTIONS.has((arg2 ?? arg1 ?? '').toLowerCase()))
+    return SQLITE_DENY;
+  if (action === ACTION.PRAGMA && !MIGRATION_PRAGMAS.has((arg1 ?? '').toLowerCase()))
+    return SQLITE_DENY;
+  return SQLITE_OK;
+};

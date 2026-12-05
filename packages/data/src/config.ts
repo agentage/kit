@@ -27,8 +27,12 @@ const EnvSchema = z.object({
     .url({ protocol: /^https$/ })
     .refine((v) => new URL(v).origin === v, 'an https origin with no path or trailing slash'),
   AGENTAGE_AUDIENCE: z.string().min(1),
-  // A SQLite process peaks near 160 MB (74 at rest, heap 64): 6 of them fit the 1 GiB service.
-  AGENTAGE_DATA_SQLITE_PROCESSES: count(256).default(6),
+  // A SQLite process is 70 MB at rest and 135 MB with a 15 MiB text reply (heap 64).
+  AGENTAGE_DATA_SQLITE_PROCESSES: count(256).default(4),
+  // The resident limit of a process; by default processes times limit fit the 1 GiB service.
+  AGENTAGE_DATA_SQLITE_RSS_MB: count(4096).optional(),
+  // Only a test on a platform with no /proc sets it: the memory watch cannot run there.
+  AGENTAGE_DATA_TEST_NO_PROC: z.enum(['1']).optional(),
   AGENTAGE_DATA_SQLITE_HEAP_MB: count(4096).default(64),
   AGENTAGE_DATA_SQLITE_FILE_BYTES: count(2 ** 40).default(2 ** 30),
   VERSION: z
@@ -36,6 +40,9 @@ const EnvSchema = z.object({
     .regex(/^\d+\.\d+\.\d+/)
     .default('0.0.0'),
 });
+
+// The service, and what a process can grow between two samples (about 130 MB each 100 ms).
+const [RAM_MB, SERVICE_MB, SPIKE_MB, MIN_RSS_MB] = [1024, 128, 32, 144];
 
 export const issuesOf = (error: z.ZodError): string =>
   error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
@@ -49,10 +56,18 @@ export const configFromEnv = (env: Env) => {
   const [keysDir, dataDir] = [read.data.AGENTAGE_DATA_KEYS_DIR, read.data.AGENTAGE_DATA_DIR];
   const migrateKeysDir = read.data.AGENTAGE_DATA_MIGRATE_KEYS_DIR;
   const build: { commit: string; buildTime: string } = buildInfoFromEnv(env);
+  const processes = read.data.AGENTAGE_DATA_SQLITE_PROCESSES;
+  const rssMb =
+    read.data.AGENTAGE_DATA_SQLITE_RSS_MB ??
+    Math.floor((RAM_MB - SERVICE_MB) / processes) - SPIKE_MB;
+  if (rssMb < MIN_RSS_MB)
+    throw new Error(`data service settings refused: ${processes} processes leave ${rssMb} MB each`);
   const sqlite = {
-    processes: read.data.AGENTAGE_DATA_SQLITE_PROCESSES,
+    processes,
+    rssMb,
     heapMb: read.data.AGENTAGE_DATA_SQLITE_HEAP_MB,
     fileBytes: read.data.AGENTAGE_DATA_SQLITE_FILE_BYTES,
+    noProc: read.data.AGENTAGE_DATA_TEST_NO_PROC === '1',
   };
   const paths = { dataFile, dataDir, keysDir, migrateKeysDir };
   return { port, version, ...paths, build, issuer, audience, sqlite };

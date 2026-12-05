@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { type Server } from 'node:http';
 import express, { type Express } from 'express';
@@ -19,10 +20,16 @@ type Tokens = Pick<UserTokenDeps, 'keys'> & {
 const poolOf = ({ sqlite }: DataConfig): SqlitePool =>
   createSqlitePool({
     maxProcs: sqlite.processes,
+    rssBytes: sqlite.rssMb * 2 ** 20,
     executor: kit.processExecutor(kit.DB_WORKER, [`--max-old-space-size=${sqlite.heapMb}`]),
   });
 
-const guardsFound = async () => (await kit.hasAuthorizer()) && (await kit.hasLengthLimit());
+// Memory of a worker is read from /proc: with none (not Linux) SQLite is not served.
+export const hasProc = ({ sqlite }: DataConfig): boolean =>
+  sqlite.noProc || existsSync('/proc/self/status');
+
+const guardsFound = async (config: DataConfig) =>
+  hasProc(config) && (await kit.hasAuthorizer()) && (await kit.hasLengthLimit());
 
 export const dataLog = (version: string): kit.Log =>
   kit.createLog({ extension: 'data', part: 'api', version });
@@ -40,7 +47,7 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   app.use(kit.requestLine(log, () => undefined));
   const tokens = { issuer: config.issuer, audience: config.audience, keys: deps.keys };
   const pool = deps.pool ?? poolOf(config);
-  const found = guardsFound();
+  const found = guardsFound(config);
   const guards = deps.guards ?? (() => found);
   const { dataDir, sqlite } = config;
   const sql = { dataDir, file, ring, tokens, pool, guards, fileBytes: sqlite.fileBytes };
@@ -52,6 +59,7 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
 // Settings, data.json and every key are read before the port opens: a bad one never listens.
 export const startData = async (env: Env, log?: kit.Log): Promise<Server> => {
   const config = configFromEnv(env);
+  if (!hasProc(config)) throw new Error('no /proc: the data service runs on Linux only');
   const used = log ?? dataLog(config.version);
   const file = parseDataFile(await readFile(config.dataFile, 'utf8'), config.dataFile);
   const ring = await loadKeys(file, config);

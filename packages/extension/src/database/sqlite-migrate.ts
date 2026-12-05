@@ -3,20 +3,24 @@ import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { sqlFiles } from '../store/migrations.js';
+import { authorizeMigration } from './authorizer.js';
 
 export interface Migration {
   name: string;
   sql: string;
 }
 
-// migrations/sqlite/<name>/NNN-name.sql in the owner's package, in filename order.
-export const sqliteMigrations = async (ownerDir: string, name: string): Promise<Migration[]> => {
-  const dir = join(ownerDir, 'migrations', 'sqlite', name);
+// The NNN-name.sql files of one folder, in filename order.
+export const migrationsIn = async (dir: string): Promise<Migration[]> => {
   const names = await sqlFiles(dir);
   return Promise.all(
     names.map(async (file) => ({ name: file, sql: await readFile(join(dir, file), 'utf8') }))
   );
 };
+
+// migrations/sqlite/<name>/ in the owner's package.
+export const sqliteMigrations = (ownerDir: string, name: string): Promise<Migration[]> =>
+  migrationsIn(join(ownerDir, 'migrations', 'sqlite', name));
 
 export const userVersion = (db: DatabaseSync): number =>
   Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
@@ -34,20 +38,32 @@ export const withBusyRetry = async <T>(fn: () => T, tries = 20): Promise<T> => {
   }
 };
 
+// The authorizer is set only around the file's own SQL: the ledger pragma below is the kit's.
+const execGuarded = (db: DatabaseSync, sql: string): void => {
+  const guard = db as Partial<DatabaseSync>;
+  guard.setAuthorizer?.(authorizeMigration);
+  try {
+    db.exec(sql);
+  } finally {
+    guard.setAuthorizer?.(null);
+  }
+};
+
 const applyOne = (db: DatabaseSync, at: number, migration: Migration): void => {
   db.exec('BEGIN IMMEDIATE');
   try {
     // Re-read under the write lock: a second process may have applied it meanwhile.
     if (userVersion(db) === at) {
-      db.exec(migration.sql);
+      execGuarded(db, migration.sql);
       db.exec(`PRAGMA user_version = ${at + 1}`);
     }
     db.exec('COMMIT');
   } catch (err) {
     if (db.isTransaction) db.exec('ROLLBACK');
-    throw new Error(`sqlite migration ${migration.name}: ${(err as Error).message}`, {
-      cause: err,
-    });
+    const { errcode } = err as { errcode?: number };
+    const message = `sqlite migration ${migration.name}: ${(err as Error).message}`;
+    // The wire code (QUOTA, NOT_ALLOWED) comes from SQLite's own code, so it is kept.
+    throw Object.assign(new Error(message, { cause: err }), { errcode });
   }
 };
 

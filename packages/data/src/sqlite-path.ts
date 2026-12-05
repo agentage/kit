@@ -9,13 +9,26 @@ const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 const badName = (message: string) => fail('VALIDATION_ERROR', message, { code: 'BAD_NAME' });
 
-const checked = ({ sub, ext, name }: SqliteParts): SqliteParts => {
-  if (!SEGMENT.test(sub)) throw badName('the user id is not a safe folder name');
+const checkedOwn = ({ ext, name }: Omit<SqliteParts, 'sub'>) => {
   if (!SEGMENT.test(ext) || !ExtensionIdSchema.safeParse(ext).success)
     throw badName('the extension id is not a safe folder name');
   if (!SEGMENT.test(name) || !DatabaseNameSchema.safeParse(name).success)
     throw badName('the database name is not [a-z][a-z0-9-]*, 32 at most');
-  return { sub, ext, name };
+};
+
+const checked = (parts: SqliteParts): SqliteParts => {
+  if (!SEGMENT.test(parts.sub)) throw badName('the user id is not a safe folder name');
+  checkedOwn(parts);
+  return parts;
+};
+
+// <dataDir>/_migrations/<ext>/<name>/: the files the migrate route stored (spec section 9).
+export const migrationsPath = (
+  dataDir: string,
+  { ext, name }: Omit<SqliteParts, 'sub'>
+): string => {
+  checkedOwn({ ext, name });
+  return join(resolve(dataDir), '_migrations', ext, name);
 };
 
 // <dataDir>/<sub>/<ext>/sqlite/<name>/db.sqlite, and never a file outside <dataDir>/<sub>/<ext>/.

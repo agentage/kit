@@ -1,19 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type ExecutorOf } from '@agentage/extension/internal';
 import { type TestServer } from '@agentage/extension/internal';
 import { KEYS } from './test-support/fixture.js';
 import { type SqlitePool } from './sqlite-pool.js';
-import {
-  as,
-  migrationDir,
-  seed,
-  SQLITE_TESTS,
-  sqlOn,
-  sqlServer,
-  worker,
-} from './test-support/sql-server.js';
+import { as, seed, SQLITE_TESTS, sqlOn, sqlServer, worker } from './test-support/sql-server.js';
 
 let [server, pool, dataDir, closes, stop] = [
   {} as TestServer,
@@ -33,10 +25,6 @@ const INSERT = { op: 'run', sql: 'INSERT INTO t (body, raw) VALUES (?, ?)' };
 beforeAll(async () => {
   const up = await sqlServer({ pool: { executor: counted, maxProcs: 2, callMs: 3000 } });
   [server, pool, dataDir, stop] = [up.server, up.pool, up.dataDir, up.close];
-  for (const ext of ['notes', 'tasks']) {
-    mkdirSync(migrationDir(dataDir, ext), { recursive: true });
-    writeFileSync(join(migrationDir(dataDir, ext), '001-init.sql'), 'CREATE TABLE planted (x);');
-  }
 });
 afterAll(() => stop());
 
@@ -45,14 +33,7 @@ describe.runIf(SQLITE_TESTS)('POST /v1/db/:name/sql on sqlite', () => {
     for (const name of ['..%2f..%2fx', '%2e%2e%2fx', '_global', '.x', 'a%2fb'])
       expect((await sql(await as('user-1'), name, ALL)).error.code).toBe('BAD_NAME');
     expect((await sql(await as('a/b'), 'lite', ALL)).status).toBe(403);
-    expect(readdirSync(dataDir)).toEqual(['_migrations']);
-  });
-
-  it('migration files in <dataDir>/_migrations are never run at open', async () => {
-    const planted = { op: 'all', sql: 'SELECT * FROM planted' };
-    expect((await sql(await as('user-9'), 'lite', planted)).error.code).toBe('BAD_SQL');
-    const version = { op: 'get', sql: 'SELECT count(*) AS n FROM sqlite_schema' };
-    expect((await sql(await as('user-9', 'read'), 'lite', version)).data).toEqual({ n: 0 });
+    expect(readdirSync(dataDir)).toEqual([]);
   });
 
   it('user A writes, user B reads the same name and sees nothing: two files, folders 0700', async () => {

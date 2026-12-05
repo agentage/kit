@@ -1,8 +1,9 @@
 import { type DbCall, type DbOutcome, processExecutor } from '@agentage/extension/internal';
+import { watched } from './memory-watch.js';
 import { createSlots, type PoolInput, type SlotOptions } from './pool-slots.js';
 
 export { type PoolInput } from './pool-slots.js';
-export type PoolOptions = SlotOptions;
+export type PoolOptions = SlotOptions & { rssBytes: number; sampleMs: number };
 
 export type SqlitePool = {
   call(input: PoolInput, call: DbCall): Promise<DbOutcome>;
@@ -11,7 +12,15 @@ export type SqlitePool = {
 };
 
 // One process for each open handle (about 74 MB each): a hard cap, busy ones included.
-export const POOL_LIMITS = { maxProcs: 6, queue: 16, idleMs: 5 * 60_000, callMs: 30_000 };
+export const POOL_LIMITS = {
+  maxProcs: 4,
+  queue: 16,
+  idleMs: 5 * 60_000,
+  callMs: 30_000,
+  // 4 processes of 192 MiB, 32 MiB of growth between two samples, and the service fit 1 GiB.
+  rssBytes: 192 * 2 ** 20,
+  sampleMs: 20,
+};
 
 const outcome = (code: 'TIMEOUT' | 'BUSY', message: string): DbOutcome => ({
   ok: false,
@@ -38,7 +47,10 @@ export const createSqlitePool = (options: Partial<PoolOptions> = {}): SqlitePool
     const got = await slots.take(input);
     if (!got) return outcome('BUSY', 'every database process is in use; try again');
     const [key, held] = got;
-    const out = await timed(held.executor.call(one), o.callMs, () => void slots.drop(key, held));
+    const stop = () => void slots.drop(key, held);
+    const memory = { limit: o.rssBytes, everyMs: o.sampleMs };
+    const run = watched(held.executor.pid, held.executor.call(one), stop, memory);
+    const out = await timed(run, o.callMs, stop);
     if (dead(out)) void slots.drop(key, held);
     slots.release(key, held);
     return out;

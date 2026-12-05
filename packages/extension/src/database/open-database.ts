@@ -10,6 +10,7 @@ import { databaseFile, moveLegacyDatabase, type DatabasePlace } from './database
 import { databaseOf, type DatabaseHandle } from './sqlite-database.js';
 import {
   migrateSqlite,
+  migrationsIn,
   sqliteMigrations,
   userVersion,
   withBusyRetry,
@@ -23,6 +24,8 @@ export interface OpenDatabaseInput extends DatabasePlace {
   ownerDir?: string;
   mode: DatabaseMode;
   busyMs?: number;
+  // A folder of NNN-name.sql files that the host stored itself (the data service); wins over ownerDir.
+  migrationsDir?: string;
   // A host that builds and checks its own path (the data service) names the file.
   file?: string;
   // The file size limit of a writable handle, set as max_page_count; over it a write is QUOTA.
@@ -83,17 +86,23 @@ const guarded = (db: DatabaseSync, { mode, busyMs, maxBytes }: Guard): DatabaseS
   return db;
 };
 
-type Own = Omit<Guard, 'mode'>;
+type Own = Omit<Guard, 'mode'> & { strict: boolean };
 
+// A host that names the file (the data service) never runs a migration with no authorizer.
 const openOwn = async (sqlite: Sqlite, file: string, own: Own, migrations: Migration[]) => {
-  const { busyMs } = own;
+  const { busyMs, maxBytes, strict } = own;
+  if (strict && migrations.length > 0 && !authorizerIn(sqlite))
+    throw new SharedError('NO_AUTHORIZER', 'migrations need Node 24.10 or later');
   await mkdir(dirname(file), { recursive: true, mode: 0o700 });
   const db = new sqlite.DatabaseSync(file, LIMITS);
   try {
     db.exec(`PRAGMA busy_timeout = ${busyMs}`);
     await withBusyRetry(() => db.exec('PRAGMA journal_mode = WAL'));
+    // The size limit and defensive mode hold for the migrations too, not only for the open.
+    if (maxBytes !== undefined) pageCap(db, maxBytes);
+    (db as Partial<DatabaseSync>).enableDefensive?.(true);
     await migrateSqlite(db, migrations);
-    return guarded(db, { ...own, mode: 'own' });
+    return guarded(db, { busyMs, maxBytes, mode: 'own' });
   } catch (err) {
     db.close();
     throw err;
@@ -101,20 +110,15 @@ const openOwn = async (sqlite: Sqlite, file: string, own: Own, migrations: Migra
 };
 
 // A consumer never migrates: a missing or older file gets the owner's migrations first.
-const ensureMigrated = async (
-  sqlite: Sqlite,
-  file: string,
-  busyMs: number,
-  migrations: Migration[]
-) => {
+const ensureMigrated = async (sqlite: Sqlite, file: string, own: Own, migrations: Migration[]) => {
   if (existsSync(file)) {
     const probe = new sqlite.DatabaseSync(file, { readOnly: true, ...LIMITS });
-    probe.exec(`PRAGMA busy_timeout = ${busyMs}`);
+    probe.exec(`PRAGMA busy_timeout = ${own.busyMs}`);
     const behind = userVersion(probe) < migrations.length;
     probe.close();
     if (!behind) return;
   }
-  (await openOwn(sqlite, file, { busyMs }, migrations)).close();
+  (await openOwn(sqlite, file, own, migrations)).close();
 };
 
 // The file of one named database: own migrates; read is read-only; write changes data, never schema.
@@ -128,11 +132,15 @@ export const openDatabase = async (input: OpenDatabaseInput): Promise<DatabaseHa
       'NO_AUTHORIZER',
       `database ${input.ownerId}.${input.name}: write needs Node 24.10 or later`
     );
-  const { ownerDir, name, maxBytes } = input;
-  const migrations = ownerDir === undefined ? [] : await sqliteMigrations(ownerDir, name);
-  if (mode === 'own')
-    return databaseOf(await openOwn(sqlite, file, { busyMs, maxBytes }, migrations), mode);
-  await ensureMigrated(sqlite, file, busyMs, migrations);
+  const { ownerDir, name, maxBytes, migrationsDir } = input;
+  const own = { busyMs, maxBytes, strict: input.file !== undefined };
+  const migrations = migrationsDir
+    ? await migrationsIn(migrationsDir)
+    : ownerDir === undefined
+      ? []
+      : await sqliteMigrations(ownerDir, name);
+  if (mode === 'own') return databaseOf(await openOwn(sqlite, file, own, migrations), mode);
+  await ensureMigrated(sqlite, file, own, migrations);
   const db = new sqlite.DatabaseSync(file, { readOnly: mode === 'read', ...LIMITS });
   return databaseOf(guarded(db, { mode, busyMs, maxBytes }), mode);
 };

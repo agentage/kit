@@ -10,7 +10,7 @@ describe('configFromEnv', () => {
       port: 8080,
       dataDir: '/data',
       ...keys,
-      sqlite: { processes: 6, heapMb: 64, fileBytes: 2 ** 30 },
+      sqlite: { processes: 4, rssMb: 192, heapMb: 64, fileBytes: 2 ** 30, noProc: false },
     });
     const bad = {
       ...TOKEN_ENV,
@@ -18,6 +18,13 @@ describe('configFromEnv', () => {
       AGENTAGE_DATA_SQLITE_PROCESSES: '0',
     };
     expect(() => configFromEnv(bad)).toThrow(/AGENTAGE_DATA_SQLITE_PROCESSES/);
+  });
+
+  it('sizes the process limit so that the processes and the service fit 1 GiB', () => {
+    const base = { ...TOKEN_ENV, AGENTAGE_DATA_FILE: '/d.json' };
+    expect(configFromEnv({ ...base, AGENTAGE_DATA_SQLITE_PROCESSES: '2' }).sqlite.rssMb).toBe(416);
+    const six = { ...base, AGENTAGE_DATA_SQLITE_PROCESSES: '6' };
+    expect(() => configFromEnv(six)).toThrow(/6 processes leave 117 MB each/);
   });
 
   it('refuses a missing file setting, a relative path and a bad port, naming each', () => {

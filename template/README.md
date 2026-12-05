@@ -132,11 +132,7 @@ attaches the records `agentage-container.json` and `agentage-extension.json` to 
 A change only in a root `*.md` file, `docs/` or `.github/` releases nothing; `.release-ignore`
 adds more patterns.
 
-Do not raise the version in `package.json` by hand. A fix is a new merge: never move a tag.
-
-The package is private (`"private": true`), so a release never publishes it to npm. To publish on
-purpose: add `release.yml` of this repo as the trusted publisher of the name on npmjs.com, remove
-`"private": true` from `package.json`, and merge. The next release publishes the package.
+Do not raise the version in `package.json` by hand. A fix is a new merge: never move a tag. The package is private; to publish on purpose, see [CLAUDE.md](CLAUDE.md#5-release).
 
 ## Deploy
 
@@ -146,8 +142,7 @@ then serves `/api/template/...` and `/mcp/template` at its own address. More:
 
 ## For agents
 
-Read [CLAUDE.md](CLAUDE.md) first: the rules for a change, where each fact lives, and what CI
-checks. Run `npm run verify` before each push: it ends with `agentage extension check`.
+Read [CLAUDE.md](CLAUDE.md) first. Run `npm run verify` before each push.
 
 ## License
 

@@ -4,16 +4,12 @@ Start here: [Build an extension](https://github.com/agentage/kit/blob/master/doc
 It has the create command, the parts, the route and app rules, the tests, the check loop and the
 done list. This page adds only what that page does not say.
 
-Humans start at [README.md](README.md): the start steps, running on a laptop, calling it and the
-release. This page is for the agent that changes the code. Do not repeat the README here.
+Humans start at [README.md](README.md). This page is for the agent that changes the code.
 The deployed proof of the same shape is the probe extension in [agentage/examples](https://github.com/agentage/examples) (`extensions/probe`).
-The kit is the library `@agentage/extension` that owns the server. Its rules, and those of the
-widget kit `@agentage/widget`, are in their npm READMEs.
 
 ## Where facts live
 
-- Start steps, running on a laptop, calling it, health and logs: `README.md` "Quick start", "Run it on your machine", "Call it"; health and logs: `docs/run-locally.md` "Health and logs".
-- What each part does and its folder: `README.md` "What it serves".
+- Start steps, running on a laptop, calling it: `README.md`; health and logs: `docs/run-locally.md`. Each part and its folder: `README.md` "What it serves".
 - The manifest, commands, settings and secrets: the `agentage` block of `package.json`.
 
 <!-- part:api -->
@@ -36,64 +32,34 @@ widget kit `@agentage/widget`, are in their npm READMEs.
 - How a release goes live: `README.md` "Deploy", sections 6 and 7 below.
 - The target design (the extension model, the app host, the app shell): the north star in the agentage product vault, `projects/architecture/`. Do not copy it into this repo.
 
-Read the file named here before you read `src/`.
-
 ## 1. What an extension is
 
-- An extension is one npm package. The `agentage` block of `package.json` is its manifest: the
-  id, the parts, the commands, the settings and the secrets.
-- A part is one folder in `src/`. Each exports `create(ctx)` only.
-
+- One npm package. The `agentage` block of `package.json` is its manifest. A part is one folder in `src/` that exports `create(ctx)` only; the part table is in [README.md](README.md#what-it-serves).
 <!-- part:ui -->
-
 - The ui part exports `widgets` too.
-
 <!-- /part:ui -->
 <!-- part:app -->
-
 - The app part (`src/app/index.tsx`) exports a default root component for the shell.
-
 <!-- /part:app -->
-
-- The kit owns the server, `/health`, auth, the store pool, the scheduler and the images. You
-  write only the part code.
-
-The part table is in [README.md](README.md#what-it-serves).
+- The kit owns the server, `/health`, auth, the store pool, the scheduler and the images. You write only the part code.
 
 ## 2. Start
 
 The start steps are in [README.md](README.md#quick-start). After `create`:
 
-- The create command and its parts: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#1-create).
-- `create` deletes the folders and contracts of the parts you drop, and writes your id into every
-  text file. When you keep fewer than all parts, it also sets `MIN_EXECUTED` in `ci.yml` to `1`.
-- An extension lives in its own repo, or as the folder `extensions/<id>` in a shared repo. The
-  agentage extensions use the shared repos `host-core`, `host-platform` and `examples`. The default
-  branch is `master`.
-- Put your feature in the parts: replace the example, if `create` kept one (the checklist in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#9-replace-the-example)), and set `description` in `package.json`.
-- `MIN_EXECUTED` in `ci.yml` is the gate's floor, the fewest tests the gate must run (the gate is
-  the shared end-to-end suite, in a private repo). `25` fits all eight parts. With fewer parts
-  `create` sets it to `1`: after the first green run, set it to the count of the gate.
+- `create` deletes the folders and contracts of the parts you drop, and writes your id into every text file. With fewer than all parts it sets `MIN_EXECUTED` in `ci.yml` to `1`; after the first green run, set it to the count of the gate (the shared end-to-end suite, in a private repo; `25` fits all eight parts).
+- An extension lives in its own repo, or as the folder `extensions/<id>` in a shared repo (`host-core`, `host-platform`, `examples`). The default branch is `master`.
+- Replace the example, if `create` kept one (the checklist in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#9-replace-the-example)), and set `description` in `package.json`.
 
 ## 3. Write parts
 
-- A part imports only its own folder and `src/lib/`. Each image carries `dist/{part}` and
-  `dist/lib` only. `src/manifest.test.ts` and the `sealing` rule refuse a cross-part value import; a type-only import is allowed.
-- Put code that two parts share in `src/lib/`, with its test beside it. `create` removes a `src/lib`
-  file (and its test) that no kept part imports.
-- Never use these in `src/`: `listen()`, the `process` global (or an import of it), an absolute
-  agentage URL, a symlink, a dependency on another extension. The `sealing` rule of
-  `agentage extension check` scans for them.
+- Each image carries `dist/{part}` and `dist/lib` only; the import rules are in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#5-share-types).
 - The kit checks the token before a route runs. A part needs no token check.
-- Each part has its tests beside it in `src/{part}/`. One part can go without breaking another.
-- Test only the lines you wrote: `check` and the kit's own tests cover the rest.
 
 <!-- part:api -->
 
-- api: the route rules are in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#3-the-api-part).
-  A part that calls `route()` and also returns a router is refused.
-- `openapi.json` is a committed contract, generated from the routes. `check` compares it to the
-  code. `npm run verify` writes it; commit it. The coverage floor: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md).
+- api: a part that calls `route()` and also returns a router is refused.
+- `openapi.json` is a committed contract, generated from the routes. `npm run verify` writes it; commit it.
 
 <!-- /part:api -->
 <!-- part:mcp -->
@@ -110,7 +76,6 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
   `agentage/components`, not with a local copy, and say the gap in the reply. Do not use
   `@agentage/design-system` in new work. A prototype or an HTML draft uses the same tokens and
   scale. Scale, props and names: the `CLAUDE.md` of `agentage/components`.
-- app: a write from the app uses `useAppHost().api` with `method: 'POST'`, the JSON header and a JSON body, never `fetch`. Its tests are `src/app-part.test.tsx`: keep them there, `create` prunes only that file and `src/app/` with the part.
 
 <!-- /part:app -->
 <!-- part:ui -->
@@ -125,7 +90,6 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 <!-- /part:store -->
 
 After a change, in this order: edit, `npm run format`, `npm run verify`, commit the contract files it wrote.
-A test caller with a scope: `startTestServer({ create, scopes: ['write'] })` (caller `usr_test` with `template:write`).
 
 ## 4. The loop on a laptop
 
@@ -152,7 +116,7 @@ The commands are in [README.md](README.md#run-it-on-your-machine). Rules for the
 - A merge to master is the release ([README.md](README.md#release)). `release.yml` runs `agentage extension release --changed`.
 - The release attaches two records to the GitHub release: `agentage-extension.json` (the part
   images by digest) and `agentage-container.json` (the one image an app host runs).
-- A package with `"private": true` is never published to npm.
+- A package with `"private": true` is never published to npm; remove it to publish.
 - The first publish of a new npm name waits for the owner's approval. Then add `release.yml` as
   the trusted publisher on npmjs.com.
 - A re-run only retries npm; a moved tag is refused. A fix is a new merge. Never move an `<id>@*` tag.

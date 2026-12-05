@@ -107,7 +107,13 @@ export {
   type SharedBuckets,
 } from '../shared/resolve-shared.js';
 export { SharedError, type SharedErrorCode } from '../shared/shared-error.js';
-export { decodeReply, encodeValue } from '../database/value-encoding.js';
+export {
+  decodeReply,
+  decodeValue,
+  encodeValue,
+  type SqlValue,
+} from '../database/value-encoding.js';
+export { cloudDatabases, SERVICE_HEADER } from '../host/data-databases.js';
 export { sqlError } from '../shared/sql-error.js';
 export { usedOwners, UsesError } from '../tool/types/uses-check.js';
 export { type Database, type DatabaseMode, type DatabaseProvider } from '../shared/shared.types.js';

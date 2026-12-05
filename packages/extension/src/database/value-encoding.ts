@@ -41,10 +41,29 @@ const isTag = (v: Record<string, unknown>): boolean => {
   return keys.length === 1 && TAGS.includes(keys[0] ?? '') && typeof v[keys[0] ?? ''] === 'string';
 };
 
-// A reply from JSON: rows and objects are walked, each tag turns back into a bigint or bytes.
-export const decodeReply = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(decodeReply);
+// A cell: a tag turns back into a bigint or bytes; a list and an object are walked.
+const decodeCell = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(decodeCell);
   if (!isPlain(value)) return value;
   if (isTag(value)) return decodeTag(value);
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, decodeReply(v)]));
+  return mapValues(value, decodeCell);
+};
+
+const mapValues = (o: Record<string, unknown>, f: (v: unknown) => unknown) =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+
+// A reply from JSON: a row is never a tag (a column named $bigint is a column), only its cells are.
+export const decodeReply = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(decodeReply);
+  return isPlain(value) ? mapValues(value, decodeCell) : value;
+};
+
+export type SqlValue = null | number | string | bigint | Uint8Array;
+
+// A parameter from JSON: strict, so a boolean, a nested object or a loose tag never reaches SQL.
+export const decodeValue = (value: unknown): SqlValue => {
+  if (value === null || typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (isPlain(value)) return decodeTag(value);
+  throw fail('VALIDATION_ERROR', `a ${typeof value} is not a SQL value`);
 };

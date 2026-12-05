@@ -2,10 +2,11 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type RequestHandler, type Response } from 'express';
-import { fail } from '@agentage/extension/internal';
+import { fail, SERVICE_HEADER } from '@agentage/extension/internal';
 import { type DataFile } from './data-file.js';
 
-export const SERVICE_HEADER = 'x-agentage-service';
+// The header name is defined once, in the client that sends it.
+export { SERVICE_HEADER };
 
 // service: the serving process of an extension; migrate: only its migrate job.
 export type KeyKind = 'service' | 'migrate';

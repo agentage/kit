@@ -9,6 +9,8 @@ describe('the value encoding of the data service (spec 3.3)', () => {
     expect(decodeReply(wire)).toEqual([row]);
     expect(decodeReply({ $bigint: 1, other: 'x' })).toEqual({ $bigint: 1, other: 'x' });
     for (const bad of [{ $bigint: '01' }, { $bytes: '!' }])
-      expect(() => decodeReply(bad)).toThrow();
+      expect(() => decodeReply([{ v: bad }])).toThrow();
+    expect(decodeReply([{ $bigint: 'text' }])).toEqual([{ $bigint: 'text' }]);
+    expect(decodeReply([{ $bigint: { $bigint: '5' } }])).toEqual([{ $bigint: 5n }]);
   });
 });

@@ -3,6 +3,7 @@ export interface ExchangeCall {
   authorization: string | null;
   cookie: string | null;
   body: { extension: string; access?: string };
+  routerKey: string | null;
 }
 
 export const ISSUER = 'https://auth.next.agentage.io';
@@ -23,7 +24,7 @@ export const exchangeAuth = (status: (input: string) => number = () => 201) => {
     const headers = new Headers(init?.headers);
     const body = JSON.parse(String(init?.body)) as ExchangeCall['body'];
     const [authorization, cookie] = [headers.get('authorization'), headers.get('cookie')];
-    calls.push({ authorization, cookie, body });
+    calls.push({ authorization, cookie, body, routerKey: headers.get('x-agentage-router-key') });
     await new Promise((resolve) => setTimeout(resolve, state.delayMs));
     const code = status(authorization ?? cookie ?? '');
     if (code === 0) throw new TypeError('fetch failed');

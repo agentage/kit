@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fail } from '@agentage/extension/internal';
 import { type Credential } from './cloud-credentials.js';
+import { ROUTER_KEY_HEADER } from './router-key.js';
 import { type SessionUser } from './session.js';
 
 // held: no access in the body, so auth gives the verb the input holds (a PAT or an OAuth bearer).
@@ -19,6 +20,7 @@ export interface AskOptions {
   issuer: string;
   fetcher: typeof fetch;
   timeoutMs: number;
+  routerKey?: string;
 }
 
 const AnswerSchema = z.object({
@@ -51,7 +53,11 @@ const post = (options: AskOptions, credential: Credential, id: string, access: A
   options
     .fetcher(`${options.issuer}/account/extension-token`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...credential },
+      headers: {
+        'content-type': 'application/json',
+        ...credential,
+        ...(options.routerKey && { [ROUTER_KEY_HEADER]: options.routerKey }),
+      },
       body: JSON.stringify({ extension: id, ...(access !== 'held' && { access }) }),
       signal: AbortSignal.timeout(options.timeoutMs),
       // A redirect would send the credential to, and take a token from, another host.

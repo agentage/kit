@@ -47,6 +47,8 @@ export interface ExchangeOptions {
   // The own count of exchange calls and of refusals (exchange-budget.ts); none: no such limit.
   budget?: Budget;
   timeoutMs?: number;
+  // Sent to auth on the exchange call only, for the larger allowance of this router.
+  routerKey?: string;
   // A cached token is reused until this long before its end (default 30 s).
   earlyMs?: number;
   // Each new token from auth, with the input kind the caller named (a log line, never the value).
@@ -95,6 +97,7 @@ const cacheOf = (options: ExchangeOptions): Cache => ({
     issuer: options.issuer,
     fetcher: options.fetcher ?? fetch,
     timeoutMs: options.timeoutMs ?? EXCHANGE_MS,
+    ...(options.routerKey && { routerKey: options.routerKey }),
   },
   budget: options.budget,
 });

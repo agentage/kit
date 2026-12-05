@@ -48,6 +48,10 @@ const READ_ALLOWED: ReadonlySet<number> = new Set([
 // Tables that expose pages of the file itself.
 const PAGE_TABLES: ReadonlySet<string> = new Set(['dbstat', 'sqlite_dbpage']);
 
+// fts5 reads it on each call; only the read form, never a set one.
+const isDataVersionRead = (action: number, arg1: string | null, arg2: string | null) =>
+  action === ACTION.PRAGMA && arg1?.toLowerCase() === 'data_version' && arg2 === null;
+
 // VACUUM INTO asks as ATTACH, so one rule keeps every handle on its own file.
 export const authorize = (
   mode: DatabaseMode,
@@ -58,6 +62,7 @@ export const authorize = (
   if (action === ACTION.ATTACH || action === ACTION.DETACH) return SQLITE_DENY;
   if (action === ACTION.FUNCTION && (arg2 ?? arg1) === 'load_extension') return SQLITE_DENY;
   if (action === ACTION.READ && PAGE_TABLES.has((arg1 ?? '').toLowerCase())) return SQLITE_DENY;
+  if (isDataVersionRead(action, arg1, arg2)) return SQLITE_OK;
   if (mode === 'write' && !WRITE_ALLOWED.has(action)) return SQLITE_DENY;
   if (mode === 'read' && !READ_ALLOWED.has(action)) return SQLITE_DENY;
   return SQLITE_OK;

@@ -48,15 +48,29 @@ const killed = (child: ChildProcess) => async () => {
   await exit;
 };
 
+// sh sets the kernel data limit (RLIMIT_DATA), then becomes node: with no limit set, no process starts.
+const CAPPED = 'ulimit -d "$1" && shift && exec "$@"';
+
+// How node starts: with a data limit in MiB, through sh in the same process (same pid).
+const startOf = (flags: string[], dataMb?: number) => {
+  const execArgv = ['--disable-warning=ExperimentalWarning', ...flags];
+  if (dataMb === undefined) return { execArgv };
+  const limit = String(dataMb * 1024);
+  return {
+    execPath: '/bin/sh',
+    execArgv: ['-c', CAPPED, 'sh', limit, process.execPath, ...execArgv],
+  };
+};
+
 // A process per handle: SIGKILL stops even a query that never yields, which a worker thread cannot.
-// More flags (the data service caps the heap of each process) go before the entry.
+// More flags (the data service caps the heap of each process) go before the entry; dataMb caps its memory.
 export const processExecutor =
-  (file = DB_WORKER, flags: string[] = []): ExecutorOf =>
+  (file = DB_WORKER, flags: string[] = [], dataMb?: number): ExecutorOf =>
   (input) => {
     const env = { ...process.env, [DB_OPEN_ENV]: JSON.stringify(input) };
     const stdio = ['ignore', 'ignore', 'inherit', 'ipc'] as const;
-    const execArgv = ['--disable-warning=ExperimentalWarning', ...flags];
-    const child = fork(file, [], { env, execArgv, stdio: [...stdio], serialization: 'advanced' });
+    const start = { env, stdio: [...stdio], serialization: 'advanced' as const };
+    const child = fork(file, [], { ...start, ...startOf(flags, dataMb) });
     const waiting: Waiting = new Map();
     answers(child, waiting);
     let next = 0;

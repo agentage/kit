@@ -60,6 +60,33 @@ describe.runIf(SQLITE_TESTS)('migrations at the open of a user file', () => {
     expect(existsSync(VICTIM)).toBe(false);
   });
 
+  it('fts5, fts4 and rtree tables of a migration answer INSERT, MATCH and SELECT', async () => {
+    const [f5, f4, rt] = ['USING fts5(a)', 'USING fts4(a)', 'USING rtree(id, x0, x1)'];
+    const text = `CREATE VIRTUAL TABLE f5 ${f5}; CREATE VIRTUAL TABLE f4 ${f4};`;
+    plant({ '001-v.sql': text, '002-r.sql': `CREATE VIRTUAL TABLE rt ${rt};` }, 'tasks');
+    const [write, read] = [
+      await as('user-v', 'write', 'tasks'),
+      await as('user-v', 'read', 'tasks'),
+    ];
+    const call = (auth: string, op: string, text: string) =>
+      sql(auth, 'lite', { op, sql: text }, {}, KEYS.tasks);
+    for (const table of ['f5', 'f4']) {
+      expect(
+        (await call(write, 'run', `INSERT INTO ${table} (a) VALUES ('hello world')`)).status
+      ).toBe(200);
+      for (const auth of [write, read])
+        expect(
+          (await call(auth, 'all', `SELECT a FROM ${table} WHERE ${table} MATCH 'hello'`)).data
+        ).toEqual([{ a: 'hello world' }]);
+      expect((await call(read, 'all', `SELECT count(*) AS n FROM ${table}`)).data).toEqual([
+        { n: 1 },
+      ]);
+    }
+    expect((await call(write, 'run', 'INSERT INTO rt VALUES (1, 0, 5)')).status).toBe(200);
+    expect((await call(read, 'all', 'SELECT id FROM rt WHERE x0 <= 2')).data).toEqual([{ id: 1 }]);
+    expect((await call(write, 'all', 'PRAGMA data_version = 3')).error.code).toBe('NOT_ALLOWED');
+  });
+
   it('a read or a write token never changes the schema; a read token cannot write', async () => {
     const [read, write] = [await as('user-1', 'read'), await as('user-1')];
     for (const auth of [read, write]) {

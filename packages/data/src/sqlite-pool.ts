@@ -1,12 +1,18 @@
-import { type DbCall, type DbOutcome, processExecutor } from '@agentage/extension/internal';
-import { type Watch, watched } from './memory-watch.js';
+import {
+  type DbCall,
+  type DbOutcome,
+  type Executor,
+  type ExecutorOf,
+  processExecutor,
+} from '@agentage/extension/internal';
+import { openStatus, type Status, watched } from './memory-watch.js';
 import { createSlots, type PoolInput, type SlotOptions } from './pool-slots.js';
 
 export { type PoolInput } from './pool-slots.js';
 export type PoolOptions = SlotOptions & {
   rssBytes: number;
   sampleMs: number;
-  sample?: Watch['sample'];
+  status?: (pid: number) => Status;
 };
 
 export type SqlitePool = {
@@ -15,16 +21,35 @@ export type SqlitePool = {
   close(): Promise<void>;
 };
 
-// One process for each open handle (about 74 MB each): a hard cap, busy ones included.
+// One process for each open handle: a hard cap, busy ones included.
 export const POOL_LIMITS = {
   maxProcs: 4,
   queue: 16,
   idleMs: 5 * 60_000,
   callMs: 30_000,
-  // 4 processes of 144 MiB, 80 MiB of growth in one native step, and the service fit 1 GiB.
-  rssBytes: 144 * 2 ** 20,
+  // The kernel caps the data of a process at 208 MiB; its code pages (about 45 MB) come on top.
+  rssBytes: 256 * 2 ** 20,
   sampleMs: 20,
 };
+
+type Statuses = WeakMap<Executor, Status>;
+
+// The status file opens with the process; a worker whose file cannot open is not watched (killed).
+const withStatus =
+  (executor: ExecutorOf, open: (pid: number) => Status, statuses: Statuses): ExecutorOf =>
+  (input) => {
+    const one = executor(input);
+    let status: Status | undefined;
+    try {
+      status = one.pid === undefined ? undefined : open(one.pid);
+    } catch {
+      status = undefined;
+    }
+    const close = () => one.close().finally(() => status?.close());
+    const watchedOne = { ...one, close };
+    if (status) statuses.set(watchedOne, status);
+    return watchedOne;
+  };
 
 const outcome = (code: 'TIMEOUT' | 'BUSY', message: string): DbOutcome => ({
   ok: false,
@@ -45,19 +70,17 @@ const timed = (run: Promise<DbOutcome>, ms: number, late: () => void): Promise<D
 const dead = (out: DbOutcome) => !out.ok && (out.code === 'UNAVAILABLE' || out.code === 'TIMEOUT');
 
 export const createSqlitePool = (options: Partial<PoolOptions> = {}): SqlitePool => {
-  const o = { executor: processExecutor(), ...POOL_LIMITS, ...options };
-  const slots = createSlots(o);
+  const o = { executor: processExecutor(), status: openStatus, ...POOL_LIMITS, ...options };
+  const statuses: Statuses = new WeakMap();
+  const slots = createSlots({ ...o, executor: withStatus(o.executor, o.status, statuses) });
+  const memory = { limit: o.rssBytes, everyMs: o.sampleMs };
   const call = async (input: PoolInput, one: DbCall) => {
     const got = await slots.take(input);
     if (!got) return outcome('BUSY', 'every database process is in use; try again');
     const [key, held] = got;
     const stop = () => void slots.drop(key, held);
-    const memory = {
-      limit: o.rssBytes,
-      everyMs: o.sampleMs,
-      ...(o.sample && { sample: o.sample }),
-    };
-    const run = watched(held.executor.pid, held.executor.call(one), stop, memory);
+    const status = statuses.get(held.executor);
+    const run = watched(status, held.executor.call(one), stop, memory);
     const out = await timed(run, o.callMs, stop);
     if (dead(out)) void slots.drop(key, held);
     slots.release(key, held);

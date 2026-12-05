@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { type DbOutcome, type ExecutorOf } from '@agentage/extension/internal';
 import { createSqlitePool, type PoolInput } from './sqlite-pool.js';
 
-// The fake has no /proc entry: the memory sample is fixed.
-const QUIET = { sample: async () => 0 };
+// The fake has no /proc entry: the memory read is fixed.
+const QUIET = { status: () => ({ rss: () => 0, close: () => undefined }) };
 
 // A fake process: each call waits until the test answers it; started lists the files in order.
 const fake = () => {

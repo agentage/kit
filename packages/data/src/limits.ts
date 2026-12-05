@@ -6,8 +6,8 @@ import { keyOf } from './keys.js';
 
 const caps = REQUEST_CAPS;
 
-// 1 MiB a value and 16 columns bound one row at 16 MiB; the memory watch cannot bound one native step.
-export const SERVICE_LIMITS = { length: 1024 * 1024, column: 16 };
+// The daemon's value length; the kernel cap of each process bounds the memory of one call.
+export const SERVICE_LIMITS = { length: 16 * 1024 * 1024 };
 const tooLarge = (message: string) => fail('PAYLOAD_TOO_LARGE', message, { code: 'TOO_LARGE' });
 
 // A value over the SQLite length limit is refused here, before it reaches a worker.

@@ -1,6 +1,5 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import { sqlError } from '../shared/sql-error.js';
-import { cappedRows } from './db-run.js';
+import { cappedRows, dbError } from './db-run.js';
 import { batchStep, plainStatement } from './sql-text.js';
 import {
   type Database,
@@ -59,7 +58,7 @@ const guard = <T>(fn: () => T): Promise<T> => {
   try {
     return Promise.resolve(fn());
   } catch (err) {
-    return Promise.reject(sqlError(err));
+    return Promise.reject(dbError(err));
   }
 };
 

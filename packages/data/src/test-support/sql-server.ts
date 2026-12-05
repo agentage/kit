@@ -8,6 +8,7 @@ import { dataApp, dataLog } from '../app.js';
 import { configFromEnv, type DataConfig } from '../config.js';
 import { parseDataFile } from '../data-file.js';
 import { loadKeys, SERVICE_HEADER } from '../keys.js';
+import { workerFlags } from '../memory-cap.js';
 import { createSqlitePool, type PoolOptions } from '../sqlite-pool.js';
 import { sqlitePath } from '../sqlite-path.js';
 import { DATA_FILE, fixtureDir, KEYS } from './fixture.js';
@@ -21,7 +22,8 @@ export const SQLITE_TESTS =
 export const WORKER = fileURLToPath(
   new URL('../../../extension/dist/database/db-worker.js', import.meta.url)
 );
-export const worker: ExecutorOf = processExecutor(WORKER);
+// The service's own start: jitless, under the default 208 MiB data cap.
+export const worker: ExecutorOf = processExecutor(WORKER, workerFlags(64), 208);
 
 type More = { pool?: Partial<PoolOptions>; config?: (c: DataConfig) => DataConfig };
 

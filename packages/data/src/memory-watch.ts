@@ -1,15 +1,39 @@
-import { readFile } from 'node:fs/promises';
+import { closeSync, openSync, readSync } from 'node:fs';
 import { type DbOutcome } from '@agentage/extension/internal';
 
-// V8 heap flags do not bound SQLite's own memory: the parent reads the resident size of a worker.
-export const rssOf = async (pid: number): Promise<number> => {
-  const status = await readFile(`/proc/${pid}/status`, 'utf8');
-  const kb = /^VmRSS:\s+(\d+) kB/m.exec(status)?.[1];
-  if (kb === undefined) throw new Error(`no VmRSS for process ${pid}`);
-  return Number(kb) * 1024;
+// The resident size of a worker in bytes, 'gone' when it has ended, undefined when not read.
+export type Status = { rss(): number | 'gone' | undefined; close(): void };
+
+const page = Buffer.alloc(8192);
+
+const rssIn = (text: string): number | 'gone' => {
+  const kb = /^VmRSS:\s+(\d+) kB/m.exec(text)?.[1];
+  // A process that ended but is not reaped yet has no VmRSS line.
+  return kb === undefined ? 'gone' : Number(kb) * 1024;
 };
 
-export type Watch = { limit: number; everyMs: number; sample?: (pid: number) => Promise<number> };
+// Opened once at spawn: a later read needs no new descriptor, so a full fd table cannot blind it.
+export const openStatus = (pid: number): Status => {
+  let fd: number | undefined = openSync(`/proc/${pid}/status`, 'r');
+  const rss = () => {
+    if (fd === undefined) return 'gone';
+    try {
+      return rssIn(page.toString('utf8', 0, readSync(fd, page, 0, page.length, 0)));
+    } catch (err) {
+      return (err as NodeJS.ErrnoException).code === 'ESRCH' ? 'gone' : undefined;
+    }
+  };
+  const close = () => {
+    if (fd !== undefined) closeSync(fd);
+    fd = undefined;
+  };
+  return { rss, close };
+};
+
+// A platform with no /proc (a test flag only): nothing is read, nothing is killed.
+export const UNWATCHED: Status = { rss: () => undefined, close: () => undefined };
+
+export type Watch = { limit: number; everyMs: number };
 
 export const OVER: DbOutcome = {
   ok: false,
@@ -17,38 +41,34 @@ export const OVER: DbOutcome = {
   message: 'the database process used too much memory; the call was stopped',
 };
 
-// A worker that cannot be read is not trusted: the call fails and the worker is killed.
-export const BLIND: DbOutcome = {
+export const GONE: DbOutcome = {
   ok: false,
   code: 'UNAVAILABLE',
   message: 'the database process could not be watched; the call was stopped',
 };
 
-// Samples the worker during the call; over the limit it is killed (a spike seen after the call too).
+// Over the limit or ended: the worker is stopped. A sample that could not be read is skipped.
+const verdictOf = (status: Status, limit: number): DbOutcome | undefined => {
+  const bytes = status.rss();
+  if (bytes === 'gone') return GONE;
+  return bytes !== undefined && bytes > limit ? OVER : undefined;
+};
+
+// The second layer after the kernel cap: samples the worker during the call and once after it.
 export const watched = (
-  pid: number | undefined,
+  status: Status | undefined,
   run: Promise<DbOutcome>,
   kill: () => void,
-  { limit, everyMs, sample = rssOf }: Watch
+  { limit, everyMs }: Watch
 ): Promise<DbOutcome> => {
-  if (pid === undefined) return (kill(), Promise.resolve(BLIND));
+  if (status === undefined) return (kill(), Promise.resolve(GONE));
   let timer: NodeJS.Timeout | undefined;
-  let reading = false;
-  const stop = (done: (out: DbOutcome) => void) => (bytes: number | undefined) =>
-    bytes === undefined ? (kill(), done(BLIND)) : bytes > limit && (kill(), done(OVER));
   const over = new Promise<DbOutcome>((done) => {
     timer = setInterval(() => {
-      if (reading) return;
-      reading = true;
-      void sample(pid)
-        .then(stop(done), () => stop(done)(undefined))
-        .finally(() => (reading = false));
+      const out = verdictOf(status, limit);
+      if (out) (kill(), done(out));
     }, everyMs);
   });
-  const last = async (out: DbOutcome) => {
-    const bytes = await sample(pid).catch(() => undefined);
-    if (bytes === undefined) return (kill(), BLIND);
-    return (bytes > limit && kill(), out);
-  };
+  const last = (out: DbOutcome) => (verdictOf(status, limit) && kill(), out);
   return Promise.race([run.then(last), over]).finally(() => clearInterval(timer));
 };

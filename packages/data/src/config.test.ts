@@ -10,7 +10,7 @@ describe('configFromEnv', () => {
       port: 8080,
       dataDir: '/data',
       ...keys,
-      sqlite: { processes: 4, rssMb: 144, heapMb: 64, fileBytes: 2 ** 30, noProc: false },
+      sqlite: { processes: 4, capMb: 208, heapMb: 64, fileBytes: 2 ** 30, noCap: false },
     });
     const bad = {
       ...TOKEN_ENV,
@@ -20,19 +20,23 @@ describe('configFromEnv', () => {
     expect(() => configFromEnv(bad)).toThrow(/AGENTAGE_DATA_SQLITE_PROCESSES/);
   });
 
-  it('sizes the process limit so that the processes and the service fit 1 GiB', () => {
+  it("sizes the memory cap so that the processes, the service and node's code fit 1 GiB", () => {
     const base = { ...TOKEN_ENV, AGENTAGE_DATA_FILE: '/d.json' };
-    expect(configFromEnv({ ...base, AGENTAGE_DATA_SQLITE_PROCESSES: '2' }).sqlite.rssMb).toBe(368);
-    const six = { ...base, AGENTAGE_DATA_SQLITE_PROCESSES: '6' };
-    expect(() => configFromEnv(six)).toThrow(/6 processes of 69 MB need/);
+    const capOf = (n: string) =>
+      configFromEnv({ ...base, AGENTAGE_DATA_SQLITE_PROCESSES: n }).sqlite.capMb;
+    expect([capOf('2'), capOf('6')]).toEqual([208, 138]);
+    const seven = { ...base, AGENTAGE_DATA_SQLITE_PROCESSES: '7' };
+    expect(() => configFromEnv(seven)).toThrow(/7 processes of 118 MB need/);
   });
 
-  it('refuses an explicit limit when processes times (limit + spike) and the service pass 1 GiB', () => {
+  it('refuses an explicit cap when processes times cap, the service and the code pass 1 GiB', () => {
     const base = { ...TOKEN_ENV, AGENTAGE_DATA_FILE: '/d.json' };
-    const fits = { ...base, AGENTAGE_DATA_SQLITE_RSS_MB: '144' };
-    expect(configFromEnv(fits).sqlite.rssMb).toBe(144);
-    const over = { ...base, AGENTAGE_DATA_SQLITE_RSS_MB: '200' };
-    expect(() => configFromEnv(over)).toThrow(/4 processes of 200 MB need 1248 MB of 1024/);
+    const fits = { ...base, AGENTAGE_DATA_SQLITE_MEMORY_MB: '208' };
+    expect(configFromEnv(fits).sqlite.capMb).toBe(208);
+    const over = { ...base, AGENTAGE_DATA_SQLITE_MEMORY_MB: '216' };
+    expect(() => configFromEnv(over)).toThrow(/4 processes of 216 MB need 1056 MB of 1024/);
+    const low = { ...base, AGENTAGE_DATA_SQLITE_MEMORY_MB: '64' };
+    expect(() => configFromEnv(low)).toThrow(/4 processes of 64 MB/);
   });
 
   it('refuses a missing file setting, a relative path and a bad port, naming each', () => {

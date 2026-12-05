@@ -1,13 +1,14 @@
-import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { type Server } from 'node:http';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import * as kit from '@agentage/extension/internal';
-import { configFromEnv, type DataConfig, type Env } from './config.js';
+import { configFromEnv, type DataConfig, type Env, FILE_MB } from './config.js';
 import { type DataFile, parseDataFile } from './data-file.js';
 import { type KeyRing, loadKeys } from './keys.js';
 import { SERVICE_LIMITS } from './limits.js';
+import { capHolds, executorOf } from './memory-cap.js';
+import { UNWATCHED } from './memory-watch.js';
 import { sqlRoute } from './sql-route.js';
 import { createSqlitePool, type SqlitePool } from './sqlite-pool.js';
 import { type UserTokenDeps } from './user-token.js';
@@ -18,19 +19,19 @@ type Tokens = Pick<UserTokenDeps, 'keys'> & {
   guards?: () => Promise<boolean>;
 };
 
-const poolOf = ({ sqlite }: DataConfig): SqlitePool =>
+const poolOf = (config: DataConfig): SqlitePool =>
   createSqlitePool({
-    maxProcs: sqlite.processes,
-    rssBytes: sqlite.rssMb * 2 ** 20,
-    executor: kit.processExecutor(kit.DB_WORKER, [`--max-old-space-size=${sqlite.heapMb}`]),
+    maxProcs: config.sqlite.processes,
+    rssBytes: (config.sqlite.capMb + FILE_MB) * 2 ** 20,
+    executor: executorOf(config),
+    ...(config.sqlite.noCap && { status: () => UNWATCHED }),
   });
 
-// Memory of a worker is read from /proc: with none (not Linux) SQLite is not served.
-export const hasProc = ({ sqlite }: DataConfig): boolean =>
-  sqlite.noProc || existsSync('/proc/self/status');
-
+// The kernel cap is the first memory bound: with none, SQLite is not served.
 const guardsFound = async (config: DataConfig) =>
-  hasProc(config) && (await kit.hasAuthorizer()) && (await kit.hasLengthLimit(SERVICE_LIMITS));
+  (await capHolds(config)) &&
+  (await kit.hasAuthorizer()) &&
+  (await kit.hasLengthLimit(SERVICE_LIMITS));
 
 export const dataLog = (version: string): kit.Log =>
   kit.createLog({ extension: 'data', part: 'api', version });
@@ -60,7 +61,10 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
 // Settings, data.json and every key are read before the port opens: a bad one never listens.
 export const startData = async (env: Env, log?: kit.Log): Promise<Server> => {
   const config = configFromEnv(env);
-  if (!hasProc(config)) throw new Error('no /proc: the data service runs on Linux only');
+  if (!(await capHolds(config)))
+    throw new Error(
+      'no kernel memory cap (RLIMIT_DATA) for SQLite: the data service runs on Linux only'
+    );
   const used = log ?? dataLog(config.version);
   const file = parseDataFile(await readFile(config.dataFile, 'utf8'), config.dataFile);
   const ring = await loadKeys(file, config);

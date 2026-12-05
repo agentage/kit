@@ -27,12 +27,11 @@ const EnvSchema = z.object({
     .url({ protocol: /^https$/ })
     .refine((v) => new URL(v).origin === v, 'an https origin with no path or trailing slash'),
   AGENTAGE_AUDIENCE: z.string().min(1),
-  // A SQLite process is 72 MB at rest, 104 MB with a 15 MiB reply, 149 MB at the worst accepted row (heap 64).
   AGENTAGE_DATA_SQLITE_PROCESSES: count(256).default(4),
-  // The resident limit of a process; by default processes times limit fit the 1 GiB service.
-  AGENTAGE_DATA_SQLITE_RSS_MB: count(4096).optional(),
-  // Only a test on a platform with no /proc sets it: the memory watch cannot run there.
-  AGENTAGE_DATA_TEST_NO_PROC: z.enum(['1']).optional(),
+  // The kernel data limit (RLIMIT_DATA) of each SQLite process; by default the most that fits 1 GiB.
+  AGENTAGE_DATA_SQLITE_MEMORY_MB: count(4096).optional(),
+  // Only a test on a platform with no /proc and no RLIMIT_DATA sets it: no cap and no watch there.
+  AGENTAGE_DATA_TEST_NO_CAP: z.enum(['1']).optional(),
   AGENTAGE_DATA_SQLITE_HEAP_MB: count(4096).default(64),
   AGENTAGE_DATA_SQLITE_FILE_BYTES: count(2 ** 40).default(2 ** 30),
   VERSION: z
@@ -41,8 +40,21 @@ const EnvSchema = z.object({
     .default('0.0.0'),
 });
 
-// The service; the worst growth of one call (16 columns of 1 MiB: 77 MB measured, 80 with margin); the least limit.
-const [RAM_MB, SERVICE_MB, SPIKE_MB, MIN_RSS_MB] = [1024, 128, 80, 144];
+// The service; one shared copy of node's code (each process maps it); 16 MiB values need 208 MB.
+const [RAM_MB, SERVICE_MB, SHARED_MB, MAX_CAP_MB, MIN_CAP_MB] = [1024, 128, 64, 208, 128];
+// Resident file pages (node's code, about 45 MB) are over the data limit: the watch allows them.
+export const FILE_MB = 48;
+
+const capOf = (processes: number, set?: number) => {
+  const cap =
+    set ?? Math.min(MAX_CAP_MB, Math.floor((RAM_MB - SERVICE_MB - SHARED_MB) / processes));
+  const worst = processes * cap + SERVICE_MB + SHARED_MB;
+  if (cap < MIN_CAP_MB || worst > RAM_MB)
+    throw new Error(
+      `data service settings refused: ${processes} processes of ${cap} MB need ${worst} MB of ${RAM_MB}`
+    );
+  return cap;
+};
 
 export const issuesOf = (error: z.ZodError): string =>
   error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
@@ -57,20 +69,12 @@ export const configFromEnv = (env: Env) => {
   const migrateKeysDir = read.data.AGENTAGE_DATA_MIGRATE_KEYS_DIR;
   const build: { commit: string; buildTime: string } = buildInfoFromEnv(env);
   const processes = read.data.AGENTAGE_DATA_SQLITE_PROCESSES;
-  const rssMb =
-    read.data.AGENTAGE_DATA_SQLITE_RSS_MB ??
-    Math.floor((RAM_MB - SERVICE_MB) / processes) - SPIKE_MB;
-  const worst = processes * (rssMb + SPIKE_MB) + SERVICE_MB;
-  if (rssMb < MIN_RSS_MB || worst > RAM_MB)
-    throw new Error(
-      `data service settings refused: ${processes} processes of ${rssMb} MB need ${worst} MB of ${RAM_MB}`
-    );
   const sqlite = {
     processes,
-    rssMb,
+    capMb: capOf(processes, read.data.AGENTAGE_DATA_SQLITE_MEMORY_MB),
     heapMb: read.data.AGENTAGE_DATA_SQLITE_HEAP_MB,
     fileBytes: read.data.AGENTAGE_DATA_SQLITE_FILE_BYTES,
-    noProc: read.data.AGENTAGE_DATA_TEST_NO_PROC === '1',
+    noCap: read.data.AGENTAGE_DATA_TEST_NO_CAP === '1',
   };
   const paths = { dataFile, dataDir, keysDir, migrateKeysDir };
   return { port, version, ...paths, build, issuer, audience, sqlite };

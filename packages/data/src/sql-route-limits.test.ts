@@ -1,6 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestServer } from '@agentage/extension/internal';
 import { type SqlitePool } from './sqlite-pool.js';
@@ -21,7 +20,6 @@ const COLUMNS = { op: 'all', sql: 'SELECT 1' };
 
 beforeAll(async () => {
   const up = await sqlServer({
-    pool: { rssBytes: 120 * 2 ** 20 },
     config: (c) => ({ ...c, sqlite: { ...c.sqlite, fileBytes: FILE_BYTES } }),
   });
   [server, pool, dataDir, stop] = [up.server, up.pool, up.dataDir, up.close];
@@ -44,7 +42,7 @@ describe.runIf(SQLITE_TESTS)('the SQLite limits of the data service', () => {
     expect(existsSync(out)).toBe(false);
   });
 
-  it('a blob over 1 MiB is TOO_LARGE at once, not gigabytes of memory', async () => {
+  it('a blob over 16 MiB is TOO_LARGE at once, not gigabytes of memory', async () => {
     const bomb = 'SELECT randomblob(4e8), randomblob(4e8), randomblob(4e8)';
     const started = Date.now();
     const reply = await sql(await as('user-1'), 'lite', { op: 'get', sql: bomb });
@@ -79,29 +77,15 @@ describe.runIf(SQLITE_TESTS)('the SQLite limits of the data service', () => {
     expect([reply.status, reply.error.code]).toEqual([413, 'QUOTA']);
   });
 
-  it('a value over 1 MiB in the request is TOO_LARGE before SQLite, and 17 columns are refused', async () => {
-    const big = {
-      op: 'run',
-      sql: 'INSERT INTO t (body) VALUES (?)',
-      params: ['x'.repeat(2 ** 20 + 1)],
-    };
-    const reply = await sql(await as('user-1'), 'lite', big);
-    expect([reply.status, reply.error.code]).toEqual([413, 'TOO_LARGE']);
-    const columns = Array.from({ length: 17 }, (_, i) => `${i} AS c${i}`).join(', ');
-    const wide = await sql(await as('user-1'), 'lite', { op: 'get', sql: `SELECT ${columns}` });
-    expect(wide.error.message).toContain('too many columns');
-  });
-
-  it('the memory watch: 16 columns of 1 MiB group_concat pass the limit, the worker is stopped', async () => {
+  it('the kernel cap: 1 GB in one native step is TOO_LARGE; the worker and the rows stay', async () => {
     const before = pool.size();
-    const one = `(SELECT group_concat(hex(randomblob(${2 ** 18 - 8})), '') FROM (WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<2) SELECT n FROM r))`;
-    const columns = Array(16).fill(one).join(', ');
-    const reply = await sql(await as('user-1'), 'lite', { op: 'get', sql: `SELECT ${columns}` });
+    const step = `SELECT max(${Array(999).fill('substr(zeroblob(1048576), 1)').join(', ')}) AS a`;
+    const reply = await sql(await as('user-1'), 'lite', { op: 'get', sql: step });
     expect([reply.status, reply.error.code]).toEqual([413, 'TOO_LARGE']);
-    expect(reply.error.message).toContain('used too much memory');
-    // The pool counts a process until it has exited.
-    for (let i = 0; i < 50 && pool.size() >= before; i++) await sleep(100);
-    expect(pool.size()).toBe(before - 1);
+    expect(reply.error.message).toContain('more memory than its database process may use');
+    expect(pool.size()).toBe(before);
+    const read = { op: 'all', sql: "SELECT body FROM t WHERE body = 'kept'" };
+    expect((await sql(await as('user-1', 'read'), 'lite', read)).data).toEqual([{ body: 'kept' }]);
   });
 
   it('a normal reply of 12 MiB (12 values of 1 MiB) still works, and the worker stays', async () => {

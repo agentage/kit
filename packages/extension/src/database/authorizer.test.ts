@@ -41,6 +41,14 @@ describe('authorize', () => {
     for (const action of [ACTION.PRAGMA, CREATE_TEMP_TABLE, ACTION.SAVEPOINT])
       expect(authorize('read', action, 't', null)).toBe(SQLITE_DENY);
   });
+
+  it('lets read and write handles read data_version (fts5 does), never set it', () => {
+    for (const mode of ['read', 'write'] as const) {
+      expect(authorize(mode, ACTION.PRAGMA, 'data_version', null)).toBe(SQLITE_OK);
+      expect(authorize(mode, ACTION.PRAGMA, 'DATA_VERSION', '3')).toBe(SQLITE_DENY);
+      expect(authorize(mode, ACTION.PRAGMA, 'schema_version', null)).toBe(SQLITE_DENY);
+    }
+  });
 });
 
 describe('authorizeMigration', () => {

@@ -51,7 +51,7 @@ describe('the first refusals a caller meets', () => {
     expect((await check(await tempPackage(files), entries)).problems).toEqual([
       {
         rule: 'entries',
-        problem: 'dist/cli/index.js not found: the package build must write the cli part there',
+        problem: 'dist/cli/index.js not found: run npm run build first (it writes the cli part)',
       },
     ]);
   });

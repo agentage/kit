@@ -84,7 +84,7 @@ export const assertBuilt = async (dir: string, pkg: ExtensionPackage, part: Imag
     throw new Error(`the ${part} entry ${file} is not in dist/${part}/`);
   }
   if (!(await exists(join(dir, file)))) {
-    throw new Error(`${file} not found: the package build must write the ${part} part there`);
+    throw new Error(`${file} not found: run npm run build first (it writes the ${part} part)`);
   }
 };
 

@@ -110,7 +110,7 @@ describe('build', () => {
     await expect(short).rejects.toThrow('commit is not a full 40-hex sha: 9f2c3e1');
     const full = await probeDir(SPEC_MANIFEST);
     await expect(build({ dir: full, env: ENV }, f)).rejects.toThrow(
-      'dist/pages/index.js not found: the package build must write the pages part there'
+      'dist/pages/index.js not found: run npm run build first (it writes the pages part)'
     );
   });
 

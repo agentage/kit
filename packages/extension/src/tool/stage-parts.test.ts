@@ -75,7 +75,7 @@ describe('stage per part', () => {
   it('ui needs dist/ui/widgets.json from the widget bundler', async () => {
     const dir = await fullPackage({ 'dist/ui/probe.js': 'export {};' });
     await expect(stageContext(dir, FULL, 'ui', dir)).rejects.toThrow(
-      'dist/ui/widgets.json not found: the package build must write the ui part there'
+      'dist/ui/widgets.json not found: run npm run build first (it writes the ui part)'
     );
     const built = await fullPackage({
       'dist/ui/probe.js': 'export {};',

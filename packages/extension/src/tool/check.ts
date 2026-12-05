@@ -91,12 +91,11 @@ const exportProblem = async (dir: string, pkg: ExtensionPackage, part: Part) => 
 const partProblem = async ({ dir, pkg }: CheckInput, part: Part): Promise<string | null> => {
   if (part !== 'cli') await assertBuilt(dir, pkg, part);
   else if (!(await exists(join(dir, entryOf(pkg, part)))))
-    return `${normalize(entryOf(pkg, part))} not found: the package build must write the cli part there`;
+    return `${normalize(entryOf(pkg, part))} not found: run npm run build first (it writes the cli part)`;
   return part === 'ui' ? null : exportProblem(dir, pkg, part);
 };
 
-const APP_BUILT =
-  'dist/app/index.js not found: the package build must write the app part (agentage-extension app)';
+const APP_BUILT = 'dist/app/index.js not found: run npm run build first (it writes the app part)';
 
 const appProblem = async ({ dir, pkg }: CheckInput): Promise<Finding[]> => {
   if (!appOf(pkg)) return [];

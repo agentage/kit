@@ -1,3 +1,3 @@
-import { NotesTile } from './notes-tile.js';
+import { HelloTile } from './hello-tile.js';
 
-export const widgets = { notes: NotesTile };
+export const widgets = { hello: HelloTile };

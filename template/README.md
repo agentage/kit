@@ -1,92 +1,18 @@
 # template
 
-Start here: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md), the one page to build and check this extension.
-
-An agentage extension: one npm package that adds its parts to agentage. `agentage extension create`
-made this repo. Each part is one folder in `src/`.
-
-You need Node 22 or newer (`npm ci` can print `EBADENGINE` for the test tool `jsdom` on 22.21 or older; harmless), npm 10 or newer and git. `up --docker` also needs Docker.
-
-## Quick start
+An agentage extension: one npm package that adds its parts to agentage. `agentage extension create` made this repo. To build it, read [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md) and [CLAUDE.md](CLAUDE.md).
 
 ```bash
 npm ci
-npm run verify                  # format, lint fix, type-check, test, build, check: PASS template <version>
+npm run verify                  # PASS template <version>; it formats, fixes lint and writes the contract files; commit what it changed
 git init -b master && git add -A && git commit -m "feat: template extension"
+npx agentage extension up       # runs this folder on the local daemon at 127.0.0.1:4243, no token
 ```
 
-Use `npx agentage` in this folder: it runs the cli version that `package.json` pins. A global
-`agentage` can be older. `up` needs one git commit; `build` needs a clean tree. More:
-[when up or build stops](docs/run-locally.md#when-up-or-build-stops).
-
-### Run it on your machine
-
-```bash
-npx agentage extension up       # runs this folder on the local daemon, reloads each change
-npx agentage extension down     # removes it from the daemon again
-```
-
-`up` runs the parts on the daemon at `127.0.0.1:4243`, with no token. Each saved change in `src/`
-reloads it.
-
-<!-- part:mcp -->
-
-The mcp tools are at `/mcp/template`.
-
-<!-- /part:mcp -->
-
-`up --docker` runs the release images instead, as a deployment does. It needs the ports 4280 and
-4281 free and prints `ready N parts healthy` when it is done:
-
-```bash
-npx agentage extension up --docker
-npx agentage extension down     # removes the containers, the network and the volume
-```
-
-<!-- part:api -->
-
-With the api part, call it through the gateway before `down`:
-
-```bash
-curl -s localhost:4280/api/template/ping
-```
-
-<!-- /part:api -->
-
-### Call it
-
-<!-- part:api -->
-
-- `GET /api/template/ping` is public and answers 200 with `pong`. `openapi.json` lists every route.
-- A route with scope `read`, `write` or `admin` answers 401 without a token.
-
-<!-- /part:api -->
-<!-- part:mcp -->
-
-- The MCP tools are at `POST /mcp`, named `template_<name>`. `template.mcpc.json` lists them.
-
-<!-- /part:mcp -->
-<!-- part:cli -->
-
-- The command `agentage ping` calls the api route `/ping`.
-
-<!-- /part:cli -->
-
-The calls of each part and their answers: [docs/parts.md](docs/parts.md). Health and logs:
-[docs/run-locally.md](docs/run-locally.md#health-and-logs).
+Use `npx agentage` in this folder: it runs the cli version that `package.json` pins. `npx agentage extension down` removes the extension from the daemon. More: [docs/run-locally.md](docs/run-locally.md).
 
 ## What it serves
 
-<!-- part:pages -->
-
-- pages, `src/pages`: `/` shows the id, the version and the commit.
-
-<!-- /part:pages -->
-<!-- part:ui -->
-
-- ui, `src/ui`: the widgets of `src/ui/index.ts`, custom elements named `<template-name>`.
-
-<!-- /part:ui -->
 <!-- part:api -->
 
 - api, `src/api`: the routes under `/api/template/`, with the public `GET /api/template/ping`.
@@ -97,6 +23,11 @@ The calls of each part and their answers: [docs/parts.md](docs/parts.md). Health
 - mcp, `src/mcp`: the tools, served as `template_<name>`.
 
 <!-- /part:mcp -->
+<!-- part:ui -->
+
+- ui, `src/ui`: the widgets of `src/ui/index.ts`, named `<template-name>`.
+
+<!-- /part:ui -->
 <!-- part:worker -->
 
 - worker, `src/worker`: the jobs, each on a five-field cron in UTC.
@@ -104,7 +35,7 @@ The calls of each part and their answers: [docs/parts.md](docs/parts.md). Health
 <!-- /part:worker -->
 <!-- part:store -->
 
-- store, `migrations/`: postgres. Each file applies once, in order. A file in `seeds/` runs once, on an empty store.
+- store, `migrations/`: postgres. Each file applies once, in order.
 
 <!-- /part:store -->
 <!-- part:cli -->
@@ -114,36 +45,14 @@ The calls of each part and their answers: [docs/parts.md](docs/parts.md). Health
 <!-- /part:cli -->
 <!-- part:app -->
 
-- app, `src/app`: the shell page `/template`, built only from `@agentage/components`.
+- app, `src/app`: the shell page `/template`.
 
 <!-- /part:app -->
 
-What each part does, part by part: [docs/parts.md](docs/parts.md).
-
-With the api or the mcp part, `npm run verify` writes the contract files (`openapi.json`,
-`template.mcpc.json`). Commit them: CI refuses a contract that is not committed.
+What each part answers: [docs/parts.md](docs/parts.md).
 
 ## Release
 
-A merge to master is the release. `.github/workflows/release.yml` runs
-`agentage extension release --changed`. When the extension changed since its last tag, it gets a
-date version such as `2026.1122.1` and the tag `template@<version>`. The run pushes the images and
-attaches the records `agentage-container.json` and `agentage-extension.json` to the GitHub release.
-A change only in a root `*.md` file, `docs/` or `.github/` releases nothing; `.release-ignore`
-adds more patterns.
-
-Do not raise the version in `package.json` by hand. A fix is a new merge: never move a tag. The package is private; to publish on purpose, see [CLAUDE.md](CLAUDE.md#5-release).
-
-## Deploy
-
-A release deploys nothing. An operator adds the id and the version to an app host. The app host
-then serves `/api/template/...` and `/mcp/template` at its own address. More:
-[CLAUDE.md](CLAUDE.md#6-the-deployment-row).
-
-## For agents
-
-Read [CLAUDE.md](CLAUDE.md) first. Run `npm run verify` before each push.
-
-## License
+A merge to master is the release. A deploy needs the rows in [CLAUDE.md](CLAUDE.md#the-deployment-row).
 
 [MIT](LICENSE).

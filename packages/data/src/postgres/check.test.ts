@@ -39,6 +39,21 @@ const findingsAfter = async (text: string) => {
 };
 
 describe.runIf(live)('the one catalog check', () => {
+  it('a fresh install has no finding, and caller() depends only on pgcrypto functions', async () => {
+    expect(await catalogFindings(root, roles())).toEqual([]);
+    const deps = await root.query<{
+      f: string;
+      ext: string | null;
+    }>(`select d.refobjid::regprocedure::text as f,
+      (select x.extname from pg_depend e join pg_extension x on x.oid = e.refobjid
+        where e.objid = d.refobjid and e.deptype = 'e') as ext from pg_depend d
+      where d.objid = 'agentage.caller()'::regprocedure and d.refclassid = 'pg_proc'::regclass`);
+    expect(deps.rows.map((r) => [r.f, r.ext]).sort()).toEqual([
+      ['agentage.digest(text,text)', 'pgcrypto'],
+      ['agentage.hmac(bytea,bytea,text)', 'pgcrypto'],
+    ]);
+  });
+
   it('passes the installed database and finds each kind of change by name', async () => {
     expect(await catalogFindings(root, roles())).toEqual([]);
     const { owner, app } = fx;

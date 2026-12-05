@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLog } from '@agentage/extension/internal';
 import { fileLogins } from './pg-logins.js';
@@ -45,6 +46,25 @@ describe.runIf(live)('the guard install and the owner login', () => {
       sql: 'set statement_timeout = 0; set transaction_timeout = 0; select pg_sleep(5)',
     };
     await expect(migratePg(await login(), [slow], 1_000)).rejects.toThrow(/timeout|cancel/i);
+  });
+
+  it('a file that sets both caps to 0 does not lift them from the service statements', async () => {
+    await up.fx.sql(
+      `create table public.held (x int); alter table public.held owner to ${up.fx.owner}`
+    );
+    const holder = new pg.Client(up.fx.ownerUrl);
+    await holder.connect();
+    await holder.query('begin; lock table public.held in access exclusive mode');
+    const lift = {
+      name: '002-lift.sql',
+      sql: 'set local statement_timeout = 0; set local lock_timeout = 0',
+    };
+    try {
+      await expect(migratePg(await login(), [lift], 1_000)).rejects.toThrow(/statement timeout/i);
+    } finally {
+      await holder.end();
+      await up.fx.sql('drop table public.held');
+    }
   });
 
   it('a rotated app password needs no restart: the next calls use the new secret', async () => {

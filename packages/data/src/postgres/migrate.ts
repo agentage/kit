@@ -42,7 +42,10 @@ const applyOne = async (client: pg.Client, roles: PgRoles, { sql }: MigrationFil
     values: [sql],
   });
   await client.query(RUN);
-  await client.query('set local search_path = pg_catalog, pg_temp');
+  // The file may lift the caps; the service's own statements run under the startup ones again.
+  await client.query(
+    'set local search_path = pg_catalog, pg_temp; reset statement_timeout; reset lock_timeout'
+  );
   const same = await client.query<{ same: boolean }>({ text: SAME, values: [bind] });
   if (client.getTransactionStatus() !== 'T' || !same.rows[0]?.same)
     throw refused('the migration changed its role or left its transaction');

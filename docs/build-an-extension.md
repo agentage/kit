@@ -1,18 +1,15 @@
 # Build an extension
 
-This page is enough to build one extension and get it green. The theme examples are code that compiles in a blank extension. The test examples are lines of the `template/` folder, which `create` copies: the word `template` in them is your id.
+This page is enough to build one extension and get it green. The examples compile in a created extension; the word `template` in them is your id.
 
 ## 1. Create
 
 ```bash
-npx @agentage/cli@latest extension create my-ext app api --blank --no-install
+npx @agentage/cli@latest extension create my-ext app api --no-install
 cd extension-my-ext && npm ci
 ```
 
-Leave out `--blank` to get a worked notes example in every part (a list, a form, tests); then section 9 tells how to replace it.
-
 - Name the parts after the id, separated by spaces. Without parts, `create` keeps all eight. Keep at least one of `pages`, `ui`, `api` or `mcp`. The folder is `extension-<id>`.
-- `--blank` keeps the parts in their smallest form: a public `/ping` route, one mcp tool `ping`, no migration of its own. Section 9 is then not needed.
 - `--into <dir>` writes `<dir>/<id>` for a shared repo (for example `extensions/`), with no repo files of its own, and prints the edits for the repo root.
 - `--no-install` only copies the folder: no `npm ci`, no build, no daemon. Use it in automation. In the folder, run `npx agentage`: it runs the cli that `package.json` pins.
 - `npm ci` can print `EBADENGINE` for `jsdom` (a test tool) on a Node older than 22.22 or 24.15. The warning is harmless: `engines.node` stays `>=22`.
@@ -102,7 +99,7 @@ Build the UI only from `@agentage/components`, by subpath (`@agentage/components
 
 ## 5. Share types
 
-A part imports only its own folder and `src/lib/`. Put the code that parts share in `src/lib/`, with its test beside it: the template keeps the notes schemas and the seam there (`src/lib/notes.schema.ts`, `src/lib/notes.ts`). `create` removes a `src/lib` file that no kept part imports. A type-only import (`import type`) from another part is allowed. A value import is refused by the `sealing` rule.
+A part imports only its own folder and `src/lib/`. Put the code that parts share in `src/lib/`, with its test beside it. `create` removes a `src/lib` file that no kept part imports. A type-only import (`import type`) from another part is allowed. A value import is refused by the `sealing` rule.
 
 ## 6. Tests
 
@@ -115,22 +112,26 @@ Tests sit beside the code in `src/<part>/`. The config files are the kit's prese
 ```tsx
 import { type TestVerb, createTestContext, startTestServer } from '@agentage/extension';
 const json = { 'content-type': 'application/json' };
-const post = (text: unknown) => ({ method: 'POST', headers: json, body: JSON.stringify({ text }) });
-// src/api/index.test.ts: one server per caller; POST /notes has scope write.
-const add = async (who: { scopes: TestVerb[] } | { caller: null }, text: unknown = 'hi') => {
+const put = (theme: unknown) => ({ method: 'PUT', headers: json, body: JSON.stringify({ theme }) });
+// src/api/index.test.ts: one server per caller; PUT /theme has scope write.
+const add = async (who: { scopes: TestVerb[] } | { caller: null }, theme: unknown = 'dark') => {
   const one = await startTestServer({ create, ctx: createTestContext({ store: false }), ...who });
-  const { status } = await one.fetch('/api/template/notes', post(text));
+  const { status } = await one.fetch('/api/template/theme', put(theme));
   await one.close();
   return status;
 };
 expect(await add({ scopes: ['write'] })).toBe(200);
-expect(await add({ scopes: ['write'] }, '')).toBe(400);
+expect(await add({ scopes: ['write'] }, 'red')).toBe(400);
 expect(await add({ scopes: ['read'] })).toBe(403);
 expect(await add({ caller: null })).toBe(401);
-const { record, el } = await mount(<App />, { reply: () => [] });
-await pick(el.querySelector('[role="combobox"]'), 'Show 5');
+const { record, el } = await mount(<App />, { reply: { theme: 'dark' } });
+await pick(el.querySelector('[role="combobox"]'), 'dark');
 await click(el.querySelector('button'));
-expect(record.calls.map((c) => c.path)).toContain('/notes?limit=5');
+expect(record.calls.at(-1)).toMatchObject({
+  method: 'PUT',
+  path: '/theme',
+  body: { theme: 'dark' },
+});
 ```
 
 ## 7. The loop
@@ -149,20 +150,19 @@ expect(record.calls.map((c) => c.path)).toContain('/notes?limit=5');
 
 `npx agentage extension up` needs one git commit: `git init -b master && git add -A && git commit -m init`. It runs the folder on the local daemon and reloads each saved change in `src/`. The app page is `http://127.0.0.1:4243/<id>` and the api is `http://127.0.0.1:4243/api/<id>/...`. Ctrl-C stops the watch; the daemon keeps the extension until `npx agentage extension down`.
 
-## 9. Replace the example
+## 9. Replace the starter
 
-Each part shows the same feature, notes (`create --blank` starts without it). Rename or delete, part by part:
+Each kept part starts with a small stub. Rename or delete, part by part:
 
-- lib: `src/lib/notes.ts` (`notesOf`, the data-access seam of the api and mcp parts) and `src/lib/notes.schema.ts`.
 - api, mcp: the routes in `src/api/index.ts` and the tools in `src/mcp/index.ts`. Keep `/ping`: the gate calls it without a token.
-- store: `migrations/001-notes.sql` and `seeds/001-note.sql`. Never edit a migration that ran: add a new one.
-- app, ui, worker: `src/app/index.tsx`, `src/ui/notes-tile.tsx` and the job `count-notes`. Tests sit beside each, and `src/app-part.test.tsx`.
-- `docs/parts.md` describes the example. Run `npm run verify` to write `openapi.json` and `<id>.mcpc.json` again.
+- store: `migrations/001-init.sql`. Never edit a migration that ran: add a new one.
+- app, ui, worker: `src/app/index.tsx`, `src/ui/hello-tile.tsx` and the job `tick`. Tests sit beside each, and `src/app-part.test.tsx`.
+- `docs/parts.md` describes the starter. Run `npm run verify` to write `openapi.json` and `<id>.mcpc.json` again.
 
 ## 10. Done
 
 - [ ] `npm run verify` is green, coverage at 70% or more, and it prints the `check` PASS line.
-- [ ] The example is renamed or replaced; `README.md` names only the parts you kept.
+- [ ] The starter is renamed or replaced; `README.md` names only the parts you kept.
 - [ ] Each kept part has its tests beside it. Under `up`, the page and each route answer as the tests say.
 
 ## Deploy

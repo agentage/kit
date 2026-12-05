@@ -12,10 +12,10 @@ Status: before 1.0. Extensions built on the kit run on the staging estate "next"
 
 ## Quick start
 
-Make a new extension from the template in this repo and check it. Name the parts you keep after the id, separated by spaces; without parts, `create` keeps all eight. `--blank` leaves out the notes example; drop it to get the example in every part:
+Make a new extension from the template in this repo and check it. Name the parts you keep after the id, separated by spaces; without parts, `create` keeps all eight.
 
 ```bash
-npx @agentage/cli extension create my-ext app api --blank
+npx @agentage/cli extension create my-ext app api
 cd extension-my-ext && npm ci
 npm run verify   # ends with agentage extension check: PASS my-ext 0.1.2 conforms (6 rules)
 ```

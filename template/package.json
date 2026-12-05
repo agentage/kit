@@ -75,7 +75,7 @@
     "zod": "^4.2.0"
   },
   "devDependencies": {
-    "@agentage/cli": "^0.82.1",
+    "@agentage/cli": "^0.82.2",
     "@agentage/components": "0.24.0",
     "@agentage/widget": "^0.7.1",
     "@axe-core/playwright": "4.14.1",

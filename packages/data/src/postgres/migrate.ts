@@ -54,9 +54,15 @@ const applyOne = async (client: pg.Client, roles: PgRoles, { sql }: MigrationFil
   if (found.length) throw refused(`not allowed: ${found.join(', ')}`);
 };
 
+// A lock that is not obtained (55P03) is BUSY, not a fault of the file or of the server.
+const mapped = (err: unknown) =>
+  (err as { code?: unknown } | null)?.code === '55P03'
+    ? new SharedError('BUSY', 'another migration or session holds the database lock')
+    : pgError(err);
+
 // A rejected owner password keeps its message, so the caller reads the logins again.
 const named = (name: string, err: unknown) => {
-  const e = pgError(err);
+  const e = mapped(err);
   return e.message === LOGIN_CHANGED
     ? e
     : new SharedError(e.code, `migration ${name}: ${e.message}`);
@@ -92,22 +98,34 @@ const applyFile = async (login: PgLogin, guard: pg.Client, file: MigrationFile, 
   }
 };
 
-// One run at a time for each database: a guard connection holds the session lock and writes the ledger.
-export const migratePg = async (login: PgLogin, files: MigrationFile[], ms = MIGRATE_MS) => {
+// The guard connection holds the session lock and writes the ledger; query_timeout ends a silent one.
+const guardOf = (url: string) => {
   const options = `${PINNED} -c lock_timeout=10s`;
-  const guard = new pg.Client({
-    connectionString: login.controlUrl,
-    connectionTimeoutMillis: 5_000,
-    options,
-  });
+  const timeouts = { connectionTimeoutMillis: 5_000, query_timeout: 15_000 };
+  const guard = new pg.Client({ connectionString: url, ...timeouts, options });
   guard.on('error', () => undefined);
+  return guard;
+};
+
+// The lock and the ledger read: a busy lock or a lost connection is a typed error.
+const ledgerOf = async (guard: pg.Client): Promise<Map<string, string>> => {
   try {
-    await guard.connect().catch((err: unknown) => Promise.reject(pgError(err)));
+    await guard.connect();
     await guard.query('select pg_catalog.pg_advisory_lock(7102)');
     const read = await guard.query<{ name: string; sha256: string }>(
       'select name, sha256 from agentage.migrations'
     );
-    const done = new Map(read.rows.map((r) => [r.name, r.sha256]));
+    return new Map(read.rows.map((r) => [r.name, r.sha256]));
+  } catch (err) {
+    throw mapped(err);
+  }
+};
+
+// One run at a time for each database.
+export const migratePg = async (login: PgLogin, files: MigrationFile[], ms = MIGRATE_MS) => {
+  const guard = guardOf(login.controlUrl);
+  try {
+    const done = await ledgerOf(guard);
     const pending = pendingOf(files, done);
     for (const file of pending) await applyFile(login, guard, file, ms);
     const all = [...done.keys(), ...pending.map((f) => f.name)].sort();

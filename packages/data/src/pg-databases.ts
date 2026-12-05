@@ -74,7 +74,10 @@ const isLoginChange = (err: unknown) => err instanceof SharedError && err.messag
 // The postgres databases of the services, as the app login of each, bound to the caller's sub.
 export const createPgDatabases = (deps: PgDatabasesDeps) => {
   const [max, readKey] = [deps.max ?? PG_MAX, keyReader(deps.log)];
-  const changed = (service: string) => pools.forget(service);
+  const changed = (service: string) => {
+    pools.forget(service);
+    guard.reset(service);
+  };
   const logins = loginCache({ logins: deps.logins, log: deps.log, changed });
   const pools = createPgPools({
     appUrl: (t) => logins.of(t.service).appUrl,

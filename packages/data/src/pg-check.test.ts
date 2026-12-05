@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import pg from 'pg';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createLog } from '@agentage/extension/internal';
@@ -59,6 +61,21 @@ describe.runIf(live)('the one catalog check, over the routes', () => {
     await expect(read).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     await expect(read).rejects.not.toThrow(/notes|d\(\)/);
     await fresh.end();
+  });
+
+  it('a changed login resets the guard check: the next call checks the database again', async () => {
+    const { fx, secrets } = await start();
+    await twoUsers();
+    await asOwner(fx.ownerUrl, LOOSEN);
+    expect((await sql(await as('user-a'), 'pg', ALL)).status).toBe(200);
+    await fx.sql(`alter role ${fx.app} password 'a2'`);
+    writeFileSync(join(secrets, 'app', 'notes'), 'a2\n');
+    await fx.sql(
+      `select pg_terminate_backend(pid) from pg_stat_activity where usename = '${fx.app}'`
+    );
+    const codes = [];
+    for (let i = 0; i < 3; i++) codes.push((await sql(await as('user-a'), 'pg', ALL)).status);
+    expect(codes.at(-1)).toBe(503);
   });
 
   it('a running process checks again after its interval and then refuses', async () => {

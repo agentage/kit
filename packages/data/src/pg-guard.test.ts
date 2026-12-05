@@ -67,6 +67,19 @@ describe.runIf(live)('the guard install and the owner login', () => {
     }
   });
 
+  it('a second run while a session holds the advisory lock answers BUSY', async () => {
+    const { controlUrl } = await login();
+    const holder = new pg.Client(controlUrl);
+    await holder.connect();
+    await holder.query('select pg_catalog.pg_advisory_lock(7102)');
+    try {
+      const files = [{ name: '003-x.sql', sql: 'select 1' }];
+      await expect(migratePg(await login(), files, 1_000)).rejects.toMatchObject({ code: 'BUSY' });
+    } finally {
+      await holder.end();
+    }
+  });
+
   it('a rotated app password needs no restart: the next calls use the new secret', async () => {
     await new Promise((done) => setTimeout(done, 5_100));
     const a = await as('user-a');

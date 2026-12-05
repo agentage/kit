@@ -61,7 +61,11 @@ const cryptoOf = async (client: pg.Client, log: Log) => {
 // A short guard connection; the pinned path keeps objects the owner plants in public out of every name.
 const guardClient = async (url: string) => {
   const options = '-c search_path=pg_catalog,pg_temp -c lock_timeout=10s';
-  const timeouts = { connectionTimeoutMillis: 5_000, statement_timeout: 10_000 };
+  const timeouts = {
+    connectionTimeoutMillis: 5_000,
+    statement_timeout: 10_000,
+    query_timeout: 15_000,
+  };
   const client = new pg.Client({ connectionString: url, ...timeouts, options });
   client.on('error', () => undefined);
   await client.connect();

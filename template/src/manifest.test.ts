@@ -19,8 +19,11 @@ const sources = (): [string, string][] =>
     .filter((file) => /\.tsx?$/.test(file) && !/\.(test|spec)\.tsx?$/.test(file))
     .map((file) => [file, readFileSync(new URL(file, SRC), 'utf8')]);
 
+// A type import is erased at build: the sealing rule of extension check allows it too.
+const TYPE_ONLY = /\b(?:import|export)\s+type\b[^;'"]*?from\s*(['"])[^'"]*\1/g;
+
 const relativeImports = (text: string): string[] =>
-  [...text.matchAll(/from '(\.[^']+)'/g)].map((match) => match[1] ?? '');
+  [...text.replace(TYPE_ONLY, '').matchAll(/from '(\.[^']+)'/g)].map((match) => match[1] ?? '');
 
 describe('the manifest', () => {
   it('is valid and declares exactly the parts whose folders exist', () => {
@@ -31,9 +34,7 @@ describe('the manifest', () => {
     const app = has('app') ? { app: true } : {};
     const parts = Object.fromEntries(folders.map((part) => [part, true]));
     expect(manifest.agentage.parts).toEqual({ ...parts, ...cli, ...app, ...store });
-    expect(manifest.agentage.commands?.map(({ name }) => name)).toEqual(
-      has('cli') ? ['ping'] : undefined
-    );
+    expect(Boolean(manifest.agentage.commands?.length)).toBe(has('cli'));
   });
 
   it.runIf(has('ui'))('ui exports its widgets map', async () => {

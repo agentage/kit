@@ -54,7 +54,7 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 ## 3. Write parts
 
 - A part imports only its own folder and `src/lib/`. Each image carries `dist/{part}` and
-  `dist/lib` only. `src/manifest.test.ts` refuses a cross-part import.
+  `dist/lib` only. `src/manifest.test.ts` and the `sealing` rule refuse a cross-part value import; a type-only import is allowed.
 - Put code in `src/lib/` only when every kept part can use it.
 - Never use these in `src/`: `listen()`, the `process` global (or an import of it), an absolute
   agentage URL, a symlink, a dependency on another extension. The `sealing` rule of

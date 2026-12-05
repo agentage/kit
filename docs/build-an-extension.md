@@ -65,16 +65,21 @@ Build the UI only from `@agentage/components`, by subpath (`@agentage/components
 
 ## 5. Share types
 
-A part imports only its own folder and `src/lib/`. Put the Zod schemas that the api, mcp and app parts share in `src/lib/`, for example `src/lib/note.schema.ts`. Type-only imports go through `src/lib/` too: `src/manifest.test.ts` refuses every cross-part import.
+A part imports only its own folder and `src/lib/`. Put the Zod schemas that the api, mcp and app parts share in `src/lib/`, for example `src/lib/note.schema.ts`. A type-only import (`import type`) from another part is allowed. A value import is refused by the `sealing` rule and by `src/manifest.test.ts`.
 
 ## 6. Tests
 
-Tests sit beside the code in `src/<part>/`. The coverage floor is 70%, set in `vitest.config.ts`.
+Tests sit beside the code in `src/<part>/`. The floor in `vitest.config.ts` is 70% for each of statements, branches, functions and lines. Branches fail first: every `?.`, `??`, `||` and `if` adds a branch that a test must reach. Stay above the floor the cheap way:
+
+- Do not write an optional chain or a fallback that no test reaches.
+- Return early while data loads, instead of a guard on each use.
+- Test one failure path of each handler and of the screen.
 
 - `startTestServer({ create })` runs the api part in the real kit app with no token check. The caller is `usr_test` with the one scope `<id>:read`; the id comes from `package.json`.
-- Pass `caller` to run the real check: a missing scope is 403. `caller: null` is anonymous.
+- Pass `caller` to run the real check: a missing scope is 403. `caller: null` is anonymous: on a route with `read`, `write` or `admin` scope it answers 401 `UNAUTHORIZED`. To test the anonymous fallback (`req.caller?.sub ?? 'local'`), use a route with scope `public` or `optional`.
 - Each `startTestServer` call runs `create` again, so tests share no state. Call `close()` after. `startTestMcp({ create })` does the same for the mcp part.
-- The app part: render it in `TestHost` with a `reply` function; `createTestRecord()` records the calls. Both come from `@agentage/extension/app/test-host`. See `src/app-part.test.tsx`.
+- The app part: render it in `TestHost` with a `reply` function; `createTestRecord()` records the calls. Both come from `@agentage/extension/app/test-host`, with the type `TestCall` for the `reply` argument. A recorded call has `id`, `path`, `method`, `headers` and `body`. The `body` is already parsed JSON. See `src/app-part.test.tsx`.
+- A `Select` of `@agentage/components` renders a `button[role="combobox"]`. Click it, then click the `[role="option"]` with your label. The options render in jsdom, so this is stable.
 
 ```ts
 const caller = { sub: 'usr_1', scopes: ['my-ext:write'] };
@@ -86,10 +91,31 @@ expect(await res.json()).toEqual(ok({ key: 'a', text: 'hi', by: 'usr_1' }));
 await server.close();
 ```
 
+An app test, in a `// @vitest-environment jsdom` file with `IS_REACT_ACT_ENVIRONMENT` set as in `src/app-part.test.tsx`:
+
+```tsx
+const record = createTestRecord();
+const reply = (_call: TestCall) => ({});
+const el = document.body.appendChild(document.createElement('div'));
+await act(async () =>
+  createRoot(el).render(
+    <TestHost id="my-ext" record={record} reply={reply}>
+      <App />
+    </TestHost>
+  )
+);
+const click = (node?: Element) => act(async () => (node as HTMLElement).click());
+await click(el.querySelector('button[role="combobox"]') ?? undefined);
+const options = [...document.querySelectorAll('[role="option"]')];
+await click(options.find((o) => o.textContent?.includes('Beta')));
+await click([...el.querySelectorAll('button')].find((b) => b.textContent === 'Save'));
+expect(record.calls[0]).toMatchObject({ path: '/notes/a', method: 'PUT', body: { text: 'b' } });
+```
+
 ## 7. The loop
 
 1. `npm run verify`: type-check, lint, format check, tests with coverage, build.
-2. After any route or tool change: `npm run build && npx agentage extension check --write && npm run format`.
+2. After any route or tool change: `npm run build && npx agentage extension check --write && npm run format`. `check --write` writes the contract files in the prettier format of the extension, so `npm run format` is optional after it. Until the routes and the contract agree, `check` is red: run this command once after your first route change.
 3. `npx agentage extension check` must print `PASS <id> <version> conforms (6 rules)`. It reads `dist/`: build first. On FAIL, it names the rule:
 
 - `manifest`: the `agentage` block of `package.json` is valid. Fix the id or the block.
@@ -112,7 +138,7 @@ Delete or replace the demo (`echo`, `ping`, `tick`) in the parts you kept:
 
 - api and mcp: `src/api/index.ts` (`/echo`, `/ping`), `src/mcp/index.ts` (the tool `echo`), their tests.
 - app: `src/app/index.tsx`, `src/app-part.test.tsx`. ui: `src/ui/echo.tsx`, `index.ts`, `harness.spec.ts`.
-- cli, worker and store: the command `ping` (also in `package.json` and `src/manifest.test.ts`), the job `tick`, `migrations/001-pings.sql` and `seeds/001-ping.sql`.
+- cli, worker and store: the command `ping` (also in `package.json`), the job `tick`, `migrations/001-pings.sql` and `seeds/001-ping.sql`.
 - The demo lines in `README.md` and `docs/run-locally.md`.
 
 `openapi.json` and `<id>.mcpc.json` are generated by `check --write`. Never edit them by hand.

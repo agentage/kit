@@ -10,6 +10,8 @@ const TEST = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const TOKENS =
   /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 const QUOTED = /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g;
+const TEMPLATE = /`(?:\\.|[^`\\])*`/g;
+const HOLE = /\$\{[^}]*\}/g;
 
 type Pattern = [RegExp, (match: RegExpExecArray) => string];
 
@@ -47,10 +49,14 @@ const matches = (file: string, text: string, patterns: Pattern[]): Finding[] =>
     })
   );
 
+// A template literal with prose keeps only its ${} holes, which are code.
+const proseless = (t: string): string =>
+  /\s/.test(t.replace(HOLE, '')) ? t.replace(/(\$\{[^}]*\})|[^\n]/g, (_, hole) => hole ?? '') : t;
+
 // Prose strings (with a space) are blanked; a name such as 'env' stays, as dynamic access spells it.
 const fileFindings = (file: string, text: string): Finding[] => {
   const kept = text.replace(TOKENS, (t) => (t.startsWith('/') ? t.replace(/[^\n]/g, '') : t));
-  const code = kept.replace(QUOTED, (s) => (/\s/.test(s) ? "''" : s));
+  const code = kept.replace(TEMPLATE, proseless).replace(QUOTED, (s) => (/\s/.test(s) ? "''" : s));
   const found = [...matches(file, code, ON_CODE), ...matches(file, kept, ON_STRINGS)];
   if (file.startsWith('src/app/'))
     found.push(...matches(file, code, APP_CODE).map((f) => ({ ...f, warning: true as const })));

@@ -49,6 +49,8 @@ describe.runIf(live)('postgres values over HTTP (docs/data-service.md)', () => {
       sql: 'select 1',
     });
     await expect(call).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    // The key read (same login) can fail before the control's first sweep does.
+    for (let i = 0; i < 40 && !dbs.degraded(); i++) await new Promise((r) => setTimeout(r, 50));
     expect(await pgHealth(dbs)()).toBe('degraded');
     await dbs.end();
   });

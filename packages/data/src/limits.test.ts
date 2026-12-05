@@ -1,5 +1,6 @@
-import express from 'express';
-import { describe, expect, it } from 'vitest';
+import { EventEmitter } from 'node:events';
+import express, { type Request, type Response } from 'express';
+import { describe, expect, it, vi } from 'vitest';
 import { errorHandler, REQUEST_CAPS, startOn } from '@agentage/extension/internal';
 import { dataLog } from './app.js';
 import { holdSlot, inFlight, jsonBody, SERVICE_LIMITS, sqlCallOf } from './limits.js';
@@ -98,5 +99,30 @@ describe('the in-flight slot', () => {
     const next = server.fetch('/w');
     expect((await next).status).toBe(200);
     await server.close();
+  });
+});
+
+describe('the in-flight slot of queued work', () => {
+  it('is not freed by a timer while the work is still running', async () => {
+    vi.useFakeTimers();
+    try {
+      const mock = () =>
+        Object.assign(new EventEmitter(), {
+          locals: { dataCaller: { service: 's' } },
+          closed: false,
+        });
+      const [first, second] = [mock(), mock()] as unknown as [Response, Response];
+      const gate = inFlight(1);
+      gate({} as Request, first, () => undefined);
+      let end = () => {};
+      const held = holdSlot(first, () => new Promise<void>((done) => (end = done)));
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(() => gate({} as Request, second, () => undefined)).toThrow(/in flight/);
+      end();
+      await held;
+      expect(() => gate({} as Request, second, () => undefined)).not.toThrow();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -64,15 +64,14 @@ export const jsonBody: (RequestHandler | ErrorRequestHandler)[] = [
 const SLOT = 'dataSlot';
 type Hold = <T>(work: () => Promise<T>) => Promise<T>;
 
-// The slot stays taken until the work settles, even when the client left; the timer stops a leak.
-const slotOf = (release: () => void, res: Response, safetyMs: number): Hold => {
+// The slot stays taken until the work settles, even when the client left or the work is queued.
+const slotOf = (release: () => void, res: Response): Hold => {
   let held = false;
   res.once('close', () => held || release());
   return (work) => {
     if (res.closed) throw fail('UNAVAILABLE', 'the caller left before the call ran');
     held = true;
-    const safety = setTimeout(release, safetyMs).unref();
-    return work().finally(() => (clearTimeout(safety), release()));
+    return work().finally(release);
   };
 };
 
@@ -81,7 +80,7 @@ export const holdSlot = <T>(res: Response, work: () => Promise<T>): Promise<T> =
   (res.locals[SLOT] as Hold)(work);
 
 // 32 calls in flight for each service key; the next one is BUSY at once (spec 3.5).
-export const inFlight = (max = caps.maxInFlight, safetyMs = 120_000): RequestHandler => {
+export const inFlight = (max = caps.maxInFlight): RequestHandler => {
   const open = new Map<string, number>();
   return (_req, res, next) => {
     const { service } = keyOf(res);
@@ -94,7 +93,7 @@ export const inFlight = (max = caps.maxInFlight, safetyMs = 120_000): RequestHan
       freed = true;
       freeBytes(res);
     };
-    res.locals[SLOT] = slotOf(release, res, safetyMs);
+    res.locals[SLOT] = slotOf(release, res);
     next();
   };
 };

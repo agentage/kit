@@ -5,6 +5,7 @@ import { type DataFile } from './data-file.js';
 import { keyOf, type KeyRing, requireKey } from './keys.js';
 import { holdSlot, inFlight, jsonBody, SERVICE_LIMITS, sqlCallOf } from './limits.js';
 import { type SqlitePool } from './sqlite-pool.js';
+import { assertPlainDir } from './migration-store.js';
 import { migrationsPath, sqlitePath } from './sqlite-path.js';
 import { type ReplyGate, sendValue } from './reply-gate.js';
 import { requireUser, userOf, type UserTokenDeps } from './user-token.js';
@@ -56,7 +57,7 @@ const undeclared = (name: string, why: string) =>
   kit.fail('NOT_FOUND', `database ${name}: ${why}`, { code: 'UNDECLARED' });
 
 // Only an own, user (not global) database of cloud type sqlite; a use <owner>.<name> comes later.
-const declaredSqlite = (file: DataFile, service: string, name: string): void => {
+export const declaredSqlite = (file: DataFile, service: string, name: string): void => {
   if (/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(name))
     throw undeclared(name, 'a shared database is not served yet');
   if (!kit.DatabaseNameSchema.safeParse(name).success)
@@ -101,7 +102,10 @@ const answer = (deps: SqlDeps): RequestHandler => {
     const input = { dataDir, ownerId: ext, name, mode, file: path, maxBytes: deps.fileBytes };
     const limits = SERVICE_LIMITS;
     const withMigrations = { ...input, limits, migrationsDir };
-    const outcome = await holdSlot(res, () => deps.pool.call(withMigrations, call));
+    const outcome = await holdSlot(res, async () => {
+      await assertPlainDir(dataDir, [ext, name]);
+      return deps.pool.call(withMigrations, call);
+    });
     if (!outcome.ok) throw failOf(outcome);
     await sendValue(res, deps.replies, outcome.value);
   };

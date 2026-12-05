@@ -68,3 +68,17 @@ export const as = (sub: string, verb = 'write', ext = 'notes') =>
 
 export const migrationDir = (dataDir: string, ext: string, name = 'lite') =>
   join(dataDir, '_migrations', ext, name);
+
+// POST /v1/migrate/:name with a raw body and a key (the migrate key of notes by default).
+export const migrateOn =
+  (server: () => TestServer) =>
+  async (name: string, body: unknown, key: string = KEYS.notes.migrate) => {
+    const headers = {
+      'content-type': 'application/json',
+      connection: 'close',
+      [SERVICE_HEADER]: key,
+    };
+    const init = { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) };
+    const res = await server().fetch(`/v1/migrate/${name}`, { ...init, headers });
+    return { status: res.status, ...((await res.json()) as Omit<Reply, 'status'>) };
+  };

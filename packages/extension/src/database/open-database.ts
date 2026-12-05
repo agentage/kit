@@ -85,11 +85,16 @@ const pageCap = (db: DatabaseSync, maxBytes: number) => {
   db.exec(`PRAGMA max_page_count = ${Math.max(1, Math.floor(maxBytes / size))}`);
 };
 
-type Guard = { mode: DatabaseMode; busyMs: number; maxBytes?: number };
+type Guard = { mode: DatabaseMode; busyMs: number; maxBytes?: number; strict?: boolean };
+
+// max_page_count does not bound a temp file: the service keeps temp tables, sorts and journals in memory (the kernel cap bounds it).
+const memoryTemp = (db: DatabaseSync, strict: boolean | undefined) =>
+  strict && db.exec('PRAGMA temp_store = MEMORY');
 
 // Pragmas first: the authorizer of a write handle refuses every pragma.
-const guarded = (db: DatabaseSync, { mode, busyMs, maxBytes }: Guard): DatabaseSync => {
+const guarded = (db: DatabaseSync, { mode, busyMs, maxBytes, strict }: Guard): DatabaseSync => {
   db.exec(`PRAGMA busy_timeout = ${busyMs}`);
+  memoryTemp(db, strict);
   if (maxBytes !== undefined && mode !== 'read') pageCap(db, maxBytes);
   (db as Partial<DatabaseSync>).enableDefensive?.(true);
   (db as Partial<DatabaseSync>).setAuthorizer?.((action, a1, a2) =>
@@ -116,12 +121,13 @@ const openOwn = async (sqlite: Sqlite, file: string, own: Own, migrations: Migra
   const db = new sqlite.DatabaseSync(file, limitsOf(limits));
   try {
     db.exec(`PRAGMA busy_timeout = ${busyMs}`);
+    memoryTemp(db, strict);
     await withBusyRetry(() => db.exec('PRAGMA journal_mode = WAL'));
     // The size limit and defensive mode hold for the migrations too, not only for the open.
     if (maxBytes !== undefined) pageCap(db, maxBytes);
     (db as Partial<DatabaseSync>).enableDefensive?.(true);
     await migrateSqlite(db, migrations);
-    return guarded(db, { busyMs, maxBytes, mode: 'own' });
+    return guarded(db, { busyMs, maxBytes, strict, mode: 'own' });
   } catch (err) {
     db.close();
     throw err;
@@ -161,5 +167,5 @@ export const openDatabase = async (input: OpenDatabaseInput): Promise<DatabaseHa
   if (mode === 'own') return databaseOf(await openOwn(sqlite, file, own, migrations), mode);
   await ensureMigrated(sqlite, file, own, migrations);
   const db = new sqlite.DatabaseSync(file, { readOnly: mode === 'read', ...limitsOf(own.limits) });
-  return databaseOf(guarded(db, { mode, busyMs, maxBytes }), mode);
+  return databaseOf(guarded(db, { mode, busyMs, maxBytes, strict: own.strict }), mode);
 };

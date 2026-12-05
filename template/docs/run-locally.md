@@ -19,6 +19,8 @@ uncommitted changes it stops with "has uncommitted changes: commit first".
 them, `up` refuses and names its compose project. To free them, run `npx agentage extension down`
 in that folder, or find the holder with `docker ps`.
 
+<!-- part:api -->
+
 ## Answers
 
 - `POST /api/template/notes` with a write token and the body `{"text":"hi"}`: 200 `{"success":true,"data":{"id":2,"text":"hi","createdAt":...}}`.
@@ -30,21 +32,48 @@ in that folder, or find the holder with `docker ps`.
 Every answer has an `Agcid` response header with the request id. An error body also carries it as
 `error.agcid`. A success body does not.
 
+<!-- /part:api -->
+<!-- part:app -->
+
 ## The app screen
 
 `up` serves the screen at `127.0.0.1:4243/template`. It lists the notes of the caller. The Select sets the limit and reloads the list. The Add button posts the text to `/notes`. An empty text shows the 400 message of the api.
+
+<!-- /part:app -->
 
 ## Health and logs
 
 - The gateway answers 404 on `/health`. Each part serves its own `/health` on container port 3000.
   `up` does not publish that port. `up` has already checked each one when it prints `ready`.
-- `docker ps` lists the gateway, the issuer and one container each for the parts `pages`, `ui`,
-  `api`, `mcp` and `worker` that you kept. The `cli` part has no container.
-- The store is a container only when you kept `store`. Its migrate job runs once and exits.
-- The gateway and the store do not answer on port 3000, so name a part. For the api, run this
-  inside this folder:
+- `docker ps` lists the gateway, the issuer and one container each for the parts that run as a
+  service.
+
+<!-- part:cli -->
+
+- The `cli` part has no container.
+
+<!-- /part:cli -->
+
+- The gateway and the store do not answer on port 3000, so name a part.
+
+<!-- part:api -->
+
+- The api: run this inside this folder:
   `docker compose -f .agentage/compose.json exec api wget -qO- localhost:3000/health`.
-- To read logs, run:
+- To read the api logs, run:
   `docker compose -f .agentage/compose.json logs --no-color --tail 80 api`. The api logs JSON
-  lines with the request's `agcid`. The worker job `count-notes` logs the note count. Without `api` you also get
-  the store's init text. The gateway logs nothing.
+  lines with the request's `agcid`.
+
+<!-- /part:api -->
+<!-- part:worker -->
+
+- The worker job `count-notes` logs the note count. Read it with the same command and the name `worker`.
+
+<!-- /part:worker -->
+<!-- part:store -->
+
+- The store is a container. Its migrate job runs once and exits. Its init text is in the logs of the store.
+
+<!-- /part:store -->
+
+The gateway logs nothing.

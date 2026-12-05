@@ -1,33 +1,36 @@
-import { useAppHost, useAppState } from '@agentage/extension/app';
+import { useAppHost } from '@agentage/extension/app';
 import { Button } from '@agentage/components/button';
-import { Input } from '@agentage/components/input';
-import { Label } from '@agentage/components/label';
 import { useState } from 'react';
 
-const FIELD = 'template-msg';
+interface Note {
+  id: number;
+  text: string;
+}
 
 // The shell page of the extension: it reaches its own api through useAppHost().api, never fetch.
 export default function App() {
   const { api } = useAppHost();
-  const [msg, setMsg] = useAppState('msg', 'hi');
-  const [answer, setAnswer] = useState('');
-  const ping = async () => {
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [error, setError] = useState('');
+  const load = async () => {
     try {
-      setAnswer(JSON.stringify(await api(`/echo?msg=${encodeURIComponent(msg)}`)));
+      setNotes(await api<Note[]>('/notes'));
+      setError('');
     } catch (err) {
-      setAnswer(String((err as { code?: string }).code ?? err));
+      setError(String((err as { code?: string }).code ?? err));
     }
   };
   return (
     <section className="flex max-w-xl flex-col gap-4 p-6">
       <h1 className="text-xl font-semibold">template</h1>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={FIELD}>Message</Label>
-        <Input id={FIELD} value={msg} onChange={(e) => setMsg(e.target.value)} />
-      </div>
-      <Button onClick={() => void ping()}>Echo</Button>
+      <Button onClick={() => void load()}>Load notes</Button>
+      <ul className="flex flex-col gap-2">
+        {notes.map((note) => (
+          <li key={note.id}>{note.text}</li>
+        ))}
+      </ul>
       <p aria-live="polite" className="min-h-6">
-        {answer}
+        {error}
       </p>
     </section>
   );

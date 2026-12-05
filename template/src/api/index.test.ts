@@ -1,5 +1,6 @@
 import {
   type ApiContext,
+  type Caller,
   createTestContext,
   ok,
   startTestServer,
@@ -22,56 +23,99 @@ afterAll(async () => {
   await ctx.close();
 });
 
-describe('GET /api/template/echo', () => {
-  it('echoes msg and names the caller', async () => {
-    const res = await server.fetch('/api/template/echo?msg=hi');
-    expect(await res.json()).toEqual(ok({ msg: 'hi', caller: 'usr_test' }));
-  });
+const json = { 'content-type': 'application/json' };
+const post = (text: unknown) => ({ method: 'POST', headers: json, body: JSON.stringify({ text }) });
+const NOTE = { id: expect.any(Number), createdAt: expect.any(String) };
 
-  it.each([
-    ['empty', ''],
-    ['over 200 characters', 'x'.repeat(201)],
-  ])('refuses a msg %s', async (_name, msg) => {
-    expect((await server.fetch(`/api/template/echo?msg=${msg}`)).status).toBe(400);
-  });
-});
-
-const ping = async (ctx: PartContext) => {
-  const one = await startTestServer({ create, ctx });
-  const body: unknown = await (await one.fetch('/api/template/ping')).json();
+// One request on a server of its own: no store (notes in memory) unless ctx brings one.
+const once = async (path: string, init?: RequestInit, given?: PartContext, caller?: Caller) => {
+  const ctx = given ?? createTestContext({ store: false });
+  const one = await startTestServer({ create, ctx, ...(caller && { caller }) });
+  const res = await one.fetch(`/api/template${path}`, init);
   await one.close();
-  return body;
+  return { status: res.status, body: (await res.json()) as unknown };
 };
 
 describe('GET /api/template/ping', () => {
-  it('counts the rows of pings when the manifest keeps the store', async () => {
+  it.runIf(store)('counts the seeded note: the migration and the seed ran', async () => {
+    const res = await server.fetch('/api/template/ping');
+    expect(await res.json()).toEqual(ok({ msg: 'pong', notes: 1 }));
+  });
+
+  it('counts the rows of notes when the manifest keeps the store', async () => {
     const counted = { query: async () => ({ rows: [{ n: 3 }] }) } as Store;
     const ctx = createTestContext({ extension: { store: 'postgres' } });
-    const body = await ping({ ...ctx, store: counted });
-    expect(body).toEqual(ok({ msg: 'pong', pings: 3 }));
+    const { body } = await once('/ping', undefined, { ...ctx, store: counted });
+    expect(body).toEqual(ok({ msg: 'pong', notes: 3 }));
   });
 
-  it('answers pings null without a store', async () => {
-    const body = await ping(createTestContext({ store: false }));
-    expect(body).toEqual(ok({ msg: 'pong', pings: null }));
-  });
-
-  it.runIf(store)('counts the seeded row: the migration and the seed ran', async () => {
-    const res = await server.fetch('/api/template/ping');
-    expect(await res.json()).toEqual(ok({ msg: 'pong', pings: 1 }));
+  it('answers notes null without a store', async () => {
+    expect((await once('/ping')).body).toEqual(ok({ msg: 'pong', notes: null }));
   });
 });
 
-describe('GET /api/template/echo with no token check', () => {
-  it('names the caller local when the request has no caller', () => {
-    const handlers: Record<string, (req: unknown) => unknown> = {};
-    const route = ((_m: string, path: string, _o: unknown, h: (req: unknown) => unknown) => {
-      handlers[path] = h;
-    }) as unknown as ApiContext['route'];
-    create({ ...ctx, route } as ApiContext);
-    expect(handlers['/echo']?.({ input: { msg: 'hi' }, caller: null })).toEqual({
-      msg: 'hi',
-      caller: 'local',
-    });
+describe('POST and GET /api/template/notes', () => {
+  it.runIf(store)('adds a note to the store and lists it first', async () => {
+    const added = await server.fetch('/api/template/notes', post('saved'));
+    expect([added.status, await added.json()]).toEqual([200, ok({ ...NOTE, text: 'saved' })]);
+    const listed = await server.fetch('/api/template/notes?limit=1');
+    expect(await listed.json()).toEqual(ok([{ ...NOTE, text: 'saved' }]));
+  });
+
+  it('reads and writes the store through SQL when the manifest keeps it', async () => {
+    const sql: string[] = [];
+    const row = { id: 7, text: 'hi', created_at: new Date(0) };
+    const query = async (text: string) => (sql.push(text), { rows: [row] });
+    const ctx = { ...createTestContext({ extension: { store: 'postgres' } }), store: { query } };
+    const note = { id: 7, text: 'hi', createdAt: '1970-01-01T00:00:00.000Z' };
+    expect((await once('/notes', post('hi'), ctx as PartContext)).body).toEqual(ok(note));
+    expect((await once('/notes', undefined, ctx as PartContext)).body).toEqual(ok([note]));
+    expect(sql.map((text) => text.split(' ')[0])).toEqual(['insert', 'select']);
+  });
+
+  it('trims the text and answers the note', async () => {
+    const { status, body } = await once('/notes', post('  hi  '));
+    expect([status, body]).toEqual([200, ok({ ...NOTE, id: 1, text: 'hi' })]);
+  });
+
+  it.each([
+    ['empty', post('')],
+    ['only spaces', post('   ')],
+    ['over 500 characters', post('x'.repeat(501))],
+    ['not a string', post(5)],
+  ])('refuses a text %s with 400', async (_name, init) => {
+    expect((await once('/notes', init)).status).toBe(400);
+  });
+
+  it('refuses a limit over 100 with 400', async () => {
+    expect((await once('/notes?limit=101')).status).toBe(400);
+  });
+
+  it('refuses a write from a read-only caller with 403, and lets it read', async () => {
+    const reader = { sub: 'usr_r', scopes: ['template:read'] };
+    expect((await once('/notes', post('hi'), undefined, reader)).status).toBe(403);
+    expect((await once('/notes', undefined, undefined, reader)).status).toBe(200);
+  });
+});
+
+describe('the notes of each caller, in memory without a store', () => {
+  const handlers: Record<string, (req: unknown) => unknown> = {};
+  const route = ((method: string, path: string, _o: unknown, h: (req: unknown) => unknown) => {
+    handlers[`${method} ${path}`] = h;
+  }) as unknown as ApiContext['route'];
+  const call = (key: string, sub: string | null, input: object) =>
+    handlers[key]?.({ input, caller: sub && { sub, scopes: [] } });
+
+  it('lists only the caller own notes, newest first; no caller is local', async () => {
+    create({ ...createTestContext({ store: false }), route } as ApiContext);
+    await call('post /notes', 'usr_a', { text: 'a1' });
+    await call('post /notes', 'usr_a', { text: 'a2' });
+    await call('post /notes', null, { text: 'mine' });
+    const texts = async (sub: string | null, limit = 20) =>
+      ((await call('get /notes', sub, { limit })) as { text: string }[]).map((n) => n.text);
+    expect(await texts('usr_a')).toEqual(['a2', 'a1']);
+    expect(await texts('usr_a', 1)).toEqual(['a2']);
+    expect(await texts('usr_b')).toEqual([]);
+    expect(await texts(null)).toEqual(['mine']);
   });
 });

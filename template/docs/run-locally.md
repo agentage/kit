@@ -21,10 +21,11 @@ in that folder, or find the holder with `docker ps`.
 
 ## Answers
 
-- `GET /api/template/echo?msg=hi` with a token: 200 `{"success":true,"data":{"msg":"hi","caller":...}}`.
-- `GET /api/template/ping` (public, no token): 200 `{"success":true,"data":{"msg":"pong","pings":1}}`; `pings` counts the rows in the store.
+- `POST /api/template/notes` with a write token and the body `{"text":"hi"}`: 200 `{"success":true,"data":{"id":2,"text":"hi","createdAt":...}}`.
+- `GET /api/template/notes` with a token: 200 `{"success":true,"data":[{"id":2,"text":"hi","createdAt":...}]}`, the caller's notes, newest first; `?limit=` 1 to 100, default 20.
+- `GET /api/template/ping` (public, no token): 200 `{"success":true,"data":{"msg":"pong","notes":1}}`; `notes` counts the rows in the store, `null` without a store.
 - A protected route without a token: 401 `{"success":false,"error":{"code":"UNAUTHORIZED","message":...,"agcid":...}}`.
-- `echo` without `msg`: 400 `{"success":false,"error":{"code":"VALIDATION_ERROR",...}}`, with the field named.
+- `POST /notes` with an empty `text` or one over 500 characters: 400 `{"success":false,"error":{"code":"VALIDATION_ERROR",...}}`, with the field named.
 
 Every answer has an `Agcid` response header with the request id. An error body also carries it as
 `error.agcid`. A success body does not.

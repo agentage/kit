@@ -71,7 +71,8 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
   `agentage/components`, not with a local copy, and say the gap in the reply. Do not use
   `@agentage/design-system` in new work. A prototype or an HTML draft uses the same tokens and
   scale. Scale, props and names: the `CLAUDE.md` of `agentage/components`.
-- The api reads `ctx.extension.store`. Without a store, `/ping` does not query.
+- The api reads and writes notes only through `notesOf` in `src/api/notes.ts`: the store when
+  `ctx.extension.store` is set, else memory. Without a store, `/ping` does not query.
 - store: add a numbered file in `migrations/`. Never edit a migration that ran.
 - `openapi.json` and `template.mcpc.json` are committed contracts, generated from the routes and
   tools. `check` compares them to the code. The command that writes them again, and the coverage
@@ -110,7 +111,7 @@ small PR or one owner action.
 - `apphosts` `build.json`: `sources.{id}` (the source repo), `parts.<host>.{id}`, `stores.<host>.{id}`, and `secrets` when needed.
 - `e2e` `extensions.json`: `{ "id": "{id}", "token": "GATE_TOKENS", "targets": ["docker", "next"] }`.
 - The `GATE_TOKENS` secret (owner): a `"{id}"` entry, the bearer your gate sends on `next`.
-- The auth service's scopes (owner): the id in `EXTENSION_IDS`. Echo declares `{id}:read`, so it is needed.
+- The auth service's scopes (owner): the id in `EXTENSION_IDS`. The notes routes declare `{id}:read` and `{id}:write`, so it is needed.
 
 - The `installation.json` row puts the extension on an app host: one service at
   `{app host}/api/{id}/...` and `{app host}/mcp/{id}`. A row names an exact release; `"track": "latest"` makes it float.

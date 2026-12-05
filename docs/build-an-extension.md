@@ -109,16 +109,14 @@ A part imports only its own folder and `src/lib/`. Put the code that parts share
 Tests sit beside the code in `src/<part>/`. The floor in `vitest.config.ts` is 70% for each of statements, branches, functions and lines. Branches fail first: every `?.`, `??`, `||` and `if` adds a branch that a test must reach. Do not write a fallback that no test reaches, return early while data loads, and test one failure path of each handler and of the screen.
 
 - `vitest.config.ts` sets no `globals`: a new test file needs `import { describe, expect, it } from 'vitest'`.
-- `startTestServer({ create })` runs the api part in the real kit app with no token check. The caller is `usr_test` with the one scope `<id>:read`; the id comes from `package.json`.
-- Pass `scopes` to run the real token check: the caller is `usr_test` with `<id>:<verb>` for each verb (`read`, `write`, `admin`). A missing scope is 403: `scopes: ['read']` on a `write` route gives 403. `caller: null` is anonymous: on a route with `read`, `write` or `admin` scope it answers 401 `UNAUTHORIZED`. `caller` and `scopes` together throw. To test the anonymous fallback (`req.caller?.sub ?? 'local'`), use a route with scope `public` or `optional`.
-- A caller binds to one server: to test another caller, start another server. Each call runs `create` again, so tests share no state. Call `close()` after. `startTestMcp({ create })` does the same for the mcp part.
-- The app part: render it in `TestHost` with a `reply` function; `createTestRecord()` records the calls. Both come from `@agentage/extension/app/test-host`, with the type `TestCall` for the `reply` argument. A recorded call has `id`, `path`, `method`, `headers` and `body`. The `body` is already parsed JSON. To test a refused call, make `reply` throw an `Error`: the screen shows its message. See `src/app-part.test.tsx`.
-- A `Select` of `@agentage/components` renders a `button[role="combobox"]`. Click it, then click the `[role="option"]` with your label. The options render in jsdom, so this is stable.
+- `startTestServer({ create })` runs the api part in the real kit app with no token check. The caller is `usr_test` with the one scope `<id>:read`; the id comes from `package.json`. Pass `scopes` to run the real token check: the caller is `usr_test` with `<id>:<verb>` for each verb (`read`, `write`, `admin`). A missing scope is 403: `scopes: ['read']` on a `write` route gives 403. `caller: null` is anonymous: on a route with `read`, `write` or `admin` scope it answers 401 `UNAUTHORIZED`. `caller` and `scopes` together throw. To test the anonymous fallback (`req.caller?.sub ?? 'local'`), use a route with scope `public` or `optional`. A caller binds to one server: to test another caller, start another server. Each call runs `create` again, so tests share no state. Call `close()` after. `startTestMcp({ create })` does the same for the mcp part.
+- The app part: import `cleanup`, `click`, `mount`, `pick` and `type` from `@agentage/extension/app/test-host`, call `afterEach(cleanup)`, and start the file with `// @vitest-environment jsdom` (see `src/app-part.test.tsx`). A recorded call has `id`, `path`, `method`, `headers` and `body` (parsed JSON). The `path` is relative to the api: `/prefs`, not `/api/<id>/prefs`. A `reply` value is wrapped in the `{ success, data }` envelope unless it is a `Response`. To test a refused call, make `reply` throw an `Error`: the screen shows its message.
 
-```ts
+```tsx
+import { type TestVerb, createTestContext, startTestServer } from '@agentage/extension';
 const json = { 'content-type': 'application/json' };
 const post = (text: unknown) => ({ method: 'POST', headers: json, body: JSON.stringify({ text }) });
-// The token check, one server per caller (src/api/index.test.ts): POST /notes has scope write.
+// src/api/index.test.ts: one server per caller; POST /notes has scope write.
 const add = async (who: { scopes: TestVerb[] } | { caller: null }, text: unknown = 'hi') => {
   const one = await startTestServer({ create, ctx: createTestContext({ store: false }), ...who });
   const { status } = await one.fetch('/api/template/notes', post(text));
@@ -129,9 +127,11 @@ expect(await add({ scopes: ['write'] })).toBe(200);
 expect(await add({ scopes: ['write'] }, '')).toBe(400);
 expect(await add({ scopes: ['read'] })).toBe(403);
 expect(await add({ caller: null })).toBe(401);
+const { record, el } = await mount(<App />, { reply: () => [] });
+await pick(el.querySelector('[role="combobox"]'), 'Show 5');
+await click(el.querySelector('button'));
+expect(record.calls.map((c) => c.path)).toContain('/notes?limit=5');
 ```
-
-An app test, in a `// @vitest-environment jsdom` file with `IS_REACT_ACT_ENVIRONMENT` set as in `src/app-part.test.tsx`, which has the helper `mount`. The notes variant also has the helpers `click`, `button` and `type`.
 
 ## 7. The loop
 

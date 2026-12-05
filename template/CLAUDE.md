@@ -79,7 +79,8 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 
 - A part imports only its own folder and `src/lib/`. Each image carries `dist/{part}` and
   `dist/lib` only. `src/manifest.test.ts` and the `sealing` rule refuse a cross-part value import; a type-only import is allowed.
-- Put code in `src/lib/` only when every kept part can use it.
+- Put code that two parts share in `src/lib/`, with its test beside it. `create` removes a `src/lib`
+  file (and its test) that no kept part imports.
 - Never use these in `src/`: `listen()`, the `process` global (or an import of it), an absolute
   agentage URL, a symlink, a dependency on another extension. The `sealing` rule of
   `agentage extension check` scans for them.
@@ -91,7 +92,7 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 
 - api: the route rules are in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#3-the-api-part).
   A part that calls `route()` and also returns a router is refused.
-- The api reads and writes notes only through `notesOf` in `src/api/notes.ts`: the store when
+- The api reads and writes notes only through `notesOf` in `src/lib/notes.ts`: the store when
   `ctx.extension.store` is set, else memory. Without a store, `/ping` does not query.
 - `openapi.json` is a committed contract, generated from the routes. `check` compares it to the
   code. The command that writes it again, and the coverage floor: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md).
@@ -100,13 +101,12 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 <!-- part:mcp -->
 
 - mcp: give each tool a `scope` beside its schemas. The kit names it `{id}_{name}`.
-- The notes seam of the mcp part is `src/mcp/notes.ts` (a part cannot import `src/api`).
 - `template.mcpc.json` is a committed contract, generated from the tools. `check --write` writes it again.
 
 <!-- /part:mcp -->
 <!-- part:api+mcp -->
 
-- The api part and the mcp part keep one copy of the notes seam each. Change both together.
+- The api part and the mcp part share the notes seam and schemas in `src/lib/`. A change there changes both.
 
 <!-- /part:api+mcp -->
 <!-- part:app -->

@@ -1,8 +1,7 @@
 import { type McpContext } from '@agentage/extension';
 import { z } from 'zod';
-import { notesOf } from './notes.js';
-
-const Note = z.object({ id: z.int(), text: z.string(), createdAt: z.string() });
+import { Note, NoteInput } from '../lib/notes.schema.js';
+import { notesOf } from '../lib/notes.js';
 
 // The kit serves these tools as {id}_list_notes and {id}_add_note on POST /mcp.
 export function create({ tool, store, extension }: McpContext) {
@@ -23,7 +22,7 @@ export function create({ tool, store, extension }: McpContext) {
     {
       description: 'Add a note',
       scope: 'write',
-      input: z.object({ text: z.string().trim().min(1).max(500) }),
+      input: NoteInput,
       output: Note,
     },
     ({ text }, caller) => notes.add(owner(caller), text)

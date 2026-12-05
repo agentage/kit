@@ -7,6 +7,7 @@ import * as kit from '@agentage/extension/internal';
 import { configFromEnv, type DataConfig, type Env } from './config.js';
 import { type DataFile, parseDataFile } from './data-file.js';
 import { type KeyRing, loadKeys } from './keys.js';
+import { SERVICE_LIMITS } from './limits.js';
 import { sqlRoute } from './sql-route.js';
 import { createSqlitePool, type SqlitePool } from './sqlite-pool.js';
 import { type UserTokenDeps } from './user-token.js';
@@ -29,7 +30,7 @@ export const hasProc = ({ sqlite }: DataConfig): boolean =>
   sqlite.noProc || existsSync('/proc/self/status');
 
 const guardsFound = async (config: DataConfig) =>
-  hasProc(config) && (await kit.hasAuthorizer()) && (await kit.hasLengthLimit());
+  hasProc(config) && (await kit.hasAuthorizer()) && (await kit.hasLengthLimit(SERVICE_LIMITS));
 
 export const dataLog = (version: string): kit.Log =>
   kit.createLog({ extension: 'data', part: 'api', version });

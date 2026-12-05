@@ -30,13 +30,21 @@ export interface OpenDatabaseInput extends DatabasePlace {
   file?: string;
   // The file size limit of a writable handle, set as max_page_count; over it a write is QUOTA.
   maxBytes?: number;
+  // SQLite limits of the handle; the daemon keeps LENGTH_LIMIT alone, the data service sets both.
+  limits?: OpenLimits;
+}
+
+export interface OpenLimits {
+  length: number;
+  column?: number;
 }
 
 export const BUSY_MS = 5_000;
 
 // The longest string or blob SQLite builds: a randomblob(4e8) is refused, not 400 MB of memory.
 export const LENGTH_LIMIT = 16 * 1024 * 1024;
-const LIMITS = { limits: { length: LENGTH_LIMIT } };
+const DAEMON_LIMITS: OpenLimits = { length: LENGTH_LIMIT };
+const limitsOf = (limits: OpenLimits = DAEMON_LIMITS) => ({ limits });
 
 type Sqlite = typeof NodeSqlite;
 
@@ -56,17 +64,21 @@ const authorizerIn = (sqlite: Sqlite): boolean =>
 export const hasAuthorizer = async (): Promise<boolean> =>
   loadSqlite().then(authorizerIn, () => false);
 
-// Node 22 ignores the limits option: read it back to know that it holds.
-const lengthIn = (sqlite: Sqlite): boolean => {
-  const db = new sqlite.DatabaseSync(':memory:', LIMITS);
-  const held = (db as Partial<DatabaseSync>).limits?.length === LENGTH_LIMIT;
+// Node 22 ignores the limits option: read each one back to know that it holds.
+const limitsIn = (sqlite: Sqlite, limits: OpenLimits): boolean => {
+  const db = new sqlite.DatabaseSync(':memory:', limitsOf(limits));
+  const read = (db as Partial<DatabaseSync>).limits;
+  const held = read?.length === limits.length && (limits.column ?? read?.column) === read?.column;
   db.close();
   return held;
 };
 
-// Whether this process refuses a string or blob over LENGTH_LIMIT (the data service needs it).
-export const hasLengthLimit = async (): Promise<boolean> =>
-  loadSqlite().then(lengthIn, () => false);
+// Whether this process holds the given limits (the data service needs them); LENGTH_LIMIT by default.
+export const hasLengthLimit = async (limits: OpenLimits = DAEMON_LIMITS): Promise<boolean> =>
+  loadSqlite().then(
+    (sqlite) => limitsIn(sqlite, limits),
+    () => false
+  );
 
 const pageCap = (db: DatabaseSync, maxBytes: number) => {
   const { page_size: size } = db.prepare('PRAGMA page_size').get() as { page_size: number };
@@ -86,15 +98,22 @@ const guarded = (db: DatabaseSync, { mode, busyMs, maxBytes }: Guard): DatabaseS
   return db;
 };
 
-type Own = Omit<Guard, 'mode'> & { strict: boolean };
+type Own = Omit<Guard, 'mode'> & { strict: boolean; limits?: OpenLimits };
+
+// The daemon is the user's own machine: it migrates with no authorizer, and says so once per open.
+const warnNoAuthorizer = (file: string) =>
+  process.stderr.write(
+    `${JSON.stringify({ level: 'warn', msg: 'migrations run with no authorizer: Node 24.10 or later has one', file })}\n`
+  );
 
 // A host that names the file (the data service) never runs a migration with no authorizer.
 const openOwn = async (sqlite: Sqlite, file: string, own: Own, migrations: Migration[]) => {
-  const { busyMs, maxBytes, strict } = own;
+  const { busyMs, maxBytes, strict, limits } = own;
   if (strict && migrations.length > 0 && !authorizerIn(sqlite))
     throw new SharedError('NO_AUTHORIZER', 'migrations need Node 24.10 or later');
+  if (migrations.length > 0 && !authorizerIn(sqlite)) warnNoAuthorizer(file);
   await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-  const db = new sqlite.DatabaseSync(file, LIMITS);
+  const db = new sqlite.DatabaseSync(file, limitsOf(limits));
   try {
     db.exec(`PRAGMA busy_timeout = ${busyMs}`);
     await withBusyRetry(() => db.exec('PRAGMA journal_mode = WAL'));
@@ -112,7 +131,7 @@ const openOwn = async (sqlite: Sqlite, file: string, own: Own, migrations: Migra
 // A consumer never migrates: a missing or older file gets the owner's migrations first.
 const ensureMigrated = async (sqlite: Sqlite, file: string, own: Own, migrations: Migration[]) => {
   if (existsSync(file)) {
-    const probe = new sqlite.DatabaseSync(file, { readOnly: true, ...LIMITS });
+    const probe = new sqlite.DatabaseSync(file, { readOnly: true, ...limitsOf(own.limits) });
     probe.exec(`PRAGMA busy_timeout = ${own.busyMs}`);
     const behind = userVersion(probe) < migrations.length;
     probe.close();
@@ -133,7 +152,7 @@ export const openDatabase = async (input: OpenDatabaseInput): Promise<DatabaseHa
       `database ${input.ownerId}.${input.name}: write needs Node 24.10 or later`
     );
   const { ownerDir, name, maxBytes, migrationsDir } = input;
-  const own = { busyMs, maxBytes, strict: input.file !== undefined };
+  const own = { busyMs, maxBytes, strict: input.file !== undefined, limits: input.limits };
   const migrations = migrationsDir
     ? await migrationsIn(migrationsDir)
     : ownerDir === undefined
@@ -141,6 +160,6 @@ export const openDatabase = async (input: OpenDatabaseInput): Promise<DatabaseHa
       : await sqliteMigrations(ownerDir, name);
   if (mode === 'own') return databaseOf(await openOwn(sqlite, file, own, migrations), mode);
   await ensureMigrated(sqlite, file, own, migrations);
-  const db = new sqlite.DatabaseSync(file, { readOnly: mode === 'read', ...LIMITS });
+  const db = new sqlite.DatabaseSync(file, { readOnly: mode === 'read', ...limitsOf(own.limits) });
   return databaseOf(guarded(db, { mode, busyMs, maxBytes }), mode);
 };

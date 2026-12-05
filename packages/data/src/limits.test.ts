@@ -2,7 +2,7 @@ import express from 'express';
 import { describe, expect, it } from 'vitest';
 import { errorHandler, REQUEST_CAPS, startOn } from '@agentage/extension/internal';
 import { dataLog } from './app.js';
-import { holdSlot, inFlight, jsonBody, sqlCallOf } from './limits.js';
+import { holdSlot, inFlight, jsonBody, SERVICE_LIMITS, sqlCallOf } from './limits.js';
 
 const refusal = (fn: () => unknown) => {
   try {
@@ -28,6 +28,20 @@ describe('sqlCallOf (spec 3.2, 3.5)', () => {
     expect(refusal(() => sqlCallOf({ op: 'batch', steps }))).toBe('TOO_LARGE');
     for (const body of [{ op: 'drop' }, { op: 'run', id: 1 }, { op: 'batch', steps: [{}] }])
       expect(refusal(() => sqlCallOf(body))).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('the value cap', () => {
+  it('refuses a text or bytes value over the SQLite length limit as TOO_LARGE, at the limit it passes', () => {
+    const n = SERVICE_LIMITS.length;
+    const bytes = (size: number) => ({ $bytes: Buffer.alloc(size).toString('base64') });
+    const call = (value: unknown) => () => sqlCallOf({ op: 'run', sql: 'x', params: [value] });
+    expect(refusal(call('x'.repeat(n + 1)))).toBe('TOO_LARGE');
+    expect(refusal(call(bytes(n + 1)))).toBe('TOO_LARGE');
+    expect(
+      refusal(() => sqlCallOf({ op: 'batch', steps: [{ sql: 'x', params: { a: 'é'.repeat(n) } }] }))
+    ).toBe('TOO_LARGE');
+    expect([refusal(call('x'.repeat(n))), refusal(call(bytes(n)))]).toEqual([undefined, undefined]);
   });
 });
 

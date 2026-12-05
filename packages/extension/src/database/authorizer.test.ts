@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ACTION, authorize, authorizeMigration, SQLITE_DENY, SQLITE_OK } from './authorizer.js';
+import {
+  ACTION,
+  authorize,
+  authorizeMigration,
+  MIGRATION_MODULES,
+  SQLITE_DENY,
+  SQLITE_OK,
+} from './authorizer.js';
 
 const CREATE_TABLE = 2;
 const DROP_TABLE = 11;
@@ -57,5 +64,28 @@ describe('authorizeMigration', () => {
     ];
     for (const [action, a1, a2] of refused)
       expect(authorizeMigration(action, a1, a2)).toBe(SQLITE_DENY);
+  });
+});
+
+describe('virtual tables and page tables', () => {
+  it('lets a migration create the listed modules only', () => {
+    expect([...MIGRATION_MODULES].sort()).toEqual(['fts3', 'fts4', 'fts5', 'fts5vocab', 'rtree']);
+    for (const module of MIGRATION_MODULES)
+      expect(authorizeMigration(ACTION.CREATE_VTABLE, 'f', module)).toBe(SQLITE_OK);
+    for (const module of ['dbstat', 'csv', 'zipfile', null])
+      expect(authorizeMigration(ACTION.CREATE_VTABLE, 'f', module)).toBe(SQLITE_DENY);
+  });
+
+  it('refuses a read of dbstat and sqlite_dbpage for every profile', () => {
+    for (const table of ['dbstat', 'DBSTAT', 'sqlite_dbpage']) {
+      expect(authorizeMigration(ACTION.READ, table, 'pgno')).toBe(SQLITE_DENY);
+      for (const mode of ['own', 'read', 'write'] as const)
+        expect(authorize(mode, ACTION.READ, table, 'pgno')).toBe(SQLITE_DENY);
+    }
+  });
+
+  it('lets a migration read page_size (rtree asks) but never set it', () => {
+    expect(authorizeMigration(ACTION.PRAGMA, 'page_size', null)).toBe(SQLITE_OK);
+    expect(authorizeMigration(ACTION.PRAGMA, 'page_size', '65536')).toBe(SQLITE_DENY);
   });
 });

@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -10,11 +11,21 @@ export interface Migration {
   sql: string;
 }
 
+// O_NOFOLLOW: a symlinked file is refused (ELOOP), so a migration never reads outside its folder.
+const readPlain = async (path: string): Promise<string> => {
+  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    return await handle.readFile('utf8');
+  } finally {
+    await handle.close();
+  }
+};
+
 // The NNN-name.sql files of one folder, in filename order.
 export const migrationsIn = async (dir: string): Promise<Migration[]> => {
   const names = await sqlFiles(dir);
   return Promise.all(
-    names.map(async (file) => ({ name: file, sql: await readFile(join(dir, file), 'utf8') }))
+    names.map(async (file) => ({ name: file, sql: await readPlain(join(dir, file)) }))
   );
 };
 

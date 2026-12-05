@@ -21,6 +21,7 @@ const COLUMNS = { op: 'all', sql: 'SELECT 1' };
 
 beforeAll(async () => {
   const up = await sqlServer({
+    pool: { rssBytes: 120 * 2 ** 20 },
     config: (c) => ({ ...c, sqlite: { ...c.sqlite, fileBytes: FILE_BYTES } }),
   });
   [server, pool, dataDir, stop] = [up.server, up.pool, up.dataDir, up.close];
@@ -43,7 +44,7 @@ describe.runIf(SQLITE_TESTS)('the SQLite limits of the data service', () => {
     expect(existsSync(out)).toBe(false);
   });
 
-  it('a blob over 16 MiB is TOO_LARGE at once, not gigabytes of memory', async () => {
+  it('a blob over 1 MiB is TOO_LARGE at once, not gigabytes of memory', async () => {
     const bomb = 'SELECT randomblob(4e8), randomblob(4e8), randomblob(4e8)';
     const started = Date.now();
     const reply = await sql(await as('user-1'), 'lite', { op: 'get', sql: bomb });
@@ -78,9 +79,23 @@ describe.runIf(SQLITE_TESTS)('the SQLite limits of the data service', () => {
     expect([reply.status, reply.error.code]).toEqual([413, 'QUOTA']);
   });
 
-  it('the memory watch: 40 columns of 16 MiB fail TOO_LARGE and the worker process is gone', async () => {
+  it('a value over 1 MiB in the request is TOO_LARGE before SQLite, and 17 columns are refused', async () => {
+    const big = {
+      op: 'run',
+      sql: 'INSERT INTO t (body) VALUES (?)',
+      params: ['x'.repeat(2 ** 20 + 1)],
+    };
+    const reply = await sql(await as('user-1'), 'lite', big);
+    expect([reply.status, reply.error.code]).toEqual([413, 'TOO_LARGE']);
+    const columns = Array.from({ length: 17 }, (_, i) => `${i} AS c${i}`).join(', ');
+    const wide = await sql(await as('user-1'), 'lite', { op: 'get', sql: `SELECT ${columns}` });
+    expect(wide.error.message).toContain('too many columns');
+  });
+
+  it('the memory watch: 16 columns of 1 MiB group_concat pass the limit, the worker is stopped', async () => {
     const before = pool.size();
-    const columns = Array(40).fill('randomblob(16777216)').join(', ');
+    const one = `(SELECT group_concat(hex(randomblob(${2 ** 18 - 8})), '') FROM (WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<2) SELECT n FROM r))`;
+    const columns = Array(16).fill(one).join(', ');
     const reply = await sql(await as('user-1'), 'lite', { op: 'get', sql: `SELECT ${columns}` });
     expect([reply.status, reply.error.code]).toEqual([413, 'TOO_LARGE']);
     expect(reply.error.message).toContain('used too much memory');
@@ -89,11 +104,12 @@ describe.runIf(SQLITE_TESTS)('the SQLite limits of the data service', () => {
     expect(pool.size()).toBe(before - 1);
   });
 
-  it('a normal reply of 15 MiB still works, and the worker stays', async () => {
-    const text = { op: 'get', sql: 'SELECT hex(randomblob(7 * 1024 * 1024)) AS body' };
-    const reply = await sql(await as('user-1'), 'lite', text);
+  it('a normal reply of 12 MiB (12 values of 1 MiB) still works, and the worker stays', async () => {
+    const one = 'hex(randomblob(524287))';
+    const columns = Array.from({ length: 12 }, (_, i) => `${one} AS c${i}`).join(', ');
+    const reply = await sql(await as('user-1'), 'lite', { op: 'get', sql: `SELECT ${columns}` });
     expect(reply.status).toBe(200);
-    expect(JSON.stringify(reply.data).length).toBeGreaterThan(14 * 1024 * 1024);
+    expect(JSON.stringify(reply.data).length).toBeGreaterThan(12 * 1024 * 1024 - 1000);
     expect(pool.size()).toBeGreaterThan(0);
   });
 });

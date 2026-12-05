@@ -16,7 +16,7 @@ let [server, pool, dataDir, closes, stop] = [
 ];
 const counted: ExecutorOf = (input) => {
   const one = worker(input);
-  return { call: one.call, close: () => (closes++, one.close()) };
+  return { call: one.call, close: () => (closes++, one.close()), ...(one.pid && { pid: one.pid }) };
 };
 const sql = sqlOn(() => server);
 const ALL = { op: 'all', sql: 'SELECT body, raw FROM t' };

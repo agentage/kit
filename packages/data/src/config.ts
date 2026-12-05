@@ -27,7 +27,7 @@ const EnvSchema = z.object({
     .url({ protocol: /^https$/ })
     .refine((v) => new URL(v).origin === v, 'an https origin with no path or trailing slash'),
   AGENTAGE_AUDIENCE: z.string().min(1),
-  // A SQLite process is 70 MB at rest and 135 MB with a 15 MiB text reply (heap 64).
+  // A SQLite process is 72 MB at rest, 104 MB with a 15 MiB reply, 149 MB at the worst accepted row (heap 64).
   AGENTAGE_DATA_SQLITE_PROCESSES: count(256).default(4),
   // The resident limit of a process; by default processes times limit fit the 1 GiB service.
   AGENTAGE_DATA_SQLITE_RSS_MB: count(4096).optional(),
@@ -41,8 +41,8 @@ const EnvSchema = z.object({
     .default('0.0.0'),
 });
 
-// The service, and what a process can grow between two samples (about 130 MB each 100 ms).
-const [RAM_MB, SERVICE_MB, SPIKE_MB, MIN_RSS_MB] = [1024, 128, 32, 144];
+// The service; the worst growth of one call (16 columns of 1 MiB: 77 MB measured, 80 with margin); the least limit.
+const [RAM_MB, SERVICE_MB, SPIKE_MB, MIN_RSS_MB] = [1024, 128, 80, 144];
 
 export const issuesOf = (error: z.ZodError): string =>
   error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
@@ -60,8 +60,11 @@ export const configFromEnv = (env: Env) => {
   const rssMb =
     read.data.AGENTAGE_DATA_SQLITE_RSS_MB ??
     Math.floor((RAM_MB - SERVICE_MB) / processes) - SPIKE_MB;
-  if (rssMb < MIN_RSS_MB)
-    throw new Error(`data service settings refused: ${processes} processes leave ${rssMb} MB each`);
+  const worst = processes * (rssMb + SPIKE_MB) + SERVICE_MB;
+  if (rssMb < MIN_RSS_MB || worst > RAM_MB)
+    throw new Error(
+      `data service settings refused: ${processes} processes of ${rssMb} MB need ${worst} MB of ${RAM_MB}`
+    );
   const sqlite = {
     processes,
     rssMb,

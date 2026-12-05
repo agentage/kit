@@ -14,6 +14,7 @@ export const ACTION = {
   UPDATE: 23,
   ATTACH: 24,
   DETACH: 25,
+  CREATE_VTABLE: 29,
   FUNCTION: 31,
   SAVEPOINT: 32,
   RECURSIVE: 33,
@@ -44,6 +45,9 @@ const READ_ALLOWED: ReadonlySet<number> = new Set([
   ACTION.RECURSIVE,
 ]);
 
+// Tables that expose pages of the file itself.
+const PAGE_TABLES: ReadonlySet<string> = new Set(['dbstat', 'sqlite_dbpage']);
+
 // VACUUM INTO asks as ATTACH, so one rule keeps every handle on its own file.
 export const authorize = (
   mode: DatabaseMode,
@@ -53,6 +57,7 @@ export const authorize = (
 ): number => {
   if (action === ACTION.ATTACH || action === ACTION.DETACH) return SQLITE_DENY;
   if (action === ACTION.FUNCTION && (arg2 ?? arg1) === 'load_extension') return SQLITE_DENY;
+  if (action === ACTION.READ && PAGE_TABLES.has((arg1 ?? '').toLowerCase())) return SQLITE_DENY;
   if (mode === 'write' && !WRITE_ALLOWED.has(action)) return SQLITE_DENY;
   if (mode === 'read' && !READ_ALLOWED.has(action)) return SQLITE_DENY;
   return SQLITE_OK;
@@ -69,6 +74,14 @@ const MIGRATION_PRAGMAS: ReadonlySet<string> = new Set([
   'index_info',
   'index_xinfo',
 ]);
+// The only virtual table modules a migration may create; dbstat and the rest are refused.
+export const MIGRATION_MODULES: ReadonlySet<string> = new Set([
+  'fts3',
+  'fts4',
+  'fts5',
+  'fts5vocab',
+  'rtree',
+]);
 const REFUSED_FUNCTIONS: ReadonlySet<string> = new Set(['load_extension', 'fts3_tokenizer']);
 
 // A migration changes the schema, but never leaves its file, its transaction or its limits.
@@ -79,6 +92,11 @@ export const authorizeMigration = (
 ): number => {
   if (action === ACTION.ATTACH || action === ACTION.DETACH) return SQLITE_DENY;
   if (action === ACTION.TRANSACTION) return SQLITE_DENY;
+  if (action === ACTION.READ && PAGE_TABLES.has((arg1 ?? '').toLowerCase())) return SQLITE_DENY;
+  if (action === ACTION.CREATE_VTABLE && !MIGRATION_MODULES.has((arg2 ?? '').toLowerCase()))
+    return SQLITE_DENY;
+  if (action === ACTION.PRAGMA && arg1?.toLowerCase() === 'page_size' && arg2 === null)
+    return SQLITE_OK;
   if (action === ACTION.FUNCTION && REFUSED_FUNCTIONS.has((arg2 ?? arg1 ?? '').toLowerCase()))
     return SQLITE_DENY;
   if (action === ACTION.PRAGMA && !MIGRATION_PRAGMAS.has((arg1 ?? '').toLowerCase()))

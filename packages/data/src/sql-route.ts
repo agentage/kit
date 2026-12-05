@@ -3,7 +3,7 @@ import * as kit from '@agentage/extension/internal';
 import { type DataFile } from './data-file.js';
 import { encodeValue } from './encoding.js';
 import { keyOf, type KeyRing, requireKey } from './keys.js';
-import { holdSlot, inFlight, jsonBody, sqlCallOf } from './limits.js';
+import { holdSlot, inFlight, jsonBody, SERVICE_LIMITS, sqlCallOf } from './limits.js';
 import { type SqlitePool } from './sqlite-pool.js';
 import { migrationsPath, sqlitePath } from './sqlite-path.js';
 import { requireUser, userOf, type UserTokenDeps } from './user-token.js';
@@ -92,7 +92,8 @@ const answer = (deps: SqlDeps): RequestHandler => {
     // Pending migrations stored by the migrate route run at open, in mode own, with the authorizer.
     const migrationsDir = migrationsPath(dataDir, { ext, name });
     const input = { dataDir, ownerId: ext, name, mode, file: path, maxBytes: deps.fileBytes };
-    const withMigrations = { ...input, migrationsDir };
+    const limits = SERVICE_LIMITS;
+    const withMigrations = { ...input, limits, migrationsDir };
     const outcome = await holdSlot(res, () => deps.pool.call(withMigrations, call));
     if (!outcome.ok) throw failOf(outcome);
     res.set('Cache-Control', 'no-store').json(kit.ok(encodeValue(outcome.value ?? null)));

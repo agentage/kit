@@ -10,7 +10,7 @@ describe('configFromEnv', () => {
       port: 8080,
       dataDir: '/data',
       ...keys,
-      sqlite: { processes: 4, rssMb: 192, heapMb: 64, fileBytes: 2 ** 30, noProc: false },
+      sqlite: { processes: 4, rssMb: 144, heapMb: 64, fileBytes: 2 ** 30, noProc: false },
     });
     const bad = {
       ...TOKEN_ENV,
@@ -22,9 +22,17 @@ describe('configFromEnv', () => {
 
   it('sizes the process limit so that the processes and the service fit 1 GiB', () => {
     const base = { ...TOKEN_ENV, AGENTAGE_DATA_FILE: '/d.json' };
-    expect(configFromEnv({ ...base, AGENTAGE_DATA_SQLITE_PROCESSES: '2' }).sqlite.rssMb).toBe(416);
+    expect(configFromEnv({ ...base, AGENTAGE_DATA_SQLITE_PROCESSES: '2' }).sqlite.rssMb).toBe(368);
     const six = { ...base, AGENTAGE_DATA_SQLITE_PROCESSES: '6' };
-    expect(() => configFromEnv(six)).toThrow(/6 processes leave 117 MB each/);
+    expect(() => configFromEnv(six)).toThrow(/6 processes of 69 MB need/);
+  });
+
+  it('refuses an explicit limit when processes times (limit + spike) and the service pass 1 GiB', () => {
+    const base = { ...TOKEN_ENV, AGENTAGE_DATA_FILE: '/d.json' };
+    const fits = { ...base, AGENTAGE_DATA_SQLITE_RSS_MB: '144' };
+    expect(configFromEnv(fits).sqlite.rssMb).toBe(144);
+    const over = { ...base, AGENTAGE_DATA_SQLITE_RSS_MB: '200' };
+    expect(() => configFromEnv(over)).toThrow(/4 processes of 200 MB need 1248 MB of 1024/);
   });
 
   it('refuses a missing file setting, a relative path and a bad port, naming each', () => {

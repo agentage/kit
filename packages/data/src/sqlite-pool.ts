@@ -1,9 +1,13 @@
 import { type DbCall, type DbOutcome, processExecutor } from '@agentage/extension/internal';
-import { watched } from './memory-watch.js';
+import { type Watch, watched } from './memory-watch.js';
 import { createSlots, type PoolInput, type SlotOptions } from './pool-slots.js';
 
 export { type PoolInput } from './pool-slots.js';
-export type PoolOptions = SlotOptions & { rssBytes: number; sampleMs: number };
+export type PoolOptions = SlotOptions & {
+  rssBytes: number;
+  sampleMs: number;
+  sample?: Watch['sample'];
+};
 
 export type SqlitePool = {
   call(input: PoolInput, call: DbCall): Promise<DbOutcome>;
@@ -17,8 +21,8 @@ export const POOL_LIMITS = {
   queue: 16,
   idleMs: 5 * 60_000,
   callMs: 30_000,
-  // 4 processes of 192 MiB, 32 MiB of growth between two samples, and the service fit 1 GiB.
-  rssBytes: 192 * 2 ** 20,
+  // 4 processes of 144 MiB, 80 MiB of growth in one native step, and the service fit 1 GiB.
+  rssBytes: 144 * 2 ** 20,
   sampleMs: 20,
 };
 
@@ -48,7 +52,11 @@ export const createSqlitePool = (options: Partial<PoolOptions> = {}): SqlitePool
     if (!got) return outcome('BUSY', 'every database process is in use; try again');
     const [key, held] = got;
     const stop = () => void slots.drop(key, held);
-    const memory = { limit: o.rssBytes, everyMs: o.sampleMs };
+    const memory = {
+      limit: o.rssBytes,
+      everyMs: o.sampleMs,
+      ...(o.sample && { sample: o.sample }),
+    };
     const run = watched(held.executor.pid, held.executor.call(one), stop, memory);
     const out = await timed(run, o.callMs, stop);
     if (dead(out)) void slots.drop(key, held);

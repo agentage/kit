@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { configFromEnv } from './config.js';
 import { parseDataFile } from './data-file.js';
-import { DATA_FILE } from './test-support/fixture.js';
+import { DATA_FILE, TOKEN_ENV } from './test-support/fixture.js';
 
 describe('configFromEnv', () => {
   it('takes port 8080 and the key folders the estate mounts', () => {
     const keys = { keysDir: '/run/secrets/callers', migrateKeysDir: '/run/secrets/migrate' };
-    expect(configFromEnv({ AGENTAGE_DATA_FILE: '/d.json' })).toMatchObject({ port: 8080, ...keys });
+    expect(configFromEnv({ ...TOKEN_ENV, AGENTAGE_DATA_FILE: '/d.json' })).toMatchObject({
+      port: 8080,
+      ...keys,
+    });
   });
 
   it('refuses a missing file setting, a relative path and a bad port, naming each', () => {

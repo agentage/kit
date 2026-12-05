@@ -2,6 +2,8 @@
 export { agcidMiddleware } from '../agcid/scope.js';
 export { download } from '../api/download.js';
 export { currentBearer, currentCaller, runAsCaller } from '../auth/caller-scope.js';
+export { rank } from '../auth/token-check.js';
+export { remoteKeys } from '../auth/verify-token.js';
 export { type ApiContext } from '../api/routes.js';
 export { fits, type Setting } from '../context/settings.js';
 export {

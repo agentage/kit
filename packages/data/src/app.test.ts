@@ -1,56 +1,79 @@
-import { type AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closeNow } from '@agentage/extension/internal';
+import { startOn, type TestServer } from '@agentage/extension/internal';
 import { HealthSchema } from '@agentage/extension/contracts';
-import { SERVICE_HEADER } from './keys.js';
-import { startData } from './app.js';
-import { fixtureDir, KEYS } from './test-support/fixture.js';
+import { dataApp, dataLog } from './app.js';
+import { configFromEnv } from './config.js';
+import { parseDataFile } from './data-file.js';
+import { loadKeys, SERVICE_HEADER } from './keys.js';
+import { DATA_FILE, fixtureDir, KEYS } from './test-support/fixture.js';
+import { forgedKey, keys, token } from './test-support/tokens.js';
 
-let url = '';
-let stop = async () => {};
+let server: TestServer;
 
 beforeAll(async () => {
-  const server = await startData({ ...fixtureDir().env, PORT: '0', VERSION: '0.1.0' });
-  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  stop = () => closeNow(server);
+  const config = configFromEnv({ ...fixtureDir().env, VERSION: '0.1.0' });
+  const file = parseDataFile(JSON.stringify(DATA_FILE), 'data.json');
+  const ring = await loadKeys(file, config);
+  server = await startOn(dataApp({ config, file, ring, log: dataLog('0.1.0') }, { keys }));
 });
-afterAll(() => stop());
+afterAll(() => server.close());
 
 type Body = { data: Record<string, unknown>; error: Record<string, string> };
-const body = async (res: Response) => (await res.json()) as Body;
-
-const caller = (key?: string) =>
-  fetch(`${url}/v1/caller`, {
-    headers: {
-      origin: 'https://evil.example',
-      ...(key !== undefined && { [SERVICE_HEADER]: key }),
-    },
+const call = async (key: string | undefined, authorization?: string) => {
+  const headers = { origin: 'https://evil.example', ...(authorization && { authorization }) };
+  const res = await server.fetch('/v1/caller', {
+    headers: { ...headers, ...(key !== undefined && { [SERVICE_HEADER]: key }) },
   });
+  return { res, ...((await res.json()) as Body) };
+};
 
 describe('the data service', () => {
   it('answers the kit health envelope, no-store', async () => {
-    const res = await fetch(`${url}/health`);
-    expect(res.status).toBe(200);
+    const res = await server.fetch('/health');
     expect(res.headers.get('cache-control')).toBe('no-store');
     const body = HealthSchema.parse(await res.json());
     expect(body.data).toMatchObject({ status: 'ok', extension: 'data', version: '0.1.0' });
   });
 
-  it('names the calling service from its key, never from anything else', async () => {
-    const tasks = { host: 'test', service: 'tasks', ext: 'tasks' };
-    expect(await (await caller(KEYS.tasks.service)).json()).toEqual({ success: true, data: tasks });
-    expect((await body(await caller(KEYS.notes.service))).data['ext']).toBe('notes');
+  it('names the extension from the key and the user from the token', async () => {
+    const { data } = await call(KEYS.notes.service, await token());
+    expect(data).toEqual({
+      host: 'test',
+      service: 'notes',
+      ext: 'notes',
+      sub: 'user-1',
+      verb: 'write',
+    });
   });
 
-  it('refuses no key, a wrong key and a migrate key with one 401, helmet on, no CORS', async () => {
+  it('D1: no key, a wrong key, a migrate key: one 401 before any token check', async () => {
     for (const key of [undefined, 'f'.repeat(64), KEYS.notes.migrate]) {
-      const res = await caller(key);
-      expect(res.status).toBe(401);
-      const { error } = await body(res);
-      expect(error).toMatchObject({ code: 'UNAUTHORIZED', message: 'Needs a service key' });
+      const { res, error } = await call(key, await token({ scope: 'tasks:write' }));
+      expect([res.status, error['message']]).toEqual([401, 'Needs a service key']);
       expect(error['agcid']).toMatch(/^[0-9a-f]{32}$/);
       expect(res.headers.get('x-content-type-options')).toBe('nosniff');
       expect(res.headers.get('access-control-allow-origin')).toBeNull();
     }
+  });
+
+  it('D2: a token of another extension on this key is 403', async () => {
+    const { res, error } = await call(KEYS.notes.service, await token({ scope: 'tasks:write' }));
+    expect([res.status, error['message']]).toEqual([403, 'Needs one scope of notes']);
+    const tasks = await call(KEYS.tasks.service, await token({ scope: 'tasks:read' }));
+    expect(tasks.data).toMatchObject({ ext: 'tasks', verb: 'read' });
+  });
+
+  it('D3, D4: a PAT, an opaque PAT, a session JWT, a 301 s token, a forged key: 401', async () => {
+    const jwtPat = await token({ jti: 'tok_0123456789abcdef0123', scope: 'notes:write' });
+    const session = (await token({}, { typ: 'JWT' })).replace('aga_', '');
+    const cases = [
+      jwtPat,
+      'Bearer aga_3f9c2b7e8d1a4c6f0b5e9d2a7c4f1e8b',
+      session,
+      await token({}, { life: 301 }),
+      await token({}, { key: forgedKey }),
+    ];
+    for (const authorization of cases)
+      expect((await call(KEYS.notes.service, authorization)).res.status).toBe(401);
   });
 });

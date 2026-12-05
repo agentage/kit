@@ -95,14 +95,14 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 
 <!-- /part:store -->
 
-After a change, in this order: edit, `npm run format`, `npm run verify`, commit the contract files it wrote.
+After a change, in this order: edit, `npm run verify`, commit what it changed.
 
 ## 4. The loop on a laptop
 
 The commands are in [README.md](README.md#run-it-on-your-machine). Rules for the agent:
 
-- Run `npm run verify` before every push: it ends with `agentage extension check --write`, which
-  writes the contract files. Commit them: CI fails when they are not committed.
+- Run `npm run verify` before every push: it formats, fixes lint, and ends with `agentage extension check --write`, which
+  writes the contract files. Commit what it changed: CI fails when it left a change.
 
 <!-- part:ui -->
 

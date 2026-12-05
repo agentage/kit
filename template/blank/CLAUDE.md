@@ -6,7 +6,7 @@ This is the extension `template`. Its manifest is the `agentage` block of `packa
 
 ```bash
 npm ci
-npm run verify                  # PASS template <version>; it writes the contract files, commit them
+npm run verify                  # PASS template <version>; it formats, fixes lint, writes the contract files; commit what it changed
 npx agentage extension up       # needs one git commit; runs this folder on the local daemon
 ```
 

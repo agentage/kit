@@ -5,7 +5,7 @@ Start here: [Build an extension](https://github.com/agentage/kit/blob/master/doc
 An agentage extension: one npm package that adds its parts to agentage. `agentage extension create`
 made this repo. Each part is one folder in `src/`.
 
-You need Node 22 or newer, npm 10 or newer and git. `up --docker` also needs Docker.
+You need Node 22 or newer (`npm ci` can print `EBADENGINE` for the test tool `jsdom` on 22.21 or older; harmless), npm 10 or newer and git. `up --docker` also needs Docker.
 
 ## Quick start
 

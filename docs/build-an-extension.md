@@ -15,6 +15,7 @@ Leave out `--blank` to get a worked notes example in every part (a list, a form,
 - `--blank` keeps the parts in their smallest form: a public `/ping` route, one mcp tool `ping`, no migration of its own. Section 9 is then not needed.
 - `--into <dir>` writes `<dir>/<id>` for a shared repo (for example `extensions/`), with no repo files of its own, and prints the edits for the repo root.
 - `--no-install` only copies the folder: no `npm ci`, no build, no daemon. Use it in automation. In the folder, run `npx agentage`: it runs the cli that `package.json` pins.
+- `npm ci` can print `EBADENGINE` for `jsdom` (a test tool) on a Node older than 22.22 or 24.15. The warning is harmless: `engines.node` stays `>=22`.
 - The id has lowercase letters, digits and `-`, and starts with a letter. `create` refuses a part name (`app`, `api`, `ui`, `mcp`). `check` refuses other reserved ids (`extension`, `auth`, `shell`) and ids over 32 characters.
 
 ## 2. Pick the parts
@@ -42,11 +43,11 @@ Leave out `--blank` to get a worked notes example in every part (a list, a form,
 
 ```ts
 // src/api/index.ts, inside create({ route })
-const Theme = z.object({ theme: z.string().min(1) });
+const Theme = z.object({ theme: z.enum(['light', 'dark']) });
 const themes = new Map<string, z.infer<typeof Theme>>();
 const who = (req: { caller?: { sub: string } | null }) => req.caller?.sub ?? 'local';
 const get = { summary: 'Read my theme', output: Theme };
-route('get', '/theme', get, (req) => themes.get(who(req)) ?? { theme: 'light' });
+route('get', '/theme', get, (req) => themes.get(who(req)) ?? { theme: 'light' as const });
 const put = { summary: 'Set my theme', scope: 'write', input: Theme, output: Theme } as const;
 route('put', '/theme', put, (req) => (themes.set(who(req), req.input), req.input));
 ```
@@ -109,7 +110,7 @@ Tests sit beside the code in `src/<part>/`. The floor in `vitest.config.ts` is 7
 
 - `vitest.config.ts` sets no `globals`: a new test file needs `import { describe, expect, it } from 'vitest'`.
 - `startTestServer({ create })` runs the api part in the real kit app with no token check. The caller is `usr_test` with the one scope `<id>:read`; the id comes from `package.json`.
-- Pass `scopes` to run the real token check: the caller is `usr_test` with `<id>:<verb>` for each verb (`read`, `write`, `admin`). A missing scope is 403. `caller: null` is anonymous: on a route with `read`, `write` or `admin` scope it answers 401 `UNAUTHORIZED`. `caller` and `scopes` together throw. To test the anonymous fallback (`req.caller?.sub ?? 'local'`), use a route with scope `public` or `optional`.
+- Pass `scopes` to run the real token check: the caller is `usr_test` with `<id>:<verb>` for each verb (`read`, `write`, `admin`). A missing scope is 403: `scopes: ['read']` on a `write` route gives 403. `caller: null` is anonymous: on a route with `read`, `write` or `admin` scope it answers 401 `UNAUTHORIZED`. `caller` and `scopes` together throw. To test the anonymous fallback (`req.caller?.sub ?? 'local'`), use a route with scope `public` or `optional`.
 - A caller binds to one server: to test another caller, start another server. Each call runs `create` again, so tests share no state. Call `close()` after. `startTestMcp({ create })` does the same for the mcp part.
 - The app part: render it in `TestHost` with a `reply` function; `createTestRecord()` records the calls. Both come from `@agentage/extension/app/test-host`, with the type `TestCall` for the `reply` argument. A recorded call has `id`, `path`, `method`, `headers` and `body`. The `body` is already parsed JSON. To test a refused call, make `reply` throw an `Error`: the screen shows its message. See `src/app-part.test.tsx`.
 - A `Select` of `@agentage/components` renders a `button[role="combobox"]`. Click it, then click the `[role="option"]` with your label. The options render in jsdom, so this is stable.
@@ -130,19 +131,7 @@ expect(await add({ scopes: ['read'] })).toBe(403);
 expect(await add({ caller: null })).toBe(401);
 ```
 
-An app test, in a `// @vitest-environment jsdom` file with `IS_REACT_ACT_ENVIRONMENT` set as in `src/app-part.test.tsx`, which has the helper `mount` (the notes variant also has `click`, `button` and `type`, the last sets an input value):
-
-```tsx
-const reply = (call: TestCall) => (call.method === 'POST' ? { id: 2, text: 'new' } : []);
-const { record, el } = await mount(reply);
-await type(el, 'new');
-await click(button(el, 'Add'));
-expect(record.calls[1]).toMatchObject({ method: 'POST', path: '/notes', body: { text: 'new' } });
-await click(el.querySelector('button[role="combobox"]') ?? undefined);
-const options = [...document.querySelectorAll('[role="option"]')];
-await click(options.find((o) => o.textContent?.includes('Show 5')));
-expect(record.calls[2]?.path).toBe('/notes?limit=5');
-```
+An app test, in a `// @vitest-environment jsdom` file with `IS_REACT_ACT_ENVIRONMENT` set as in `src/app-part.test.tsx`, which has the helper `mount`. The notes variant also has the helpers `click`, `button` and `type`.
 
 ## 7. The loop
 

@@ -2,15 +2,20 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkDataVersion, engineMajor } from './pglite-version.js';
+import { type InTransaction, type TransactionalStore } from './owned-store.js';
 import { type QueryResult, type Row, type Store } from './store.types.js';
 
-interface PGliteLike {
+interface PGliteQuery {
   query<R>(text: string, params?: unknown[]): Promise<{ rows: R[] }>;
+}
+
+interface PGliteLike extends PGliteQuery {
+  transaction<T>(fn: (tx: PGliteQuery) => Promise<T>): Promise<T>;
   exec(text: string): Promise<{ rows: Row[] }[]>;
   close(): Promise<void>;
 }
 
-export interface PgliteStore extends Store {
+export interface PgliteStore extends TransactionalStore {
   close(): Promise<void>;
 }
 
@@ -80,8 +85,14 @@ export const createPgliteStore = (
 ): PgliteStore => {
   let ready: Promise<Store & { db: PGliteLike }> | undefined;
   const start = () => opened(prepare, at);
+  // PGlite's query always prepares: one statement; its transaction holds the one connection.
+  const transaction: InTransaction = async (fn) =>
+    (await (ready ??= start())).db.transaction((tx) =>
+      fn((text, params) => tx.query(text, params))
+    );
   return {
     query: async (text, params) => (await (ready ??= start())).query(text, params),
+    transaction,
     close: async () => {
       if (ready) await (await ready).db.close();
     },

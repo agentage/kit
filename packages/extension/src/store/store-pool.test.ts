@@ -21,6 +21,8 @@ interface FakePg {
   env: { AGENTAGE_STORE_URL: string };
   startup: Promise<Record<string, string>>;
   queried: Promise<string>;
+  seen: string[];
+  connections(): number;
   close(): Promise<void>;
 }
 
@@ -34,6 +36,7 @@ const frame = (type: string, body: Buffer | string): Buffer => {
 
 const READY = frame('Z', 'I');
 const HELLO = Buffer.concat([frame('R', Buffer.alloc(4)), READY]);
+const done = Buffer.concat([frame('C', 'OK\0'), READY]);
 const errorReply = (code: string, message: string): Buffer =>
   Buffer.concat([frame('E', `SERROR\0C${code}\0M${message}\0\0`), READY]);
 
@@ -83,7 +86,9 @@ const fakePostgres = async (answer?: Answer): Promise<FakePg> => {
   const startup = Promise.withResolvers<Record<string, string>>();
   const queried = Promise.withResolvers<string>();
   const sockets = new Set<Socket>();
-  const handlers: Handlers = { answer, startup: startup.resolve, query: queried.resolve };
+  const seen: string[] = [];
+  const query = (sql: string) => void (seen.push(sql), queried.resolve(sql));
+  const handlers: Handlers = { answer, startup: startup.resolve, query };
   const server = createServer((socket) => void (sockets.add(socket), serve(socket, handlers)));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `postgres://u:p@127.0.0.1:${(server.address() as AddressInfo).port}/db`;
@@ -95,6 +100,8 @@ const fakePostgres = async (answer?: Answer): Promise<FakePg> => {
     env: { AGENTAGE_STORE_URL: url },
     startup: startup.promise,
     queried: queried.promise,
+    seen,
+    connections: () => sockets.size,
     close,
   };
 };
@@ -164,5 +171,19 @@ describe('createStore on the wire', () => {
     expect(await result.value).toMatchObject({ code: 'UNAVAILABLE', status: 503 });
     const reason = 'Connection terminated due to connection timeout';
     expect(lines).toMatchObject([{ level: 'warn', msg: 'store unavailable', reason }]);
+  });
+
+  it('a transaction commits; a client whose rollback failed is destroyed', async () => {
+    const { pg, store } = await open((sql) =>
+      sql === 'rollback' ? errorReply('XX000', 'no') : done
+    );
+    expect(await store.transaction(async () => 'kept')).toBe('kept');
+    const fails = store.transaction(async () => {
+      throw new Error('in fn');
+    });
+    await expect(fails).rejects.toThrow('in fn');
+    expect(await store.transaction(async () => 'again')).toBe('again');
+    expect(pg.seen).toEqual(['begin', 'commit', 'begin', 'rollback', 'begin', 'commit']);
+    expect(pg.connections()).toBe(2);
   });
 });

@@ -68,6 +68,7 @@ const positional = (params: DbCall['params']): unknown[] => {
 };
 
 // Postgres's own answer before the run: PREPARE takes only SELECT, INSERT, UPDATE, DELETE, MERGE.
+// It accepts SELECT ... INTO too (tag SELECT): the grants refuse it (no CREATE in any schema, no TEMP).
 export const serverChecked = async (query: PgQuery, sql: string, n: number): Promise<void> => {
   await query(`prepare agentage_check_${n} as ${sql}`, [], false);
 };

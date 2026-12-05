@@ -80,7 +80,7 @@ export const pgFixture = async (max = 5, callMs?: number) => {
     await run(PG_URL, [`DROP DATABASE ${o} WITH (FORCE)`, `DROP ROLE ${a}, ${x}, ${o}`]);
   };
   const target = { service: o, database: o };
-  return { pools, target, owner: o, app: a, appUrl, ownerUrl, sql, drop };
+  return { pools, target, owner: o, app: a, appUrl, ownerUrl, controlUrl, sql, drop };
 };
 export type PgFixture = Awaited<ReturnType<typeof pgFixture>>;
 

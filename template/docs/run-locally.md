@@ -42,5 +42,5 @@ Every answer has an `Agcid` response header with the request id. An error body a
   `docker compose -f .agentage/compose.json exec api wget -qO- localhost:3000/health`.
 - To read logs, run:
   `docker compose -f .agentage/compose.json logs --no-color --tail 80 api`. The api logs JSON
-  lines with the request's `agcid`. The worker job `tick` logs `tick`. Without `api` you also get
+  lines with the request's `agcid`. The worker job `count-notes` logs the note count. Without `api` you also get
   the store's init text. The gateway logs nothing.

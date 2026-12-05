@@ -34,15 +34,8 @@
     },
     "commands": [
       {
-        "name": "ping",
-        "summary": "answer pong",
-        "args": [
-          {
-            "name": "msg",
-            "type": "string",
-            "required": false
-          }
-        ]
+        "name": "notes",
+        "summary": "list my notes"
       }
     ],
     "settings": {},

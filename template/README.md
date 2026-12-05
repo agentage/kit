@@ -49,7 +49,8 @@ npx agentage extension down     # removes the containers, the network and the vo
 - `GET /api/template/notes` with a token lists the caller's notes, newest first.
 - `GET /api/template/ping` is public and answers 200 with `pong`.
 - A protected route without a token answers 401.
-- The MCP tool `template_echo` is at `POST /mcp`, with the same token.
+- The MCP tools `template_list_notes` (read) and `template_add_note` (write) are at `POST /mcp`, with the same token.
+- The command `agentage notes` lists your notes.
 
 `openapi.json` lists the routes and `template.mcpc.json` lists the tools. More:
 [answers](docs/run-locally.md#answers) and [health and logs](docs/run-locally.md#health-and-logs).
@@ -57,12 +58,12 @@ npx agentage extension down     # removes the containers, the network and the vo
 ## What it serves
 
 - pages, `src/pages`: `/` shows the id, the version and the commit.
-- ui, `src/ui`: the widget `<template-echo>`.
+- ui, `src/ui`: the widget `<template-notes>`, a tile that loads the latest notes with the tool `template_list_notes`.
 - api, `src/api`: `GET /api/template/notes` (scope `template:read`), `POST /api/template/notes` (scope `template:write`) and `GET /api/template/ping` (public). Without the store part, the notes live in memory.
-- mcp, `src/mcp`: the tool `template_echo` (scope `template:read`).
-- worker, `src/worker`: the job `tick`, every minute.
+- mcp, `src/mcp`: the tools `template_list_notes` (scope `template:read`) and `template_add_note` (scope `template:write`). The part has its own copy of the notes seam, `src/mcp/notes.ts`.
+- worker, `src/worker`: the job `count-notes`, daily at 04:17 UTC: it logs the count of notes, or a skip without the store part.
 - store, `migrations/` and `seeds/`: postgres, the table `notes`. A seed runs once, on an empty store.
-- cli, `src/cli`: `agentage ping [msg]` prints `pong`.
+- cli, `src/cli`: `agentage notes` lists your notes through the api.
 - app, `src/app`: the shell page `/template`, a button that lists the notes from the api.
 
 After you change a route or a tool, write the contracts again:

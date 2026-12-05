@@ -73,6 +73,7 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
   scale. Scale, props and names: the `CLAUDE.md` of `agentage/components`.
 - The api reads and writes notes only through `notesOf` in `src/api/notes.ts`: the store when
   `ctx.extension.store` is set, else memory. Without a store, `/ping` does not query.
+- The mcp part keeps its own copy of that seam in `src/mcp/notes.ts` (a part cannot import `src/api`). Change both together.
 - store: add a numbered file in `migrations/`. Never edit a migration that ran.
 - `openapi.json` and `template.mcpc.json` are committed contracts, generated from the routes and
   tools. `check` compares them to the code. The command that writes them again, and the coverage

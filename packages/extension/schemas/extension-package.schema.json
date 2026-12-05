@@ -468,6 +468,10 @@
             }
           },
           "additionalProperties": false
+        },
+        "system": {
+          "type": "boolean",
+          "description": "true: the extension works for its users with no caller present (a worker, a webhook); default false"
         }
       },
       "required": [

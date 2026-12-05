@@ -35,6 +35,9 @@ export const databaseTypeOf = (
   host: 'local' | 'cloud'
 ): DatabaseType => (typeof entry.type === 'object' ? entry.type[host] : (entry.type ?? 'sqlite'));
 
+// true when the manifest declares work with no caller present (a worker, a webhook).
+export const isSystemExtension = (agentage: Agentage): boolean => agentage.system === true;
+
 // A global database holds data of no user; any other holds the data of users.
 export const isGlobalDatabase = (entry: DatabaseDeclaration): boolean => entry.global === true;
 

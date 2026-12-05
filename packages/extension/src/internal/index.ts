@@ -91,6 +91,7 @@ export {
   databaseModes,
   databaseTypeOf,
   isGlobalDatabase,
+  isSystemExtension,
   qualifiedSecretNames,
 } from '../shared/declared.js';
 export {

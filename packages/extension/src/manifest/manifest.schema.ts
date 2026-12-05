@@ -81,6 +81,12 @@ const AgentageBaseSchema = z.strictObject({
   secrets: z.array(SecretSchema).optional(),
   databases: DatabasesSchema.optional(),
   uses: UsesSchema.optional(),
+  system: z
+    .boolean()
+    .describe(
+      'true: the extension works for its users with no caller present (a worker, a webhook); default false'
+    )
+    .optional(),
 });
 
 const AgentageSchema = AgentageBaseSchema.superRefine(crossFieldRules);

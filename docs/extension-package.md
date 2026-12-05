@@ -122,6 +122,14 @@ Sharing is declared in the manifest only, with no grants in the installation fil
 - `uses` lists what the extension reads from others: `settings` and `secrets` as `<owner>.<key>`,
   `databases` as `<owner>.<name>` with an optional `:write`. The owner is an extension id. An
   entry may not name the extension itself, repeat, or start with `shared.`.
+- `system` is an optional top-level boolean in `agentage`, `false` by default. `true` says that the
+  extension works for its users with no caller present, for example in a worker or a webhook.
+  It is a declaration only: the kit has no runtime door for it yet. `isSystemExtension(agentage)`
+  reads it.
+
+`build --push` copies `databases`, `uses` and `system: true` into the release record
+(`agentage-extension.json`, `agentage-container.json`), so the estate can read what an extension
+shares and uses. A record without these keys is still valid. Discovery does not serve them.
 
 In the manifest a key stays bare (`echo.prefix`). Everywhere else it is qualified as
 `<owner>.<key>`, split on the first dot (`parseQualifiedKey`, `qualify`). The ids `shared` and

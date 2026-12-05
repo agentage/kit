@@ -58,17 +58,27 @@ const readBody = async (res: Response): Promise<Envelope | null> => {
   }
 };
 
+// The app's own api only (the host binds the id): the answer as it came, any status.
+export const requestApi = async (
+  host: HostAdapter,
+  id: string,
+  path: string,
+  init: RequestInit = {}
+): Promise<Response> => {
+  checkApiPath(path);
+  const headers = new Headers(init.headers);
+  headers.set('X-Agentage-App', id);
+  if (!headers.has('agcid')) headers.set('agcid', newAgcid());
+  return host.request(id, path, { ...init, headers });
+};
+
 export const callApi = async <T>(
   host: HostAdapter,
   id: string,
   path: string,
   init: RequestInit = {}
 ): Promise<T> => {
-  checkApiPath(path);
-  const headers = new Headers(init.headers);
-  headers.set('X-Agentage-App', id);
-  if (!headers.has('agcid')) headers.set('agcid', newAgcid());
-  const res = await host.request(id, path, { ...init, headers });
+  const res = await requestApi(host, id, path, init);
   const body = await readBody(res);
   if (!res.ok || body?.success === false) {
     const code = body?.error?.code ?? `HTTP_${res.status}`;

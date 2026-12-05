@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AppApiError, callApi, checkApiPath, newAgcid } from './api.js';
+import { AppApiError, callApi, checkApiPath, newAgcid, requestApi } from './api.js';
 import type { HostAdapter } from './app.types.js';
 
 const host = (res: Response, seen: { path?: string; init?: RequestInit } = {}): HostAdapter => ({
@@ -82,6 +82,23 @@ describe('callApi', () => {
     await expect(callApi(host(json({}), seen), 'probe', '/../fixture/x')).rejects.toThrow(
       'api path refused'
     );
+    expect(seen.path).toBeUndefined();
+  });
+});
+
+describe('requestApi', () => {
+  it('gives the Response as it came: an error status and its headers, no throw', async () => {
+    const seen: { path?: string; init?: RequestInit } = {};
+    const res = new Response('{"success":false}', { status: 403, headers: { 'X-Seen': '1' } });
+    const got = await requestApi(host(res, seen), 'probe', '/notes', { method: 'PUT' });
+    expect([got.status, got.headers.get('X-Seen'), seen.init?.method]).toEqual([403, '1', 'PUT']);
+    expect(new Headers(seen.init?.headers).get('X-Agentage-App')).toBe('probe');
+  });
+
+  it('refuses a path outside its own api before the host', async () => {
+    const seen: { path?: string } = {};
+    const out = requestApi(host(json({}), seen), 'probe', '//evil.example/x');
+    await expect(out).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
     expect(seen.path).toBeUndefined();
   });
 });

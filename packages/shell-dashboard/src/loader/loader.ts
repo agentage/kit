@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import type { ShellDeps } from '../host/host.types.js';
+import type { ShellDeps } from '@agentage/shell-core';
 
 export type Loaded =
   { entry: string; App: ComponentType } | { entry: string; error: string } | null;

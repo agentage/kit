@@ -1,0 +1,30 @@
+{
+  "name": "@agentage/shell-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The shell core source: host feeds and adapters, the app loader, the router and the notices. Each shell package bundles it; it is never published",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-support": "./src/test-support/index.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "verify": "npm run verify --prefix ../.."
+  },
+  "dependencies": {
+    "@agentage/app": "*"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "keywords": [
+    "agentage",
+    "shell"
+  ]
+}

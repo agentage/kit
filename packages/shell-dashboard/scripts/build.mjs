@@ -70,7 +70,11 @@ const RELATIVE = /(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+\.js)["']/g;
 // The components subpaths the shell and the app kit import (the kit's Split is in the vendor bundle).
 const libUsed = async () => {
   const names = new Set();
-  for (const dir of [join(pkgDir, 'src'), join(pkgDir, '../app/src')])
+  for (const dir of [
+    join(pkgDir, 'src'),
+    join(pkgDir, '../shell-core/src'),
+    join(pkgDir, '../app/src'),
+  ])
     for (const file of await readdir(dir, { recursive: true }))
       if (/\.tsx?$/.test(file) && !/\.test\./.test(file))
         for (const [, name] of (await readFile(join(dir, file), 'utf8')).matchAll(LIB_IMPORT))
@@ -97,7 +101,9 @@ const libSources = async () => {
 
 export const buildCss = async (out) => {
   const from = join(pkgDir, 'src/styles/shell.css');
-  const source = `${await readFile(from, 'utf8')}\n${await libSources()}\n`;
+  // The shell core source is outside the package folder: Tailwind scans it as it scans src/.
+  const core = `@source "${join(pkgDir, '../shell-core/src')}";`;
+  const source = `${await readFile(from, 'utf8')}\n${core}\n${await libSources()}\n`;
   const res = await postcss([tailwind({ base: pkgDir, optimize: { minify: true } })]).process(
     source,
     { from }

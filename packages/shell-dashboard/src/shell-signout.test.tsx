@@ -2,10 +2,9 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Discovery, Session } from './host/host.types.js';
+import type { Discovery, Session } from '@agentage/shell-core';
 import { ShellApp } from './shell-app.js';
-import { fakeHost } from './test-support/fake-host.js';
-import { DOC } from './test-support/lab-apps.js';
+import { DOC, fakeHost } from '@agentage/shell-core/test-support';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

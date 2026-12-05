@@ -1,13 +1,10 @@
 import { createStateStore, type AsideKey } from '@agentage/app';
+import { safePath, safeSignIn, signOut, useHostFeeds, type ShellDeps } from '@agentage/shell-core';
 import { useEffect, useState } from 'react';
 import { createAppBars, useAppBars } from './chrome/app-bars.js';
 import { Frame } from './frame/frame.js';
 import type { Account } from './frame/frame.types.js';
 import { createRegionHost } from './frame/regions.js';
-import { useHostFeeds } from './host/feeds.js';
-import type { ShellDeps } from './host/host.types.js';
-import { safePath, safeSignIn } from './host/safe-sign-in.js';
-import { signOut } from './host/sign-out.js';
 import { AppPage } from './loader/app-page.js';
 import { InboxBody, Toasts } from './notices/notice-list.js';
 import { createNotices, unreadOf, useNotices } from './notices/notices.js';

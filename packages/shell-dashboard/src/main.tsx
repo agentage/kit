@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import type { ShellDeps } from './host/host.types.js';
+import type { ShellDeps } from '@agentage/shell-core';
 import { ShellApp } from './shell-app.js';
 import { shellVersion } from './version.js';
 

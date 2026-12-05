@@ -34,7 +34,7 @@ cd extension-my-ext && npm ci
 - `input` is a Zod object, read from the query on `get` and `delete` (use `z.coerce` for numbers) and from the JSON body otherwise. It arrives validated as `req.input`; a bad input is a 400.
 - `scope` is `read` (the default), `write`, `admin`, `public` (no token) or `optional` (no token or a read token). The token must carry `<id>:read`, `<id>:write` or `<id>:admin`.
 - The caller is `req.caller` (`sub`, `scopes`). It is null on the local daemon with no signed-in user, and there on admin routes. Write `req.caller?.sub ?? 'local'`.
-- To fail with a status, `throw fail(code, message)` from `@agentage/extension`: `VALIDATION_ERROR` 400, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `RATE_LIMITED` 429, `UNAVAILABLE` 503.
+- To fail with a status, `throw fail(code, message)` from `@agentage/extension`, for example `VALIDATION_ERROR` 400, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `RATE_LIMITED` 429, `UNAVAILABLE` 503.
 
 ```ts
 import { fail, type ApiContext } from '@agentage/extension';
@@ -65,7 +65,7 @@ Build the UI only from `@agentage/components`, by subpath (`@agentage/components
 
 ## 5. Share types
 
-A part imports only its own folder and `src/lib/`. Put the Zod schemas that the api, mcp and app parts share in `src/lib/`, for example `src/lib/note.schema.ts`. A type-only import is always allowed.
+A part imports only its own folder and `src/lib/`. Put the Zod schemas that the api, mcp and app parts share in `src/lib/`, for example `src/lib/note.schema.ts`. Type-only imports go through `src/lib/` too: `src/manifest.test.ts` refuses every cross-part import.
 
 ## 6. Tests
 

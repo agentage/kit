@@ -36,6 +36,8 @@ export interface BrokerTarget {
   name: string;
   mode: DatabaseMode;
   ownerDir: string;
+  // A global database lives in the _global folder, not in the user's.
+  global?: boolean;
 }
 
 export type BrokerTargets = Record<string, BrokerTarget>;
@@ -62,6 +64,8 @@ export interface BrokerOptions {
   // Whether node:sqlite here refuses ATTACH: without it no sealed child gets a database (D125.6).
   authorizer?: () => Promise<boolean>;
   node?: string;
+  // The daemon's one user, read at each open: a sign-in changes it.
+  user?: () => string | undefined;
 }
 
 // One attach of one child: a swap's new child has its own handles, the old one's close alone.
@@ -103,8 +107,10 @@ const executorFor = (s: State, who: Who, target: BrokerTarget, key: string): Exe
   const found = s.open.get(key);
   if (found) return found.executor;
   const dataDir = join(s.o.configDir, 'data');
-  const { owner, name, mode, ownerDir } = target;
-  const executor = s.o.executor({ dataDir, ownerId: owner, ownerDir, name, mode });
+  const { owner, name, mode, ownerDir, global } = target;
+  const user = s.o.user();
+  const place = { dataDir, ownerId: owner, ownerDir, name, mode, global };
+  const executor = s.o.executor(user === undefined ? place : { ...place, user });
   s.open.set(key, { owner, session: who.session, executor });
   return executor;
 };
@@ -194,6 +200,7 @@ export const createBroker = (options: BrokerOptions): Broker => {
     executor: processExecutor(),
     authorizer: once(hasAuthorizer),
     node: process.versions.node,
+    user: () => undefined,
     ...options,
   };
   const s: State = { o, open: new Map(), gone: new Set() };

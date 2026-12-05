@@ -114,6 +114,6 @@ export const removeExtension = async (
   await deps.broker?.closeOwner(id);
   await unmarkReload(deps.configDir, id);
   await clearRunDir(deps.configDir, id);
-  if (purge) await purgeData(deps.configDir, id);
+  if (purge) await purgeData(deps.configDir, id, deps.user.sub);
   return { id };
 };

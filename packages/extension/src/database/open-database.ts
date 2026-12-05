@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
-import { DatabaseNameSchema, ExtensionIdSchema } from '../manifest/primitives.schema.js';
+import { dirname } from 'node:path';
 import type * as NodeSqlite from 'node:sqlite';
 import type { DatabaseSync } from 'node:sqlite';
 import { SharedError } from '../shared/shared-error.js';
 import { type DatabaseMode } from '../shared/shared.types.js';
 import { authorize } from './authorizer.js';
+import { databaseFile, moveLegacyDatabase, type DatabasePlace } from './database-path.js';
 import { databaseOf, type DatabaseHandle } from './sqlite-database.js';
 import {
   migrateSqlite,
@@ -16,13 +16,11 @@ import {
   type Migration,
 } from './sqlite-migrate.js';
 
-export interface OpenDatabaseInput {
-  // The machine's data folder: the file is <dataDir>/<ownerId>/sqlite/<name>.db.
-  dataDir: string;
-  ownerId: string;
+export { databaseFile };
+
+export interface OpenDatabaseInput extends DatabasePlace {
   // The owner's package folder: its migrations/sqlite/<name>/ run on an own open.
   ownerDir: string;
-  name: string;
   mode: DatabaseMode;
   busyMs?: number;
 }
@@ -46,22 +44,6 @@ const authorizerIn = (sqlite: Sqlite): boolean =>
 // Whether this process can open a write handle (and refuse ATTACH): Node 24.10 or later.
 export const hasAuthorizer = async (): Promise<boolean> =>
   loadSqlite().then(authorizerIn, () => false);
-
-const badName = (why: string) => new SharedError('BAD_NAME', why);
-
-// The ids are checked and the path must stay in <dataDir>/<ownerId>/sqlite/.
-export const databaseFile = (
-  i: Pick<OpenDatabaseInput, 'dataDir' | 'ownerId' | 'name'>
-): string => {
-  if (!ExtensionIdSchema.safeParse(i.ownerId).success)
-    throw badName(`database owner ${JSON.stringify(i.ownerId)} is not an extension id`);
-  if (!DatabaseNameSchema.safeParse(i.name).success)
-    throw badName(`database name ${JSON.stringify(i.name)} is not [a-z][a-z0-9-]*`);
-  const dir = resolve(i.dataDir, i.ownerId, 'sqlite');
-  const file = resolve(dir, `${i.name}.db`);
-  if (dirname(file) !== dir) throw badName(`database ${i.name} leaves ${dir}`);
-  return file;
-};
 
 // Pragmas first: the authorizer of a write handle refuses every pragma.
 const guarded = (db: DatabaseSync, mode: DatabaseMode, busyMs: number): DatabaseSync => {
@@ -108,6 +90,7 @@ const ensureMigrated = async (
 export const openDatabase = async (input: OpenDatabaseInput): Promise<DatabaseHandle> => {
   const { mode, busyMs = BUSY_MS } = input;
   const file = databaseFile(input);
+  await moveLegacyDatabase(input);
   const sqlite = await loadSqlite();
   if (mode === 'write' && !authorizerIn(sqlite))
     throw new SharedError(

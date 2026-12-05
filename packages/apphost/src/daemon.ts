@@ -4,7 +4,7 @@ import { type AddressInfo } from 'node:net';
 import { closeNow, createLog, listen, processExecutor } from '@agentage/extension/internal';
 import { forkLaunch, type Launch } from './child.js';
 import { childRunner } from './runner.js';
-import { syncCliUser, watchCliUser } from './cli-user-watch.js';
+import { type CliUser, syncCliUser, watchCliUser } from './cli-user-watch.js';
 import { shellEvents } from './shell-events.js';
 import { removeDaemonFile, writeDaemonFile, DAEMON_PROTOCOL } from './daemon-files.js';
 import { assertNoOtherDaemon } from './daemon-owner.js';
@@ -123,8 +123,9 @@ const launchMarks = (launch: Launch) => ({
   ...(launch.seal === 'off' && { sealError: sealOffReason(launch.node ?? process.versions.node) }),
 });
 
-const depsOf = (opts: DaemonOptions, launch: Launch, origin: () => string, stopping: Stopping) =>
-  ({
+const depsOf = (opts: DaemonOptions, launch: Launch, origin: () => string, stopping: Stopping) => {
+  const user: CliUser = {};
+  return {
     configDir: opts.configDir,
     runner: childRunner(launchUnlessStopping(stopping, launch), limitsOf(opts).healthMs),
     stopping,
@@ -135,13 +136,15 @@ const depsOf = (opts: DaemonOptions, launch: Launch, origin: () => string, stopp
     queue: serialQueue(),
     pending: pendingChanges(),
     unsynced: new Set<string>(),
-    user: {},
+    user,
     broker: createBroker({
+      user: () => user.sub,
       configDir: opts.configDir,
       timeoutMs: limitsOf(opts).dbMs,
       executor: processExecutor(opts.dbWorker),
     }),
-  }) satisfies SupervisorDeps;
+  } satisfies SupervisorDeps;
+};
 
 // A broken shell install costs the page, never the extensions.
 const shellOf = (deps: SupervisorDeps, dir: string) =>

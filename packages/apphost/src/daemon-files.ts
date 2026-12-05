@@ -1,6 +1,6 @@
 import { rm, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fail } from '@agentage/extension/internal';
+import { fail, ownerDatabaseDir } from '@agentage/extension/internal';
 import { readJsonFile, unreadableReason, withFileLock, writeJsonFile } from './json-file.js';
 
 const DAEMON_FILE = 'daemon.json';
@@ -31,8 +31,13 @@ export const runDirOf = (configDir: string, id: string): string => join(configDi
 export const clearRunDir = (configDir: string, id: string): Promise<void> =>
   rm(runDirOf(configDir, id), { recursive: true, force: true });
 
-export const purgeData = (configDir: string, id: string): Promise<void> =>
-  rm(dataDirOf(configDir, id), { recursive: true, force: true });
+// The extension's data folder and its databases of the daemon's user (the global ones stay).
+export const purgeData = async (configDir: string, id: string, user?: string): Promise<void> => {
+  const dataDir = join(configDir, 'data');
+  const dbs = ownerDatabaseDir({ dataDir, ownerId: id, ...(user && { user }) });
+  await rm(dbs, { recursive: true, force: true });
+  await rm(dataDirOf(configDir, id), { recursive: true, force: true });
+};
 
 // Settings and secrets by extension id; secrets.json is 0600 and no route ever returns it.
 export type ValueKind = 'settings' | 'secrets';

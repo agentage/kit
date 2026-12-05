@@ -154,7 +154,7 @@ key the host gave no value for throws `NO_VALUE`: an empty string, `false` and `
 setting with a default always has one. A host with no database throws `UNAVAILABLE`.
 `agentage-extension types` types each key; without `src/agentage-env.d.ts` any string key compiles.
 
-A database is the SQLite file `<data>/<owner>/sqlite/<name>.db` in WAL mode. Its migrations are
+A database is the SQLite file `<data>/<user>/<owner>/sqlite/<name>/db.sqlite` in WAL mode (a `global` database: `<data>/_global/<owner>/...`). On a machine `<user>` is the daemon's user, or `_local` when no one is signed in. The first open moves an old `<data>/<owner>/sqlite/<name>.db` there, with its `-wal` and `-shm` files, and never replaces a file that exists. Its migrations are
 `migrations/sqlite/<name>/NNN-name.sql` in the owner package, each in its own write transaction.
 `PRAGMA user_version` counts the applied files. Only an `own` handle migrates. A `read` handle is
 read-only (no pragma, no temp table, view or trigger), and a `write` handle changes data but

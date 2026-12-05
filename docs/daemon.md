@@ -274,8 +274,14 @@ reply over 10000 rows or 16 MiB is `TOO_LARGE` (checked once SQLite has read the
 on an owner's files close before its remove (and none opens until it starts again), and all
 close when the daemon stops. A daemon on Node with no `setAuthorizer` (below 24.10) refuses every
 call of every child with `NO_AUTHORIZER`, because without it a child could `ATTACH` a file outside its folder
-through the daemon's handle. `extension remove --purge` deletes `data/{id}/`, the `sqlite/`
-folder with it.
+through the daemon's handle. The file of a database is
+`data/<user>/<owner>/sqlite/<name>/db.sqlite`, where `<user>` is the daemon's user (`AGENTAGE_USER_SUB`),
+or `_local` when no one is signed in. A `global` database is in `data/_global/<owner>/...`. A user name that is
+not a safe folder name (letters, digits, `_ . @ = -`, no `..`, not an extension id) is refused. The files are outside
+`data/{id}/`, so a sealed child can read and write only its own `data/{id}/` and never a database file. At the first open the daemon moves
+an old `data/<owner>/sqlite/<name>.db` (with `-wal` and `-shm`) to the new place by rename, logs one line, and never
+overwrites a new file: a failed move fails the open and leaves the old file. A shared database opens in the owner's
+folder under the same user. `extension remove --purge` deletes `data/{id}/` and the owner's folder of the current user (not `_global`).
 
 **Estate.** A cloud or estate app host serves no `databases` and no non-empty `uses`:
 `assertEstateServes(pkg)` and `estateRefusals(pkgs)` in `packages/apphost/src/estate-refusal.ts`

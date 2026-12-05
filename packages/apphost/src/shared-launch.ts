@@ -1,5 +1,6 @@
 import {
   type ExtensionPackage,
+  isGlobalDatabase,
   resolveShared,
   SharedError,
   UsesError,
@@ -58,7 +59,8 @@ const targetsOf = (
   Object.fromEntries(
     Object.entries(databases).map(([name, t]) => {
       const ownerDir = t.owner === id ? dir : (installed.get(t.owner)?.dir ?? '');
-      return [name, { ...t, ownerDir }];
+      const entry = installed.get(t.owner)?.agentage.databases?.[t.name];
+      return [name, { ...t, ownerDir, ...(entry && isGlobalDatabase(entry) && { global: true }) }];
     })
   );
 

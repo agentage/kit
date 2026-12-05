@@ -108,14 +108,15 @@ describe.runIf(AUTHORIZER || REQUIRED)('the database broker (D125.6)', () => {
     });
   });
 
-  it('refuses ATTACH and VACUUM INTO: no file appears outside data/<id>/sqlite/', async () => {
+  it('refuses ATTACH and VACUUM INTO: no file appears outside data/<user>/<id>/sqlite/', async () => {
     const out = join(h.configDir, 'data', 'keeper', 'stolen.db');
     for (const sql of [`ATTACH DATABASE '${out}' AS x`, `VACUUM INTO '${out}'`])
       expect(await db('keeper', 'notes', 'run', sql)).toMatchObject({
         ok: false,
         code: 'NOT_ALLOWED',
       });
-    expect(await readdir(join(h.configDir, 'data', 'keeper'))).toEqual(['sqlite']);
+    expect(await readdir(join(h.configDir, 'data', 'keeper'))).toEqual([]);
+    expect(await readdir(join(h.configDir, 'data', '_local', 'keeper'))).toEqual(['sqlite']);
   });
 
   it('a read use reads and cannot write; a :write use cannot change the schema', async () => {
@@ -176,6 +177,7 @@ describe.runIf(AUTHORIZER || REQUIRED)('the database broker (D125.6)', () => {
   it('removing the owner fails its consumers by name; --purge deletes its sqlite folder', async () => {
     expect((await h.call('DELETE', '/host/extensions/keeper?purge=true')).status).toBe(200);
     await expect(readdir(join(h.configDir, 'data', 'keeper'))).rejects.toThrow(/ENOENT/);
+    await expect(readdir(join(h.configDir, 'data', '_local', 'keeper'))).rejects.toThrow(/ENOENT/);
     const list = (await h.call('GET', '/host/extensions')).body as {
       data: { id: string; state: string; error?: string }[];
     };

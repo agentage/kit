@@ -17,6 +17,8 @@ export type SqlDeps = {
   fileBytes: number;
   // The SQLite authorizer and the length limit: with no one of them the service does not serve.
   guards: () => Promise<boolean>;
+  // The postgres handler (pg-route.ts): it answers a postgres name and passes any other on.
+  postgres?: RequestHandler;
 };
 
 // The system door (forUser) and the admin door come in later PRs: closed until then.
@@ -37,7 +39,7 @@ const BY_CODE: Partial<Record<kit.SharedErrorCode, WireCode>> = {
 };
 
 // The kit envelope has no 504 and no own code on a 5xx: TIMEOUT goes out as UNAVAILABLE.
-const failOf = ({ code, message }: { code: kit.SharedErrorCode; message: string }) => {
+export const failOf = ({ code, message }: { code: kit.SharedErrorCode; message: string }) => {
   const wire = BY_CODE[code];
   return wire ? kit.fail(wire, message, { code }) : kit.fail('UNAVAILABLE', message);
 };
@@ -63,7 +65,7 @@ const ownSqlite = (file: DataFile, service: string, name: string): void => {
   if (kit.isGlobalDatabase(entry)) throw undeclared(name, 'a global database is not served yet');
 };
 
-const closedDoors = (req: Request) => {
+export const closedDoors = (req: Request) => {
   if (DOORS.some((h) => req.get(h) !== undefined))
     throw kit.fail('FORBIDDEN', 'the system and admin doors are not open');
 };
@@ -103,5 +105,6 @@ export const sqlRoute = (deps: SqlDeps) => [
   inFlight(),
   ...jsonBody,
   userFor(deps.tokens),
+  ...(deps.postgres ? [deps.postgres] : []),
   answer(deps),
 ];

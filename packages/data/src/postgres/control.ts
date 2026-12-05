@@ -81,6 +81,7 @@ export const createControl = (o: ControlOptions) => {
       if (down()) throw unavailable();
     },
     recovered: () => (state.ended ? Promise.reject(unavailable()) : (state.recovering ?? first)),
+    isDown: down,
     cancel: (b: Backend) => void pool.query(cancel, args(b)).catch(failed),
     kill: killer(pool, down, failed),
     end: () => {

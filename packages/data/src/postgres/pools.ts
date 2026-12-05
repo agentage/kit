@@ -5,6 +5,7 @@ import { type PgQuery, tooLarge } from './capped-query.js';
 import { SUB } from './caller.js';
 import { type Control, createControl } from './control.js';
 import { runStatement } from './statement.js';
+import { PG_TYPES } from './types.js';
 import { watchWire } from './wire.js';
 
 export type { PgQuery } from './capped-query.js';
@@ -48,11 +49,15 @@ export const pgError = (err: unknown): SharedError => {
 
 // The app login can lift these (set_config): openCall's kill is the limit, these only a backstop.
 const LIMITS = '-c transaction_timeout=15s -c idle_in_transaction_session_timeout=15s';
+// The text of a date or time value does not hang on the server's settings.
+const TEXT_FORMS = '-c TimeZone=UTC -c DateStyle=ISO,YMD -c IntervalStyle=iso_8601';
 
 // Spec 3.5: statement 10 s, connect 5 s; no query_timeout, as it makes node-pg keep every row.
 const newPool = (url: string, max: number, log: Log): pg.Pool => {
-  const timeouts = { connectionTimeoutMillis: 5_000, statement_timeout: 10_000, options: LIMITS };
-  const pool = new pg.Pool({ connectionString: url, max, idleTimeoutMillis: 30_000, ...timeouts });
+  const timeouts = { connectionTimeoutMillis: 5_000, statement_timeout: 10_000 };
+  const options = `${LIMITS} ${TEXT_FORMS}`;
+  const base = { connectionString: url, max, idleTimeoutMillis: 30_000, types: PG_TYPES, options };
+  const pool = new pg.Pool({ ...base, ...timeouts });
   pool.on('error', (err) => log.error(err, { store: 'data-postgres' }));
   pool.on('connect', (client) => watchWire(client));
   return pool;
@@ -125,5 +130,7 @@ export const createPgPools = (deps: PgPoolsDeps) => {
     open.clear();
     await Promise.all([...controls, ...pools]);
   };
-  return { runAs, runCall, end };
+  // A lost control connection of any entry: its calls are UNAVAILABLE until it is back.
+  const degraded = () => [...open.values()].some((e) => e.control.isDown());
+  return { runAs, runCall, end, degraded };
 };

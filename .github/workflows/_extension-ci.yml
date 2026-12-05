@@ -1,0 +1,302 @@
+name: Extension CI
+
+# The CI of a repo of extensions (extensions/<id>/package.json). The caller keeps its own `on:`,
+# `concurrency:` and a `ci-required` job that needs this one: a job of a called workflow reports as
+# "<caller job> / <job>", so the required context must be a job of the caller.
+on:
+  workflow_call:
+    inputs:
+      min-executed:
+        description: 'JSON map of extension id to the fewest gate tests it must run; an id with no floor fails'
+        type: string
+        required: true
+      scripts:
+        description: 'Test scripts of the caller repo, one path per line (.github/scripts/x.test.sh)'
+        type: string
+        default: ''
+      secret-env-script:
+        description: 'Script that prints one value per declared secret (an `off` value); empty skips the step'
+        type: string
+        default: ''
+      read-token-ids:
+        description: 'JSON array of extension ids whose up and gate run with the RELEASE_READ_TOKEN secret'
+        type: string
+        default: '[]'
+      optional-widget-tests:
+        description: 'true: test:e2e and Chromium run only where the extension has them; false: both are required'
+        type: boolean
+        default: false
+    secrets:
+      PAT_TOKEN:
+        description: 'Reads the private agentage/e2e repo; empty on Dependabot and fork runs'
+        required: false
+      RELEASE_READ_TOKEN:
+        description: 'Reads the releases of private repos for the ids of read-token-ids'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Changed extensions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+      any: ${{ steps.pick.outputs.any }}
+      estate: ${{ steps.pick.outputs.estate }}
+      any-estate: ${{ steps.pick.outputs.any-estate }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # A change outside extensions/ (a workflow, a root file) or an unknown base tests every extension.
+      - name: Pick the extension folders this change touches
+        id: pick
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          all=$(find extensions -mindepth 2 -maxdepth 2 -name package.json | cut -d/ -f2 | sort)
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BASE" HEAD)
+          else
+            files=''
+          fi
+          if [ -z "$files" ] || grep -qv '^extensions/' <<<"$files"; then
+            picked=$all
+          else
+            picked=$(sed -n 's#^extensions/\([^/]*\)/.*#\1#p' <<<"$files" | sort -u | grep -Fxf <(echo "$all") || true)
+          fi
+          matrix=$(for n in $picked; do
+            jq -c --arg dir "extensions/$n" '{id: .agentage.id, dir: $dir, cli: ((.agentage.parts.cli // false) != false), store: (.agentage.parts.store // ""), localOnly: ((.agentage.databases // {} | length) > 0 or ([.agentage.uses // {} | .[] | length] | add // 0) > 0)}' "extensions/$n/package.json"
+          done | jq -cs '{include: .}')
+          # databases or uses run on a local host only (the kit's LOCAL_ONLY): no image, no estate gate.
+          estate=$(jq -c '{include: [.include[] | select(.localOnly | not)]}' <<<"$matrix")
+          echo "picked: $(echo $picked)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "local only: $(jq -r '[.include[] | select(.localOnly) | .id] | join(" ")' <<<"$matrix")" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "any=$([ -n "$picked" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "estate=$estate" >> "$GITHUB_OUTPUT"
+          echo "any-estate=$(jq -r '.include | length > 0' <<<"$estate")" >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: ${{ matrix.id }} verify and check
+    needs: changes
+    if: needs.changes.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      # The store tests (src/**/*clickhouse.test.ts) skip without CLICKHOUSE_URL; CI runs them on a real store.
+      - name: ClickHouse for the store tests (the estate's store user, never default)
+        if: matrix.store == 'clickhouse'
+        env:
+          ID: ${{ matrix.id }}
+        run: |
+          set -euo pipefail
+          docker run -d --name store -p 8123:8123 -e "CLICKHOUSE_USER=$ID" -e "CLICKHOUSE_DB=$ID" \
+            -e CLICKHOUSE_PASSWORD=ci clickhouse/clickhouse-server:26.8
+          for _ in $(seq 60); do docker exec store clickhouse-client --user "$ID" --password ci -q 'SELECT 1' && break; sleep 2; done
+          echo "CLICKHOUSE_URL=http://$ID:ci@localhost:8123/$ID" >> "$GITHUB_ENV"
+
+      - name: Verify (type-check, lint, format, test with coverage, build)
+        run: npm run verify
+
+      - name: The built app sheet holds no colour of the removed kit palette
+        working-directory: .
+        run: .github/scripts/app-sheet-colours.sh ${{ matrix.dir }}
+
+      - name: Conformance (the kit's rules; the store rule uses the runner's docker)
+        run: node_modules/.bin/agentage extension check
+
+  local:
+    name: ${{ matrix.id }} up and the e2e gate on local
+    needs: changes
+    if: needs.changes.outputs.any-estate == 'true'
+    runs-on: ubuntu-latest
+    # The gate on docker stays under 10 minutes (about 3 on 2026-11-06); slower is a regression.
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.estate) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    env:
+      MIN_EXECUTED: ${{ fromJSON(inputs.min-executed)[matrix.id] }}
+      SECRETS_OK: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.fork != true }}
+      READ_TOKEN_ID: ${{ contains(fromJSON(inputs.read-token-ids), matrix.id) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+
+      - name: Install (and Chromium for the widget test; the runner has its OS libraries)
+        env:
+          OPTIONAL: ${{ inputs.optional-widget-tests }}
+        run: |
+          test -n "$MIN_EXECUTED" || { echo "no MIN_EXECUTED floor for ${{ matrix.id }} in the caller's min-executed"; exit 1; }
+          npm ci
+          if [ "$OPTIONAL" != 'true' ] || [ -f playwright.config.ts ]; then npx playwright install chromium; fi
+
+      # The same rule as agentage/kit: head, a non-default base, vars.E2E_REF, master.
+      - name: Pick the agentage/e2e branch
+        id: e2e-ref
+        if: env.SECRETS_OK == 'true'
+        env:
+          E2E_REF: ${{ vars.E2E_REF }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+        run: |
+          branch="${E2E_REF:-master}"
+          why="${E2E_REF:+variable E2E_REF}"; why="${why:-default master}"
+          # The base counts only when it is another PR's branch: a PR on master falls to the variable.
+          base="${GITHUB_BASE_REF:-}"
+          if [ "$base" = "$DEFAULT_BRANCH" ]; then base=""; fi
+          for ref in "$base" "${GITHUB_HEAD_REF:-}"; do
+            if [ -n "$ref" ] && gh api "repos/agentage/e2e/branches/$ref" --silent 2>/dev/null; then branch="$ref"; why="same-name branch"; fi
+          done
+          echo "e2e branch: $branch ($why)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      # agentage/e2e is private (the org PAT_TOKEN reads it); Dependabot and fork runs get no secrets.
+      - name: Checkout agentage/e2e
+        if: env.SECRETS_OK == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: agentage/e2e
+          ref: ${{ steps.e2e-ref.outputs.branch }}
+          path: e2e-suite
+          token: ${{ secrets.PAT_TOKEN }}
+          persist-credentials: false
+
+      - name: Install agentage/e2e
+        if: env.SECRETS_OK == 'true'
+        working-directory: e2e-suite
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install chromium
+
+      - name: Every declared secret is off
+        if: inputs.secret-env-script != ''
+        env:
+          SCRIPT: ${{ inputs.secret-env-script }}
+        run: '"$GITHUB_WORKSPACE/$SCRIPT" package.json | tee -a "$GITHUB_ENV"'
+
+      # The cli and its kit come from this extension's lockfile: a cli or kit patch needs a commit here.
+      # READ_TOKEN is empty unless the id is in read-token-ids; fork and Dependabot runs fall back to the job token.
+      - name: agentage extension up --docker (the release recipes, store, dev issuer, gateway)
+        env:
+          READ_TOKEN: ${{ env.READ_TOKEN_ID == 'true' && (secrets.RELEASE_READ_TOKEN || github.token) || '' }}
+        run: |
+          if [ -n "$READ_TOKEN" ]; then export AGENTAGE_SECRET_RELEASE_READ="$READ_TOKEN" GITHUB_TOKEN="$READ_TOKEN"; fi
+          node_modules/.bin/agentage extension up --docker
+
+      # An extension may keep .github/ci/<id>.after-up.sh; it runs here in the extension folder.
+      - name: Hook after up
+        run: |
+          hook="$GITHUB_WORKSPACE/.github/ci/${{ matrix.id }}.after-up.sh"
+          if [ -f "$hook" ]; then bash "$hook"; fi
+
+      - name: Smoke and the widget tests through the local gateway
+        env:
+          OPTIONAL: ${{ inputs.optional-widget-tests }}
+        run: |
+          if [ "$OPTIONAL" = 'true' ]; then npm run test:e2e --if-present; else npm run test:e2e; fi
+
+      # {ID}_DIR lets the gate read the contracts and the cli part from this checkout.
+      - name: e2e gate on docker (agentage/e2e, the row of this id)
+        if: env.SECRETS_OK == 'true'
+        working-directory: e2e-suite
+        env:
+          EXT_DIR: ${{ github.workspace }}/${{ matrix.dir }}
+          READ_TOKEN: ${{ env.READ_TOKEN_ID == 'true' && (secrets.RELEASE_READ_TOKEN || github.token) || '' }}
+        run: |
+          if [ -n "$READ_TOKEN" ]; then export AGENTAGE_SECRET_RELEASE_READ="$READ_TOKEN" GITHUB_TOKEN="$READ_TOKEN"; fi
+          var="$(echo '${{ matrix.id }}' | tr a-z- A-Z_)_DIR"
+          env "$var=$EXT_DIR" npm run e2e -- '${{ matrix.id }}' gate docker
+
+      # A gate that skipped itself is not green; an extension with a cli part must run its cli tests.
+      - name: Assert the gate was not vacuous and read this checkout
+        if: env.SECRETS_OK == 'true'
+        working-directory: e2e-suite
+        run: |
+          set -euo pipefail
+          node scripts/assert-executed.mjs
+          if [ '${{ matrix.cli }}' = 'true' ]; then
+            ran=$(jq --arg p '${{ matrix.id }}/p0/cli' '[.. | objects | select(.specs?) | .specs[] | select(.file | test($p)) | .tests[] | select(.status != "skipped")] | length' reports/results.json)
+            echo "cli part tests executed: $ran"
+            test "$ran" -gt 0
+          fi
+
+      # An extension may keep .github/ci/<id>.after-gate.sh; it runs in e2e-suite with EXT_DIR and READ_TOKEN.
+      - name: Hook after the gate
+        if: env.SECRETS_OK == 'true'
+        working-directory: e2e-suite
+        env:
+          EXT_DIR: ${{ github.workspace }}/${{ matrix.dir }}
+          READ_TOKEN: ${{ env.READ_TOKEN_ID == 'true' && (secrets.RELEASE_READ_TOKEN || github.token) || '' }}
+        run: |
+          hook="$GITHUB_WORKSPACE/.github/ci/${{ matrix.id }}.after-gate.sh"
+          if [ -f "$hook" ]; then bash "$hook"; fi
+
+      - name: Logs on failure
+        if: failure() || cancelled()
+        run: docker compose -f .agentage/compose.json logs --no-color --tail 80 || true
+
+  scripts:
+    name: Workflow scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the test scripts of the caller
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r s; do [ -z "$s" ] || bash "$s"; done <<<"$SCRIPTS"
+
+  # Green when every picked extension passed, or none was picked; the caller's `ci-required` needs this call.
+  all-passed:
+    name: All jobs passed
+    needs: [changes, verify, local, scripts]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or had nothing to test
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e '.changes.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" >/dev/null

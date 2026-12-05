@@ -61,14 +61,14 @@ describe.runIf(live)('postgres escapes (real roles)', () => {
     await refused(`do $$ begin execute 'set role ${fx.owner}'; end $$`);
   });
 
-  it('COMMIT then a select: refused in one text; in two steps it fails closed', async () => {
+  it('COMMIT then a select: refused in one text; in two steps the call ends at the COMMIT', async () => {
     await refused(`commit; ${SELECT}`, /multiple commands/);
-    expect(await after('commit')).toEqual([]);
+    await refused('commit', /owns the transaction/);
     const write = as(
       'usr_a',
       async (q) => (await q('commit'), q("insert into notes (body) values ('Z')"))
     );
-    await expect(write).rejects.toThrow(/row-level security/);
+    await expect(write).rejects.toMatchObject({ code: 'NO_TRANSACTION' });
     expect([...(await mine('usr_a')), ...(await mine('usr_b'))]).toEqual(['a1', 'a2', 'b1', 'b2']);
   });
 

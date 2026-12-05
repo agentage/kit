@@ -33,6 +33,8 @@ const cluster = (o: string, a: string, x: string) => [
   'SELECT pg_advisory_lock(7)',
   `DO $r$ BEGIN CREATE ROLE ${GUARD}; EXCEPTION WHEN duplicate_object THEN NULL; END $r$`,
   `ALTER ROLE ${GUARD} WITH ${LOGIN} PASSWORD 'g'`,
+  // The kill of a call past its deadline: the guard signals app backends, the app login cannot signal it.
+  `GRANT pg_signal_backend TO ${GUARD} WITH INHERIT TRUE`,
   `CREATE ROLE ${o} LOGIN PASSWORD 'o'; CREATE ROLE ${a} WITH ${LOGIN} PASSWORD 'a'; CREATE ROLE ${x} WITH ${LOGIN} PASSWORD 'x'`,
   `CREATE DATABASE ${o} OWNER ${o}`,
   `REVOKE CONNECT, TEMPORARY ON DATABASE ${o} FROM PUBLIC; GRANT CONNECT ON DATABASE ${o} TO ${GUARD}, ${a}, ${x}`,
@@ -50,25 +52,29 @@ const inside = (o: string, a: string, x: string) => [
 ];
 
 // One fresh database with the four roles of spec 8.1 and the owned table notes(id, body, owner).
-export const pgFixture = async (max = 5) => {
+export const pgFixture = async (max = 5, callMs?: number) => {
   const o = `t${randomBytes(4).toString('hex')}__s`;
   const [a, x] = [`${o}__a`, `${o}__x`];
   await run(PG_URL, cluster(o, a, x));
   await run(urlOf(o), inside(o, a, x));
-  const guard = new pg.Client(urlOf(o, [GUARD, 'g']));
-  await guard.connect();
+  const [guard, root] = [new pg.Client(urlOf(o, [GUARD, 'g'])), new pg.Client(urlOf(o))];
+  await Promise.all([guard.connect(), root.connect()]);
   await guard.query(CALLER_FUNCTION_SQL);
   const table = 'create table notes (id serial primary key, body text)';
   await run(urlOf(o, [o, 'o']), [table, ownedTableSql('notes', x)]);
   const key = async () =>
     (await guard.query<{ k: Buffer }>('select k from agentage.key')).rows[0]?.k ?? Buffer.alloc(0);
   const log = createLog({ extension: 'data', part: 'test', version: '0.0.0' });
-  const pools = createPgPools({ appUrl: () => urlOf(o, [a, 'a']), key, log, max });
+  const appUrl = urlOf(o, [a, 'a']);
+  const controlUrl = () => urlOf(o, [GUARD, 'g']);
+  const pools = createPgPools({ appUrl: () => appUrl, controlUrl, key, log, max, callMs });
+  // The superuser view of the database, to check what a call left behind.
+  const sql = async (text: string, params?: unknown[]) => (await root.query(text, params)).rows;
   const drop = async () => {
-    await Promise.all([pools.end(), guard.end()]);
+    await Promise.all([pools.end(), guard.end(), root.end()]);
     await run(PG_URL, [`DROP DATABASE ${o} WITH (FORCE)`, `DROP ROLE ${a}, ${x}, ${o}`]);
   };
-  return { pools, target: { service: o, database: o }, owner: o, drop };
+  return { pools, target: { service: o, database: o }, owner: o, app: a, appUrl, sql, drop };
 };
 export type PgFixture = Awaited<ReturnType<typeof pgFixture>>;
 

@@ -21,13 +21,15 @@ export const signCaller = (key: Uint8Array, sub: string, bind: string): string =
 };
 
 const part = (n: number) => `split_part(v, '|', ${n})`;
+// Digests of both sides: the text compare stops at the first differing byte, a digest's place is random.
+const digest = (text: string) => `agentage.digest(${text}, 'sha256')`;
 
 // Run as agentage_guard (idempotent), so guard owns it and only guard reads agentage.key.
 export const CALLER_FUNCTION_SQL = `create or replace function agentage.caller() returns text
 language sql stable security definer set search_path = pg_catalog, agentage as $fn$
   select ${part(1)} from (select current_setting('${CALLER_SETTING}', true) as v) s, agentage.key
   where v ~ '${VALUE}' and ${part(2)} = ${BIND_SQL}
-    and ${part(3)} = encode(agentage.hmac(convert_to(${part(1)} || '|' || ${part(2)}, 'UTF8'), k, 'sha256'), 'hex')
+    and ${digest(part(3))} = ${digest(`encode(agentage.hmac(convert_to(${part(1)} || '|' || ${part(2)}, 'UTF8'), k, 'sha256'), 'hex')`)}
 $fn$`;
 
 const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;

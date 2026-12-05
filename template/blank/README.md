@@ -4,7 +4,7 @@ An agentage extension: one npm package that adds its parts to agentage. `agentag
 
 ```bash
 npm ci
-npm run verify                  # PASS template <version>; commit the contract files it writes
+npm run verify                  # PASS template <version>; it formats, fixes lint and writes the contract files; commit what it changed
 git init -b master && git add -A && git commit -m "feat: template extension"
 npx agentage extension up       # runs this folder on the local daemon at 127.0.0.1:4243, no token
 ```

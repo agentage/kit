@@ -11,7 +11,7 @@ You need Node 22 or newer (`npm ci` can print `EBADENGINE` for the test tool `js
 
 ```bash
 npm ci
-npm run verify                  # type-check, lint, format, test, build, check: PASS template <version>
+npm run verify                  # format, lint fix, type-check, test, build, check: PASS template <version>
 git init -b master && git add -A && git commit -m "feat: template extension"
 ```
 

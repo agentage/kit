@@ -59,13 +59,14 @@
     "build": "tsc -p tsconfig.build.json && (test ! -d src/ui || agentage-widget bundle) && (test ! -d src/app || node node_modules/@agentage/extension/dist/tool/cli.js app)",
     "type-check": "tsc --noEmit -p tsconfig.eslint.json",
     "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test --pass-with-no-tests",
     "check": "agentage extension check",
-    "verify": "npm run type-check && npm run lint && npm run format:check && npm run test:coverage && npm run build && npm run check -- --write",
+    "verify": "npm run format && npm run lint:fix && npm run type-check && npm run test:coverage && npm run build && npm run check -- --write",
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {

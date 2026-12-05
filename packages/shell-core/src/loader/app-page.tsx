@@ -1,6 +1,7 @@
 import type { AppRoute, RegionHost, ShellPort, StateStore } from '@agentage/app';
 import { useMemo } from 'react';
-import { adapterFor, type ExtensionRow, type Session, type ShellDeps } from '@agentage/shell-core';
+import { adapterFor } from '../host/host-adapter.js';
+import type { ExtensionRow, Session, ShellDeps } from '../host/host.types.js';
 import { AppRoot, ErrorCard } from './app-root.js';
 import { useAppCss, useAppModule } from './loader.js';
 

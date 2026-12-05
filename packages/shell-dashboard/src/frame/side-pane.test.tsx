@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createRegionHost } from './regions.js';
+import { createRegionHost } from '@agentage/shell-core';
 import { SidePane } from './side-pane.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

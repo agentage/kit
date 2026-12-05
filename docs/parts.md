@@ -162,8 +162,9 @@ writable (`checks.store`, `checks["store:git"]`).
   Inside the extension package the keys are checked against its manifest.
 - `startTestServer({ create })` tests an api part. `startTestMcp({ create })` tests an mcp part.
 - `startTestServer` runs no token check by default. A handler that reads the caller gets the test
-  caller of the context: `sub` `usr_test` with the one scope `{id}:read`. Pass `caller` to run the
-  real check: `startTestServer({ create, caller: { sub: 'usr_1', scopes: ['{id}:write'] } })`. Each
+  caller of the context: `sub` `usr_test` with the one scope `{id}:read`. Pass `scopes` to run the
+  real check: `startTestServer({ create, scopes: ['write'] })` (the caller holds `{id}:write`); `caller`
+  sets a full caller, and both together throw. Each
   route is then checked for its scope: a missing scope is 403. `caller: null` is an anonymous
   request: `public` and `optional` routes answer, the others answer 401.
 - Each `startTestServer` call builds its own part instance: it runs `create` again, so one test

@@ -644,6 +644,10 @@ jobs:
           - { case: long id, id: a-very-long-extension-id, parts: '' }
           - { case: api part only, id: demo, parts: api }
           - { case: app and api, id: demo, parts: app api }
+          # --blank: the template's blank/ overlay, so it cannot rot.
+          - { case: blank app and api, id: demo, parts: app api, blank: --blank }
+          - { case: blank mcp, id: demo, parts: mcp, blank: --blank }
+          - { case: blank all parts, id: a-very-long-extension-id, parts: '', blank: --blank }
     steps:
       # Only for the cli version: the one pin is template/package-lock.json.
       - name: Checkout
@@ -659,13 +663,14 @@ jobs:
         env:
           ID: ${{ matrix.id }}
           PARTS: ${{ matrix.parts }}
+          BLANK: ${{ matrix.blank }}
           REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           REF: ${{ github.head_ref || github.ref_name }}
         run: |
           set -euo pipefail
           cli=$(jq -r '.packages["node_modules/@agentage/cli"].version' template/package-lock.json)
           mkdir "$RUNNER_TEMP/made" && cd "$RUNNER_TEMP/made"
-          npx -y "@agentage/cli@$cli" extension create "$ID" $PARTS --from "$REPO#$REF:template" --yes --no-install
+          npx -y "@agentage/cli@$cli" extension create "$ID" $PARTS $BLANK --from "$REPO#$REF:template" --yes --no-install
 
       - name: Install, commit (build needs a clean git tree) and verify
         working-directory: ${{ runner.temp }}/made/extension-${{ matrix.id }}

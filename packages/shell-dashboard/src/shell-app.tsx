@@ -1,25 +1,33 @@
 import { createStateStore, type AsideKey } from '@agentage/app';
 import {
   AppPage,
+  createAppBars,
+  createNotices,
+  createPorts,
   createRegionHost,
+  initials,
+  navigate,
+  replacePath,
   safePath,
   safeSignIn,
+  setAside,
   signOut,
+  unreadOf,
+  useAppBars,
   useHostFeeds,
+  useNotices,
+  useRoute,
+  type Route,
   type ShellDeps,
 } from '@agentage/shell-core';
 import { useEffect, useState } from 'react';
-import { createAppBars, useAppBars } from './chrome/app-bars.js';
 import { Frame } from './frame/frame.js';
 import type { Account } from './frame/frame.types.js';
 import { InboxBody, Toasts } from './notices/notice-list.js';
-import { createNotices, unreadOf, useNotices } from './notices/notices.js';
 import { navSectionView } from './route/nav-section.js';
 import { pageItems } from './route/page-items.js';
 import { appRows, navRowsOf, type AppExtension } from './route/nav-rows.js';
 import { NoExtensions, NotFound, Removed } from './route/pages.js';
-import { navigate, replacePath, setAside, useRoute, type Route } from './route/router.js';
-import { createPorts, initials } from './shell-ports.js';
 
 const ASIDE_TITLE: Record<AsideKey, string> = {
   inspect: 'Inspect',

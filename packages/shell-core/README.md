@@ -9,10 +9,10 @@ shell gives the frame; the core gives the parts that do not depend on a frame.
 
 ## The parts
 
-| Import                              | What                                                                                                                                         |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@agentage/shell-core`              | the host contract types, `useHostFeeds`, sign-in and sign-out; `AppPage` (loads and mounts the open app); `createRegionHost`; `shellVersion` |
-| `@agentage/shell-core/test-support` | `fakeHost` and the lab apps, for the tests of a shell                                                                                        |
+| Import                              | What                                                                                                                                                                                                                        |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@agentage/shell-core`              | the host contract types, `useHostFeeds`, sign-in and sign-out; `AppPage` (loads and mounts the open app); `createRegionHost`; `shellVersion`; the router, the notices store, the app bars and the app ports (`createPorts`) |
+| `@agentage/shell-core/test-support` | `fakeHost` and the lab apps, for the tests of a shell                                                                                                                                                                       |
 
 ## Rules
 

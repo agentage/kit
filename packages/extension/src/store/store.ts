@@ -67,12 +67,19 @@ const oneStatement =
     return client.query<R>(config);
   };
 
-// A client whose ROLLBACK failed is destroyed, never returned to the pool with a role or setting on it.
-const rolledBack = async (client: pg.PoolClient): Promise<void> =>
-  client.query('rollback').then(
-    () => client.release(),
-    (err: unknown) => client.release(err instanceof Error ? err : new Error(String(err)))
-  );
+const asError = (err: unknown): Error => (err instanceof Error ? err : new Error(String(err)));
+
+// An idle-time socket error is recorded, not thrown; a client that erred or failed its cleanup is destroyed.
+const watch = (client: pg.PoolClient) => {
+  let seen: Error | undefined;
+  const note = (err: Error) => void (seen = err);
+  client.on('error', note);
+  return async (cleanup: string): Promise<void> => {
+    const failed = await client.query(cleanup).then(() => undefined, asError);
+    client.removeListener('error', note);
+    client.release(seen ?? failed);
+  };
+};
 
 const transaction =
   (pool: pg.Pool, log: Log): InTransaction =>
@@ -80,14 +87,15 @@ const transaction =
     const client = await pool.connect().catch((err: unknown) => {
       throw unavailable(err, log);
     });
+    const finish = watch(client);
     try {
       await client.query('begin');
       const result = await fn(oneStatement(client));
       await client.query('commit');
-      client.release();
+      await finish('reset role');
       return result;
     } catch (err) {
-      await rolledBack(client);
+      await finish('rollback');
       throw unavailable(err, log);
     }
   };

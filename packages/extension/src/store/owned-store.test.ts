@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { recordedLog } from '../test-support/http.js';
 import { tempPackage } from '../test-support/packages.js';
 import { migrate } from './migrations.js';
-import { ownedStore } from './owned-store.js';
+import { OWN_TABLE_SQL, ownedStore } from './owned-store.js';
 import { createTestStore, type TestStore } from './test-store.js';
 
 const NOTES = `create table notes (id serial primary key, owner_sub text not null, body text);
@@ -100,5 +100,44 @@ describe('ownedStore on PGlite', () => {
       "do $$ begin perform set_config('role', 'postgres', true); update notes set owner_sub = 'usr_a'; end $$";
     await ownedStore(store, 'usr_a').query(steal);
     expect(await bodies('usr_b')).toEqual([]);
+  });
+});
+
+const asPlain = (store: TestStore, call: string) =>
+  store
+    .transaction(async (query) => {
+      await query('create role plain_svc nologin');
+      await query('set local role plain_svc');
+      await query(call);
+    })
+    .then(
+      () => 'ran',
+      (err: unknown) => (err as Error).message
+    );
+
+describe('agentage_own_table without superuser rights', () => {
+  it('the policy exists once after the function ran twice', async () => {
+    const q = "select count(*)::int as n from pg_policies where policyname = 'agentage_owner'";
+    expect((await store.query(q)).rows).toEqual([{ n: 1 }]);
+  });
+
+  it('a role that is not a member of the app role gets a clear error', async () => {
+    expect(await asPlain(store, "select agentage_own_table('notes')")).toBe(
+      'agentage_app is not granted to plain_svc: the platform must grant it'
+    );
+  });
+
+  it('a missing app role is reported, not created by a role without rights', async () => {
+    const dir = await tempPackage({ 'migrations/001-x.sql': 'select 1' });
+    const fresh = createTestStore((s) => migrate(s, dir, recordedLog().log));
+    try {
+      await fresh.query('select 1');
+      expect(OWN_TABLE_SQL).toContain('agentage_app is missing');
+      expect(await asPlain(fresh, "select agentage_own_table('_migrations')")).toBe(
+        'agentage_app is missing: the platform must create it and grant it to plain_svc'
+      );
+    } finally {
+      await fresh.close();
+    }
   });
 });

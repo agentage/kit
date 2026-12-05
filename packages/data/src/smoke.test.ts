@@ -10,7 +10,7 @@ const MAIN = fileURLToPath(new URL('../dist/main.js', import.meta.url));
 const PORT = 20000 + (process.pid % 10000);
 
 const callerOf = async (url: string) => {
-  for (let i = 0; i < 100; i++) {
+  for (;;) {
     const headers = { [SERVICE_HEADER]: KEYS.notes.service };
     const res = await fetch(`${url}/v1/db/lite/sql`, { method: 'POST', headers }).catch(
       () => undefined

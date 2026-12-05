@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { storeMigrations } from './migration-store.js';
+import { until } from './test-support/until.js';
 
 describe('the serial queue of one database', () => {
   it('holds four migrate calls; the fifth is BUSY at once, and the queue drains', async () => {
@@ -15,7 +16,7 @@ describe('the serial queue of one database', () => {
     const first = [1, 2, 3, 4].map(call);
     await expect(call(5)).rejects.toMatchObject({ code: 'BUSY' });
     for (let at = 0; at < 4; at++) {
-      await new Promise((r) => setTimeout(r, 20));
+      await until(() => release.length > at);
       release[at]?.();
     }
     expect((await Promise.allSettled(first)).map((r) => r.status)).toEqual(
@@ -23,7 +24,7 @@ describe('the serial queue of one database', () => {
     );
     release.length = 0;
     const again = call(5);
-    await new Promise((r) => setTimeout(r, 20));
+    await until(() => release.length === 1);
     release[0]?.();
     await expect(again).resolves.toMatchObject({ changed: true });
   });

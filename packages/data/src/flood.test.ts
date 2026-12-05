@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SERVICE_HEADER } from './keys.js';
 import { fixtureDir, KEYS } from './test-support/fixture.js';
+import { until } from './test-support/until.js';
 
 const MAIN = fileURLToPath(new URL('../dist/main.js', import.meta.url));
 const PORT = 30000 + (process.pid % 10000);
@@ -28,8 +29,9 @@ describe('a flood of request bodies', () => {
     const args = ['--max-old-space-size=96', MAIN];
     const child = spawn(process.execPath, args, { env: { ...env, PORT: String(PORT) } });
     const exited = once(child, 'exit');
-    for (let i = 0; i < 100 && (await send(KEYS.tasks.service, Buffer.from('{}'))) === 0; i++)
-      await new Promise((r) => setTimeout(r, 50));
+    let gone = false;
+    void exited.then(() => (gone = true));
+    await until(async () => gone || (await send(KEYS.tasks.service, Buffer.from('{}'))) !== 0);
     const flood = Array.from({ length: 24 }, () => send(KEYS.notes.service));
     const others = Array.from({ length: 4 }, () => send(KEYS.tasks.service, Buffer.from('{}')));
     const [floodCodes, otherCodes] = await Promise.all([Promise.all(flood), Promise.all(others)]);

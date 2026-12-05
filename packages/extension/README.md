@@ -47,6 +47,8 @@ A PGlite data folder of another PostgreSQL major (for example one made by PGlite
 
 `startTestServer({ create, scopes: ['write'] })` runs the token check with a test caller that holds those scopes. In an app, `useAppHost().fetch(path, init)` gives the `Response` of the app's own api, with its status and headers.
 
+The app test host exports the helpers `mount`, `click`, `type`, `pick` and `cleanup`. The subpaths `config/eslint`, `config/vitest`, `config/prettier` and `config/tsconfig.*.json` hold the config presets of an extension.
+
 A `{core}` setting value resolves to the core address, and `extension up` passes `AGENTAGE_CORE_URL` on to the local run.
 
 - The subpaths, the core client, the check report and secrets:

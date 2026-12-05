@@ -1,6 +1,7 @@
 // The kit modules the app host program (@agentage/apphost) builds on; not a public api.
 export { agcidMiddleware } from '../agcid/scope.js';
 export { download } from '../api/download.js';
+export { currentCaller, runAsCaller } from '../auth/caller-scope.js';
 export { type ApiContext } from '../api/routes.js';
 export { fits, type Setting } from '../context/settings.js';
 export {

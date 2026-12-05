@@ -87,7 +87,7 @@ const filesGuard =
       throw fail('FORBIDDEN', 'Not the owner of this path');
     if (access === 'write' && options.maxPushBytes !== undefined)
       capBody(req, options.maxPushBytes);
-    next();
+    runAsCaller(caller, () => next());
   };
 
 // No token check (a daemon child): anonymous, but the dot, owner and size checks still run.

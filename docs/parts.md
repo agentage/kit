@@ -5,6 +5,8 @@ To build one extension from start to green, start at [Build an extension](build-
 Each part of an extension package exports only `create(ctx)`. The kit owns servers, ports,
 `/health`, discovery, the envelope, the store connection, the scheduler and argument parsing. The
 envelope is the kit's standard JSON answer shape: `{ success, data, meta? }` or `{ success: false, error }`.
+A part imports only its own folder and `src/lib/`, the code that parts share; its image carries
+`dist/{part}` and `dist/lib`. `create` removes a `src/lib` file that no kept part imports.
 
 ```ts
 // src/api/index.ts: routes mounted at /api/{id}/. Declare them with route() and return nothing.

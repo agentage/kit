@@ -37,7 +37,7 @@ cd extension-my-ext && npm ci
 - To fail with a status, `throw fail(code, message)` from `@agentage/extension`, for example `VALIDATION_ERROR` 400, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `RATE_LIMITED` 429, `UNAVAILABLE` 503.
 
 ```ts
-// src/api/notes.schema.ts
+// src/lib/notes.schema.ts
 export const NoteInput = z.object({ text: z.string().trim().min(1).max(500) });
 export const NoteQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) });
 // src/api/index.ts, inside create({ route, store, extension })
@@ -64,7 +64,7 @@ Build the UI only from `@agentage/components`, by subpath (`@agentage/components
 
 ## 5. Share types
 
-A part imports only its own folder and `src/lib/`. Put the Zod schemas that the api, mcp and app parts share in `src/lib/`, for example `src/lib/note.schema.ts`. A type-only import (`import type`) from another part is allowed. A value import is refused by the `sealing` rule and by `src/manifest.test.ts`.
+A part imports only its own folder and `src/lib/`. Put the code that parts share in `src/lib/`, with its test beside it: the template keeps the notes schemas and the seam there (`src/lib/notes.schema.ts`, `src/lib/notes.ts`). `create` removes a `src/lib` file that no kept part imports. A type-only import (`import type`) from another part is allowed. A value import is refused by the `sealing` rule and by `src/manifest.test.ts`.
 
 ## 6. Tests
 
@@ -129,8 +129,9 @@ To test a refused call, make `reply` throw an `Error`: the screen shows its mess
 
 Each part shows the same feature, notes. When your feature is not notes, rename or delete these files, part by part:
 
-- api: `src/api/notes.ts` (`notesOf`, the one data-access seam), `src/api/notes.schema.ts` and the routes in `src/api/index.ts`. Keep `/ping`: the gate and the docs call it without a token.
-- mcp: `src/mcp/notes.ts` (its own copy of the seam) and the tools in `src/mcp/index.ts`.
+- lib: `src/lib/notes.ts` (`notesOf`, the one data-access seam of the api and mcp parts), `src/lib/notes.schema.ts` and `src/lib/notes.test.ts`.
+- api: the routes in `src/api/index.ts`. Keep `/ping`: the gate and the docs call it without a token.
+- mcp: the tools in `src/mcp/index.ts`.
 - store: `migrations/001-notes.sql` and `seeds/001-note.sql`. Never edit a migration that ran: add a new one.
 - app, ui, cli, worker: the screen `src/app/index.tsx`, the widget `src/ui/notes-tile.tsx`, the command in `src/cli/index.ts` and the job `count-notes` in `src/worker/index.ts`.
 - Tests: `src/<part>/index.test.ts` beside each part, and `src/app-part.test.tsx` for the screen.

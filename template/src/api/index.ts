@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { type ApiContext, type Store } from '@agentage/extension';
-import { Note, NoteInput, NoteQuery } from './notes.schema.js';
-import { notesOf } from './notes.js';
+import { Note, NoteInput, NoteQuery } from '../lib/notes.schema.js';
+import { notesOf } from '../lib/notes.js';
 
 const countNotes = async (store: Store) => {
   const { rows } = await store.query<{ n: number }>('select count(*)::int as n from notes');

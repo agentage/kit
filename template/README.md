@@ -107,12 +107,12 @@ More: [answers](docs/run-locally.md#answers) and [health and logs](docs/run-loca
 <!-- /part:ui+mcp -->
 <!-- part:api -->
 
-- api, `src/api`: `GET /api/template/notes` (scope `template:read`), `POST /api/template/notes` (scope `template:write`) and `GET /api/template/ping` (public). The notes live in the store part when you keep it, else in memory.
+- api, `src/api`: `GET /api/template/notes` (scope `template:read`), `POST /api/template/notes` (scope `template:write`) and `GET /api/template/ping` (public). The notes live in the store part when you keep it, else in memory. The routes reach them through `notesOf` in `src/lib/notes.ts`.
 
 <!-- /part:api -->
 <!-- part:mcp -->
 
-- mcp, `src/mcp`: the tools `template_list_notes` (scope `template:read`) and `template_add_note` (scope `template:write`). The part has its own copy of the notes seam, `src/mcp/notes.ts`.
+- mcp, `src/mcp`: the tools `template_list_notes` (scope `template:read`) and `template_add_note` (scope `template:write`). They use the same seam, `src/lib/notes.ts`.
 
 <!-- /part:mcp -->
 <!-- part:worker -->

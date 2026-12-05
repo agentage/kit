@@ -1,7 +1,7 @@
 import { type Store } from '@agentage/extension';
 import { type Note } from './notes.schema.js';
 
-// The one data-access seam of the api: replace these two functions to change where notes live.
+// The one data-access seam of api and mcp: replace these two functions to change where notes live.
 export interface Notes {
   list: (owner: string, limit: number) => Promise<Note[]>;
   add: (owner: string, text: string) => Promise<Note>;

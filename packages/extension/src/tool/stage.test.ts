@@ -48,7 +48,7 @@ describe('stage', () => {
   it('needs the part entry built under dist/', async () => {
     const dir = await tempPackage({ 'package.json': json(API_MANIFEST) });
     await expect(stageContext(dir, API_MANIFEST, 'api', dir)).rejects.toThrow(
-      'dist/api/index.js not found: the package build must write the api part there'
+      'dist/api/index.js not found: run npm run build first (it writes the api part)'
     );
     const outside = validateManifest({
       ...API_MANIFEST,

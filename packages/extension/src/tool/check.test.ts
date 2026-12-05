@@ -49,7 +49,7 @@ describe('entries', () => {
     });
     expect((await check(dir, only('entries'))).problems.map((p) => p.problem)).toEqual([
       'part api exports helper beside create',
-      'dist/mcp/index.js not found: the package build must write the mcp part there',
+      'dist/mcp/index.js not found: run npm run build first (it writes the mcp part)',
       'part worker does not export create as a function',
       'part cli does not export create',
     ]);

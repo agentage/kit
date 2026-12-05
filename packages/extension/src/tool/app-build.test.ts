@@ -87,7 +87,9 @@ describe('check of the app part', () => {
     await mkdir(join(dir, 'dist'));
     const report = await check(dir, rules);
     expect(report.problems).toContainEqual(expect.objectContaining({ rule: 'entries' }));
-    expect(report.problems.map((p) => p.problem).join()).toContain('dist/app/index.js not found');
+    expect(report.problems.map((p) => p.problem).join()).toContain(
+      'dist/app/index.js not found: run npm run build first'
+    );
     expect(report.warnings).toEqual([
       {
         rule: 'sealing',

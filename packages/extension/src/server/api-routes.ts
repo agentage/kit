@@ -61,7 +61,7 @@ const handlerOf =
     const { params: schema } = entry.spec;
     const params = schema ? parse(schema, req.params, 'Invalid path') : req.params;
     const ifMatch = req.get('if-match');
-    const answer = await runAsCaller(caller, () =>
+    const call = () =>
       entry.handler({
         input,
         query,
@@ -70,8 +70,8 @@ const handlerOf =
         ifMatch,
         ip: req.ip ?? '',
         header: (name) => req.get(name),
-      })
-    );
+      });
+    const answer = await runAsCaller(caller, call, req.get('authorization'));
     const { produces } = entry.spec;
     if (isDownload(answer) !== (produces !== undefined))
       throw new Error(

@@ -63,12 +63,16 @@ const resultOf = (entry: ToolEntry, value: unknown) => {
 };
 
 const callback =
-  (entry: ToolEntry, log: Log, tool: string, caller: Caller | null) =>
+  (entry: ToolEntry, log: Log, tool: string, caller: Caller | null, authorization?: string) =>
   async (args: Record<string, unknown>) => {
     const start = performance.now();
     const ms = () => Math.round(performance.now() - start);
     try {
-      const answer = await runAsCaller(caller, () => entry.handler(argsOf(entry, args), caller));
+      const answer = await runAsCaller(
+        caller,
+        () => entry.handler(argsOf(entry, args), caller),
+        authorization
+      );
       const result = resultOf(entry, answer);
       log.mcp({ tool, ms: ms() });
       return result;
@@ -80,12 +84,19 @@ const callback =
   };
 
 // The caller the guard checked rides in authInfo, the SDK's own path to a per-request server.
-export const authInfoOf = (caller: Caller | null, opening: boolean): AuthInfo => ({
+export const authInfoOf = (
+  caller: Caller | null,
+  opening: boolean,
+  authorization?: string
+): AuthInfo => ({
   token: '',
   clientId: caller?.sub ?? '',
   scopes: [...(caller?.scopes ?? [])],
-  extra: { caller, opening },
+  extra: { caller, opening, authorization },
 });
+
+const authorizationOf = (ctx?: McpRequestContext): string | undefined =>
+  ctx?.authInfo?.extra?.['authorization'] as string | undefined;
 
 const callerOf = (ctx?: McpRequestContext): Caller | null =>
   (ctx?.authInfo?.extra?.['caller'] as Caller | undefined) ?? null;
@@ -111,7 +122,7 @@ const textOf = async (
   if (!isOpening(ctx)) return undefined;
   try {
     const caller = callerOf(ctx);
-    return await runAsCaller(caller, () => instructions(caller));
+    return await runAsCaller(caller, () => instructions(caller), authorizationOf(ctx));
   } catch (err) {
     log.error(err, 'instructions');
     return undefined;
@@ -127,7 +138,11 @@ export const serverFactory =
     const server = new McpServer(info, { instructions: await textOf(instructions, ctx, log) });
     for (const entry of tools) {
       const tool = nameOf(identity.id, entry.name, identity.bare);
-      server.registerTool(tool, configOf(entry.spec), callback(entry, log, tool, caller));
+      server.registerTool(
+        tool,
+        configOf(entry.spec),
+        callback(entry, log, tool, caller, authorizationOf(ctx))
+      );
     }
     return server;
   };

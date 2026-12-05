@@ -146,7 +146,7 @@ const handle =
     if (message === undefined) return void res.status(400).json(PARSE_ERROR);
     const caller = await guard(options, req, message, at);
     markRow(options, req, res, message);
-    const authInfo = authInfoOf(caller, isOpening(message));
+    const authInfo = authInfoOf(caller, isOpening(message), req.get('authorization'));
     const answer = await handler.fetch(webRequest(req, body), { parsedBody: message, authInfo });
     await send(answer, res, caller !== null);
   };

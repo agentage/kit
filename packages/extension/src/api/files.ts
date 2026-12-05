@@ -83,11 +83,12 @@ const filesGuard =
     if (caller) res.setHeader('Cache-Control', 'no-store');
     setCaller(req, caller);
     const owner = options.owner;
-    if (owner && !(await runAsCaller(caller, () => owner(req as never, caller))))
+    const authorization = bearerOf(req.get('authorization'));
+    if (owner && !(await runAsCaller(caller, () => owner(req as never, caller), authorization)))
       throw fail('FORBIDDEN', 'Not the owner of this path');
     if (access === 'write' && options.maxPushBytes !== undefined)
       capBody(req, options.maxPushBytes);
-    runAsCaller(caller, () => next());
+    runAsCaller(caller, () => next(), authorization);
   };
 
 // No token check (a daemon child): anonymous, but the dot, owner and size checks still run.

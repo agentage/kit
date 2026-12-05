@@ -63,10 +63,11 @@ export const cloudApp = (parts: CloudParts): Express => {
   // The program's own version and commit, also in the host document when the commit is known.
   const { version, commit } = parts.env.build;
   app.get(ROUTER_DOC, (_req, res) => void res.set(NO_STORE).json({ version, commit }));
-  app.use(recordRoutes(parts.discovery, parts.env.own, { fetcher: parts.fetcher }));
+  const records = { fetcher: parts.fetcher, bare: parts.env.exchangeAll };
+  app.use(recordRoutes(parts.discovery, parts.env.own, records));
   app.use(authMirror(parts.env.issuer, { fetcher: parts.fetcher }));
   shellRoutes(app, parts);
-  app.use(streamRoutes(parts.discovery));
+  app.use(streamRoutes(parts.discovery, parts.session.swap));
   app.use(partRoutes(parts.discovery, parts.session));
   if (parts.shell) shellFiles(app, parts.shell, cloudPageRule(parts.discovery));
   app.use(notFound);

@@ -4,6 +4,7 @@ import { fail } from '@agentage/extension/internal';
 import { type CloudDiscovery, type Combined } from './cloud-discovery.js';
 import { forwardTo } from './cloud-proxy.js';
 import { type CloudSession } from './cloud-session.js';
+import { bareHeaders } from './cloud-swap.js';
 import { type Route, type RoutedPart, routeOf } from './route-of.js';
 
 // 503 with Retry-After for a public part whose entry is starting, down or failed.
@@ -26,6 +27,10 @@ const headersOf = async (
     return rest;
   }
   const exchange = route.part === 'api' && req.path.startsWith('/api/');
+  // Exchange-all: /api and /mcp get only their own token; a well-known name and a site page get none.
+  const part = route.part === 'mcp' ? 'mcp' : exchange ? 'api' : undefined;
+  if (session.swap)
+    return part ? session.swap(req, { id: route.id, part }) : bareHeaders(req.headers);
   return exchange ? session.headersFor(req, route.id) : req.headers;
 };
 

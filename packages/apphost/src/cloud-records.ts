@@ -2,6 +2,7 @@ import { type RequestHandler } from 'express';
 import { fail } from '@agentage/extension/internal';
 import { type CloudDiscovery } from './cloud-discovery.js';
 import { forwardTo } from './cloud-proxy.js';
+import { bareHeaders } from './cloud-swap.js';
 
 // Records under /{id}/ (C4) and the root resource document, from servedBy(id)[0] (stub records.mjs).
 export const ROOT_RESOURCE = '/.well-known/oauth-protected-resource';
@@ -17,6 +18,8 @@ export interface RecordsOptions {
   readMs?: number;
   ttlMs?: number;
   now?: () => number;
+  // Exchange-all: a record gets no Authorization either (today a PAT passes).
+  bare?: boolean;
 }
 
 type Doc = Partial<Record<(typeof KEYS)[number], unknown[]>>;
@@ -92,7 +95,7 @@ export const recordRoutes = (
       prefix: path,
       path,
       upstream,
-      headers: req.headers,
+      headers: o.bare ? bareHeaders(req.headers) : req.headers,
       answer: OPEN,
     });
   };

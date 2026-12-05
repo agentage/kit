@@ -1,6 +1,6 @@
 import { type IncomingHttpHeaders } from 'node:http';
 import { type RequestHandler } from 'express';
-import { fail } from '@agentage/extension/internal';
+import { fail, type Log } from '@agentage/extension/internal';
 import { createAddressLimit, createExchange, type Exchange } from './auth-exchange.js';
 import { createIdentityRead, type IdentityRead } from './auth-identity-cache.js';
 import {
@@ -12,6 +12,7 @@ import {
 } from './cloud-credentials.js';
 import { issuerOf } from './cloud-env.js';
 import { createCloudSignOut } from './cloud-sign-out.js';
+import { createSwap, mintedLog, type Swap } from './cloud-swap.js';
 import { type Session, sessionOf, type SignInSource } from './session.js';
 
 export const CLOUD_SIGN_OUT = '/shell/sign-out';
@@ -26,26 +27,38 @@ export interface CloudSessionOptions {
   fetcher?: typeof fetch;
   // false: a host with no shell key serves no /shell/sign-out, so its session names none.
   signOut?: boolean;
+  // AGENTAGE_EXCHANGE_ALL: every part credential is swapped (cloud-swap.ts); off, today's rules.
+  exchangeAll?: boolean;
+  log?: Log;
 }
+
+// Exchange-all reuses a token only with 120 s left, so a handler can still make data calls with it.
+export const EXCHANGE_ALL_EARLY_MS = 120_000;
 
 export interface CloudSession {
   // GET /shell/session: the four keys of Session, kind cloud.
   answer(req: CloudRequest): Promise<Session>;
   // The upstream headers of `id`: no auth cookie; a PAT stays; a session or a desktop bearer becomes the token.
   headersFor(req: CloudRequest, id: string): Promise<IncomingHttpHeaders>;
+  swap?: Swap; // only with exchangeAll
   signOut: RequestHandler;
 }
 
 const forgetNone = { forget: () => undefined };
-const noExchange: Exchange = Object.assign(async () => null, forgetNone);
+const noOne = async () => null;
+const noExchange: Exchange = Object.assign(async () => null, forgetNone, { outcome: noOne });
 const noIdentity: IdentityRead = Object.assign(async () => null, forgetNone);
 const signedOut = { exchange: noExchange, identity: noIdentity };
 
 // One address limit for both: a miss of either read costs one of the 30 a minute.
-const authOf = (issuer: string | null, fetcher?: typeof fetch) => {
+const authOf = (issuer: string | null, o: CloudSessionOptions) => {
   if (!issuer) return signedOut;
-  const options = { issuer, allow: createAddressLimit(), ...(fetcher && { fetcher }) };
-  return { exchange: createExchange(options), identity: createIdentityRead(options) };
+  const options = { issuer, allow: createAddressLimit(), ...(o.fetcher && { fetcher: o.fetcher }) };
+  const all = o.exchangeAll && { earlyMs: EXCHANGE_ALL_EARLY_MS, minted: mintedLog(o.log) };
+  return {
+    exchange: createExchange({ ...options, ...all }),
+    identity: createIdentityRead(options),
+  };
 };
 
 const headersOf =
@@ -90,7 +103,7 @@ export const createCloudSession = (options: CloudSessionOptions): CloudSession =
   const issuer = issuerOf(options.issuer ?? undefined, options.local ?? false);
   // The Origin header is an origin: a trailing slash in AGENTAGE_URL must not refuse every POST.
   const own = new URL(options.own).origin;
-  const { exchange, identity } = authOf(issuer, options.fetcher);
+  const { exchange, identity } = authOf(issuer, options);
   const signIn = issuer && `${issuer}/sign-in?next=${encodeURIComponent(`${own}/`)}`;
   const signOut = createCloudSignOut({
     issuer,
@@ -103,5 +116,6 @@ export const createCloudSession = (options: CloudSessionOptions): CloudSession =
   });
   const links = { issuer, signIn, signOut: options.signOut ?? true };
   const answer = answerOf(identity, links);
-  return { answer, headersFor: headersOf(exchange, own), signOut };
+  const swap = options.exchangeAll ? { swap: createSwap(exchange, own, issuer !== null) } : {};
+  return { answer, headersFor: headersOf(exchange, own), signOut, ...swap };
 };

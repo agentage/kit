@@ -11,6 +11,7 @@ import {
   StoreKindSchema,
   VersionSchema,
 } from '../manifest/primitives.schema.js';
+import { DatabasesSchema, UsesSchema } from '../manifest/share.schema.js';
 import { APP_ROW_RULE, appRowFits, AppRowSchema, ServesSchema } from './served.schema.js';
 
 // registry host[:port]/owner/{id}-{part}@sha256: deployed by digest, a version's images never change.
@@ -159,6 +160,9 @@ export const ExtensionRecordSchema = z
   .strictObject({
     ...recordShape,
     secrets: z.array(SecretNameSchema).min(1).optional(),
+    databases: DatabasesSchema.optional(),
+    uses: UsesSchema.optional(),
+    system: z.literal(true).optional(),
     secretParts: z.record(SecretNameSchema, z.array(SecretPartSchema)).optional(),
   })
   .refine(oneImageForm, FORM_RULE)

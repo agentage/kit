@@ -200,6 +200,102 @@
         "pattern": "^[a-z][a-z0-9-]*$"
       }
     },
+    "databases": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "maxLength": 32,
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "share": {
+            "type": "string",
+            "enum": [
+              "read",
+              "write"
+            ]
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sqlite",
+                  "postgres",
+                  "git"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "local": {
+                    "type": "string",
+                    "enum": [
+                      "sqlite",
+                      "postgres",
+                      "git"
+                    ]
+                  },
+                  "cloud": {
+                    "type": "string",
+                    "enum": [
+                      "sqlite",
+                      "postgres",
+                      "git"
+                    ]
+                  }
+                },
+                "required": [
+                  "local",
+                  "cloud"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "global": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "uses": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 97,
+            "pattern": "^[a-z][a-z0-9-]*\\.[a-z][A-Za-z0-9]*(?:\\.[a-z][A-Za-z0-9]*)*$"
+          }
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 81,
+            "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$"
+          }
+        },
+        "databases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 71,
+            "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*(?::write)?$"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "system": {
+      "type": "boolean",
+      "const": true
+    },
     "secretParts": {
       "type": "object",
       "propertyNames": {

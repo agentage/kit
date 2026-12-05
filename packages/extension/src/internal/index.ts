@@ -61,6 +61,23 @@ export {
   type DbReply,
   type DbRequest,
 } from '../database/broker-protocol.js';
+export {
+  DB_OPEN_ENV,
+  DB_WORKER,
+  type Executor,
+  type ExecutorOf,
+  inlineExecutor,
+  processExecutor,
+} from '../database/db-executor.js';
+export {
+  type DbCall,
+  outcomeOf,
+  REPLY_CAPS,
+  REQUEST_CAPS,
+  runCall,
+  settled,
+  sizeOf,
+} from '../database/db-run.js';
 export { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
 export {
   databaseModes,

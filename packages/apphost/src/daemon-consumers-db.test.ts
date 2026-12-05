@@ -17,7 +17,9 @@ import {
 const REQUIRED = process.env['REQUIRE_SQLITE_AUTHORIZER'] === '1';
 const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);
 const AUTHORIZER = major > 24 || (major === 24 && minor >= 10);
-const WORKER = fileURLToPath(new URL('../dist/db-worker.js', import.meta.url));
+const WORKER = fileURLToPath(
+  new URL('../../extension/dist/database/db-worker.js', import.meta.url)
+);
 
 let h: Harness;
 let keeperDir = '';

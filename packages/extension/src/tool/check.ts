@@ -11,6 +11,7 @@ import { formatIssues, readJsonIfExists } from '../manifest/read-manifest.js';
 import { runCommand, type Run } from './exec.js';
 import { problemLines, warningLines } from './format.js';
 import { componentsProblems } from './rules/app-deps.js';
+import { data } from './rules/data.js';
 import { exportedPartCode } from './rules/folders.js';
 import { sealing } from './rules/sealing.js';
 import { store } from './rules/store.js';
@@ -153,7 +154,15 @@ const stack: CheckRule = {
 };
 
 // The closed list of extension-kit section 7, in its order; build runs it before any image.
-export const RULES: readonly CheckRule[] = [manifest, entries, surface, stack, store, sealing];
+export const RULES: readonly CheckRule[] = [
+  manifest,
+  entries,
+  surface,
+  stack,
+  store,
+  sealing,
+  data,
+];
 
 // A thrown message names its file relative to the package, as every problem line does.
 const runRule = (rule: CheckRule, input: CheckInput) =>

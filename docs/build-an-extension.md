@@ -137,7 +137,7 @@ expect(record.calls.at(-1)).toMatchObject({
 ## 7. The loop
 
 1. `npm run verify`: format, lint fix, type-check, tests with coverage, build, then `npm run check -- --write` (`agentage extension check --write`, the cli version that `package.json` pins). It writes the contract files (`openapi.json`, `<id>.mcpc.json`) from the built code, then checks every rule. Commit what it changed: CI fails when it left a change. `npm run check` alone is the strict check and writes nothing; `npm run lint` and `npm run format:check` are strict too.
-2. `check` must print `PASS <id> <version> conforms (6 rules)`. It reads `dist/`: build first. On FAIL, it names the rule:
+2. `check` must print `PASS <id> <version> conforms (7 rules)`. It reads `dist/`: build first. On FAIL, it names the rule:
 
 - `manifest`: the `agentage` block of `package.json` is valid. Fix the id or the block.
 - `entries`: `dist/` exists, each part exports only `create`. Build; move other exports to `src/lib`.

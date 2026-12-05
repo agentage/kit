@@ -27,7 +27,7 @@ describe('RULES', () => {
   it('is the closed list of extension-kit section 7, in its order', () => {
     expect(RULES.map((rule) => rule.name)).toEqual([
       ...['manifest', 'entries', 'surface'],
-      ...['stack', 'store', 'sealing'],
+      ...['stack', 'store', 'sealing', 'data'],
     ]);
   });
 });

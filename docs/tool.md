@@ -31,7 +31,7 @@ node packages/extension/dist/tool/cli.js types [--check] [--owner <dir>]
 4. With `--push`, push the images and write `dist/agentage-extension.json` (images by digest,
    tools, commands, widgets, the store and its migration count, the OpenAPI path).
 
-The six rules:
+The seven rules:
 
 | Rule       | Checks                                                                                                                                                           |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,6 +41,24 @@ The six rules:
 | `stack`    | dependency ranges fit express 5, zod 4, `@modelcontextprotocol/server` 2 and the kit range in `engines.agentage`; an older kit minor from `0.12` up is a warning |
 | `store`    | migrations apply on a real postgres; `check` skips it without Docker                                                                                             |
 | `sealing`  | no `process`, no `listen()`, no absolute agentage URL; a part imports only its own folder and `src/lib` (type-only imports are exempt)                           |
+| `data`     | the migration SQL and the manifest, read as text (below)                                                                                                         |
+
+### The `data` rule
+
+The rule reads `migrations/*.sql` (postgres) and `migrations/sqlite/<name>/*.sql` (SQLite) as text.
+A small tokenizer skips comments and string literals and reads inside dollar-quoted bodies, so a
+`DO` block or a function cannot hide a statement. It needs no database. The runtime checks of the
+data service are the boundary; these rules are an early warning, and a clean result is no proof.
+
+| Id                  | Severity | Finds                                                                                                                                                                                              |
+| ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data-policy`       | problem  | postgres: the policy `agentage_owner` dropped, altered or recreated; `DISABLE` or `NO FORCE ROW LEVEL SECURITY`                                                                                    |
+| `data-privilege`    | problem  | postgres: `SECURITY DEFINER`; `SET ROLE`, `RESET ROLE`, `SET SESSION AUTHORIZATION`; `set_config` or `SET` of an `agentage.` name; `CREATE`/`ALTER ROLE` or `USER`; `GRANT` of an `agentage_` role |
+| `data-truncate`     | problem  | postgres: `TRUNCATE` (row security does not cover it)                                                                                                                                              |
+| `data-view`         | problem  | postgres: a view with no `security_invoker`, and any materialized view                                                                                                                             |
+| `data-sqlite`       | problem  | SQLite: `ATTACH`, `DETACH`, `VACUUM INTO`, `load_extension`, `PRAGMA` (the authorizer refuses them)                                                                                                |
+| `data-reference`    | warning  | both: `REFERENCES`: a reference can reveal that a row of another user exists; put `owner_sub` in the key                                                                                           |
+| `data-global-write` | warning  | manifest: a database with `global: true` and `share: write`: each extension that uses it can write data that all users see                                                                         |
 
 `npm run check:fixtures` shows one fixture refused per rule. Under `build` the `store` rule needs
 Docker and fails without it (`tool/rules/store.ts`).

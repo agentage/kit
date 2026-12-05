@@ -1,12 +1,22 @@
 import { type DbCall, SharedError } from '@agentage/extension/internal';
 import { type PgQuery, type PgResult } from './capped-query.js';
 
+// Not a postgres identifier character after the word (ident_cont: letters, digits, _, $, high bytes).
+const WORD_END = String.raw`(?![A-Za-z0-9_$\u0080-\uffff])`;
 // The service owns the transaction: a correctness rule, not the boundary (spec 8.3).
-const CONTROL =
-  /^(begin|start|commit|end|rollback|abort|savepoint|release|prepare\s+transaction)\b/i;
-// Only DML: DO, EXPLAIN and ALTER ROLE never run, so they need no rollback to undo.
-const DML = /^(\(|(select|insert|update|delete|merge|with|values|table)\b)/i;
+const CONTROL = new RegExp(
+  `^(begin|start|commit|end|rollback|abort|savepoint|release|prepare\\s+transaction)${WORD_END}`,
+  'i'
+);
+const DML = new RegExp(
+  `^(\\(|(select|insert|update|delete|merge|with|values|table)${WORD_END})`,
+  'i'
+);
 const TAGS = new Set(['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'MERGE']);
+// The postgres lexer's space set ([ \t\n\r\f\v]), and ';' as the parser drops empty statements.
+const SKIP = /[ \t\n\r\f\v;]*/y;
+// A line comment ends at \n or \r, as in the postgres lexer.
+const LINE = /[^\n\r]*/y;
 
 const notAllowed = () =>
   new SharedError(
@@ -25,13 +35,17 @@ const commentEnd = (sql: string, from: number): number => {
   return sql.length;
 };
 
-// The text after the leading space and comments, as the postgres lexer skips them.
+const skip = (re: RegExp, sql: string, at: number): number => {
+  re.lastIndex = at;
+  return at + (re.exec(sql)?.[0].length ?? 0);
+};
+
+// The text after the leading space and comments, exactly as the postgres lexer skips them.
 export const leadingText = (sql: string): string => {
-  let at = (/^\s*/.exec(sql)?.[0] ?? '').length;
+  let at = skip(SKIP, sql, 0);
   while (sql.startsWith('--', at) || sql.startsWith('/*', at)) {
-    const line = sql.indexOf('\n', at);
-    at = sql.startsWith('/*', at) ? commentEnd(sql, at) : line < 0 ? sql.length : line + 1;
-    at += (/^\s*/.exec(sql.slice(at))?.[0] ?? '').length;
+    at = sql.startsWith('/*', at) ? commentEnd(sql, at) : skip(LINE, sql, at);
+    at = skip(SKIP, sql, at);
   }
   return sql.slice(at);
 };
@@ -53,7 +67,14 @@ const positional = (params: DbCall['params']): unknown[] => {
   throw new SharedError('BAD_SQL', 'postgres takes positional parameters ($1), not names');
 };
 
-const run = async (query: PgQuery, sql: string, params: DbCall['params'], keep: boolean) => {
+// Postgres's own answer before the run: PREPARE takes only SELECT, INSERT, UPDATE, DELETE, MERGE.
+export const serverChecked = async (query: PgQuery, sql: string, n: number): Promise<void> => {
+  await query(`prepare agentage_check_${n} as ${sql}`, [], false);
+};
+
+type Step = { sql: string; params: DbCall['params']; keep: boolean; n: number };
+const run = async (query: PgQuery, { sql, params, keep, n }: Step) => {
+  await serverChecked(query, sql, n);
   const done: PgResult = await query(sql, positional(params), keep);
   if (!TAGS.has(done.command)) throw notAllowed();
   return done;
@@ -63,14 +84,16 @@ const run = async (query: PgQuery, sql: string, params: DbCall['params'], keep: 
 export const runStatement = async (query: PgQuery, call: DbCall): Promise<unknown> => {
   if (call.op === 'batch') {
     const results: { changes: number }[] = [];
-    for (const step of call.steps ?? []) {
-      const done = await run(query, checked(step.sql, 'a step'), step.params, false);
+    for (const [n, step] of (call.steps ?? []).entries()) {
+      const sql = checked(step.sql, 'a step');
+      const done = await run(query, { sql, params: step.params, keep: false, n });
       results.push({ changes: done.rowCount ?? 0 });
     }
     return { results };
   }
   const keep = call.op !== 'run';
-  const { rows, rowCount } = await run(query, checked(call.sql, call.op), call.params, keep);
+  const sql = checked(call.sql, call.op);
+  const { rows, rowCount } = await run(query, { sql, params: call.params, keep, n: 0 });
   if (call.op === 'run') return { changes: rowCount ?? 0 };
   return call.op === 'get' ? (rows[0] ?? null) : rows;
 };

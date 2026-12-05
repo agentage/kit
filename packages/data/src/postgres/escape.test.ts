@@ -1,3 +1,4 @@
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { livePg, pgFixture, type PgFixture } from '../test-support/postgres.js';
 import { type PgMode, type PgQuery } from './pools.js';
@@ -53,12 +54,17 @@ describe.runIf(live)('postgres escapes (real roles)', () => {
     expect(await after(SET, [copied], 'usr_b')).toEqual([]);
   });
 
-  it('a DO block can neither forge the caller nor leave the role', async () => {
+  it('DO is refused for the app login (no plpgsql), even past the statement check', async () => {
     const steal = `do $$ begin perform set_config('agentage.caller', 'usr_b', true);
       update notes set body = 'X'; delete from notes; end $$`;
-    expect(await after(steal)).toEqual([]);
+    await refused(steal, /permission denied for language plpgsql/);
     expect([...(await mine('usr_a')), ...(await mine('usr_b'))]).toEqual(['a1', 'a2', 'b1', 'b2']);
-    await refused(`do $$ begin execute 'set role ${fx.owner}'; end $$`);
+    const owner = new pg.Client(fx.ownerUrl);
+    await owner.connect();
+    await owner.query(
+      'create function f() returns int language plpgsql as $$ begin return 1; end $$'
+    );
+    await owner.end();
   });
 
   it('COMMIT then a select: refused in one text; in two steps the call ends at the COMMIT', async () => {

@@ -23,10 +23,9 @@ const WORDS = [...CONTROL, 'begin', "prepare transaction 'p'"];
 const NESTED = '/* /* */ */ ';
 // A write that works only outside a read-only transaction; a sequence does not roll back.
 const LEAK = "select nextval('notes_id_seq')";
-// Each row terminates every other backend of the app login, so an app-login control could lose the race.
-const KILL_OTHERS = `select (select count(pg_terminate_backend(pid)) from pg_stat_activity
-  where usename = current_user and pid <> pg_backend_pid() and g > 0), pg_stat_clear_snapshot()
-  from generate_series(1, 100000000) g`;
+// Terminates every other backend of the app login: calls of other users of the extension.
+const KILL_OTHERS = `select count(pg_terminate_backend(pid)) from pg_stat_activity
+  where usename = current_user and pid <> pg_backend_pid()`;
 
 describe.runIf(live)('postgres review attacks (real roles)', () => {
   beforeAll(async () => {
@@ -34,13 +33,14 @@ describe.runIf(live)('postgres review attacks (real roles)', () => {
   });
   afterAll(() => Promise.all([fx?.drop(), slow?.drop()]));
 
-  it('a call past its deadline, that kills its siblings: killed, and its lock is free', async () => {
+  it('a call past its deadline is killed, and its lock is free; it cannot end other calls', async () => {
+    expect(await codeOf(call({ op: 'get', sql: KILL_OTHERS }))).toBe('NOT_ALLOWED');
     let pid = 0;
     const attack = as(
       async (q) => {
         pid = Number((await q('select pg_backend_pid() as p')).rows[0]?.['p']);
         await q("select set_config('statement_timeout', '0', true), pg_advisory_xact_lock(7)");
-        await q(KILL_OTHERS);
+        await q('select pg_sleep(30)');
       },
       'write',
       'usr_a',
@@ -87,7 +87,7 @@ describe.runIf(live)('postgres review attacks (real roles)', () => {
       expect(await codeOf(call({ op: 'all', sql }))).toBe('TOO_LARGE');
       expect(Date.now() - started).toBeLessThan(5_000);
     }
-    expect(process.memoryUsage().rss - rss).toBeLessThan(600 * 2 ** 20);
+    expect(process.memoryUsage().rss - rss).toBeLessThan(300 * 2 ** 20);
   }, 30_000);
 
   it('the app login cannot change itself, run DO or EXPLAIN: refused before it runs', async () => {

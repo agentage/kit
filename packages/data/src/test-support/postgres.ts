@@ -3,6 +3,7 @@ import pg from 'pg';
 import { afterAll, afterEach } from 'vitest';
 import { createLog } from '@agentage/extension/internal';
 import { CALLER_FUNCTION_SQL, ownedTableSql } from '../postgres/caller.js';
+import { lockdownSql } from '../postgres/lockdown.js';
 import { createPgPools } from '../postgres/pools.js';
 
 // A superuser URL of a real postgres: its roles are real non-superusers, which PGlite sessions are not.
@@ -35,6 +36,8 @@ const cluster = (o: string, a: string, x: string) => [
   `ALTER ROLE ${GUARD} WITH ${LOGIN} PASSWORD 'g'`,
   // The kill of a call past its deadline: the guard signals app backends, the app login cannot signal it.
   `GRANT pg_signal_backend TO ${GUARD} WITH INHERIT TRUE`,
+  // The control sweep reads xact_start of the app backends.
+  `GRANT pg_read_all_stats TO ${GUARD} WITH INHERIT TRUE`,
   `CREATE ROLE ${o} LOGIN PASSWORD 'o'; CREATE ROLE ${a} WITH ${LOGIN} PASSWORD 'a'; CREATE ROLE ${x} WITH ${LOGIN} PASSWORD 'x'`,
   `CREATE DATABASE ${o} OWNER ${o}`,
   `REVOKE CONNECT, TEMPORARY ON DATABASE ${o} FROM PUBLIC; GRANT CONNECT ON DATABASE ${o} TO ${GUARD}, ${a}, ${x}`,
@@ -49,6 +52,7 @@ const inside = (o: string, a: string, x: string) => [
   `GRANT USAGE, CREATE ON SCHEMA public TO ${o}; ALTER DATABASE ${o} OWNER TO ${GUARD}`,
   // After the move: Postgres 18 gives the old owner's ACL entry to the new owner.
   `GRANT CONNECT, TEMPORARY ON DATABASE ${o} TO ${o}`,
+  ...lockdownSql(o, GUARD),
 ];
 
 // One fresh database with the four roles of spec 8.1 and the owned table notes(id, body, owner).
@@ -61,7 +65,8 @@ export const pgFixture = async (max = 5, callMs?: number) => {
   await Promise.all([guard.connect(), root.connect()]);
   await guard.query(CALLER_FUNCTION_SQL);
   const table = 'create table notes (id serial primary key, body text)';
-  await run(urlOf(o, [o, 'o']), [table, ownedTableSql('notes', x)]);
+  const ownerUrl = urlOf(o, [o, 'o']);
+  await run(ownerUrl, [table, ownedTableSql('notes', x)]);
   const key = async () =>
     (await guard.query<{ k: Buffer }>('select k from agentage.key')).rows[0]?.k ?? Buffer.alloc(0);
   const log = createLog({ extension: 'data', part: 'test', version: '0.0.0' });
@@ -74,7 +79,8 @@ export const pgFixture = async (max = 5, callMs?: number) => {
     await Promise.all([pools.end(), guard.end(), root.end()]);
     await run(PG_URL, [`DROP DATABASE ${o} WITH (FORCE)`, `DROP ROLE ${a}, ${x}, ${o}`]);
   };
-  return { pools, target: { service: o, database: o }, owner: o, app: a, appUrl, sql, drop };
+  const target = { service: o, database: o };
+  return { pools, target, owner: o, app: a, appUrl, ownerUrl, sql, drop };
 };
 export type PgFixture = Awaited<ReturnType<typeof pgFixture>>;
 

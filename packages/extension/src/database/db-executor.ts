@@ -1,11 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { type ChildProcess, fork } from 'node:child_process';
-import {
-  type DatabaseHandle,
-  type DbOutcome,
-  openDatabase,
-  type OpenDatabaseInput,
-} from '@agentage/extension/internal';
+import { type DbOutcome } from './broker-protocol.js';
+import { openDatabase, type OpenDatabaseInput } from './open-database.js';
+import { type DatabaseHandle } from './sqlite-database.js';
 import { type DbCall, runCall, settled } from './db-run.js';
 
 // One open database of one child: its calls in order, and a close that may cut a call short.

@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
-import { createLog, closeNow, listen } from '@agentage/extension/internal';
+import { closeNow, createLog, listen, processExecutor } from '@agentage/extension/internal';
 import { forkLaunch, type Launch } from './child.js';
 import { childRunner } from './runner.js';
 import { syncCliUser, watchCliUser } from './cli-user-watch.js';
@@ -24,7 +24,6 @@ import { repairReload } from './reload-marker.js';
 import { halt } from './gate.js';
 import { startEntry, type Entry, type Installer, type SupervisorDeps } from './supervisor.js';
 import { createBroker } from './db-broker.js';
-import { processExecutor } from './db-executor.js';
 import { isSharedRefusal } from './shared-launch.js';
 
 export interface DaemonOptions extends Partial<Limits> {

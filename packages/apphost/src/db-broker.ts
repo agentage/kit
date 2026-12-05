@@ -5,13 +5,13 @@ import {
   DbRequestSchema,
   type DbRequest,
   type DatabaseMode,
+  type Executor,
+  type ExecutorOf,
   hasAuthorizer,
+  processExecutor,
+  REQUEST_CAPS,
+  sizeOf,
 } from '@agentage/extension/internal';
-import { type Executor, type ExecutorOf, processExecutor } from './db-executor.js';
-import { sizeOf } from './db-run.js';
-
-// A call is bounded before it reaches a handle: its size, its parameters, and the calls a child has open.
-export const REQUEST_CAPS = { maxBytes: 8 * 1024 * 1024, maxParams: 999, maxInFlight: 32 };
 
 const paramCount = (params: DbRequest['params']) =>
   params === undefined ? 0 : Array.isArray(params) ? params.length : Object.keys(params).length;

@@ -2,9 +2,9 @@ import { EventEmitter } from 'node:events';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { inlineExecutor, REQUEST_CAPS, type ExecutorOf } from '@agentage/extension/internal';
 import { tempDir } from '../../extension/src/test-support/packages.js';
-import { createBroker, REQUEST_CAPS, type BrokerChannel, type BrokerTargets } from './db-broker.js';
-import { inlineExecutor, type ExecutorOf } from './db-executor.js';
+import { createBroker, type BrokerChannel, type BrokerTargets } from './db-broker.js';
 
 // A child's IPC channel: what the daemon sends back is kept.
 const channelOf = () => {

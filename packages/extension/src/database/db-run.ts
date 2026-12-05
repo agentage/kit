@@ -1,10 +1,10 @@
-import {
-  type Database,
-  type DbOutcome,
-  type DbRequest,
-  SharedError,
-  sqlError,
-} from '@agentage/extension/internal';
+import { SharedError } from '../shared/shared-error.js';
+import { type Database } from '../shared/shared.types.js';
+import { sqlError } from '../shared/sql-error.js';
+import { type DbOutcome, type DbRequest } from './broker-protocol.js';
+
+// One call's bounds: its size, its params, and the calls open at once for one child.
+export const REQUEST_CAPS = { maxBytes: 8 * 1024 * 1024, maxParams: 999, maxInFlight: 32 };
 
 export interface ReplyCaps {
   maxRows: number;

@@ -1,4 +1,4 @@
-import { type OpenDatabaseInput } from '@agentage/extension/internal';
+import { type OpenDatabaseInput } from './open-database.js';
 import { DB_OPEN_ENV, inlineExecutor } from './db-executor.js';
 import { type DbCall } from './db-run.js';
 

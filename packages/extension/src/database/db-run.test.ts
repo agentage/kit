@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Database, SharedError } from '@agentage/extension/internal';
+import { SharedError } from '../shared/shared-error.js';
+import { type Database } from '../shared/shared.types.js';
 import { outcomeOf, runCall, sizeOf } from './db-run.js';
 
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ i, text: 'x'.repeat(10) }));

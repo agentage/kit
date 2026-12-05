@@ -94,7 +94,7 @@ describe('surface, the api part', () => {
     };
     const extra = API.replace('return router;', 'router.use(Router());\n  return router;');
     expect(await surfaceOf({ 'dist/api/index.js': extra, 'openapi.json': json(stale) })).toEqual([
-      'openapi.json differs from the generated contract (info.version 0.1.0, POST /api/probe/items, router sub-router, info.version 0.0.9, GET /api/probe/gone)',
+      'openapi.json differs from the generated contract (info.version 0.1.0, POST /api/probe/items, router sub-router, info.version 0.0.9, GET /api/probe/gone); run: npm run build && npx agentage extension check --write && npm run format',
       'openapi.json GET /api/probe/items/{id} declares neither a scope nor security: []',
     ]);
   });
@@ -139,13 +139,13 @@ export const create = () => {
 `;
     const doc = { ...OPENAPI, paths: { '/api/probe/echo': null } };
     expect(await surfaceOf({ 'dist/api/index.js': app, 'openapi.json': json(doc) })).toEqual([
-      'openapi.json differs from the generated contract (GET /api/probe/hidden)',
+      'openapi.json differs from the generated contract (GET /api/probe/hidden); run: npm run build && npx agentage extension check --write && npm run format',
     ]);
   });
 
   it('needs the committed contract; leaves a part that does not load to entries', async () => {
     expect(await surfaceOf({ 'dist/api/index.js': API })).toEqual([
-      'openapi.json is missing: the api part commits its contract',
+      'openapi.json is missing: the api part commits its contract; run: npm run build && npx agentage extension check --write && npm run format',
     ]);
     expect(await surfaceOf({})).toEqual([]);
   });
@@ -167,10 +167,10 @@ describe('surface, the mcp part', () => {
     ];
     const files = { 'dist/mcp/index.js': MCP, 'probe.mcpc.json': snapshot(stale) };
     expect(await surfaceOf(files, { mcp: true })).toEqual([
-      'probe.mcpc.json differs from the generated tool list (probe_echo, probe_gone)',
+      'probe.mcpc.json differs from the generated tool list (probe_echo, probe_gone); run: npm run build && npx agentage extension check --write && npm run format',
     ]);
     expect(await surfaceOf({ 'dist/mcp/index.js': MCP }, { mcp: true })).toEqual([
-      'probe.mcpc.json is missing: the mcp part commits its tool list',
+      'probe.mcpc.json is missing: the mcp part commits its tool list; run: npm run build && npx agentage extension check --write && npm run format',
     ]);
   });
 });

@@ -16,6 +16,9 @@ type Route = { path: unknown; stack: { method?: string }[] };
 type Layer = { name: string; route?: Route; handle?: { stack?: unknown } };
 type Router = { stack?: Layer[]; router?: Router };
 
+// Same fix for every contract finding, so a weak model runs it verbatim.
+export const FIX = 'run: npm run build && npx agentage extension check --write && npm run format';
+
 const differing = (generated: Json, committed: Json): string[] =>
   [...new Set([...Object.keys(generated), ...Object.keys(committed)])].filter(
     (key) => JSON.stringify(canonical(generated[key])) !== JSON.stringify(canonical(committed[key]))
@@ -65,7 +68,9 @@ const apiProblems = (doc: Json, routes: string[], version: string): string[] => 
   const diff = [...served, ...documented].filter((k) => !served.has(k) || !documented.has(k));
   const open = ops.filter(([, op]) => !declaresAccess(op['security'] ?? doc['security']));
   return [
-    ...(diff.length > 0 ? [`differs from the generated contract (${diff.join(', ')})`] : []),
+    ...(diff.length > 0
+      ? [`differs from the generated contract (${diff.join(', ')}); ${FIX}`]
+      : []),
     ...open.map(([key]) => `${key} declares neither a scope nor security: []`),
   ];
 };
@@ -79,15 +84,17 @@ const routeProblems = (
   returned: unknown
 ) => {
   if (returned) return ['the api part registers ctx.route routes and returns a router: pick one'];
-  if (!doc) return ['is missing: check --write generates it from the ctx.route routes'];
+  if (!doc) return [`is missing: check --write generates it from the ctx.route routes; ${FIX}`];
   const diff = differing(flat(generatedOpenapi(pkg, routes)), flat(doc));
-  return diff.length > 0 ? [`differs from the generated contract (${diff.join(', ')})`] : [];
+  return diff.length > 0
+    ? [`differs from the generated contract (${diff.join(', ')}); ${FIX}`]
+    : [];
 };
 
 const routerProblems = (pkg: ExtensionPackage, doc: Doc, returned: unknown) =>
   doc
     ? apiProblems(doc, servedRoutes(apiPrefix(pkg.agentage.id), returned), pkg.version)
-    : ['is missing: the api part commits its contract'];
+    : [`is missing: the api part commits its contract; ${FIX}`];
 
 const apiSurface = async ({ dir, pkg }: CheckInput): Promise<Finding[]> => {
   const create = await loadCreate<ApiContext>(dir, pkg, 'api').catch(() => null);
@@ -131,9 +138,10 @@ const mcpSurface = async ({ dir, pkg }: CheckInput): Promise<Finding[]> => {
   if (!create) return [];
   const file = `${pkg.agentage.id}.mcpc.json`;
   const committed = (await readJsonIfExists(join(dir, file))) as McpSnapshot | undefined;
-  if (!committed) return [{ file, problem: 'is missing: the mcp part commits its tool list' }];
+  if (!committed)
+    return [{ file, problem: `is missing: the mcp part commits its tool list; ${FIX}` }];
   const diff = differing(byName(await generatedMcp(create, pkg)), byName(committed));
-  const problem = `differs from the generated tool list (${diff.join(', ')})`;
+  const problem = `differs from the generated tool list (${diff.join(', ')}); ${FIX}`;
   return diff.length > 0 ? [{ file, problem }] : [];
 };
 

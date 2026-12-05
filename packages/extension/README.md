@@ -33,8 +33,8 @@ export function create(ctx: McpContext) {
 
 The kit names each tool `{id}_{name}`, with one underscore.
 
-Start a new extension with `npx @agentage/cli extension create my-ext app api`: it pins this kit for you.
-The parts after the id are separated by spaces.
+Start a new extension with `npx @agentage/cli extension create my-ext app api --blank`: it pins this kit for you.
+The parts after the id are separated by spaces. Leave out `--blank` to get a worked notes example.
 
 An app part needs `@agentage/components` in `^0.21 || ^0.22 || ^0.23 || ^0.24`: `check` refuses other ranges.
 This library replaces `@agentage/design-system`.

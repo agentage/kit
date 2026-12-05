@@ -12,7 +12,10 @@ export type SharedErrorCode =
   | 'TOO_LARGE'
   | 'NO_TRANSACTION'
   | 'BUSY'
-  | 'QUOTA';
+  | 'QUOTA'
+  | 'NO_CALLER'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN';
 
 export class SharedError extends Error {
   override readonly name = 'SharedError';

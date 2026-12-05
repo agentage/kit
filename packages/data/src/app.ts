@@ -9,12 +9,18 @@ import { type KeyRing, loadKeys } from './keys.js';
 import { sqlRoute } from './sql-route.js';
 import { createSqlitePool, type SqlitePool } from './sqlite-pool.js';
 import { type UserTokenDeps } from './user-token.js';
+import { createPgDatabases, type PgDatabases } from './pg-databases.js';
+import { fileLogins } from './pg-logins.js';
+import { pgAnswer, pgHealth } from './pg-route.js';
 
 export type DataParts = { config: DataConfig; file: DataFile; ring: KeyRing; log: kit.Log };
 type Tokens = Pick<UserTokenDeps, 'keys'> & {
   pool?: SqlitePool;
   guards?: () => Promise<boolean>;
+  // With none, a postgres name goes to the sqlite path and is UNDECLARED there.
+  postgres?: PgDatabases;
 };
+export type DataServer = Server & { endStores: () => Promise<void> };
 
 const poolOf = ({ sqlite }: DataConfig): SqlitePool =>
   createSqlitePool({
@@ -33,9 +39,10 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   app.disable('x-powered-by');
   app.use(helmet(), kit.agcidMiddleware);
   const { version, build } = config;
+  const checks = deps.postgres ? { checks: { postgres: pgHealth(deps.postgres) } } : {};
   app.get(
     '/health',
-    kit.createHealthHandler({ extension: 'data', part: 'api', version, build, log })
+    kit.createHealthHandler({ extension: 'data', part: 'api', version, build, log, ...checks })
   );
   app.use(kit.requestLine(log, () => undefined));
   const tokens = { issuer: config.issuer, audience: config.audience, keys: deps.keys };
@@ -44,17 +51,21 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   const guards = deps.guards ?? (() => found);
   const { dataDir, sqlite } = config;
   const sql = { dataDir, file, ring, tokens, pool, guards, fileBytes: sqlite.fileBytes };
-  app.post('/v1/db/:name/sql', ...sqlRoute(sql));
+  const postgres = deps.postgres && pgAnswer({ file, postgres: deps.postgres });
+  app.post('/v1/db/:name/sql', ...sqlRoute({ ...sql, postgres }));
   app.use(kit.notFound, kit.errorHandler(log));
   return app;
 };
 
 // Settings, data.json and every key are read before the port opens: a bad one never listens.
-export const startData = async (env: Env, log?: kit.Log): Promise<Server> => {
+export const startData = async (env: Env, log?: kit.Log): Promise<DataServer> => {
   const config = configFromEnv(env);
   const used = log ?? dataLog(config.version);
   const file = parseDataFile(await readFile(config.dataFile, 'utf8'), config.dataFile);
   const ring = await loadKeys(file, config);
   const { keys } = kit.remoteKeys(config.issuer);
-  return kit.listen(dataApp({ config, file, ring, log: used }, { keys }), config.port, '0.0.0.0');
+  const postgres = createPgDatabases({ logins: fileLogins(config.secretsDir), log: used });
+  const app = dataApp({ config, file, ring, log: used }, { keys, postgres });
+  const server = await kit.listen(app, config.port, '0.0.0.0');
+  return Object.assign(server, { endStores: postgres.end });
 };

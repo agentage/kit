@@ -6,7 +6,7 @@ const log = dataLog(process.env['VERSION'] ?? '0.0.0');
 try {
   const server = await startData(process.env, log);
   const stop = () => {
-    server.close(() => process.exit(0));
+    server.close(() => void server.endStores().finally(() => process.exit(0)));
     server.closeIdleConnections();
     setTimeout(() => process.exit(1), 5000).unref();
   };

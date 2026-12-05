@@ -1,0 +1,51 @@
+import { type RequestHandler } from 'express';
+import * as kit from '@agentage/extension/internal';
+import { type DataFile } from './data-file.js';
+import { encodeValue } from './encoding.js';
+import { keyOf } from './keys.js';
+import { holdSlot, sqlCallOf } from './limits.js';
+import { type PgDatabases } from './pg-databases.js';
+import { closedDoors, failOf } from './sql-route.js';
+import { userOf } from './user-token.js';
+
+export type PgRouteDeps = { file: DataFile; postgres: PgDatabases };
+
+const HOST = { kind: 'cloud' } as const;
+type Entry = Parameters<typeof kit.databaseTypeOf>[0];
+
+const isPg = (entry: Entry) => kit.databaseTypeOf(entry, HOST.kind) === 'postgres';
+const undeclared = (name: string, why: string) =>
+  kit.fail('NOT_FOUND', `database ${name}: ${why}`, { code: 'UNDECLARED' });
+
+// An own postgres entry of the key's service, by the service's data.json; any other name goes on to sqlite.
+const pgEntry = (file: DataFile, service: string, name: string) => {
+  const declared = file.services[service]?.databases ?? {};
+  const entry = Object.hasOwn(declared, name) ? declared[name] : undefined;
+  if (!entry || !isPg(entry)) return undefined;
+  if (kit.isGlobalDatabase(entry)) throw undeclared(name, 'a global database is not served yet');
+  // The estate gives a service one postgres database: a second name would share its tables.
+  if (Object.values(declared).filter(isPg).length > 1)
+    throw undeclared(name, 'a service with two postgres databases is not served');
+  return entry;
+};
+
+const errorOf = (err: unknown) => (err instanceof kit.SharedError ? failOf(err) : err);
+
+// POST /v1/db/:name/sql on postgres: as the token's sub, read only for a read token.
+export const pgAnswer =
+  ({ file, postgres }: PgRouteDeps): RequestHandler =>
+  async (req, res, next) => {
+    const [{ service }, name] = [keyOf(res), String(req.params['name'])];
+    if (!pgEntry(file, service, name)) return next();
+    closedDoors(req);
+    const call = sqlCallOf(req.body);
+    const { sub, verb } = userOf(res);
+    const target = { service, database: name };
+    const run = () => postgres.call(target, sub, verb === 'read' ? 'read' : 'write', call);
+    const value = await holdSlot(res, run).catch((err: unknown) => Promise.reject(errorOf(err)));
+    res.set('Cache-Control', 'no-store').json(kit.ok(encodeValue(value ?? null)));
+  };
+
+// The health check: degraded while a control connection is lost; never a 503 for sqlite's sake.
+export const pgHealth = (postgres: PgDatabases) => async (): Promise<'ok' | 'degraded'> =>
+  postgres.degraded() ? 'degraded' : 'ok';

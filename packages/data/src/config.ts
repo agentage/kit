@@ -23,6 +23,8 @@ const EnvSchema = z.object({
   AGENTAGE_DATA_DIR: PathSchema.default('/data'),
   AGENTAGE_DATA_KEYS_DIR: PathSchema.default('/run/secrets/callers'),
   AGENTAGE_DATA_MIGRATE_KEYS_DIR: PathSchema.default('/run/secrets/migrate'),
+  // The postgres logins (pg-logins.ts): owner/<service>, app/<service> and guard in it.
+  AGENTAGE_DATA_SECRETS_DIR: PathSchema.default('/run/secrets'),
   AGENTAGE_ISSUER: z
     .url({ protocol: /^https$/ })
     .refine((v) => new URL(v).origin === v, 'an https origin with no path or trailing slash'),
@@ -54,7 +56,13 @@ export const configFromEnv = (env: Env) => {
     heapMb: read.data.AGENTAGE_DATA_SQLITE_HEAP_MB,
     fileBytes: read.data.AGENTAGE_DATA_SQLITE_FILE_BYTES,
   };
-  const paths = { dataFile, dataDir, keysDir, migrateKeysDir };
+  const paths = {
+    dataFile,
+    dataDir,
+    keysDir,
+    migrateKeysDir,
+    secretsDir: read.data.AGENTAGE_DATA_SECRETS_DIR,
+  };
   return { port, version, ...paths, build, issuer, audience, sqlite };
 };
 

@@ -36,17 +36,19 @@ const secretsOf = (ownerUrl: string): string => {
   return dir;
 };
 
-type More = Partial<Pick<PgDatabasesDeps, 'max' | 'callMs'>>;
+type More = Partial<Pick<PgDatabasesDeps, 'max' | 'callMs'>> & { bare?: boolean };
 
 // The data app with a real postgres fixture (read through fileLogins) and real sqlite workers.
 export const pgServer = async (more: More = {}) => {
-  const fx = await pgFixture();
-  const config = configFromEnv(fixtureDir(PG_DATA_FILE).env);
+  const { bare, ...limits } = more;
+  const fx = await pgFixture(5, undefined, bare);
+  const env = { ...fixtureDir(PG_DATA_FILE).env, AGENTAGE_DATA_PG_MIGRATE: 'on' };
+  const config = configFromEnv(env);
   const file = parseDataFile(JSON.stringify(PG_DATA_FILE), 'data.json');
   const ring = await loadKeys(file, config);
   const log = dataLog('0.1.0');
-  const logins = fileLogins(secretsOf(fx.ownerUrl));
-  const postgres = createPgDatabases({ logins, log, ...more });
+  const secrets = secretsOf(fx.ownerUrl);
+  const postgres = createPgDatabases({ logins: fileLogins(secrets), log, ...limits });
   const pool = createSqlitePool({ executor: worker });
   const server: TestServer = await startOn(
     dataApp({ config, file, ring, log }, { keys, pool, postgres })
@@ -56,5 +58,5 @@ export const pgServer = async (more: More = {}) => {
     await Promise.all([pool.close(), postgres.end()]);
     await fx.drop();
   };
-  return { server, fx, postgres, dataDir: config.dataDir, close };
+  return { server, fx, postgres, secrets, dataDir: config.dataDir, close };
 };

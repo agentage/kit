@@ -43,7 +43,9 @@ describe.runIf(live)('postgres values over HTTP (docs/data-service.md)', () => {
   it('a lost control connection is degraded, the call UNAVAILABLE; end leaves no backend', async () => {
     const appUrl = up.fx.appUrl;
     const controlUrl = appUrl.replace(/\/\/[^@]+@/, '//agentage_guard:wrong@');
-    const dbs = createPgDatabases({ logins: async () => ({ appUrl, controlUrl }), log });
+    const roles = { owner: up.fx.owner, app: up.fx.app, admin: `${up.fx.owner}__x` };
+    const logins = async () => ({ appUrl, controlUrl, ownerUrl: up.fx.ownerUrl, roles });
+    const dbs = createPgDatabases({ logins, log });
     const call = dbs.call({ service: 'notes', database: 'pg' }, 'user-a', 'read', {
       op: 'all',
       sql: 'select 1',

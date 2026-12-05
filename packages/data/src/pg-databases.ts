@@ -1,7 +1,9 @@
 import pg from 'pg';
 import { type DbCall, type Log, SharedError } from '@agentage/extension/internal';
-import { type PgLogin, type PgLogins } from './pg-logins.js';
-import { createPgPools, type PgMode, type PgTarget } from './postgres/pools.js';
+import { loginCache, type PgLogins } from './pg-logins.js';
+import { installGuard } from './postgres/guard-install.js';
+import { type MigrationFile, migratePg } from './postgres/migrate.js';
+import { createPgPools, LOGIN_CHANGED, type PgMode, type PgTarget } from './postgres/pools.js';
 
 export type PgDatabases = ReturnType<typeof createPgDatabases>;
 export interface PgDatabasesDeps {
@@ -31,27 +33,6 @@ const keyReader = (log: Log) => async (url: string) => {
   throw unavailable('the database key');
 };
 
-// The logins of each service, read once; a failed read is tried again at the next call.
-const loginCache = ({ logins, log }: PgDatabasesDeps) => {
-  const [found, known] = [new Map<string, Promise<PgLogin>>(), new Map<string, PgLogin>()];
-  const read = (service: string) =>
-    logins(service).then(
-      (login) => (known.set(service, login), login),
-      (err: unknown) => {
-        found.delete(service);
-        log.error(err as Error, { store: 'data-postgres-logins' });
-        throw unavailable('the postgres logins of this service');
-      }
-    );
-  const load = (service: string): Promise<PgLogin> => {
-    const once = found.get(service) ?? read(service);
-    found.set(service, once);
-    return once;
-  };
-  const of = (t: PgTarget) => known.get(t.service) as PgLogin;
-  return { load, of };
-};
-
 // At most max calls of one database at a time: the next one is BUSY at once, as the in-flight cap.
 const gate = (max: number) => {
   const running = new Map<string, number>();
@@ -64,19 +45,65 @@ const gate = (max: number) => {
   };
 };
 
+// The guard install of each service once, and again after each migrate; a failure is kept 5 s.
+type Install = { at: number; done: Promise<void>; failed?: boolean };
+const guarded = (now = Date.now) => {
+  const held = new Map<string, Install>();
+  const once = (service: string, run: () => Promise<void>) => {
+    const entry = held.get(service);
+    if (entry && (!entry.failed || now() - entry.at < 5_000)) return entry.done;
+    const next: Install = { at: now(), done: run() };
+    next.done.catch(() => Object.assign(next, { at: now(), failed: true }));
+    held.set(service, next);
+    return next.done;
+  };
+  const failing = () => [...held.values()].some((e) => e.failed);
+  return { once, failing, reset: (service: string) => void held.delete(service) };
+};
+
+const isLoginChange = (err: unknown) => err instanceof SharedError && err.message === LOGIN_CHANGED;
+
 // The postgres databases of the services, as the app login of each, bound to the caller's sub.
 export const createPgDatabases = (deps: PgDatabasesDeps) => {
-  const [max, logins, readKey] = [deps.max ?? PG_MAX, loginCache(deps), keyReader(deps.log)];
+  const [max, readKey] = [deps.max ?? PG_MAX, keyReader(deps.log)];
+  const changed = (service: string) => pools.forget(service);
+  const logins = loginCache({ logins: deps.logins, log: deps.log, changed });
   const pools = createPgPools({
-    appUrl: (t) => logins.of(t).appUrl,
-    controlUrl: (t) => logins.of(t).controlUrl,
-    key: (t) => readKey(logins.of(t).controlUrl),
+    appUrl: (t) => logins.of(t.service).appUrl,
+    controlUrl: (t) => logins.of(t.service).controlUrl,
+    key: (t) => readKey(logins.of(t.service).controlUrl),
     ...{ log: deps.log, max, callMs: deps.callMs },
   });
-  const limited = gate(max);
-  const call = async (t: PgTarget, sub: string, mode: PgMode, dbCall: DbCall) => {
-    await logins.load(t.service);
-    return limited(t, () => pools.runCall(t, sub, mode, dbCall));
+  const [limited, guard] = [gate(max), guarded()];
+  // A rejected password: the next call reads the secret files again and makes new pools.
+  const relogin = (service: string) => (err: unknown) => {
+    if (isLoginChange(err)) {
+      logins.forget(service);
+      pools.forget(service);
+    }
+    throw err;
   };
-  return { call, degraded: pools.degraded, end: pools.end };
+  const ready = async (service: string) => {
+    const login = await logins.load(service);
+    await guard.once(service, () => installGuard(login.controlUrl, login.roles, deps.log));
+  };
+  const call = (t: PgTarget, sub: string, mode: PgMode, dbCall: DbCall) =>
+    ready(t.service)
+      .then(() => limited(t, () => pools.runCall(t, sub, mode, dbCall)))
+      .catch(relogin(t.service));
+  // The guard install runs again first; after the run, the next call checks the rule again.
+  const migrate = async (t: PgTarget, files: MigrationFile[]) => {
+    const login = await logins.load(t.service);
+    try {
+      await installGuard(login.controlUrl, login.roles, deps.log, false);
+      return await migratePg(login, files);
+    } catch (err) {
+      return relogin(t.service)(err);
+    } finally {
+      guard.reset(t.service);
+    }
+  };
+  // A failed guard install (a wrong guard login, no lockdown) is an outage of postgres too.
+  const degraded = () => pools.degraded() || guard.failing();
+  return { call, migrate, degraded, end: pools.end };
 };

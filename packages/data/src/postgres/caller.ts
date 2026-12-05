@@ -37,11 +37,13 @@ const literal = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
 // Spec 8.2 owned-table rule, run as the owner role; (select ...) makes caller() one check per statement.
 export const ownedTableSql = (table: string, adminRole: string): string => {
-  const [t, admin] = [ident(table), literal(adminRole)];
+  const [t, admin] = [`public.${ident(table)}`, literal(adminRole)];
   const rule = `owner = (select agentage.caller()) or current_user = ${admin}`;
   return [
     `alter table ${t} add column if not exists owner text not null default agentage.caller(),
       enable row level security, force row level security`,
+    // An owner column of the author's keeps no default or NULL of its own.
+    `alter table ${t} alter column owner set default agentage.caller(), alter column owner set not null`,
     `drop policy if exists agentage_owner on ${t}`,
     `create policy agentage_owner on ${t} as restrictive using (${rule}) with check (${rule})`,
     `drop policy if exists agentage_all on ${t}`,

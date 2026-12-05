@@ -1,5 +1,5 @@
 const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
-const SIGNALS = 'pg_terminate_backend(integer, bigint), pg_cancel_backend(integer)';
+export const SIGNALS = ['pg_terminate_backend(integer, bigint)', 'pg_cancel_backend(integer)'];
 // Write WAL (read calls too) or a large object (disk with no table) with no grant; a test lists pg_proc for the rest.
 export const WRITERS = [
   'pg_logical_emit_message(boolean, text, text, boolean)',
@@ -19,7 +19,7 @@ export const lockdownSql = (owner: string, guard: string): string[] => [
   'REVOKE USAGE ON LANGUAGE plpgsql FROM PUBLIC',
   `GRANT USAGE ON LANGUAGE plpgsql TO ${ident(owner)}`,
   // A role may signal its own backends: without this a call ends calls of other users.
-  `REVOKE EXECUTE ON FUNCTION ${SIGNALS} FROM PUBLIC`,
-  `GRANT EXECUTE ON FUNCTION ${SIGNALS} TO ${ident(guard)}`,
+  `REVOKE EXECUTE ON FUNCTION ${SIGNALS.join(', ')} FROM PUBLIC`,
+  `GRANT EXECUTE ON FUNCTION ${SIGNALS.join(', ')} TO ${ident(guard)}`,
   `REVOKE EXECUTE ON FUNCTION ${WRITERS.join(', ')} FROM PUBLIC`,
 ];

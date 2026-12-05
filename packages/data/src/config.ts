@@ -25,6 +25,8 @@ const EnvSchema = z.object({
   AGENTAGE_DATA_MIGRATE_KEYS_DIR: PathSchema.default('/run/secrets/migrate'),
   // The postgres logins (pg-logins.ts): owner/<service>, app/<service> and guard in it.
   AGENTAGE_DATA_SECRETS_DIR: PathSchema.default('/run/secrets'),
+  // The postgres migrate route: off until the catalog check after each migration (spec K7b) exists.
+  AGENTAGE_DATA_PG_MIGRATE: z.enum(['on', 'off']).default('off'),
   AGENTAGE_ISSUER: z
     .url({ protocol: /^https$/ })
     .refine((v) => new URL(v).origin === v, 'an https origin with no path or trailing slash'),
@@ -108,7 +110,8 @@ export const configFromEnv = (env: Env) => {
     repoBytes: read.data.AGENTAGE_DATA_GIT_REPO_BYTES,
     pushBytes: read.data.AGENTAGE_DATA_GIT_PUSH_BYTES,
   };
-  return { port, version, ...paths, build, issuer, audience, sqlite, limits, git };
+  const pgMigrate = read.data.AGENTAGE_DATA_PG_MIGRATE === 'on';
+  return { port, version, ...paths, build, issuer, audience, sqlite, limits, git, pgMigrate };
 };
 
 export type DataConfig = ReturnType<typeof configFromEnv>;

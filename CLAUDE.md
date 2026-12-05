@@ -154,6 +154,6 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
 - Public repo: no secrets, no internal hosts, no provider names, no roadmap in code or docs.
 - Docs: sentences of 25 words or fewer, no em dash, no plan ids a reader cannot open.
 - UI in the shell, the app kit and `template/` is built from `@agentage/components`. Look in the
-  catalog first: <https://components.next.agentage.io>. Fix a missing or wrong component with a
+  catalog first: <https://components.agentage.io>. Fix a missing or wrong component with a
   pull request in `agentage/components`, not with a local copy. Do not use `@agentage/design-system`.
   The widget keeps its own `Button` and `Card` in `packages/widget/src/ds/`.

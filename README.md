@@ -7,8 +7,8 @@ that adds pages, an app, widgets, an API, MCP tools, jobs or terminal commands t
 write each part as one `create(ctx)` function; the kit owns the server, `/health`, auth, the store
 and the images. This repo is for extension authors and for the people who work on the kit.
 
-Status: before 1.0. Extensions built on the kit run on the staging estate "next"
-(`*.next.agentage.io`). You need Node 22 or newer, npm 10 or newer and git.
+Status: before 1.0. Extensions built on the kit run on the agentage estate
+(`*.agentage.io`). You need Node 22 or newer, npm 10 or newer and git.
 
 ## Quick start
 

@@ -1,0 +1,170 @@
+import { readFile } from 'node:fs/promises';
+import { currentAgcid } from '../agcid/current.js';
+import { currentBearer } from '../auth/caller-scope.js';
+import { type DbOp } from '../database/broker-protocol.js';
+import { REQUEST_CAPS } from '../database/db-run.js';
+import { decodeReply, encodeValue } from '../database/value-encoding.js';
+import { type ExtensionPackage } from '../manifest/manifest.schema.js';
+import { readManifest } from '../manifest/read-manifest.js';
+import { type Env } from '../runtime/build-info.js';
+import { databaseTypeOf, isGlobalDatabase, ownKey } from '../shared/declared.js';
+import { SharedError, type SharedErrorCode } from '../shared/shared-error.js';
+import {
+  type Database,
+  type DatabaseProvider,
+  type SqlParams,
+  type SqlStep,
+} from '../shared/shared.types.js';
+import { daemonDatabases } from './ipc-databases.js';
+
+export const DATA_ENV = { url: 'AGENTAGE_DATA_URL', keyFile: 'AGENTAGE_DATA_KEY_FILE' } as const;
+export const SERVICE_HEADER = 'x-agentage-service';
+// Above the service's 30 s SQLite call: the service answers first.
+export const DATA_WAIT_MS = 60_000;
+
+export interface DataTarget {
+  url: string;
+  // The service key: held here only, never on ctx, never in a message.
+  key: string;
+  waitMs?: number;
+  fetch?: typeof fetch;
+}
+
+type WireBody = { sql?: string; params?: unknown; steps?: unknown[] };
+
+const fault = (code: SharedErrorCode, name: string, why: string) =>
+  new SharedError(code, `database ${name}: ${why}`);
+
+// Each wire code to the code of the local handle; any other answer is UNAVAILABLE.
+const KEPT = 'UNDECLARED BAD_NAME BAD_SQL NO_TRANSACTION NOT_ALLOWED READ_ONLY QUOTA BUSY';
+const BY_WIRE = new Map<unknown, string>([
+  ...[...KEPT.split(' '), 'TOO_LARGE', 'UNAUTHORIZED', 'FORBIDDEN'].map((c) => [c, c] as const),
+  ['VALIDATION_ERROR', 'INVALID'],
+  ['NOT_FOUND', 'UNDECLARED'],
+  ['PAYLOAD_TOO_LARGE', 'TOO_LARGE'],
+  ['RATE_LIMITED', 'BUSY'],
+]);
+const codeOf = (wire: unknown) => (BY_WIRE.get(wire) ?? 'UNAVAILABLE') as SharedErrorCode;
+
+const paramsOf = (params?: SqlParams) =>
+  params === undefined ? {} : { params: encodeValue(params) };
+const stepOf = (step: SqlStep) => ({ sql: step.sql, ...paramsOf(step.params) });
+const countOf = (params: unknown) => (params ? Object.keys(params).length : 0);
+
+// The service's caps, checked before a byte is sent.
+const checkedText = (name: string, body: WireBody & { op: DbOp }): string => {
+  const { maxSteps, maxParams, maxBytes } = REQUEST_CAPS;
+  const steps = (body.steps ?? []) as WireBody[];
+  if (steps.length > maxSteps) throw fault('TOO_LARGE', name, `over ${maxSteps} steps`);
+  if ([body, ...steps].some((s) => countOf(s.params) > maxParams))
+    throw fault('TOO_LARGE', name, `over ${maxParams} params`);
+  const text = JSON.stringify(body);
+  if (Buffer.byteLength(text) > maxBytes) throw fault('TOO_LARGE', name, `over ${maxBytes} bytes`);
+  return text;
+};
+
+const NO_CALLER_WHY = 'ctx.db() needs a user request; a worker needs the system grant';
+
+// The bearer of the request in scope, read at each call: a handle made in create() serves every user.
+const headersOf = (key: string, name: string): Record<string, string> => {
+  const bearer = currentBearer();
+  if (!bearer) throw fault('NO_CALLER', name, NO_CALLER_WHY);
+  const agcid = currentAgcid();
+  return {
+    'content-type': 'application/json',
+    [SERVICE_HEADER]: key,
+    authorization: `Bearer ${bearer}`,
+    ...(agcid && { 'x-agentage-agcid': agcid }),
+  };
+};
+
+const isTimeout = (err: unknown) => err instanceof DOMException && err.name === 'TimeoutError';
+
+// A read is tried once more on a connection error; a write never (it may have run); a timeout never.
+const reach = async (t: DataTarget, name: string, op: DbOp, init: RequestInit) => {
+  const waitMs = t.waitMs ?? DATA_WAIT_MS;
+  const url = `${t.url}/v1/db/${encodeURIComponent(name)}/sql`;
+  for (let tries = op === 'all' || op === 'get' ? 2 : 1; ;) {
+    try {
+      return await (t.fetch ?? fetch)(url, { ...init, signal: AbortSignal.timeout(waitMs) });
+    } catch (err) {
+      if (isTimeout(err)) throw fault('TIMEOUT', name, `no answer in ${waitMs} ms`);
+      if (--tries === 0) throw fault('UNAVAILABLE', name, 'the data service is not reachable');
+    }
+  }
+};
+
+type Envelope = { success?: unknown; data?: unknown; error?: Record<string, unknown> };
+
+const answerOf = async (name: string, res: Response): Promise<unknown> => {
+  const body = (await res.json().catch(() => ({}))) as Envelope;
+  if (res.ok && body.success === true) return decodeReply(body.data);
+  const { code, message } = body.error ?? {};
+  const why = typeof message === 'string' ? message : `the data service answered ${res.status}`;
+  throw fault(codeOf(code), name, why);
+};
+
+const callOf = (t: DataTarget) => async (name: string, op: DbOp, body: WireBody) => {
+  const headers = headersOf(t.key, name);
+  const text = checkedText(name, { op, ...body });
+  const res = await reach(t, name, op, { method: 'POST', headers, body: text, redirect: 'error' });
+  return answerOf(name, res);
+};
+
+type Call = ReturnType<typeof callOf>;
+type Ran = Awaited<ReturnType<Database['run']>>;
+
+const facade = (call: Call, name: string): Database => ({
+  mode: 'own',
+  all: async <Row>(sql: string, params?: SqlParams) =>
+    (await call(name, 'all', { sql, ...paramsOf(params) })) as Row[],
+  get: async <Row>(sql: string, params?: SqlParams) =>
+    ((await call(name, 'get', { sql, ...paramsOf(params) })) ?? undefined) as Row | undefined,
+  run: async (sql, params) => (await call(name, 'run', { sql, ...paramsOf(params) })) as Ran,
+  batch: async (steps) => void (await call(name, 'batch', { steps: steps.map(stepOf) })),
+});
+
+// The service serves an own, user, sqlite database for now: the rest is refused with its codes.
+const ownSqlite = (pkg: ExtensionPackage, name: string): void => {
+  if (name.includes('.'))
+    throw fault('UNDECLARED', name, 'a shared database is not served in the cloud yet');
+  const entry = ownKey(pkg.agentage.databases, name);
+  if (!entry || databaseTypeOf(entry, 'cloud') !== 'sqlite')
+    throw fault('UNDECLARED', name, `${pkg.agentage.id} declares no such cloud sqlite database`);
+  if (isGlobalDatabase(entry))
+    throw fault('UNDECLARED', name, 'a global database is not served in the cloud yet');
+};
+
+// ctx.db() of a cloud part: each call goes to the data service of its app host over HTTP.
+export const dataDatabases = (pkg: ExtensionPackage, target: DataTarget): DatabaseProvider => {
+  const call = callOf(target);
+  return (name) => (ownSqlite(pkg, name), facade(call, name));
+};
+
+const keyIn = async (file: string): Promise<string> => {
+  const text = await readFile(file, 'utf8').catch(() => {
+    throw new Error(`${DATA_ENV.keyFile}: the key file cannot be read`);
+  });
+  if (!/^[0-9a-f]{32,256}$/.test(text.trim()))
+    throw new Error(`${DATA_ENV.keyFile}: the key is not 32 to 256 hex`);
+  return text.trim();
+};
+
+const urlOf = (url: string): string => {
+  if (!/^https?:\/\/[^/]/.test(url)) throw new Error(`${DATA_ENV.url}: not an http(s) URL`);
+  return url.replace(/\/+$/, '');
+};
+
+// None when neither data env is set (today's behaviour); one of the two alone stops the start.
+export const cloudDatabases = async (env: Env): Promise<DatabaseProvider | undefined> => {
+  const [url, file] = [env[DATA_ENV.url], env[DATA_ENV.keyFile]];
+  if (!url && !file) return undefined;
+  if (!url || !file)
+    throw new Error(`${DATA_ENV.url} and ${DATA_ENV.keyFile} are set together or not at all`);
+  const pkg = await readManifest(env['AGENTAGE_EXTENSION_DIR'] || process.cwd());
+  return dataDatabases(pkg, { url: urlOf(url), key: await keyIn(file) });
+};
+
+// IPC in a child of the daemon, else HTTP when the data env is set.
+export const hostDatabases = async (env: Env): Promise<DatabaseProvider | undefined> =>
+  (await daemonDatabases(env)) ?? cloudDatabases(env);

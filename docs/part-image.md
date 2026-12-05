@@ -71,8 +71,18 @@ port or at the port of `AGENTAGE_ORIGIN`. The daemon child and the one container
 | `AGENTAGE_USER_SUB`                    | set by the daemon from the signed-in cli (`auth.json`: the platform token of its `issuer`, else the issuer's get-session for the session bearer; no `issuer`, no user). On loopback every request acts as this user with `{id}:read` and `{id}:write`; an admin route stays anonymous. Trust: any local process that reaches the port acts as the user (browsers are blocked by the Host and Origin guard). The daemon reads `auth.json` every `userPollMs` (2 s): a sign-in or sign-out restarts the running children. Unset: no caller. The daemon also stores the user's databases in `data/<AGENTAGE_USER_SUB>/<extension>/sqlite/<name>/db.sqlite` (`_local` when unset) |
 
 A child of the daemon (an IPC channel) serves `ctx.db()` through the daemon, which owns the SQLite
-handle ([daemon.md](daemon.md#shared-values-and-databases-d125)); the one container has no
-database (`UNAVAILABLE`).
+handle ([daemon.md](daemon.md#shared-values-and-databases-d125)). The one container serves it
+through the data service of its app host when the estate sets `AGENTAGE_DATA_URL` and
+`AGENTAGE_DATA_KEY_FILE` (the service key, 32 to 256 hex, read once at start; one of the two
+alone, or a bad key, stops the start). With neither it has no database (`UNAVAILABLE`).
+
+In the cloud `ctx.db('<name>')` serves an own database of cloud type `sqlite`; a `global` one,
+another type and a used `<owner>.<name>` throw `UNDECLARED` for now. Each call is one `POST
+/v1/db/<name>/sql` with the service key and the bearer of the current request, so each user gets
+their own file. With no request in scope (a worker) a call throws `NO_CALLER` and sends nothing.
+The caps are checked before sending; a failed `all` or `get` is tried once more on a connection
+error, a `run` or `batch` never; no answer in 60 s is `TIMEOUT`. The error codes are those of the
+local handle, so the same code and tests run on both hosts.
 
 A setting value that is exactly `{core}` becomes `AGENTAGE_CORE_URL`; a value that starts with `{core}/` becomes that address plus the rest of the path (a trailing slash of the address is dropped). Nothing else is a placeholder. It is resolved once, where `AGENTAGE_SETTINGS` is read, before the value is checked against its declared type. With `AGENTAGE_CORE_URL` unset or empty the start stops with `setting <key>: {core} needs AGENTAGE_CORE_URL, which is not set`. Only declared settings are resolved. `{core}` needs the app host to know its core address (`AGENTAGE_CORE_URL`, passed on to a child of the daemon and to the parts of `up` when the tool has it); the installation rows of cloud app hosts are the intended use. The installation key `core` is optional and not read.
 

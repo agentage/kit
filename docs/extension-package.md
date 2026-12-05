@@ -165,8 +165,8 @@ Without it a `write` handle throws `NO_AUTHORIZER`. The methods are `all`, `get`
 `batch` (one transaction), each async.
 
 Every failure of `ctx.setting`, `ctx.secret` and `ctx.db` is a `SharedError` with one of these codes,
-the same on the cli and through the daemon. A SQLite error keeps SQLite's own message and never
-holds a parameter value.
+the same on the cli, through the daemon and through the data service. A SQLite error keeps
+SQLite's own message and never holds a parameter value.
 
 | Code             | Cause                                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------------------ |
@@ -181,8 +181,12 @@ holds a parameter value.
 | `READ_ONLY`      | a write on a `read` handle                                                                       |
 | `NO_TRANSACTION` | transaction control outside `batch`                                                              |
 | `BUSY`           | the database is locked, or too many calls are open                                               |
-| `TIMEOUT`        | the daemon did not answer in time                                                                |
+| `TIMEOUT`        | the daemon or the data service did not answer in time                                            |
 | `TOO_LARGE`      | a call or a reply over the caps                                                                  |
+| `QUOTA`          | the database or the user folder is over its size                                                 |
+| `NO_CALLER`      | cloud only: a call with no user request in scope                                                 |
+| `UNAUTHORIZED`   | cloud only: the data service refused the service key or the user token                           |
+| `FORBIDDEN`      | cloud only: the token has the wrong extension or verb                                            |
 
 A host resolves the values with `resolveShared(own, owners, buckets)` from
 `@agentage/extension/tool`. The buckets map an owner (an extension id or `shared`) to its values.

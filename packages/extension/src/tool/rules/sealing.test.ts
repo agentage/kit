@@ -100,12 +100,28 @@ describe('sealing: part code never names process', () => {
         '/* process.argv, app.listen(1) */',
         "export const create = () => 'the job processes; process the order';",
         "const url = 'https://example.com//x'; // https://agentage.io",
+        "const note = 'call app.listen() here';",
+        'const guide = `call app.listen() here, not process.env\nor process.argv`;',
       ].join('\n'),
       'src/api/index.test.ts': "process.env['UPDATE_SNAPSHOT'];",
       'src/README.md': 'process.env',
       'outside.ts': 'process.env',
     });
     expect(problems).toEqual([]);
+  });
+
+  it('reads the code of a template literal hole, not its prose', async () => {
+    expect(
+      await lines({
+        'src/lib/a.ts':
+          'const a = `see app.listen() ${process.env.X}`;\nconst b = `x\ny ${server.listen(1)}`;',
+        'src/lib/b.ts': 'const c = `app.listen(1)`;',
+      })
+    ).toEqual([
+      'src/lib/a.ts:1 reads process.env',
+      'src/lib/a.ts:3 calls listen()',
+      'src/lib/b.ts:1 calls listen()',
+    ]);
   });
 
   it('refuses any symlink it meets: a file, a directory, one with no code extension, src itself', async () => {

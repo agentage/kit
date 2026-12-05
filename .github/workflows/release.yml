@@ -188,20 +188,26 @@ jobs:
             echo "::warning::e2e nightly-local.yml did not accept kit=${version} (no kit input yet, or the token cannot dispatch)"
           fi
 
-  # The program image and its record (agentage-apphost.json) on release @agentage/apphost@<v>.
-  # It needs Verify only: an npm publish that is held must not stop the image.
+  # Each image and its record (agentage-<pkg>.json) on release @agentage/<pkg>@<v>: the app host
+  # program and the data service (private: no npm). Verify only: a held npm publish must not stop it.
   apphost-image:
-    name: App host image
+    name: Image (${{ matrix.pkg }})
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [apphost, data]
     permissions:
       contents: write
       packages: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      IMAGE: ghcr.io/agentage/platform/apphost
+      IMAGE: ghcr.io/agentage/platform/${{ matrix.pkg }}
+      IMAGE_PACKAGE: ${{ matrix.pkg }}
+      ASSET: agentage-${{ matrix.pkg }}.json
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -229,7 +235,7 @@ jobs:
         run: |
           set -euo pipefail
           node packages/apphost/scripts/image-release.mjs decide | tee -a "$GITHUB_OUTPUT"
-          grep '^reason=' "$GITHUB_OUTPUT" | tail -1 | sed 's/^reason=/apphost image: /' >> "$GITHUB_STEP_SUMMARY"
+          grep '^reason=' "$GITHUB_OUTPUT" | tail -1 | sed "s/^reason=/${IMAGE_PACKAGE} image: /" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build time (the commit time)
         id: time
@@ -241,7 +247,7 @@ jobs:
         if: steps.decide.outputs.action == 'build'
         with:
           context: .
-          file: packages/apphost/Dockerfile
+          file: packages/${{ matrix.pkg }}/Dockerfile
           push: true
           # The commit tag lets a re-run find this push and record it, never build again.
           tags: |
@@ -261,8 +267,8 @@ jobs:
           set -euo pipefail
           pushed=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{json .Manifest}}' | jq -r .digest)
           [ "$pushed" = "$DIGEST" ] || { echo "::error::${IMAGE}:${VERSION} is ${pushed}, not ${DIGEST}"; exit 1; }
-          node packages/apphost/scripts/image-release.mjs record "$DIGEST" > agentage-apphost.json
-          cat agentage-apphost.json
+          node packages/apphost/scripts/image-release.mjs record "$DIGEST" > "$ASSET"
+          cat "$ASSET"
 
       - name: Create the release when absent, upload the record last
         if: steps.decide.outputs.action == 'build' || steps.decide.outputs.action == 'record'
@@ -270,10 +276,10 @@ jobs:
           VERSION: ${{ steps.decide.outputs.version }}
         run: |
           set -euo pipefail
-          tag="@agentage/apphost@${VERSION}"
-          prev=$(git tag --list '@agentage/apphost@*' --sort=-v:refname | grep -vx "$tag" | head -1 || true)
+          tag="@agentage/${IMAGE_PACKAGE}@${VERSION}"
+          prev=$(git tag --list "@agentage/${IMAGE_PACKAGE}@*" --sort=-v:refname | grep -vx "$tag" | head -1 || true)
           if [ -n "$prev" ]; then range="${prev}..HEAD"; else range="-30"; fi
-          notes=$(git log --oneline "$range" -- packages/apphost)
+          notes=$(git log --oneline "$range" -- "packages/${IMAGE_PACKAGE}")
           # The publish job can create the same release first: "already exists" is fine.
           release_create() {
             for try in 1 2 3; do
@@ -283,6 +289,6 @@ jobs:
             done
             gh release view "$1" >/dev/null
           }
-          release_create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes "${notes:-No changes under packages/apphost}"
-          gh release upload "$tag" agentage-apphost.json
-          echo "record on ${tag}: $(jq -r .image agentage-apphost.json)" >> "$GITHUB_STEP_SUMMARY"
+          release_create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes "${notes:-No changes under packages/${IMAGE_PACKAGE}}"
+          gh release upload "$tag" "$ASSET"
+          echo "record on ${tag}: $(jq -r .image "$ASSET")" >> "$GITHUB_STEP_SUMMARY"

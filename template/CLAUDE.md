@@ -107,13 +107,11 @@ The commands are in [README.md](README.md#run-it-on-your-machine). Rules for the
 An extension runs where an operator lists it. These touches are outside this repo. Each is one
 small PR or one owner action.
 
-| Where                               | What                                                                                      |
-| ----------------------------------- | ----------------------------------------------------------------------------------------- |
-| `apphosts` `<host>/installation.json` | a row `{ "id": "{id}", "version", "store", "expose": { "api": "public" } }`             |
-| `apphosts` `build.json`             | `sources.{id}` (the source repo), `parts.<host>.{id}`, `stores.<host>.{id}`, `secrets` when needed |
-| `e2e` `extensions.json`             | `{ "id": "{id}", "token": "GATE_TOKENS", "targets": ["docker", "next"] }`                 |
-| the `GATE_TOKENS` secret (owner)    | a `"{id}"` entry: the bearer your gate sends on `next`                                    |
-| the auth service's scopes (owner)   | the id in `EXTENSION_IDS`: echo declares `{id}:read`, so it is needed                     |
+- `apphosts` `<host>/installation.json`: a row `{ "id": "{id}", "version", "store", "expose": { "api": "public" } }`.
+- `apphosts` `build.json`: `sources.{id}` (the source repo), `parts.<host>.{id}`, `stores.<host>.{id}`, and `secrets` when needed.
+- `e2e` `extensions.json`: `{ "id": "{id}", "token": "GATE_TOKENS", "targets": ["docker", "next"] }`.
+- The `GATE_TOKENS` secret (owner): a `"{id}"` entry, the bearer your gate sends on `next`.
+- The auth service's scopes (owner): the id in `EXTENSION_IDS`. Echo declares `{id}:read`, so it is needed.
 
 - The `installation.json` row puts the extension on an app host: one service at
   `{app host}/api/{id}/...` and `{app host}/mcp/{id}`. A row names an exact release; `"track": "latest"` makes it float.

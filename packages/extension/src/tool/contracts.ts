@@ -10,6 +10,7 @@ import { readManifest } from '../manifest/read-manifest.js';
 import { canonical } from '../mcp/snapshot.js';
 import { type McpContext } from '../mcp/tools.js';
 import { NOT_BUILT } from './check.js';
+import { formatJson } from './format-json.js';
 import { registeredRoutes } from './record-extras.js';
 import { generatedMcp } from './rules/surface.js';
 import { exists } from './stage.js';
@@ -30,14 +31,12 @@ const sameJson = (text: string | undefined, value: unknown): boolean => {
   return old !== undefined && JSON.stringify(canonical(old)) === JSON.stringify(canonical(value));
 };
 
-const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
-
 const writeMcp = async (dir: string, pkg: ExtensionPackage): Promise<string[]> => {
   const file = `${pkg.agentage.id}.mcpc.json`;
   const create = await loadCreate<McpContext>(dir, pkg, 'mcp');
   const snapshot = canonical(await generatedMcp(create, pkg));
   if (sameJson(await readText(join(dir, file)), snapshot)) return [];
-  await writeFile(join(dir, file), json(snapshot));
+  await writeFile(join(dir, file), await formatJson(dir, file, snapshot));
   return [file];
 };
 
@@ -61,7 +60,7 @@ const writeOpenapi = async (dir: string, pkg: ExtensionPackage): Promise<string[
   if (routes.length === 0) return writeOpenapiVersion(dir, pkg.version);
   const doc = generatedOpenapi(pkg, routes);
   if (sameJson(await readText(join(dir, OPENAPI_FILE)), doc)) return [];
-  await writeFile(join(dir, OPENAPI_FILE), json(doc));
+  await writeFile(join(dir, OPENAPI_FILE), await formatJson(dir, OPENAPI_FILE, doc));
   return [OPENAPI_FILE];
 };
 

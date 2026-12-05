@@ -19,8 +19,16 @@ export interface SqlStep {
   params?: SqlParams;
 }
 
+// A cloud git database: one smart HTTP repo of the caller; headers() reads the request in scope.
+export interface GitRemote {
+  readonly url: string;
+  headers(): Record<string, string>;
+}
+
 export interface Database {
   readonly mode: DatabaseMode;
+  // Only on a cloud git database, whose SQL methods throw NOT_ALLOWED.
+  readonly remote?: GitRemote;
   all<Row = Record<string, unknown>>(sql: string, params?: SqlParams): Promise<Row[]>;
   get<Row = Record<string, unknown>>(sql: string, params?: SqlParams): Promise<Row | undefined>;
   run(sql: string, params?: SqlParams): Promise<{ changes: number; lastInsertRowid: number }>;

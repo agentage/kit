@@ -1,13 +1,12 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { runAsCaller } from '../auth/caller-scope.js';
 import { createContext } from '../context/context.js';
 import { type ErrorCode } from '../envelope/codes.js';
-import { fail, type Failure } from '../envelope/envelope.js';
+import { errorEnvelope, fail, type Failure } from '../envelope/envelope.js';
 import { validateManifest } from '../manifest/read-manifest.js';
 import { SharedError } from '../shared/shared-error.js';
-import { fakeDataService, type FakeDataService } from '../test-support/fake-data-service.js';
 import { API_MANIFEST, json, tempPackage } from '../test-support/packages.js';
 import { cloudDatabases, dataDatabases, type DataTarget } from './data-databases.js';
 
@@ -24,51 +23,70 @@ const PKG = validateManifest({
     uses: { databases: ['memory.notes'] },
   },
 });
+const KEY = 'ab'.repeat(16);
 const TOKENS = { a: 'aga_token-of-a', b: 'aga_token-of-b' };
 const as = <T>(user: 'a' | 'b', fn: () => Promise<T>) =>
   runAsCaller({ sub: user, scopes: ['probe:write'] }, fn, `Bearer ${TOKENS[user]}`);
 
-let svc: FakeDataService;
+type Sent = { url: string; headers: Record<string, string>; body: unknown };
+const sent: Sent[] = [];
+let reply: () => Response = () => ok(null);
+const ok = (data: unknown) => Response.json({ success: true, data });
+const refuse = (failure: Failure, status = failure.status ?? 500) =>
+  Response.json(errorEnvelope(failure, 'agcid-1'), { status });
+// A stub of the service: it records each call and answers `reply`; the real one is in packages/data.
+const stub: typeof fetch = async (url, init) => {
+  const body: unknown = JSON.parse(String(init?.body));
+  sent.push({ url: String(url), headers: init?.headers as Record<string, string>, body });
+  return reply();
+};
+
 const BASE = { pkg: PKG, part: 'api', origin: 'http://x', commit: 'c' } as const;
 const ctxOf = (t: Partial<DataTarget> = {}) =>
-  createContext({ ...BASE, databases: dataDatabases(PKG, { url: svc.url, key: svc.key, ...t }) });
+  createContext({
+    ...BASE,
+    databases: dataDatabases(PKG, { url: 'http://data.test', key: KEY, fetch: stub, ...t }),
+  });
 const refusalOf = (p: Promise<unknown>) =>
   p.then(
     () => undefined,
     (e: unknown) => e as SharedError
   );
 
-beforeAll(async () => (svc = await fakeDataService()));
-afterAll(() => svc.close());
-beforeEach(() => svc.refuse(undefined));
+beforeEach(() => ((sent.length = 0), (reply = () => ok(null))));
 
 describe('ctx.db() in the cloud: the data service over HTTP', () => {
-  it('two users run the same ctx.db("notes") code and each gets their own rows', async () => {
+  it('sends the key and the bearer of the user in scope, the values tagged, and decodes the reply', async () => {
     const db = ctxOf().db('notes');
     expect(db.mode).toBe('own');
-    const write = (text: string) => db.run('INSERT INTO t VALUES (?, ?)', [text, 7n]);
-    expect(await as('a', () => write('of a'))).toEqual({ changes: 1, lastInsertRowid: 1 });
-    await as('b', () => db.batch([{ sql: 'INSERT', params: { b: new Uint8Array([1, 2]) } }]));
-    const rows = await as('a', () => db.all('SELECT'));
-    expect(rows).toEqual([{ sql: 'INSERT INTO t VALUES (?, ?)', params: ['of a', 7n] }]);
-    expect(await as('b', () => db.get('SELECT'))).toMatchObject({
-      params: { b: new Uint8Array([1, 2]) },
+    reply = () => ok({ changes: 1, lastInsertRowid: 1 });
+    expect(await as('a', () => db.run('INSERT', ['x', 7n, new Uint8Array([1, 2])]))).toEqual({
+      changes: 1,
+      lastInsertRowid: 1,
     });
-    const last = svc.seen.at(-1);
-    expect(last?.path).toBe('/v1/db/notes/sql');
-    expect(last?.headers['x-agentage-service']).toBe(svc.key);
-    expect(last?.headers.authorization).toBe(`Bearer ${TOKENS.b}`);
-    expect(await as('a', async () => db.batch([]))).toBeUndefined();
-    const c = { sub: 'c', scopes: [] };
-    expect(await runAsCaller(c, () => db.get('SELECT'), 'Bearer c')).toBeUndefined();
+    reply = () => ok([{ id: { $bigint: '9007199254740993' }, raw: { $bytes: 'AQI=' }, t: 'x' }]);
+    const rows = await as('b', () => db.all('SELECT'));
+    expect(rows).toEqual([{ id: 9007199254740993n, raw: new Uint8Array([1, 2]), t: 'x' }]);
+    expect(sent[0]?.body).toEqual({
+      op: 'run',
+      sql: 'INSERT',
+      params: ['x', { $bigint: '7' }, { $bytes: 'AQI=' }],
+    });
+    const last = sent.at(-1);
+    expect(last?.url).toBe('http://data.test/v1/db/notes/sql');
+    expect(last?.headers['x-agentage-service']).toBe(KEY);
+    expect(last?.headers['authorization']).toBe(`Bearer ${TOKENS.b}`);
+    reply = () => ok(null);
+    expect(await as('a', () => db.get('SELECT'))).toBeUndefined();
+    expect(await as('a', async () => db.batch([{ sql: 'X', params: { b: 1 } }]))).toBeUndefined();
+    expect(sent.at(-1)?.body).toEqual({ op: 'batch', steps: [{ sql: 'X', params: { b: 1 } }] });
   });
 
   it('no request in scope is NO_CALLER and sends nothing', async () => {
-    const sent = svc.seen.length;
     const err = await refusalOf(ctxOf().db('notes').all('SELECT'));
     expect(err instanceof SharedError && err.code).toBe('NO_CALLER');
     expect(err?.message).toContain('a worker needs the system grant');
-    expect(svc.seen.length).toBe(sent);
+    expect(sent).toEqual([]);
   });
 
   it('refuses a shared, global or non-sqlite database before any call', () => {
@@ -91,7 +109,7 @@ describe('ctx.db() in the cloud: the data service over HTTP', () => {
     ];
     const db = ctxOf().db('notes');
     for (const [failure, code] of cases) {
-      svc.refuse(failure);
+      reply = () => refuse(failure);
       const err = await as('a', () => refusalOf(db.run('UPDATE')));
       expect([err?.code, err?.message]).toEqual([code, 'database notes: no']);
     }
@@ -99,9 +117,10 @@ describe('ctx.db() in the cloud: the data service over HTTP', () => {
 
   it('a wrong service key is UNAUTHORIZED; the key and the token are in no message', async () => {
     const db = ctxOf({ key: 'cd'.repeat(16) }).db('notes');
+    reply = () => refuse(fail('UNAUTHORIZED', 'Needs a service key'));
     const err = await as('a', () => refusalOf(db.all('SELECT')));
     expect(err?.code).toBe('UNAUTHORIZED');
-    for (const text of [svc.key, 'cd'.repeat(16), TOKENS.a])
+    for (const text of [KEY, 'cd'.repeat(16), TOKENS.a])
       expect(`${err?.message} ${err?.stack}`).not.toContain(text);
   });
 
@@ -111,6 +130,7 @@ describe('ctx.db() in the cloud: the data service over HTTP', () => {
     const big = 'x'.repeat(8 * 1024 * 1024);
     for (const work of [() => db.run('UPDATE', many), () => db.run(big)])
       expect((await as('a', () => refusalOf(work())))?.code).toBe('TOO_LARGE');
+    expect(sent).toEqual([]);
   });
 
   it('retries a read once on a connection error, a write never; a timeout is TIMEOUT', async () => {
@@ -140,7 +160,7 @@ describe('cloudDatabases: the data env', () => {
 
   it('stops the start on half an env or a bad key, and serves with both', async () => {
     const dir = await tempPackage({ 'package.json': json(PKG) });
-    const env = { AGENTAGE_EXTENSION_DIR: dir, AGENTAGE_DATA_URL: `${svc.url}/` };
+    const env = { AGENTAGE_EXTENSION_DIR: dir, AGENTAGE_DATA_URL: 'http://data.test/' };
     await expect(cloudDatabases(env)).rejects.toThrow('set together or not at all');
     await writeFile(join(dir, 'key'), 'not hex');
     const bad = { ...env, AGENTAGE_DATA_KEY_FILE: join(dir, 'key') };
@@ -148,8 +168,11 @@ describe('cloudDatabases: the data env', () => {
     await expect(
       cloudDatabases({ ...bad, AGENTAGE_DATA_KEY_FILE: join(dir, 'none') })
     ).rejects.toThrow('cannot be read');
-    await writeFile(join(dir, 'key'), `${svc.key}\n`);
+    await writeFile(join(dir, 'key'), `${KEY}\n`);
     const db = (await cloudDatabases(bad))?.('notes');
-    expect(await as('a', async () => db?.all('SELECT'))).toBeInstanceOf(Array);
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok([]));
+    expect(await as('a', async () => db?.all('SELECT'))).toEqual([]);
+    expect(String(spy.mock.calls[0]?.[0])).toBe('http://data.test/v1/db/notes/sql');
+    spy.mockRestore();
   });
 });

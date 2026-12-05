@@ -3,7 +3,8 @@ import { fail } from '@agentage/extension/internal';
 import { type Credential } from './cloud-credentials.js';
 import { type SessionUser } from './session.js';
 
-export type Access = 'read' | 'write' | 'admin';
+// held: no access in the body, so auth gives the verb the input holds (a PAT or an OAuth bearer).
+export type Access = 'read' | 'write' | 'admin' | 'held';
 
 export interface ExchangeAnswer {
   token: string;
@@ -39,12 +40,18 @@ const answerOf = async (res: Response): Promise<ExchangeAnswer> => {
   return { token, expiresAt, user: { id: user.id, ...(user.email && { email: user.email }) } };
 };
 
+// auth's 429 is the 503 of today; `limited` (seconds) lets the exchange-all path answer 429.
+const limitedOf = (res: Response) =>
+  Object.assign(authDown('auth cannot exchange now'), {
+    limited: Math.min(Math.max(Number(res.headers.get('retry-after')) || 60, 1), 900),
+  });
+
 const post = (options: AskOptions, credential: Credential, id: string, access: Access) =>
   options
     .fetcher(`${options.issuer}/account/extension-token`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...credential },
-      body: JSON.stringify({ extension: id, access }),
+      body: JSON.stringify({ extension: id, ...(access !== 'held' && { access }) }),
       signal: AbortSignal.timeout(options.timeoutMs),
     })
     .catch(() => {
@@ -63,6 +70,7 @@ export const askAuth = async (
   // The body of any other status is not read: free the connection.
   void res.body?.cancel().catch(() => undefined);
   if (res.status === 403 || res.status === 400) return false;
+  if (res.status === 429) throw limitedOf(res);
   if (res.status === 429 || res.status >= 500) throw authDown('auth cannot exchange now');
   return null;
 };

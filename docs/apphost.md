@@ -27,6 +27,19 @@ The router writes one request line per call as extension `host`, part `router`. 
 
 The route of the line is `/api/{id}/*` or `/mcp/{id}/*` for an id of a row. A path of a pages host that no row of `/api`, `/mcp` or `/app` takes has the route `/*`, and its `/.well-known/` names have `/.well-known/*`. `(unmatched)` is the route of every request that no row and no route answers: an `/api`, `/mcp` or `/app` path whose id is of no row (a caller id never reaches the line), and any other path on a host with no pages row.
 
+## Exchange of every credential (`AGENTAGE_EXCHANGE_ALL`)
+
+`AGENTAGE_EXCHANGE_ALL=1` turns it on; unset or `0` keeps today's rules (only a session cookie or a desktop bearer on `/api/{id}/*` is exchanged, a PAT and git Basic pass as sent). Any other value refuses the start. With it on, the router forwards to a part only `Authorization: Bearer aga_<xt>`: auth's 5 minute token (`jti` `xt_`) of that one id, from `POST /account/extension-token`.
+
+- Paths: `/api/{id}/*` and `/files/{id}/*` (api), `/mcp/{id}` and `/connector/{id}` (mcp). Inputs: the session cookie (on `/api` only), a session JWT, a JWT PAT, an opaque Memory PAT, an OAuth bearer, git Basic (the password). `/app/{id}/*`, the site, `/.well-known/*` and the records get no cookie and no Authorization.
+- A sent `Authorization` is the credential. One the router cannot read, or an `aga_` token with an `xt_` `jti` (a replayed exchange token, also as a git password), is a 401 without a call to auth.
+- The access asked: a session cookie asks `admin`, then `write` (today's rule); a session JWT on `/api` asks `admin`, then the default. Every other input sends no `access`, so auth gives the verb it holds (a read-only PAT gets `read`). Off `/api`, admin is never asked.
+- A refusal is never sent on anonymous: auth 401 is a 401 with the part's own challenge (`Bearer resource_metadata="{AGENTAGE_URL}/.well-known/oauth-protected-resource"`, plus `/mcp/{id}` or `/connector/{id}` on those paths, `Basic realm="agentage"` on `/files`); 403 or 400 is a 403; 429 is a 429 with auth's `Retry-After`; 5xx or no answer is a 503. The answer carries the part's CORS (`*`, `WWW-Authenticate` exposed). A request with no credential goes on with none, and the part decides. A host with no `AGENTAGE_ISSUER` drops a cookie and refuses any sent credential with 401.
+- Cache: keyed by the SHA-256 of the credential (for a cookie, of the session token value), the id and the access; at most 5000 entries, least recently used out first, ended entries dropped. A token is reused only while 120 s or more are left (`EXCHANGE_ALL_EARLY_MS`), so a handler has at least 90 s for its data calls. Parallel requests of one key share one call to auth. A token made with less than 120 s left (an input near its own end) is not reused. A refusal is kept 30 s (401) or 240 s (403).
+- Revoke: a revoked PAT still passes the router for at most 180 s (the reuse span), and its last token ends at most 300 s after the revoke.
+- Rate: each active credential and id costs one exchange per 180 s, a cookie user also one admin probe per 240 s. Auth allows 3000 exchanges per 15 minutes per router address; that is about 600 active PAT or MCP credentials, or about 340 active browser users, per host. The router's own limit is 30 misses a minute per client address.
+- Log: one info line `router exchange` per token auth makes, with `input` (`cookie`, `session-jwt`, `bearer`, `pat`, `basic`), `extension` and the token's `jti`; never a credential or token value.
+
 ## Security headers
 
 The cloud router and the daemon send the same set, from `helmet` with the values of the edge, so a header the edge also sets never has two values. The values:

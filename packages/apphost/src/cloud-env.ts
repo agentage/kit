@@ -11,6 +11,8 @@ export interface CloudEnv {
   port: number;
   installationFile: string;
   upstreamsFile: string;
+  // AGENTAGE_EXCHANGE_ALL=1: every part credential is exchanged (cloud-swap.ts); default off.
+  exchangeAll: boolean;
   build: { version: string; commit: string; buildTime: string };
 }
 
@@ -87,6 +89,11 @@ const checkCore = (env: NodeJS.ProcessEnv, local: boolean): void => {
   if (env['AGENTAGE_CORE_URL'] !== undefined) originOf(env, 'AGENTAGE_CORE_URL', local);
 };
 
+const exchangeAllOf = (value = '0'): boolean => {
+  if (!['0', '1'].includes(value)) throw new Error(`AGENTAGE_EXCHANGE_ALL "${value}": not 1 or 0`);
+  return value === '1';
+};
+
 // The start checks of the cloud entry (J.4.4): AGENTAGE_URL is an https origin.
 export const cloudEnvOf = (env: NodeJS.ProcessEnv): CloudEnv => {
   const local = env[LOCAL_FLAG] === '1';
@@ -98,6 +105,7 @@ export const cloudEnvOf = (env: NodeJS.ProcessEnv): CloudEnv => {
     port: portOf(env['PORT']),
     installationFile: env['AGENTAGE_INSTALLATION_FILE'] ?? `${MOUNTED}/installation.json`,
     upstreamsFile: env['AGENTAGE_UPSTREAMS_FILE'] ?? `${MOUNTED}/upstreams.json`,
+    exchangeAll: exchangeAllOf(env['AGENTAGE_EXCHANGE_ALL']),
     build: buildOf(env),
   };
 };

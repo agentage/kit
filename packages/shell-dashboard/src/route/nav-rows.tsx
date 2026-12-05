@@ -1,5 +1,5 @@
 import type { NavRow } from '../frame/frame.types.js';
-import type { Discovery, ExtensionRow } from '../host/host.types.js';
+import type { Discovery, ExtensionRow } from '@agentage/shell-core';
 import { AppIcon } from './app-icon.js';
 
 export type AppExtension = ExtensionRow & { app: NonNullable<ExtensionRow['app']> };

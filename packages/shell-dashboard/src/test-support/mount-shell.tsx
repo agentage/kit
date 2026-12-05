@@ -2,8 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { vi } from 'vitest';
 import { ShellApp } from '../shell-app.js';
-import { fakeHost } from './fake-host.js';
-import { DOC, Fixture, Probe, ProbeTwo, Throws } from './lab-apps.js';
+import { DOC, Fixture, Probe, ProbeTwo, Throws, fakeHost } from '@agentage/shell-core/test-support';
 
 // The shell on the lab daemon for unit tests: start a path, click by text, flush the feeds.
 export const mountShell = () => {

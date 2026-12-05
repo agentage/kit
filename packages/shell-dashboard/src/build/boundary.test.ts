@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const PKG = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = join(PKG, 'src');
+// The shell core is bundled into this shell: the same rules hold for its source.
+const SRCS = [join(PKG, 'src'), join(PKG, '../shell-core/src')];
 
 const filesOf = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -23,7 +24,7 @@ const RULES: Record<string, RegExp> = {
 };
 
 const hitsOf = (rule: RegExp): string[] =>
-  filesOf(SRC).flatMap((file) =>
+  SRCS.flatMap(filesOf).flatMap((file) =>
     readFileSync(file, 'utf8')
       .split('\n')
       .flatMap((line, i) => (rule.test(line) ? [`${relative(PKG, file)}:${i + 1}`] : []))

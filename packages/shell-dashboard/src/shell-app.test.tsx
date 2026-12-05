@@ -3,8 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShellApp } from './shell-app.js';
-import { fakeHost } from './test-support/fake-host.js';
-import { DOC, Fixture, Probe, ProbeTwo, Throws } from './test-support/lab-apps.js';
+import { DOC, Fixture, Probe, ProbeTwo, Throws, fakeHost } from '@agentage/shell-core/test-support';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 declare global {

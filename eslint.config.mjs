@@ -81,6 +81,7 @@ export default [
     files: [
       'packages/widget/src/**/*.tsx',
       'packages/app/src/**/*.{ts,tsx}',
+      'packages/shell-core/src/**/*.{ts,tsx}',
       'packages/shell-dashboard/src/**/*.{ts,tsx}',
       'packages/shell-dashboard/e2e/**/*.tsx',
     ],

@@ -37,6 +37,7 @@
   "devDependencies": {
     "@agentage/app": "*",
     "@agentage/components": "^0.24.0",
+    "@agentage/shell-core": "*",
     "lucide-react": "^1.85.0"
   },
   "keywords": [

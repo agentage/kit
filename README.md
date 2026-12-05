@@ -36,6 +36,7 @@ is its own `README.md`.
 | `packages/apphost`         | `@agentage/apphost`         | The app host program: the local daemon and the cloud host      |
 | `packages/shell-dashboard` | `@agentage/shell-dashboard` | The dashboard shell that an app host serves at `/`             |
 | `packages/app`, `logs`     | private                     | Built into `@agentage/extension` (`/app`, `/logs`)             |
+| `packages/shell-core`      | private                     | Shell source that `@agentage/shell-dashboard` bundles          |
 | `template/`                | not on npm                  | The start of every new extension, copied by `extension create` |
 | `docs/`                    | -                           | The parts, the tool, the part image, the daemon, the release   |
 

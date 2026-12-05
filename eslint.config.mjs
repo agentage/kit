@@ -107,7 +107,7 @@ export default [
   },
   {
     // J.4.3 row 6: the app host program names no extension; ids come from its installation.
-    files: ['packages/apphost/src/**/*.ts'],
+    files: ['packages/apphost/src/**/*.ts', 'packages/data/src/**/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: {
       'no-restricted-syntax': [

@@ -1,0 +1,23 @@
+{
+  "name": "@agentage/data",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The agentage data service of one app host; an image, never on npm",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "agentage-data": "dist/main.js"
+  },
+  "scripts": {
+    "verify": "npm run verify --prefix ../.."
+  },
+  "dependencies": {
+    "@agentage/extension": "*",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "zod": "^4.2.0"
+  }
+}

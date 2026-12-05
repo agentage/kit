@@ -47,12 +47,13 @@ const killed = (child: ChildProcess) => async () => {
 };
 
 // A process per handle: SIGKILL stops even a query that never yields, which a worker thread cannot.
+// More flags (the data service caps the heap of each process) go before the entry.
 export const processExecutor =
-  (file = DB_WORKER): ExecutorOf =>
+  (file = DB_WORKER, flags: string[] = []): ExecutorOf =>
   (input) => {
     const env = { ...process.env, [DB_OPEN_ENV]: JSON.stringify(input) };
     const stdio = ['ignore', 'ignore', 'inherit', 'ipc'] as const;
-    const execArgv = ['--disable-warning=ExperimentalWarning'];
+    const execArgv = ['--disable-warning=ExperimentalWarning', ...flags];
     const child = fork(file, [], { env, execArgv, stdio: [...stdio], serialization: 'advanced' });
     const waiting: Waiting = new Map();
     answers(child, waiting);

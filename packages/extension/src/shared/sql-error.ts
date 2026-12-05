@@ -5,6 +5,8 @@ const BY_PRIMARY: Readonly<Record<number, SharedErrorCode>> = {
   5: 'BUSY',
   6: 'BUSY',
   8: 'READ_ONLY',
+  13: 'QUOTA',
+  18: 'TOO_LARGE',
   23: 'NOT_ALLOWED',
 };
 

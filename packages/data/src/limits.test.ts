@@ -2,7 +2,7 @@ import express from 'express';
 import { describe, expect, it } from 'vitest';
 import { errorHandler, REQUEST_CAPS, startOn } from '@agentage/extension/internal';
 import { dataLog } from './app.js';
-import { inFlight, jsonBody, sqlCallOf } from './limits.js';
+import { holdSlot, inFlight, jsonBody, sqlCallOf } from './limits.js';
 
 const refusal = (fn: () => unknown) => {
   try {
@@ -55,6 +55,34 @@ describe('the server limits', () => {
     const held = new Promise((r) => setTimeout(r, 100, 'held'));
     expect(await Promise.race([server.fetch('/w'), held])).toBe('held');
     hold.at(-1)?.();
+    await server.close();
+  });
+});
+
+describe('the in-flight slot', () => {
+  it('stays taken when the client aborts, until the call ends', async () => {
+    const app = express();
+    let end = () => {};
+    const work = new Promise<void>((done) => (end = done));
+    app.use((_req, res, next) => void ((res.locals['dataCaller'] = { service: 's' }), next()));
+    app.get('/w', inFlight(1), async (_req, res) => {
+      await holdSlot(res, () => work);
+      if (!res.closed) res.json({});
+    });
+    app.use(errorHandler(dataLog('0.0.0')));
+    const server = await startOn(app);
+    const abort = new AbortController();
+    const gone = server.fetch('/w', { signal: abort.signal }).catch(() => 'aborted');
+    await new Promise((r) => setTimeout(r, 50));
+    abort.abort();
+    expect(await gone).toBe('aborted');
+    await new Promise((r) => setTimeout(r, 50));
+    expect((await server.fetch('/w')).status).toBe(429);
+    end();
+    await work;
+    await new Promise((r) => setTimeout(r, 10));
+    const next = server.fetch('/w');
+    expect((await next).status).toBe(200);
     await server.close();
   });
 });

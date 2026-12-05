@@ -1,69 +1,46 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type ExecutorOf, processExecutor, startOn } from '@agentage/extension/internal';
+import { type ExecutorOf } from '@agentage/extension/internal';
 import { type TestServer } from '@agentage/extension/internal';
-import { dataApp, dataLog } from './app.js';
-import { configFromEnv } from './config.js';
-import { parseDataFile } from './data-file.js';
-import { loadKeys, SERVICE_HEADER } from './keys.js';
-import { createSqlitePool, type SqlitePool } from './sqlite-pool.js';
-import { DATA_FILE, fixtureDir, KEYS } from './test-support/fixture.js';
-import { keys, token } from './test-support/tokens.js';
+import { KEYS } from './test-support/fixture.js';
+import { type SqlitePool } from './sqlite-pool.js';
+import {
+  as,
+  migrationDir,
+  seed,
+  SQLITE_TESTS,
+  sqlOn,
+  sqlServer,
+  worker,
+} from './test-support/sql-server.js';
 
-// setAuthorizer is in node:sqlite from Node 24.10; CI's Node 24 leg must run these, never skip.
-const REQUIRED = process.env['REQUIRE_SQLITE_AUTHORIZER'] === '1';
-const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);
-const AUTHORIZER = major > 24 || (major === 24 && minor >= 10);
-const WORKER = fileURLToPath(
-  new URL('../../extension/dist/database/db-worker.js', import.meta.url)
-);
-
-let [server, pool, dataDir, closes] = [{} as TestServer, {} as SqlitePool, '', 0];
+let [server, pool, dataDir, closes, stop] = [
+  {} as TestServer,
+  {} as SqlitePool,
+  '',
+  0,
+  async () => {},
+];
 const counted: ExecutorOf = (input) => {
-  const one = processExecutor(WORKER)(input);
+  const one = worker(input);
   return { call: one.call, close: () => (closes++, one.close()) };
 };
-
-const plant = (ext: string) => {
-  const dir = join(dataDir, '_migrations', ext, 'migrations', 'sqlite', 'lite');
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(
-    join(dir, '001-init.sql'),
-    'CREATE TABLE t (id INTEGER PRIMARY KEY, body TEXT, raw BLOB);'
-  );
-};
-
-type Reply = { status: number; data: unknown; error: { code: string; message: string } };
-const sql = async (auth: string, name: string, body: unknown, more = {}, key = KEYS.notes) => {
-  const headers = { 'content-type': 'application/json', [SERVICE_HEADER]: key.service };
-  const init = { method: 'POST', body: JSON.stringify(body), headers: { ...headers, ...more } };
-  const res = await server.fetch(`/v1/db/${name}/sql`, {
-    ...init,
-    headers: { ...init.headers, authorization: auth },
-  });
-  return { status: res.status, ...((await res.json()) as Omit<Reply, 'status'>) };
-};
-const as = (sub: string, verb = 'write', ext = 'notes') => token({ sub, scope: `${ext}:${verb}` });
+const sql = sqlOn(() => server);
 const ALL = { op: 'all', sql: 'SELECT body, raw FROM t' };
 const INSERT = { op: 'run', sql: 'INSERT INTO t (body, raw) VALUES (?, ?)' };
 
 beforeAll(async () => {
-  const config = configFromEnv(fixtureDir().env);
-  dataDir = config.dataDir;
-  for (const ext of ['notes', 'tasks']) plant(ext);
-  const file = parseDataFile(JSON.stringify(DATA_FILE), 'data.json');
-  const ring = await loadKeys(file, config);
-  pool = createSqlitePool({ executor: counted, maxOpen: 2, callMs: 3000 });
-  server = await startOn(dataApp({ config, file, ring, log: dataLog('0.1.0') }, { keys, pool }));
+  const up = await sqlServer({ pool: { executor: counted, maxProcs: 2, callMs: 3000 } });
+  [server, pool, dataDir, stop] = [up.server, up.pool, up.dataDir, up.close];
+  for (const ext of ['notes', 'tasks']) {
+    mkdirSync(migrationDir(dataDir, ext), { recursive: true });
+    writeFileSync(join(migrationDir(dataDir, ext), '001-init.sql'), 'CREATE TABLE planted (x);');
+  }
 });
-afterAll(async () => {
-  await server.close();
-  await pool.close();
-});
+afterAll(() => stop());
 
-describe.runIf(AUTHORIZER || REQUIRED)('POST /v1/db/:name/sql on sqlite', () => {
+describe.runIf(SQLITE_TESTS)('POST /v1/db/:name/sql on sqlite', () => {
   it('D17: a name with a path in it is BAD_NAME, a sub with / is 403, and no file opens', async () => {
     for (const name of ['..%2f..%2fx', '%2e%2e%2fx', '_global', '.x', 'a%2fb'])
       expect((await sql(await as('user-1'), name, ALL)).error.code).toBe('BAD_NAME');
@@ -71,7 +48,15 @@ describe.runIf(AUTHORIZER || REQUIRED)('POST /v1/db/:name/sql on sqlite', () => 
     expect(readdirSync(dataDir)).toEqual(['_migrations']);
   });
 
+  it('migration files in <dataDir>/_migrations are never run at open', async () => {
+    const planted = { op: 'all', sql: 'SELECT * FROM planted' };
+    expect((await sql(await as('user-9'), 'lite', planted)).error.code).toBe('BAD_SQL');
+    const version = { op: 'get', sql: 'SELECT count(*) AS n FROM sqlite_schema' };
+    expect((await sql(await as('user-9', 'read'), 'lite', version)).data).toEqual({ n: 0 });
+  });
+
   it('user A writes, user B reads the same name and sees nothing: two files, folders 0700', async () => {
+    for (const sub of ['user-1', 'user-2']) seed(dataDir, sub);
     const params = ['hello', { $bytes: 'AQI=' }];
     const wrote = await sql(await as('user-1'), 'lite', { ...INSERT, params });
     expect(wrote.data).toEqual({ changes: 1, lastInsertRowid: 1 });
@@ -79,9 +64,8 @@ describe.runIf(AUTHORIZER || REQUIRED)('POST /v1/db/:name/sql on sqlite', () => 
       { body: 'hello', raw: { $bytes: 'AQI=' } },
     ]);
     expect((await sql(await as('user-2'), 'lite', ALL)).data).toEqual([]);
-    expect(
-      (await sql(await as('user-2'), 'lite', { op: 'get', sql: 'SELECT * FROM t' })).data
-    ).toBeNull();
+    const get = { op: 'get', sql: 'SELECT * FROM t' };
+    expect((await sql(await as('user-2'), 'lite', get)).data).toBeNull();
     for (const sub of ['user-1', 'user-2'])
       expect(existsSync(join(dataDir, sub, 'notes', 'sqlite', 'lite', 'db.sqlite'))).toBe(true);
     for (const dir of ['user-1', 'user-1/notes', 'user-1/notes/sqlite/lite'])
@@ -89,6 +73,7 @@ describe.runIf(AUTHORIZER || REQUIRED)('POST /v1/db/:name/sql on sqlite', () => 
   });
 
   it('extension X never opens a database of Y; global, postgres and unknown names are UNDECLARED', async () => {
+    seed(dataDir, 'user-1', 'tasks');
     const tasks = await as('user-1', 'write', 'tasks');
     expect((await sql(tasks, 'notes.lite', ALL, {}, KEYS.tasks)).error.code).toBe('UNDECLARED');
     expect((await sql(tasks, 'lite', ALL, {}, KEYS.tasks)).data).toEqual([]);
@@ -129,6 +114,7 @@ describe.runIf(AUTHORIZER || REQUIRED)('POST /v1/db/:name/sql on sqlite', () => 
   });
 
   it('the LRU closes the least recently used handle; the data is there on reopen', async () => {
+    for (const sub of ['user-3', 'user-4']) seed(dataDir, sub);
     const before = closes;
     for (const sub of ['user-3', 'user-4', 'user-1']) {
       await sql(await as(sub), 'lite', ALL);

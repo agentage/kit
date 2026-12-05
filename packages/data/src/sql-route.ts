@@ -1,10 +1,9 @@
-import { join } from 'node:path';
 import { type Request, type RequestHandler } from 'express';
 import * as kit from '@agentage/extension/internal';
 import { type DataFile } from './data-file.js';
 import { encodeValue } from './encoding.js';
 import { keyOf, type KeyRing, requireKey } from './keys.js';
-import { inFlight, jsonBody, sqlCallOf } from './limits.js';
+import { holdSlot, inFlight, jsonBody, sqlCallOf } from './limits.js';
 import { type SqlitePool } from './sqlite-pool.js';
 import { sqlitePath } from './sqlite-path.js';
 import { requireUser, userOf, type UserTokenDeps } from './user-token.js';
@@ -15,7 +14,9 @@ export type SqlDeps = {
   ring: KeyRing;
   tokens: UserTokenDeps;
   pool: SqlitePool;
-  authorizer: () => Promise<boolean>;
+  fileBytes: number;
+  // The SQLite authorizer and the length limit: with no one of them the service does not serve.
+  guards: () => Promise<boolean>;
 };
 
 // The system door (forUser) and the admin door come in later PRs: closed until then.
@@ -30,6 +31,8 @@ const BY_CODE: Partial<Record<kit.SharedErrorCode, WireCode>> = {
   READ_ONLY: 'FORBIDDEN',
   TOO_LARGE: 'PAYLOAD_TOO_LARGE',
   BUSY: 'RATE_LIMITED',
+  // The kit has no 507: QUOTA goes out as a 413 with its own code.
+  QUOTA: 'PAYLOAD_TOO_LARGE',
   UNDECLARED: 'NOT_FOUND',
 };
 
@@ -82,13 +85,13 @@ const answer = (deps: SqlDeps): RequestHandler => {
     const name = String(req.params['name']);
     ownSqlite(deps.file, service, name);
     const call = sqlCallOf(req.body);
-    if (!(await deps.authorizer()))
-      throw kit.fail('UNAVAILABLE', 'this Node has no SQLite authorizer');
+    if (!(await deps.guards()))
+      throw kit.fail('UNAVAILABLE', 'this Node has no SQLite authorizer or length limit');
     const path = sqlitePath(dataDir, { sub, ext, name });
-    const mode = verb === 'read' ? 'read' : 'write';
-    const ownerDir = join(dataDir, '_migrations', ext);
-    const input = { dataDir, ownerId: ext, ownerDir, name, mode, file: path } as const;
-    const outcome = await deps.pool.call(input, call);
+    const mode: kit.DatabaseMode = verb === 'read' ? 'read' : 'write';
+    // No ownerDir: no migration runs at open; the migrate route (with the authorizer) comes next.
+    const input = { dataDir, ownerId: ext, name, mode, file: path, maxBytes: deps.fileBytes };
+    const outcome = await holdSlot(res, () => deps.pool.call(input, call));
     if (!outcome.ok) throw failOf(outcome);
     res.set('Cache-Control', 'no-store').json(kit.ok(encodeValue(outcome.value ?? null)));
   };

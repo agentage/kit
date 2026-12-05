@@ -39,6 +39,18 @@ const capped = <T>(value: T, caps: ReplyCaps): T => {
   return value;
 };
 
+// Row by row: a reply over the caps stops before its rows fill the memory of the process.
+export const cappedRows = (rows: Iterable<unknown>, caps = REPLY_CAPS): unknown[] => {
+  const kept: unknown[] = [];
+  let bytes = 0;
+  for (const row of rows) {
+    bytes += sizeOf(row);
+    if (kept.push(row) > caps.maxRows) throw tooLarge(`more than ${caps.maxRows} rows`);
+    if (bytes > caps.maxBytes) throw tooLarge(`more than ${caps.maxBytes} bytes`);
+  }
+  return kept;
+};
+
 const sqlOf = (call: DbCall): string => {
   if (call.sql === undefined) throw new SharedError('BAD_SQL', `${call.op} needs sql`);
   return call.sql;

@@ -53,6 +53,8 @@ export { readManifest } from '../manifest/read-manifest.js';
 export {
   databaseFile,
   hasAuthorizer,
+  hasLengthLimit,
+  LENGTH_LIMIT,
   openDatabase,
   type OpenDatabaseInput,
 } from '../database/open-database.js';

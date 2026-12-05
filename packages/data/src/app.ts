@@ -13,8 +13,16 @@ import { type UserTokenDeps } from './user-token.js';
 export type DataParts = { config: DataConfig; file: DataFile; ring: KeyRing; log: kit.Log };
 type Tokens = Pick<UserTokenDeps, 'keys'> & {
   pool?: SqlitePool;
-  authorizer?: () => Promise<boolean>;
+  guards?: () => Promise<boolean>;
 };
+
+const poolOf = ({ sqlite }: DataConfig): SqlitePool =>
+  createSqlitePool({
+    maxProcs: sqlite.processes,
+    executor: kit.processExecutor(kit.DB_WORKER, [`--max-old-space-size=${sqlite.heapMb}`]),
+  });
+
+const guardsFound = async () => (await kit.hasAuthorizer()) && (await kit.hasLengthLimit());
 
 export const dataLog = (version: string): kit.Log =>
   kit.createLog({ extension: 'data', part: 'api', version });
@@ -31,10 +39,11 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   );
   app.use(kit.requestLine(log, () => undefined));
   const tokens = { issuer: config.issuer, audience: config.audience, keys: deps.keys };
-  const pool = deps.pool ?? createSqlitePool();
-  const found = kit.hasAuthorizer();
-  const authorizer = deps.authorizer ?? (() => found);
-  const sql = { dataDir: config.dataDir, file, ring, tokens, pool, authorizer };
+  const pool = deps.pool ?? poolOf(config);
+  const found = guardsFound();
+  const guards = deps.guards ?? (() => found);
+  const { dataDir, sqlite } = config;
+  const sql = { dataDir, file, ring, tokens, pool, guards, fileBytes: sqlite.fileBytes };
   app.post('/v1/db/:name/sql', ...sqlRoute(sql));
   app.use(kit.notFound, kit.errorHandler(log));
   return app;

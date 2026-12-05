@@ -10,7 +10,14 @@ describe('configFromEnv', () => {
       port: 8080,
       dataDir: '/data',
       ...keys,
+      sqlite: { processes: 6, heapMb: 64, fileBytes: 2 ** 30 },
     });
+    const bad = {
+      ...TOKEN_ENV,
+      AGENTAGE_DATA_FILE: '/d.json',
+      AGENTAGE_DATA_SQLITE_PROCESSES: '0',
+    };
+    expect(() => configFromEnv(bad)).toThrow(/AGENTAGE_DATA_SQLITE_PROCESSES/);
   });
 
   it('refuses a missing file setting, a relative path and a bad port, naming each', () => {

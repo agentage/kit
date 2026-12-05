@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SharedError } from '../shared/shared-error.js';
 import { type Database } from '../shared/shared.types.js';
-import { outcomeOf, runCall, sizeOf } from './db-run.js';
+import { cappedRows, outcomeOf, runCall, sizeOf } from './db-run.js';
 
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ i, text: 'x'.repeat(10) }));
 
@@ -45,5 +45,19 @@ describe('a database call on the daemon', () => {
       code: 'NOT_ALLOWED',
       message: 'not authorized',
     });
+  });
+});
+
+describe('cappedRows', () => {
+  it('stops at the first row past a cap and never reads the rest', () => {
+    let read = 0;
+    function* endless() {
+      for (;;) yield (read++, { text: 'x'.repeat(40) });
+    }
+    const caps = { maxRows: 100, maxBytes: 200 };
+    expect(() => cappedRows(endless(), caps)).toThrow('more than 200 bytes');
+    expect(read).toBe(5);
+    expect(() => cappedRows(rows(3), { ...caps, maxRows: 2 })).toThrow('more than 2 rows');
+    expect(cappedRows(rows(2), caps)).toHaveLength(2);
   });
 });

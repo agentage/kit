@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 import { sqlError } from '../shared/sql-error.js';
+import { cappedRows } from './db-run.js';
 import { batchStep, plainStatement } from './sql-text.js';
 import {
   type Database,
@@ -15,14 +16,15 @@ export interface DatabaseHandle extends Database {
 type Bound = (stmt: StatementSync, params?: SqlParams) => unknown;
 
 const call =
-  (method: 'all' | 'get' | 'run'): Bound =>
+  (method: 'iterate' | 'get' | 'run'): Bound =>
   (stmt, params) => {
     if (params === undefined) return stmt[method]();
     if (Array.isArray(params)) return stmt[method](...(params as SQLInputValue[]));
     return stmt[method](params as Record<string, SQLInputValue>);
   };
 
-const ALL = call('all');
+const ITERATE = call('iterate');
+const ALL: Bound = (stmt, params) => cappedRows(ITERATE(stmt, params) as Iterable<unknown>);
 const GET = call('get');
 const RUN = call('run');
 

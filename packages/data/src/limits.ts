@@ -1,4 +1,4 @@
-import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
+import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import { type DbCall, fail, REQUEST_CAPS } from '@agentage/extension/internal';
 import { decodeValue } from './encoding.js';
@@ -47,15 +47,39 @@ export const jsonBody: (RequestHandler | ErrorRequestHandler)[] = [
   tooBig,
 ];
 
+const SLOT = 'dataSlot';
+type Hold = <T>(work: () => Promise<T>) => Promise<T>;
+
+// The slot stays taken until the work settles, even when the client left; the timer stops a leak.
+const slotOf = (release: () => void, res: Response, safetyMs: number): Hold => {
+  let held = false;
+  res.once('close', () => held || release());
+  return (work) => {
+    if (res.closed) throw fail('UNAVAILABLE', 'the caller left before the call ran');
+    held = true;
+    const safety = setTimeout(release, safetyMs).unref();
+    return work().finally(() => (clearTimeout(safety), release()));
+  };
+};
+
+// Runs the work of a call in its in-flight slot.
+export const holdSlot = <T>(res: Response, work: () => Promise<T>): Promise<T> =>
+  (res.locals[SLOT] as Hold)(work);
+
 // 32 calls in flight for each service key; the next one is BUSY at once (spec 3.5).
-export const inFlight = (max = caps.maxInFlight): RequestHandler => {
+export const inFlight = (max = caps.maxInFlight, safetyMs = 120_000): RequestHandler => {
   const open = new Map<string, number>();
   return (_req, res, next) => {
     const { service } = keyOf(res);
     const now = open.get(service) ?? 0;
     if (now >= max) throw fail('RATE_LIMITED', `${max} calls in flight`, { code: 'BUSY' });
     open.set(service, now + 1);
-    res.once('close', () => open.set(service, (open.get(service) ?? 1) - 1));
+    let freed = false;
+    const release = () => {
+      if (!freed) open.set(service, (open.get(service) ?? 1) - 1);
+      freed = true;
+    };
+    res.locals[SLOT] = slotOf(release, res, safetyMs);
     next();
   };
 };

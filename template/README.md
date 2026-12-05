@@ -136,15 +136,12 @@ More: [answers](docs/run-locally.md#answers) and [health and logs](docs/run-loca
 
 <!-- /part:app -->
 
-<!-- part:api+mcp -->
-
-After you change a route or a tool, write the contracts again. Until you do, `npm run verify` is red:
+With the api or the mcp part: after you change a route or a tool, write its contract again
+(`openapi.json`, `template.mcpc.json`). Until you do, `npm run verify` is red:
 
 ```bash
 npm run build && npx agentage extension check --write
 ```
-
-<!-- /part:api+mcp -->
 
 ## Release
 

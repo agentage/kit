@@ -17,7 +17,7 @@ type Layer = { name: string; route?: Route; handle?: { stack?: unknown } };
 type Router = { stack?: Layer[]; router?: Router };
 
 // Same fix for every contract finding, so a weak model runs it verbatim.
-export const FIX = 'run: npm run build && npx agentage extension check --write && npm run format';
+export const FIX = 'run: npm run build && npx agentage extension check --write';
 
 const differing = (generated: Json, committed: Json): string[] =>
   [...new Set([...Object.keys(generated), ...Object.keys(committed)])].filter(

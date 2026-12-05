@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { type ApiContext } from '../api/routes.js';
 import { type Caller } from '../auth/token-check.js';
-import { startTestServer, type TestServer } from './test-server.js';
+import { startTestServer, type TestServer, type TestVerb } from './test-server.js';
 
 const create = ({ route }: ApiContext) => {
   route('get', '/open', { summary: 'Open', scope: 'public' }, ({ caller }) => caller?.sub ?? null);
@@ -47,5 +47,37 @@ describe('startTestServer({ caller })', () => {
     server = await startTestServer({ create, caller: null });
     expect((await server.fetch('/api/test/machines')).status).toBe(404);
     expect((await server.fetch('/api/test/read')).status).toBe(401);
+  });
+});
+
+describe('startTestServer({ scopes })', () => {
+  const write = async (scopes: TestVerb[]) => {
+    server = await startTestServer({ create, scopes });
+    return server.fetch('/api/test/write', { method: 'POST' });
+  };
+
+  it('without the verb a write route is 403, with it 200', async () => {
+    expect((await write(['read'])).status).toBe(403);
+    await server?.close();
+    const ok = await write(['write']);
+    expect([ok.status, await ok.json()]).toEqual([200, { success: true, data: 'written' }]);
+  });
+
+  it('holds <id>:<verb> as usr_test; [] holds none, so a read route is 403', async () => {
+    server = await startTestServer({ create, scopes: ['admin'] });
+    expect(await (await server.fetch('/api/test/read')).json()).toEqual({
+      success: true,
+      data: 'usr_test',
+    });
+    await server.close();
+    server = await startTestServer({ create, scopes: [] });
+    expect((await server.fetch('/api/test/read')).status).toBe(403);
+  });
+
+  it('refuses caller and scopes together; caller: null is still anonymous (401)', async () => {
+    const both = startTestServer({ create, caller: null, scopes: ['write'] });
+    await expect(both).rejects.toThrow('startTestServer: caller or scopes, not both');
+    server = undefined;
+    expect(await statuses(null)).toEqual([200, 200, 401, 401]);
   });
 });

@@ -119,6 +119,7 @@ export {
   type TestMcpOptions,
   type TestServer,
   type TestServerOptions,
+  type TestVerb,
 } from './testing/test-server.js';
 export { type JobOptions } from './worker/job-options.js';
 export { type JobRun, type RunStatus } from './worker/runs.js';

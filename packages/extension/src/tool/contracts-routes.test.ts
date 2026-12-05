@@ -40,7 +40,7 @@ describe('a ctx.route api part: openapi.json is generated', () => {
     const dir = await withApi(ROUTES('Echo it'));
     await writeFile(join(dir, 'openapi.json'), await readFile(join(first, 'openapi.json')));
     expect(await problems(dir)).toEqual([
-      'differs from the generated contract (GET /api/probe/echo); run: npm run build && npx agentage extension check --write && npm run format',
+      'differs from the generated contract (GET /api/probe/echo); run: npm run build && npx agentage extension check --write',
     ]);
   });
 
@@ -48,7 +48,7 @@ describe('a ctx.route api part: openapi.json is generated', () => {
     const dir = await withApi(ROUTES('Echo'));
     await rm(join(dir, 'openapi.json'));
     expect(await problems(dir)).toEqual([
-      'is missing: check --write generates it from the ctx.route routes; run: npm run build && npx agentage extension check --write && npm run format',
+      'is missing: check --write generates it from the ctx.route routes; run: npm run build && npx agentage extension check --write',
     ]);
     const both = await withApi(ROUTES('Echo', 'return () => {};'));
     expect(await problems(both)).toEqual([

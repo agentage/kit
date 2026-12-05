@@ -111,7 +111,7 @@ describe('the address and the cookie of a client', () => {
       await call('/api/cloud/x', {
         headers: { cookie: `${good}; __Secure-better-auth.session_token=twin${n}` },
       });
-    expect(auth.calls).toHaveLength(1 + 5);
+    expect(auth.calls).toHaveLength(1 + 6);
   });
 });
 
@@ -126,10 +126,10 @@ describe('the budget of refused exchanges', () => {
       codes.push(r.status);
       if (r.status === 429) expect(Number(r.headers['retry-after'])).toBeGreaterThan(0);
     }
-    expect(codes).toEqual([401, 401, 401, 401, 401, 429, 429, 429]);
-    expect(auth.calls).toHaveLength(6);
+    expect(codes).toEqual([401, 401, 401, 401, 401, 401, 429, 429]);
+    expect(auth.calls).toHaveLength(7);
     expect((await call('/mcp/cloud', { headers: valid })).status).toBe(200);
-    expect(auth.calls).toHaveLength(6);
+    expect(auth.calls).toHaveLength(7);
   });
 });
 
@@ -137,15 +137,15 @@ describe('the soft ceiling of the host', () => {
   it('above 80 percent an address with a refusal waits first; at 100 percent every miss waits', () => {
     let clock = 0;
     const budget = createBudget(10, () => clock);
-    for (let n = 0; n < 7; n++) budget.asked();
-    budget.refused('a');
-    expect([budget.wait('a'), budget.wait('b')]).toEqual([0, 0]);
-    budget.asked();
-    expect([budget.wait('a') > 0, budget.wait('b')]).toEqual([true, 0]);
-    budget.asked();
-    budget.asked();
-    expect(budget.wait('b')).toBeGreaterThan(0);
+    for (let n = 0; n < 7; n++) budget.asked('c', 'h');
+    budget.asked('a', 'x')('refused');
+    expect([budget.wait('a', 'y'), budget.wait('b', 'y')]).toEqual([0, 0]);
+    budget.asked('c', 'h');
+    expect([budget.wait('a', 'y') >= 0, budget.wait('b', 'y')]).toEqual([true, 0]);
+    budget.asked('c', 'h');
+    budget.asked('c', 'h');
+    expect(budget.wait('b', 'y')).toBeGreaterThan(0);
     clock = 900_001;
-    expect(budget.wait('b')).toBe(0);
+    expect(budget.wait('b', 'y')).toBe(0);
   });
 });

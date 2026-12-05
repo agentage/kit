@@ -7,8 +7,8 @@ import {
   type ExchangeAnswer,
   type Outcome,
 } from './auth-answer.js';
-import { type AddressLimit, type Budget } from './exchange-budget.js';
-import { type Credential } from './cloud-credentials.js';
+import { type AddressLimit, type Budget, type Settle } from './exchange-budget.js';
+import { type Credential, tokenValue } from './cloud-credentials.js';
 
 const EARLY_MS = 30_000;
 const SIGNED_OUT_MS = 30_000;
@@ -23,13 +23,16 @@ const TOKEN = /^(?:__Secure-|__Host-)?better-auth[.-]session_token=(.*)$/;
 const secretOf = (credential: Credential): string => {
   if (!('cookie' in credential)) return credential.authorization;
   const parts = credential.cookie.split(';').map((part) => TOKEN.exec(part.trim())?.[1]);
-  const tokens = new Set(parts.filter((token) => token !== undefined));
+  // The value as auth reads it (unquoted, percent-decoded), so one token has one key.
+  const tokens = new Set(parts.filter((token) => token !== undefined).map(tokenValue));
   // Two different tokens (a planted twin from a sibling host): the whole string.
   return tokens.size === 1 ? [...tokens][0]! : credential.cookie;
 };
 
-export const keyOf = (credential: Credential, id: string) =>
-  `${createHash('sha256').update(secretOf(credential)).digest('hex')}:${id}`;
+export const hashOf = (credential: Credential) =>
+  createHash('sha256').update(secretOf(credential)).digest('hex');
+
+export const keyOf = (credential: Credential, id: string) => `${hashOf(credential)}:${id}`;
 
 const untilOf = (data: Outcome, now: number, early: number) => {
   if (data) return Date.parse(data.expiresAt) - early;
@@ -78,9 +81,8 @@ interface Cache {
 }
 
 interface Gate {
-  // Throws when this address may not cost a call at auth now.
-  pay(): void;
-  refused(): void;
+  // Throws when this address may not cost a call at auth now; the answer settles the call.
+  pay(hash: string): Settle;
 }
 type One = (credential: Credential, id: string, access: Access, gate: Gate) => Promise<Outcome>;
 
@@ -133,14 +135,16 @@ const oneOf =
     const hit = hitOf(cache, key);
     if (hit) return hit.data;
     // Only a miss costs a call to auth: random cookies from one address cannot use up auth's limit.
-    gate.pay();
+    const done = gate.pay(hashOf(credential));
     makeRoom(cache);
-    cache.budget?.asked();
     const entry: Entry = { data: askAuth(cache.ask, credential, id, access), until: 0 };
     cache.entries.set(key, entry);
-    const data = await settle(cache, key, entry);
+    const data = await settle(cache, key, entry).catch((err: unknown) => {
+      done('failed');
+      throw err;
+    });
     if (data) cache.minted(data.token, id, input);
-    if (data === null) gate.refused();
+    done(data === null ? 'refused' : 'accepted');
     return data;
   };
 
@@ -167,16 +171,16 @@ export const createExchange = (options: ExchangeOptions): Exchange => {
   const cache = cacheOf(options);
   const outcome: Exchange['outcome'] = (credential, id, access, address = '', input) => {
     let paid: boolean | undefined;
-    const pay = () => {
+    const pay = (hash: string): Settle => {
       if (!(paid ??= allow(address))) throw fail('RATE_LIMITED', 'too many sign-in checks');
-      const wait = cache.budget?.wait(address);
+      const wait = cache.budget?.wait(address, hash);
       if (wait)
         throw Object.assign(fail('RATE_LIMITED', 'too many sign-in checks', { retryAfter: wait }), {
           limited: wait,
         });
+      return cache.budget?.asked(address, hash) ?? (() => undefined);
     };
-    const gate = { pay, refused: () => cache.budget?.refused(address) };
-    return levelsOf(oneOf(cache, input))(credential, id, [access].flat(), gate);
+    return levelsOf(oneOf(cache, input))(credential, id, [access].flat(), { pay });
   };
   const exchange = async (...call: Parameters<Exchange>) => (await outcome(...call)) || null;
   const forget = (credential: Credential) => {

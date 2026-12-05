@@ -48,20 +48,48 @@ export const withoutCredentials = (headers: IncomingHttpHeaders): IncomingHttpHe
   };
 };
 
+const unquoted = (raw: string): string => {
+  const value = raw.trim();
+  return value.codePointAt(0) === 34 ? value.slice(1, -1) : value;
+};
+
+const decoded = (raw: string): string | undefined => {
+  try {
+    return decodeURIComponent(unquoted(raw));
+  } catch {
+    return undefined;
+  }
+};
+
+// A token value as auth reads it (quotes off, percent-decoded once); undecodable stays as sent.
+export const tokenValue = (raw: string): string => decoded(raw) ?? unquoted(raw);
+
+// Drop the port: [v6]:port and v4:port; a zone id too.
+const hostOf = (address: string): string => {
+  const bracket = /^\[([^\]]+)\](?::\d+)?$/.exec(address)?.[1];
+  const v4 = /^(\d+\.\d+\.\d+\.\d+):\d+$/.exec(address)?.[1];
+  return (bracket ?? v4 ?? address).split('%')[0] ?? '';
+};
+
+// The 8 groups of an IPv6 address, or undefined when it is none.
+const groupsOf = (ip: string): string[] | undefined => {
+  const [left = '', right, ...extra] = ip.split('::');
+  const [head = [], tail = []] = [left, right ?? ''].map((side) => (side ? side.split(':') : []));
+  const fill = Array<string>(Math.max(8 - head.length - tail.length, 0)).fill('0');
+  const groups = right === undefined ? head : [...head, ...fill, ...tail];
+  const valid = extra.length === 0 && groups.length === 8;
+  return valid && groups.every((group) => /^[\da-f]{1,4}$/i.test(group)) ? groups : undefined;
+};
+
 // One IPv6 client owns a whole /64: it is the prefix, never the single address, that is counted.
 const prefixOf = (address: string): string => {
-  const ip = address.split('%')[0] ?? '';
+  const ip = hostOf(address);
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
   if (mapped) return mapped;
-  if (!ip.includes(':') || ip.includes('.')) return address;
-  const [left = '', right] = ip.split('::');
-  const [head, tail] = [left, right ?? ''].map((side) => (side ? side.split(':') : []));
-  const fill = Array<string>(Math.max(8 - head!.length - tail!.length, 0)).fill('0');
-  const groups = right === undefined ? head! : [...head!, ...fill, ...tail!];
-  return `${groups
-    .slice(0, 4)
-    .map((group) => group.padStart(4, '0').toLowerCase())
-    .join(':')}::/64`;
+  const groups = ip.includes(':') && !ip.includes('.') ? groupsOf(ip) : undefined;
+  if (!groups) return ip;
+  const prefix = groups.slice(0, 4).map((group) => group.padStart(4, '0').toLowerCase());
+  return `${prefix.join(':')}::/64`;
 };
 
 // The client address the edge appended last; a client cannot forge the last entry.
@@ -80,7 +108,11 @@ export const credentialOf = (req: CloudRequest): Credential | null => {
   const bearer = /^bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
   if (bearer) return bearer.startsWith(PAT_PREFIX) ? null : { authorization: `Bearer ${bearer}` };
   const cookie = sessionCookies(req.headers.cookie);
-  return cookie ? { cookie } : null;
+  // A token value that cannot be decoded is no credential: auth is not asked.
+  const bad = partsOf(cookie).some(
+    (part) => TOKEN_COOKIE.test(part) && decoded(part.slice(part.indexOf('=') + 1)) === undefined
+  );
+  return cookie && !bad ? { cookie } : null;
 };
 
 // A sibling page under the cookie domain sends the cookie too: only the host's own pages may use it.

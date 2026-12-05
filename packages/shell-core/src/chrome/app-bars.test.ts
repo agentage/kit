@@ -34,4 +34,22 @@ describe('app bars', () => {
     bars.setSection('memory', null);
     expect(listener).toHaveBeenCalledTimes(3);
   });
+
+  it('keeps the nav groups per app; equal groups change nothing, null clears them', () => {
+    const bars = createAppBars();
+    const listener = vi.fn();
+    bars.subscribe(listener);
+    const make = () => [{ title: 'Guides', items: [{ title: 'a', path: 'a' }] }];
+    bars.setNav('docs', make());
+    const first = bars.snapshot();
+    bars.setNav('docs', make());
+    expect(bars.snapshot()).toBe(first);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(first.get('docs')?.nav?.[0]?.title).toBe('Guides');
+    expect(first.get('other')?.nav).toBeUndefined();
+    bars.setNav('docs', [{ title: 'Guides', items: [{ title: 'b', path: 'a' }] }]);
+    expect(listener).toHaveBeenCalledTimes(2);
+    bars.setNav('docs', null);
+    expect(bars.snapshot().get('docs')?.nav).toBeNull();
+  });
 });

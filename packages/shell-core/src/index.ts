@@ -24,3 +24,4 @@ export { createPorts, initials } from './shell-ports.js';
 export { useHostFeeds } from './host/feeds.js';
 export { safePath, safeSignIn } from './host/safe-sign-in.js';
 export { signOut } from './host/sign-out.js';
+export { appRows, type AppExtension } from './host/app-rows.js';

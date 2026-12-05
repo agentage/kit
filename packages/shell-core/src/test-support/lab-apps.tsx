@@ -6,7 +6,7 @@ export const Probe = () => {
   const [draft, setDraft] = useAppState('draft', '');
   const [plain, setPlain] = useState('');
   const [pong, setPong] = useState('');
-  const { notify, openAside, route, setPages, setNavSection, setBottomBar } = useAppShell();
+  const { notify, openAside, route, setPages, setNavSection, setNav, setBottomBar } = useAppShell();
   const { api, user } = useAppHost();
   const raw = useContext(AppContext)?.host;
   useEffect(() => {
@@ -18,8 +18,18 @@ export const Probe = () => {
       title: 'Memories',
       items: ['personal', 'work', 'agentage'].map((n) => ({ title: n, path: n, icon: 'folder' })),
     });
+    setNav([
+      {
+        title: 'Guides',
+        items: [
+          { title: 'Probe one', path: '' },
+          { title: 'Getting started', path: 'guide/start' },
+        ],
+      },
+      { title: 'Reference', items: [{ title: 'Runs', path: 'runs' }] },
+    ]);
     setBottomBar({ title: 'Probe log', count: 2 });
-  }, [setPages, setNavSection, setBottomBar]);
+  }, [setPages, setNavSection, setNav, setBottomBar]);
   return (
     <div>
       <h1>Probe one</h1>

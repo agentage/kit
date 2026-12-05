@@ -25,7 +25,7 @@ The shell serves one copy of React and of this package through an import map: an
 | `AppBoundary`             | the error boundary the shell puts around each app root and `Region`                                                                                                                                                  |
 | `AppApiError`             | what `api` throws: `code` (the envelope code, `FORBIDDEN` for a refused path, else `HTTP_<status>`), `status`                                                                                                        |
 
-`setPages` makes the actions bar title a menu of the pages. `setNavSection({ title, items })` adds a titled list of items (`title`, `path`, optional `icon` name) to the nav panel below the app rows while the app is open; `null` removes it. The current item is the longest `path` that equals the route or is a folder above it (`''` matches only the app root).
+`setPages` is the title menu in the dashboard shell and the section tabs in the docs shell. `setNav(groups)` gives a docs shell the groups of its left navbar (`NavSection[]`, `path` relative to `/{id}/`); `null` removes them, and the dashboard shell keeps them without showing them. The docs shell writes the search text to the query `?q=`; an app reads it from `route.query.q` and filters its own content (a convention, not a contract). `setNavSection({ title, items })` adds a titled list of items (`title`, `path`, optional `icon` name) to the nav panel below the app rows while the app is open; `null` removes it. The current item is the longest `path` that equals the route or is a folder above it (`''` matches only the app root).
 
 Keys of `openAside`: `inspect`, `details`, `inbox` (the shell puts the key in the URL, `?details=1`).
 

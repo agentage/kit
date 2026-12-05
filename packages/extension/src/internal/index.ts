@@ -78,6 +78,14 @@ export {
   settled,
   sizeOf,
 } from '../database/db-run.js';
+export {
+  APP_ROLE,
+  type InTransaction,
+  OWNER_SETTING,
+  ownedStore,
+  type OwnedStore,
+  type TransactionalStore,
+} from '../store/owned-store.js';
 export { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
 export {
   databaseModes,

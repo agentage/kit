@@ -4,9 +4,10 @@ import { fail } from '../envelope/envelope.js';
 import { type HealthCheck } from '../health/health.js';
 import { messageOf, type Log } from '../log/log.js';
 import { type Env } from '../runtime/build-info.js';
-import { type Store } from './store.types.js';
+import { type InTransaction, type TransactionalStore } from './owned-store.js';
+import { type Row, type Store } from './store.types.js';
 
-export interface PoolStore extends Store {
+export interface PoolStore extends TransactionalStore {
   end(): Promise<void>;
 }
 
@@ -43,14 +44,59 @@ export const isOutage = (err: unknown): boolean => {
 };
 
 // A store that cannot answer is UNAVAILABLE (503, Retry-After), never an INTERNAL 500; no retry here.
+const unavailable = (err: unknown, log: Log): unknown => {
+  if (!isOutage(err)) return err;
+  log.warn('store unavailable', { reason: messageOf(err) });
+  return fail('UNAVAILABLE', 'The store is unavailable');
+};
+
 const guarded = (pool: pg.Pool, log: Log): Store['query'] =>
   async function query(text, params) {
     try {
       return await pool.query(text, params);
     } catch (err) {
-      if (!isOutage(err)) throw err;
-      log.warn('store unavailable', { reason: messageOf(err) });
-      throw fail('UNAVAILABLE', 'The store is unavailable');
+      throw unavailable(err, log);
+    }
+  };
+
+// The extended protocol even with no params: one statement, so no COMMIT can end the transaction early.
+const oneStatement =
+  (client: pg.PoolClient): Store['query'] =>
+  <R extends Row>(text: string, params?: unknown[]) => {
+    const config = { text, values: params ?? [], queryMode: 'extended' };
+    return client.query<R>(config);
+  };
+
+const asError = (err: unknown): Error => (err instanceof Error ? err : new Error(String(err)));
+
+// An idle-time socket error is recorded, not thrown; a client that erred or failed its cleanup is destroyed.
+const watch = (client: pg.PoolClient) => {
+  let seen: Error | undefined;
+  const note = (err: Error) => void (seen = err);
+  client.on('error', note);
+  return async (cleanup: string): Promise<void> => {
+    const failed = await client.query(cleanup).then(() => undefined, asError);
+    client.removeListener('error', note);
+    client.release(seen ?? failed);
+  };
+};
+
+const transaction =
+  (pool: pg.Pool, log: Log): InTransaction =>
+  async (fn) => {
+    const client = await pool.connect().catch((err: unknown) => {
+      throw unavailable(err, log);
+    });
+    const finish = watch(client);
+    try {
+      await client.query('begin');
+      const result = await fn(oneStatement(client));
+      await client.query('commit');
+      await finish('reset role');
+      return result;
+    } catch (err) {
+      await finish('rollback');
+      throw unavailable(err, log);
     }
   };
 
@@ -64,7 +110,7 @@ export const createStore = (env: Env, log: Log, timeouts = PART_TIMEOUTS): PoolS
     query_timeout: timeouts.statementMs + CLIENT_SLACK_MS,
   });
   pool.on('error', (err) => log.error(err, { store: 'pool' }));
-  return { query: guarded(pool, log), end: () => pool.end() };
+  return { query: guarded(pool, log), transaction: transaction(pool, log), end: () => pool.end() };
 };
 
 export const storeCheck =

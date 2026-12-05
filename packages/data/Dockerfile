@@ -23,4 +23,5 @@ USER node
 EXPOSE 8080
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=10s --timeout=3s --retries=3 CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-ENTRYPOINT ["/app/node_modules/.bin/agentage-data"]
+# The V8 heap cap is the last layer: past it the process exits (134) and the orchestrator restarts it.
+ENTRYPOINT ["node", "--max-old-space-size=96", "/app/node_modules/.bin/agentage-data"]

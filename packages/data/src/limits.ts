@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler, type RequestHandler, type Response }
 import { z } from 'zod';
 import { type DbCall, fail, REQUEST_CAPS } from '@agentage/extension/internal';
 import { decodeValue } from './encoding.js';
+import { freeBytes } from './body-budget.js';
 import { keyOf } from './keys.js';
 
 const caps = REQUEST_CAPS;
@@ -91,6 +92,7 @@ export const inFlight = (max = caps.maxInFlight, safetyMs = 120_000): RequestHan
     const release = () => {
       if (!freed) open.set(service, (open.get(service) ?? 1) - 1);
       freed = true;
+      freeBytes(res);
     };
     res.locals[SLOT] = slotOf(release, res, safetyMs);
     next();

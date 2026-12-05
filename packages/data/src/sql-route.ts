@@ -1,11 +1,12 @@
 import { type Request, type RequestHandler } from 'express';
 import * as kit from '@agentage/extension/internal';
+import { admitBody, type BodyBudget, closeUnread } from './body-budget.js';
 import { type DataFile } from './data-file.js';
-import { encodeValue } from './encoding.js';
 import { keyOf, type KeyRing, requireKey } from './keys.js';
 import { holdSlot, inFlight, jsonBody, SERVICE_LIMITS, sqlCallOf } from './limits.js';
 import { type SqlitePool } from './sqlite-pool.js';
 import { migrationsPath, sqlitePath } from './sqlite-path.js';
+import { type ReplyGate, sendValue } from './reply-gate.js';
 import { requireUser, userOf, type UserTokenDeps } from './user-token.js';
 
 export type SqlDeps = {
@@ -15,6 +16,10 @@ export type SqlDeps = {
   tokens: UserTokenDeps;
   pool: SqlitePool;
   fileBytes: number;
+  // The request bytes in flight, and how long one body may take to arrive.
+  budget: BodyBudget;
+  bodyMs: number;
+  replies: ReplyGate;
   // The SQLite authorizer and the length limit: with no one of them the service does not serve.
   guards: () => Promise<boolean>;
   // The postgres handler (pg-route.ts): it answers a postgres name and passes any other on.
@@ -98,14 +103,16 @@ const answer = (deps: SqlDeps): RequestHandler => {
     const withMigrations = { ...input, limits, migrationsDir };
     const outcome = await holdSlot(res, () => deps.pool.call(withMigrations, call));
     if (!outcome.ok) throw failOf(outcome);
-    res.set('Cache-Control', 'no-store').json(kit.ok(encodeValue(outcome.value ?? null)));
+    await sendValue(res, deps.replies, outcome.value);
   };
 };
 
-// POST /v1/db/:name/sql: the extension from its key, then the body, then the user from its token.
+// POST /v1/db/:name/sql: the extension from its key, then a slot and the body bytes, then the body, then the user from its token.
 export const sqlRoute = (deps: SqlDeps) => [
+  closeUnread,
   requireKey(deps.ring, 'service'),
   inFlight(),
+  admitBody(deps.budget, deps.bodyMs),
   ...jsonBody,
   userFor(deps.tokens),
   ...(deps.postgres ? [deps.postgres] : []),

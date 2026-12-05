@@ -35,6 +35,10 @@ const EnvSchema = z.object({
   // Only a test on a platform with no /proc and no RLIMIT_DATA sets it: no cap and no watch there.
   AGENTAGE_DATA_TEST_NO_CAP: z.enum(['1']).optional(),
   AGENTAGE_DATA_SQLITE_HEAP_MB: count(4096).default(64),
+  // The parent's budget of request bytes in flight; the caller must send a Content-Length.
+  AGENTAGE_DATA_BODY_BUDGET_MB: count(1024).default(16),
+  AGENTAGE_DATA_BODY_TIMEOUT_MS: count(600_000).default(30_000),
+  AGENTAGE_DATA_MAX_CONNECTIONS: count(100_000).default(512),
   AGENTAGE_DATA_SQLITE_FILE_BYTES: count(2 ** 40).default(2 ** 30),
   VERSION: z
     .string()
@@ -46,6 +50,8 @@ const EnvSchema = z.object({
 const [RAM_MB, SERVICE_MB, SHARED_MB, MAX_CAP_MB, MIN_CAP_MB] = [1024, 128, 64, 208, 128];
 // Resident file pages (node's code, about 45 MB) are over the data limit: the watch allows them.
 export const FILE_MB = 48;
+// Reply bytes the parent builds at one time (a reply is 16 MiB at most).
+const REPLY_MB = 24;
 
 const capOf = (processes: number, set?: number) => {
   const cap =
@@ -78,6 +84,12 @@ export const configFromEnv = (env: Env) => {
     fileBytes: read.data.AGENTAGE_DATA_SQLITE_FILE_BYTES,
     noCap: read.data.AGENTAGE_DATA_TEST_NO_CAP === '1',
   };
+  const limits = {
+    bodyBytes: read.data.AGENTAGE_DATA_BODY_BUDGET_MB * 2 ** 20,
+    bodyMs: read.data.AGENTAGE_DATA_BODY_TIMEOUT_MS,
+    replyBytes: REPLY_MB * 2 ** 20,
+    maxConnections: read.data.AGENTAGE_DATA_MAX_CONNECTIONS,
+  };
   const paths = {
     dataFile,
     dataDir,
@@ -85,7 +97,7 @@ export const configFromEnv = (env: Env) => {
     migrateKeysDir,
     secretsDir: read.data.AGENTAGE_DATA_SECRETS_DIR,
   };
-  return { port, version, ...paths, build, issuer, audience, sqlite };
+  return { port, version, ...paths, build, issuer, audience, sqlite, limits };
 };
 
 export type DataConfig = ReturnType<typeof configFromEnv>;

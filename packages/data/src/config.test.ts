@@ -4,12 +4,20 @@ import { parseDataFile } from './data-file.js';
 import { DATA_FILE, ISSUER, TOKEN_ENV } from './test-support/fixture.js';
 
 describe('configFromEnv', () => {
-  it('takes port 8080 and the key folders the estate mounts', () => {
+  it('takes port 8080, the data folder and the key folders the estate mounts', () => {
     const keys = { keysDir: '/run/secrets/callers', migrateKeysDir: '/run/secrets/migrate' };
     expect(configFromEnv({ ...TOKEN_ENV, AGENTAGE_DATA_FILE: '/d.json' })).toMatchObject({
       port: 8080,
+      dataDir: '/data',
       ...keys,
+      sqlite: { processes: 6, heapMb: 64, fileBytes: 2 ** 30 },
     });
+    const bad = {
+      ...TOKEN_ENV,
+      AGENTAGE_DATA_FILE: '/d.json',
+      AGENTAGE_DATA_SQLITE_PROCESSES: '0',
+    };
+    expect(() => configFromEnv(bad)).toThrow(/AGENTAGE_DATA_SQLITE_PROCESSES/);
   });
 
   it('refuses a missing file setting, a relative path and a bad port, naming each', () => {

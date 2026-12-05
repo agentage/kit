@@ -5,18 +5,30 @@ import helmet from 'helmet';
 import * as kit from '@agentage/extension/internal';
 import { configFromEnv, type DataConfig, type Env } from './config.js';
 import { type DataFile, parseDataFile } from './data-file.js';
-import { keyOf, type KeyRing, loadKeys, requireKey } from './keys.js';
-import { inFlight } from './limits.js';
-import { requireUser, userOf, type UserTokenDeps } from './user-token.js';
+import { type KeyRing, loadKeys } from './keys.js';
+import { sqlRoute } from './sql-route.js';
+import { createSqlitePool, type SqlitePool } from './sqlite-pool.js';
+import { type UserTokenDeps } from './user-token.js';
 
 export type DataParts = { config: DataConfig; file: DataFile; ring: KeyRing; log: kit.Log };
-type Tokens = Pick<UserTokenDeps, 'keys'>;
+type Tokens = Pick<UserTokenDeps, 'keys'> & {
+  pool?: SqlitePool;
+  guards?: () => Promise<boolean>;
+};
+
+const poolOf = ({ sqlite }: DataConfig): SqlitePool =>
+  createSqlitePool({
+    maxProcs: sqlite.processes,
+    executor: kit.processExecutor(kit.DB_WORKER, [`--max-old-space-size=${sqlite.heapMb}`]),
+  });
+
+const guardsFound = async () => (await kit.hasAuthorizer()) && (await kit.hasLengthLimit());
 
 export const dataLog = (version: string): kit.Log =>
   kit.createLog({ extension: 'data', part: 'api', version });
 
 // Server to server only: no CORS header, no cookie, no page. /health names it as a kit part.
-export const dataApp = ({ config, ring, log }: DataParts, { keys }: Tokens): Express => {
+export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): Express => {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet(), kit.agcidMiddleware);
@@ -26,12 +38,13 @@ export const dataApp = ({ config, ring, log }: DataParts, { keys }: Tokens): Exp
     kit.createHealthHandler({ extension: 'data', part: 'api', version, build, log })
   );
   app.use(kit.requestLine(log, () => undefined));
-  const user = requireUser({ issuer: config.issuer, audience: config.audience, keys }, 'read');
-  // A diagnostic: removed when the data routes arrive.
-  app.get('/v1/caller', requireKey(ring, 'service'), inFlight(), user, (_req, res) => {
-    const [{ service, ext }, { sub, verb }] = [keyOf(res), userOf(res)];
-    res.set('Cache-Control', 'no-store').json(kit.ok({ service, ext, sub, verb }));
-  });
+  const tokens = { issuer: config.issuer, audience: config.audience, keys: deps.keys };
+  const pool = deps.pool ?? poolOf(config);
+  const found = guardsFound();
+  const guards = deps.guards ?? (() => found);
+  const { dataDir, sqlite } = config;
+  const sql = { dataDir, file, ring, tokens, pool, guards, fileBytes: sqlite.fileBytes };
+  app.post('/v1/db/:name/sql', ...sqlRoute(sql));
   app.use(kit.notFound, kit.errorHandler(log));
   return app;
 };

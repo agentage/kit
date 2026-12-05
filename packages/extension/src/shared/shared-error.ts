@@ -11,7 +11,8 @@ export type SharedErrorCode =
   | 'TIMEOUT'
   | 'TOO_LARGE'
   | 'NO_TRANSACTION'
-  | 'BUSY';
+  | 'BUSY'
+  | 'QUOTA';
 
 export class SharedError extends Error {
   override readonly name = 'SharedError';

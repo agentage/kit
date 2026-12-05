@@ -37,6 +37,7 @@ export { type ExtensionPackage } from '../manifest/manifest.schema.js';
 export { hasStore, hostParts, mountedIn, secretNames } from '../manifest/parts.js';
 export {
   CommitSchema,
+  DatabaseNameSchema,
   ExtensionIdSchema,
   PackageNameSchema,
   SecretNameSchema,
@@ -52,6 +53,8 @@ export { readManifest } from '../manifest/read-manifest.js';
 export {
   databaseFile,
   hasAuthorizer,
+  hasLengthLimit,
+  LENGTH_LIMIT,
   openDatabase,
   type OpenDatabaseInput,
 } from '../database/open-database.js';

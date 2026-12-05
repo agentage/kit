@@ -17,7 +17,7 @@ Make a new extension from the template in this repo and check it. Name the parts
 ```bash
 npx @agentage/cli extension create my-ext app api
 cd extension-my-ext && npm ci
-npm run verify   # ends with agentage extension check: PASS my-ext 0.1.2 conforms (6 rules)
+npm run verify   # ends with agentage extension check: PASS my-ext 0.1.2 conforms (7 rules)
 ```
 
 `create` builds the folder and gives it to the local daemon (`127.0.0.1:4243`), so it runs at once.

@@ -18,6 +18,7 @@ const REFUSED: Record<string, string> = {
   store:
     'store: migrations/002-broken.sql:1 fails on postgres:18-alpine: ERROR: relation "missing" does not exist',
   sealing: 'sealing: src/api/index.ts:7 reads process.env',
+  data: 'data: migrations/002-wipe.sql:1 data-truncate: TRUNCATE is not filtered by row security: it empties the rows of every user',
 };
 
 // Store kind refusals: one overlay each, beside the per-rule ones.
@@ -43,11 +44,11 @@ const fixture = async (name: string): Promise<string> => {
   return dir;
 };
 
-describe('6 of 6 refused, each for its own rule (bad-store needs docker)', () => {
-  it('PASS base 0.1.0 conforms (6 rules)', async () => {
+describe('7 of 7 refused, each for its own rule (bad-store needs docker)', () => {
+  it('PASS base 0.1.0 conforms (7 rules)', async () => {
     expect(checkLines(await check(await fixture('base')))).toEqual([
-      'manifest ok · entries ok · surface ok · stack ok · store ok · sealing ok',
-      'PASS base 0.1.0 conforms (6 rules)',
+      'manifest ok · entries ok · surface ok · stack ok · store ok · sealing ok · data ok',
+      'PASS base 0.1.0 conforms (7 rules)',
     ]);
   });
 

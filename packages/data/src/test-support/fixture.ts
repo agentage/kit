@@ -12,7 +12,13 @@ export const DATA_FILE = {
   services: {
     notes: {
       ext: 'notes',
-      databases: { lite: { share: 'read' }, glob: { global: true }, pg: { type: 'postgres' } },
+      databases: {
+        lite: { share: 'read' },
+        glob: { global: true },
+        pg: { type: 'postgres' },
+        files: { type: 'git' },
+        gglob: { type: 'git', global: true },
+      },
       system: true,
     },
     tasks: { ext: 'tasks', databases: { lite: {} }, uses: { databases: ['notes.lite'] } },

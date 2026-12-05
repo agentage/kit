@@ -1,0 +1,88 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { lstat, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import * as kit from '@agentage/extension/internal';
+import { type DataFile } from './data-file.js';
+import { GIT_SETTINGS, type GitStart, gitOutput } from './git-process.js';
+import { type SqliteParts, sqlitePath } from './sqlite-path.js';
+
+// The host kind whose engine counts here.
+const HOST = { kind: 'cloud' } as const;
+
+const undeclared = (name: string, why: string) =>
+  kit.fail('NOT_FOUND', `database ${name}: ${why}`, { code: 'UNDECLARED' });
+
+// Only an own, user (not global) database of cloud type git; a use <owner>.<name> comes later.
+export const declaredGit = (file: DataFile, service: string, name: string): void => {
+  if (!kit.DatabaseNameSchema.safeParse(name).success)
+    throw undeclared(name, 'not an own database name');
+  const declared = file.services[service]?.databases ?? {};
+  const entry = Object.hasOwn(declared, name) ? declared[name] : undefined;
+  if (!entry || kit.databaseTypeOf(entry, HOST.kind) !== 'git')
+    throw undeclared(name, `${file.services[service]?.ext} declares no such git database`);
+  if (kit.isGlobalDatabase(entry)) throw undeclared(name, 'a global database is not served yet');
+};
+
+// <dataDir>/<sub>/<ext>/git/<name>/repo.git; sqlitePath checks the same three verified parts.
+export const gitRepoPath = (dataDir: string, parts: SqliteParts): string => {
+  const home = dirname(dirname(dirname(sqlitePath(dataDir, parts))));
+  return join(home, 'git', parts.name, 'repo.git');
+};
+
+// The repo config is written by the service only; a push writes objects and refs, never config.
+const configText = (): string => {
+  const lines = ['[core]', '\trepositoryformatversion = 0', '\tbare = true'];
+  let section = 'core';
+  for (const [key, value] of GIT_SETTINGS) {
+    const at = key.lastIndexOf('.');
+    const [head, sub] = key.slice(0, at).split('.');
+    const one = sub ? `${head} "${sub}"` : `${head}`;
+    if (one !== section) lines.push(`[${one}]`);
+    section = one;
+    lines.push(`\t${key.slice(at + 1)} = ${value}`);
+  }
+  return `${lines.join('\n')}\n`;
+};
+
+// A bare repo with HEAD on main, no template (so no hooks folder content), made beside and renamed in.
+export const ensureRepo = async (start: GitStart, repo: string): Promise<void> => {
+  if (existsSync(repo)) return;
+  await mkdir(dirname(repo), { recursive: true, mode: 0o700 });
+  const temp = `${repo}.new-${randomBytes(6).toString('hex')}`;
+  const args = ['init', '--quiet', '--bare', '--template=', '--initial-branch=main', temp];
+  if ((await gitOutput(start, dirname(repo), args)) === undefined)
+    throw kit.fail('UNAVAILABLE', 'git init failed');
+  await writeFile(join(temp, 'config'), configText(), { mode: 0o600 });
+  await rename(temp, repo).catch(() => rm(temp, { recursive: true, force: true }));
+};
+
+// Alternates would let this repo read the objects of another; a left quarantine is dropped.
+export const checkRepo = async (repo: string, writer: boolean): Promise<void> => {
+  const info = join(repo, 'objects', 'info');
+  if (existsSync(join(info, 'alternates')) || existsSync(join(info, 'http-alternates')))
+    throw kit.fail('UNAVAILABLE', 'the repo has alternates');
+  if (!writer) return;
+  const left = (await readdir(join(repo, 'objects'))).filter((n) =>
+    /^(incoming|tmp_objdir)-/.test(n)
+  );
+  await Promise.all(
+    left.map((n) => rm(join(repo, 'objects', n), { recursive: true, force: true }))
+  );
+};
+
+// The bytes of every file in the repo, links not followed.
+export const repoBytes = async (dir: string): Promise<number> => {
+  let total = 0;
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    total += entry.isDirectory() ? await repoBytes(path) : (await lstat(path)).size;
+  }
+  return total;
+};
+
+// The refs of the repo now, or undefined past max (one line of each ref, 2 bytes).
+export const refCount = async (start: GitStart, repo: string, max: number) => {
+  const out = await gitOutput(start, repo, ['for-each-ref', '--format=x'], max * 2);
+  return out === undefined ? undefined : out.split('\n').filter(Boolean).length;
+};

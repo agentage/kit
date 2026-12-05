@@ -12,6 +12,7 @@ import { capHolds, executorOf } from './memory-cap.js';
 import { createReplyGate } from './reply-gate.js';
 import { UNWATCHED } from './memory-watch.js';
 import { migrateRoute } from './migrate-route.js';
+import { gitOf, type GitParts } from './git-start.js';
 import { hardenServer } from './server-limits.js';
 import { sqlRoute } from './sql-route.js';
 import { sqliteMigrate } from './sqlite-migrate-route.js';
@@ -27,6 +28,7 @@ type Tokens = Pick<UserTokenDeps, 'keys'> & {
   guards?: () => Promise<boolean>;
   // With none, a postgres name goes to the sqlite path and is UNDECLARED there.
   postgres?: PgDatabases;
+  git?: Partial<GitParts>;
 };
 export type DataServer = Server & { endStores: () => Promise<void> };
 
@@ -75,6 +77,7 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   app.post('/v1/db/:name/sql', ...sqlRoute({ ...sql, ...body, replies, postgres }));
   const migrate = { file, ring, sqlite: sqliteMigrate({ ...sql, ...body }) };
   app.post('/v1/migrate/:name', ...migrateRoute(migrate));
+  app.use('/v1/git', gitOf({ config, file, ring, log }, tokens, deps.git));
   app.use(kit.notFound, kit.errorHandler(log));
   return app;
 };

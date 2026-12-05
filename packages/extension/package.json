@@ -1,6 +1,6 @@
 {
   "name": "@agentage/extension",
-  "version": "0.25.11",
+  "version": "0.25.12",
   "description": "The agentage extension kit: create(ctx) per part (pages, ui, api, mcp, worker, cli), the store, /health, discovery, the envelope, and the build tool with up and token",
   "type": "module",
   "license": "MIT",
@@ -105,15 +105,7 @@
     "@agentage/components": "0.24.0",
     "@electric-sql/pglite": "^0.5.0 || ^0.6.0",
     "@tailwindcss/postcss": "^4.3.0",
-    "@typescript-eslint/eslint-plugin": "^8.0.0",
-    "@typescript-eslint/parser": "^8.0.0",
     "esbuild": ">=0.25.0",
-    "eslint": "^9.0.0 || ^10.0.0",
-    "eslint-config-prettier": "^10.0.0",
-    "eslint-plugin-jsx-a11y": "^6.10.0",
-    "eslint-plugin-playwright": "^2.0.0",
-    "eslint-plugin-prettier": "^5.0.0",
-    "eslint-plugin-react-hooks": "^7.0.0",
     "express": "^5.1.0",
     "postcss": "^8.5.0",
     "react": "^19.0.0",
@@ -130,31 +122,7 @@
     "@tailwindcss/postcss": {
       "optional": true
     },
-    "@typescript-eslint/eslint-plugin": {
-      "optional": true
-    },
-    "@typescript-eslint/parser": {
-      "optional": true
-    },
     "esbuild": {
-      "optional": true
-    },
-    "eslint": {
-      "optional": true
-    },
-    "eslint-config-prettier": {
-      "optional": true
-    },
-    "eslint-plugin-jsx-a11y": {
-      "optional": true
-    },
-    "eslint-plugin-playwright": {
-      "optional": true
-    },
-    "eslint-plugin-prettier": {
-      "optional": true
-    },
-    "eslint-plugin-react-hooks": {
       "optional": true
     },
     "express": {

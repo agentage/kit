@@ -23,6 +23,8 @@ export interface OpenDatabaseInput extends DatabasePlace {
   ownerDir: string;
   mode: DatabaseMode;
   busyMs?: number;
+  // A host that builds and checks its own path (the data service) names the file.
+  file?: string;
 }
 
 export const BUSY_MS = 5_000;
@@ -89,8 +91,8 @@ const ensureMigrated = async (
 // The file of one named database: own migrates; read is read-only; write changes data, never schema.
 export const openDatabase = async (input: OpenDatabaseInput): Promise<DatabaseHandle> => {
   const { mode, busyMs = BUSY_MS } = input;
-  const file = databaseFile(input);
-  await moveLegacyDatabase(input);
+  const file = input.file ?? databaseFile(input);
+  if (!input.file) await moveLegacyDatabase(input);
   const sqlite = await loadSqlite();
   if (mode === 'write' && !authorizerIn(sqlite))
     throw new SharedError(

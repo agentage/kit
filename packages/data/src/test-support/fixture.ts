@@ -10,8 +10,12 @@ export const KEYS = {
 export const DATA_FILE = {
   host: 'test',
   services: {
-    notes: { ext: 'notes', databases: { lite: { share: 'read' } }, system: true },
-    tasks: { ext: 'tasks', uses: { databases: ['notes.lite'] } },
+    notes: {
+      ext: 'notes',
+      databases: { lite: { share: 'read' }, glob: { global: true }, pg: { type: 'postgres' } },
+      system: true,
+    },
+    tasks: { ext: 'tasks', databases: { lite: {} }, uses: { databases: ['notes.lite'] } },
   },
 };
 
@@ -28,8 +32,10 @@ export const fixtureDir = (file: unknown = DATA_FILE, keys = KEYS) => {
       writeFileSync(join(dir, kind, name), `${k[kind]}\n`);
   }
   const [service, migrate] = [join(dir, 'service'), join(dir, 'migrate')];
+  mkdirSync(join(dir, 'data'));
   const env = {
     AGENTAGE_DATA_FILE: join(dir, 'data.json'),
+    AGENTAGE_DATA_DIR: join(dir, 'data'),
     AGENTAGE_DATA_KEYS_DIR: service,
     ...TOKEN_ENV,
   };

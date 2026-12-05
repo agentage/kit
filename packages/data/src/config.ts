@@ -13,6 +13,7 @@ const EnvSchema = z.object({
     .pipe(z.number().max(65535))
     .default(8080),
   AGENTAGE_DATA_FILE: PathSchema,
+  AGENTAGE_DATA_DIR: PathSchema.default('/data'),
   AGENTAGE_DATA_KEYS_DIR: PathSchema.default('/run/secrets/callers'),
   AGENTAGE_DATA_MIGRATE_KEYS_DIR: PathSchema.default('/run/secrets/migrate'),
   AGENTAGE_ISSUER: z
@@ -34,10 +35,10 @@ export const configFromEnv = (env: Env) => {
   if (!read.success) throw new Error(`data service settings refused: ${issuesOf(read.error)}`);
   const { PORT: port, VERSION: version, AGENTAGE_DATA_FILE: dataFile } = read.data;
   const [issuer, audience] = [read.data.AGENTAGE_ISSUER, read.data.AGENTAGE_AUDIENCE];
-  const keysDir = read.data.AGENTAGE_DATA_KEYS_DIR;
+  const [keysDir, dataDir] = [read.data.AGENTAGE_DATA_KEYS_DIR, read.data.AGENTAGE_DATA_DIR];
   const migrateKeysDir = read.data.AGENTAGE_DATA_MIGRATE_KEYS_DIR;
   const build: { commit: string; buildTime: string } = buildInfoFromEnv(env);
-  return { port, version, dataFile, keysDir, migrateKeysDir, build, issuer, audience };
+  return { port, version, dataFile, dataDir, keysDir, migrateKeysDir, build, issuer, audience };
 };
 
 export type DataConfig = ReturnType<typeof configFromEnv>;

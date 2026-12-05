@@ -12,7 +12,9 @@ const PORT = 20000 + (process.pid % 10000);
 const callerOf = async (url: string) => {
   for (let i = 0; i < 100; i++) {
     const headers = { [SERVICE_HEADER]: KEYS.notes.service };
-    const res = await fetch(`${url}/v1/caller`, { headers }).catch(() => undefined);
+    const res = await fetch(`${url}/v1/db/lite/sql`, { method: 'POST', headers }).catch(
+      () => undefined
+    );
     if (res) return (await res.json()) as { error: unknown };
     await new Promise((r) => setTimeout(r, 50));
   }

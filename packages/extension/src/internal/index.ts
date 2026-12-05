@@ -37,6 +37,7 @@ export { type ExtensionPackage } from '../manifest/manifest.schema.js';
 export { hasStore, hostParts, mountedIn, secretNames } from '../manifest/parts.js';
 export {
   CommitSchema,
+  DatabaseNameSchema,
   ExtensionIdSchema,
   PackageNameSchema,
   SecretNameSchema,

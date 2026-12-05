@@ -1,0 +1,104 @@
+import { join } from 'node:path';
+import { type Request, type RequestHandler } from 'express';
+import * as kit from '@agentage/extension/internal';
+import { type DataFile } from './data-file.js';
+import { encodeValue } from './encoding.js';
+import { keyOf, type KeyRing, requireKey } from './keys.js';
+import { inFlight, jsonBody, sqlCallOf } from './limits.js';
+import { type SqlitePool } from './sqlite-pool.js';
+import { sqlitePath } from './sqlite-path.js';
+import { requireUser, userOf, type UserTokenDeps } from './user-token.js';
+
+export type SqlDeps = {
+  dataDir: string;
+  file: DataFile;
+  ring: KeyRing;
+  tokens: UserTokenDeps;
+  pool: SqlitePool;
+  authorizer: () => Promise<boolean>;
+};
+
+// The system door (forUser) and the admin door come in later PRs: closed until then.
+const DOORS = ['x-agentage-for-user', 'x-agentage-admin-reason', 'x-agentage-admin-user'];
+
+type WireCode = Parameters<typeof kit.fail>[0];
+const BY_CODE: Partial<Record<kit.SharedErrorCode, WireCode>> = {
+  BAD_SQL: 'VALIDATION_ERROR',
+  NO_TRANSACTION: 'VALIDATION_ERROR',
+  BAD_NAME: 'VALIDATION_ERROR',
+  NOT_ALLOWED: 'FORBIDDEN',
+  READ_ONLY: 'FORBIDDEN',
+  TOO_LARGE: 'PAYLOAD_TOO_LARGE',
+  BUSY: 'RATE_LIMITED',
+  UNDECLARED: 'NOT_FOUND',
+};
+
+// The kit envelope has no 504 and no own code on a 5xx: TIMEOUT goes out as UNAVAILABLE.
+const failOf = ({ code, message }: { code: kit.SharedErrorCode; message: string }) => {
+  const wire = BY_CODE[code];
+  return wire ? kit.fail(wire, message, { code }) : kit.fail('UNAVAILABLE', message);
+};
+
+// The host kind whose engine counts here.
+const HOST = { kind: 'cloud' } as const;
+
+const undeclared = (name: string, why: string) =>
+  kit.fail('NOT_FOUND', `database ${name}: ${why}`, { code: 'UNDECLARED' });
+
+// Only an own, user (not global) database of cloud type sqlite; a use <owner>.<name> comes later.
+const ownSqlite = (file: DataFile, service: string, name: string): void => {
+  if (/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(name))
+    throw undeclared(name, 'a shared database is not served yet');
+  if (!kit.DatabaseNameSchema.safeParse(name).success)
+    throw kit.fail('VALIDATION_ERROR', 'the database name is not [a-z][a-z0-9-]*', {
+      code: 'BAD_NAME',
+    });
+  const declared = file.services[service]?.databases ?? {};
+  const entry = Object.hasOwn(declared, name) ? declared[name] : undefined;
+  if (!entry || kit.databaseTypeOf(entry, HOST.kind) !== 'sqlite')
+    throw undeclared(name, `${file.services[service]?.ext} declares no such sqlite database`);
+  if (kit.isGlobalDatabase(entry)) throw undeclared(name, 'a global database is not served yet');
+};
+
+const closedDoors = (req: Request) => {
+  if (DOORS.some((h) => req.get(h) !== undefined))
+    throw kit.fail('FORBIDDEN', 'the system and admin doors are not open');
+};
+
+// run and batch change data: they need a write token; all and get take read or write.
+const userFor =
+  (tokens: UserTokenDeps): RequestHandler =>
+  (req, res, next) => {
+    const op = (req.body as { op?: unknown } | undefined)?.op;
+    const writes = op === 'run' || op === 'batch';
+    return requireUser(tokens, writes ? 'write' : 'read')(req, res, next);
+  };
+
+const answer = (deps: SqlDeps): RequestHandler => {
+  const { dataDir } = deps;
+  return async (req, res) => {
+    closedDoors(req);
+    const [{ service, ext }, { sub, verb }] = [keyOf(res), userOf(res)];
+    const name = String(req.params['name']);
+    ownSqlite(deps.file, service, name);
+    const call = sqlCallOf(req.body);
+    if (!(await deps.authorizer()))
+      throw kit.fail('UNAVAILABLE', 'this Node has no SQLite authorizer');
+    const path = sqlitePath(dataDir, { sub, ext, name });
+    const mode = verb === 'read' ? 'read' : 'write';
+    const ownerDir = join(dataDir, '_migrations', ext);
+    const input = { dataDir, ownerId: ext, ownerDir, name, mode, file: path } as const;
+    const outcome = await deps.pool.call(input, call);
+    if (!outcome.ok) throw failOf(outcome);
+    res.set('Cache-Control', 'no-store').json(kit.ok(encodeValue(outcome.value ?? null)));
+  };
+};
+
+// POST /v1/db/:name/sql: the extension from its key, then the body, then the user from its token.
+export const sqlRoute = (deps: SqlDeps) => [
+  requireKey(deps.ring, 'service'),
+  inFlight(),
+  ...jsonBody,
+  userFor(deps.tokens),
+  answer(deps),
+];

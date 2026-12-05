@@ -18,11 +18,17 @@ beforeAll(async () => {
 });
 afterAll(() => server.close());
 
-type Body = { data: Record<string, unknown>; error: Record<string, string> };
+type Body = { error: Record<string, string> };
 const call = async (key: string | undefined, authorization?: string) => {
   const headers = { origin: 'https://evil.example', ...(authorization && { authorization }) };
-  const res = await server.fetch('/v1/caller', {
-    headers: { ...headers, ...(key !== undefined && { [SERVICE_HEADER]: key }) },
+  const res = await server.fetch('/v1/db/nope/sql', {
+    method: 'POST',
+    body: JSON.stringify({ op: 'get', sql: 'select 1' }),
+    headers: {
+      ...headers,
+      'content-type': 'application/json',
+      ...(key !== undefined && { [SERVICE_HEADER]: key }),
+    },
   });
   return { res, ...((await res.json()) as Body) };
 };
@@ -35,14 +41,10 @@ describe('the data service', () => {
     expect(body.data).toMatchObject({ status: 'ok', extension: 'data', version: '0.1.0' });
   });
 
-  it('names the extension from the key and the user from the token', async () => {
-    const { data } = await call(KEYS.notes.service, await token());
-    expect(data).toEqual({
-      service: 'notes',
-      ext: 'notes',
-      sub: 'user-1',
-      verb: 'write',
-    });
+  it('takes the extension from the key and the user from the token, then looks up the name', async () => {
+    const { res, error } = await call(KEYS.notes.service, await token());
+    expect([res.status, error['code']]).toEqual([404, 'UNDECLARED']);
+    expect(error['message']).toBe('database nope: notes declares no such sqlite database');
   });
 
   it('D1: no key, a wrong key, a migrate key: one 401 before any token check', async () => {
@@ -59,7 +61,7 @@ describe('the data service', () => {
     const { res, error } = await call(KEYS.notes.service, await token({ scope: 'tasks:write' }));
     expect([res.status, error['message']]).toEqual([403, 'Needs one scope of notes']);
     const tasks = await call(KEYS.tasks.service, await token({ scope: 'tasks:read' }));
-    expect(tasks.data).toMatchObject({ ext: 'tasks', verb: 'read' });
+    expect(tasks.error['message']).toMatch(/tasks declares no such/);
   });
 
   it('D3, D4: a PAT, an opaque PAT, a session JWT, a 301 s token, a forged key: 401', async () => {

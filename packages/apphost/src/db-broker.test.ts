@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { inlineExecutor, REQUEST_CAPS, type ExecutorOf } from '@agentage/extension/internal';
@@ -48,6 +48,32 @@ const brokerOf = async (executor: ExecutorOf = inlineExecutor, ok = true, timeou
     authorizer: async () => ok,
     node: '24.6.0',
   });
+
+describe('the database broker file place', () => {
+  it('opens in the folder of the daemon user, and in _global for a global target', async () => {
+    const configDir = await tempDir('agentage-broker-');
+    const broker = createBroker({
+      configDir,
+      timeoutMs: 2_000,
+      executor: inlineExecutor,
+      authorizer: async () => true,
+      user: () => 'u_a',
+    });
+    const c = channelOf();
+    const dir = await ownerDir();
+    const notes = { owner: 'keeper', name: 'notes', mode: 'own' as const, ownerDir: dir };
+    broker.attach('keeper', { notes, shared: { ...notes, global: true } }, c.channel);
+    await c.ask('notes', 'all', 'SELECT 1');
+    await c.ask('shared', 'all', 'SELECT 1');
+    expect(await readdir(join(configDir, 'data', 'u_a', 'keeper', 'sqlite', 'notes'))).toContain(
+      'db.sqlite'
+    );
+    expect(
+      await readdir(join(configDir, 'data', '_global', 'keeper', 'sqlite', 'notes'))
+    ).toContain('db.sqlite');
+    await broker.close();
+  });
+});
 
 describe('the database broker', () => {
   it('runs the calls of a declared database on the handle of the attached child', async () => {

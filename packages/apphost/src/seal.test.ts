@@ -208,6 +208,14 @@ const at = (dir: string, configDir = CFG) =>
     configDir,
   });
 
+describe('the seal and the database files (user folder)', () => {
+  it('grants data/{id} only: never data/ itself, a user folder or a database file', () => {
+    const writes = at('/work/ext').filter((f) => f.startsWith('--allow-fs-write='));
+    expect(writes).toContain(`--allow-fs-write=${CFG}/data/x`);
+    expect(writes.some((f) => /data(\/_local|\/_global|\/[^/]+\/sqlite)?$/.test(f))).toBe(false);
+  });
+});
+
 describe('the seal never grants the config dir (C2)', () => {
   it.each([
     ['the config dir itself', CFG],

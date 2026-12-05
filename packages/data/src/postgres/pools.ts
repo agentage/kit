@@ -1,10 +1,11 @@
 import pg from 'pg';
 import { type DbCall, type Log, SharedError } from '@agentage/extension/internal';
 import { bind, openCall, type PgMode, stillBound } from './call.js';
-import { type PgQuery } from './capped-query.js';
+import { type PgQuery, tooLarge } from './capped-query.js';
 import { SUB } from './caller.js';
 import { type Control, createControl } from './control.js';
 import { runStatement } from './statement.js';
+import { watchWire } from './wire.js';
 
 export type { PgQuery } from './capped-query.js';
 export type { PgMode } from './call.js';
@@ -51,8 +52,19 @@ const newPool = (url: string, max: number, log: Log): pg.Pool => {
   const timeouts = { connectionTimeoutMillis: 5_000, statement_timeout: 10_000, options: LIMITS };
   const pool = new pg.Pool({ connectionString: url, max, idleTimeoutMillis: 30_000, ...timeouts });
   pool.on('error', (err) => log.error(err, { store: 'data-postgres' }));
+  pool.on('connect', (client) => watchWire(client));
   return pool;
 };
+
+// A transaction this much past the call deadline is an orphan for the control sweep.
+const STALE_MARGIN = 2_000;
+const controlOf = (deps: PgPoolsDeps, target: PgTarget, appUrl: string) =>
+  createControl({
+    url: deps.controlUrl(target),
+    login: decodeURIComponent(new URL(appUrl).username),
+    staleMs: (deps.callMs ?? CALL_MS) + STALE_MARGIN,
+    log: deps.log,
+  });
 
 type Entry = { pool: pg.Pool; control: Control; key?: Promise<Uint8Array> };
 
@@ -64,7 +76,7 @@ const entries = (deps: PgPoolsDeps) => {
     const url = deps.appUrl(target);
     const found = open.get(id) ?? {
       pool: newPool(url, deps.max ?? 5, deps.log),
-      control: createControl(deps.controlUrl(target), deps.log),
+      control: controlOf(deps, target, url),
     };
     open.set(id, found);
     found.key ??= deps.key(target).catch((err: unknown) => {
@@ -76,13 +88,18 @@ const entries = (deps: PgPoolsDeps) => {
   return { open, entryOf };
 };
 
+const stopError = (why: string | undefined): SharedError | undefined => {
+  if (why === 'time') return new SharedError('TIMEOUT', 'The call ran over its time');
+  return why === 'large' ? tooLarge() : undefined;
+};
+
 export const createPgPools = (deps: PgPoolsDeps) => {
   const { open, entryOf } = entries(deps);
   // One transaction for each call, bound to sub; fn's queries see only the rows of sub.
   const runAs = async <T>(t: PgTarget, sub: string, mode: PgMode, fn: InCall<T>) => {
     if (!SUB.test(sub)) throw new SharedError('INVALID', 'The user id is not a safe value');
     const entry = entryOf(t);
-    const key = await entry.key;
+    const [key] = await Promise.all([entry.key, entry.control.ready()]);
     const client = await entry.pool.connect().catch((err: unknown) => Promise.reject(pgError(err)));
     const call = openCall(client, entry.control, deps.callMs ?? CALL_MS);
     try {
@@ -94,15 +111,17 @@ export const createPgPools = (deps: PgPoolsDeps) => {
       return result;
     } catch (err) {
       await call.finish(true);
-      throw call.killed() ? new SharedError('TIMEOUT', 'The call ran over its time') : pgError(err);
+      throw stopError(call.stopped()) ?? pgError(err);
     }
   };
   const runCall = (t: PgTarget, sub: string, mode: PgMode, call: DbCall) =>
     runAs(t, sub, mode, (q) => runStatement(q, call));
   const end = async () => {
-    const pools = [...open.values()].flatMap((e) => [e.pool.end(), e.control.end()]);
+    // Controls first: a held slot waits on a kill retry, which ends with its control.
+    const controls = [...open.values()].map((e) => e.control.end());
+    const pools = [...open.values()].map((e) => e.pool.end());
     open.clear();
-    await Promise.all(pools);
+    await Promise.all([...controls, ...pools]);
   };
   return { runAs, runCall, end };
 };

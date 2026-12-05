@@ -107,7 +107,7 @@ Tests sit beside the code in `src/<part>/`. The config files are the kit's prese
 
 - `vitest.config.ts` sets no `globals`: a new test file needs `import { describe, expect, it } from 'vitest'`.
 - `startTestServer({ create })` runs the api part in the real kit app with no token check. The caller is `usr_test` with the one scope `<id>:read`; the id comes from `package.json`. Pass `scopes` to run the real token check: the caller is `usr_test` with `<id>:<verb>` for each verb (`read`, `write`, `admin`). A missing scope is 403: `scopes: ['read']` on a `write` route gives 403. `caller: null` is anonymous: on a route with `read`, `write` or `admin` scope it answers 401 `UNAUTHORIZED`. `caller` and `scopes` together throw. To test the anonymous fallback (`req.caller?.sub ?? 'local'`), use a route with scope `public` or `optional`. A caller binds to one server: to test another caller, start another server. Each call runs `create` again, so tests share no state. Call `close()` after. `startTestMcp({ create })` does the same for the mcp part.
-- The app part: import `cleanup`, `click`, `mount`, `pick` and `type` from `@agentage/extension/app/test-host`, call `afterEach(cleanup)`, and start the file with `// @vitest-environment jsdom` (see `src/app-part.test.tsx`). A recorded call has `id`, `path`, `method`, `headers` and `body` (parsed JSON). The `path` is relative to the api: `/prefs`, not `/api/<id>/prefs`. A `reply` value is wrapped in the `{ success, data }` envelope unless it is a `Response`. To test a refused call, make `reply` throw an `Error`: the screen shows its message.
+- The app part: import `cleanup`, `click`, `mount`, `pick` and `type` from `@agentage/extension/app/test-host`, call `afterEach(cleanup)`, and start the file with `// @vitest-environment jsdom` (see `src/app-part.test.tsx`). A recorded call has `id`, `path`, `method`, `headers` and `body` (parsed JSON). The `path` is relative to the api: `/prefs`, not `/api/<id>/prefs`. `reply` is a function of the call; the value it returns is wrapped in the `{ success, data }` envelope unless it is a `Response`. To test a refused call, make `reply` throw an `Error`: the screen shows its message.
 
 ```tsx
 import { type TestVerb, createTestContext, startTestServer } from '@agentage/extension';
@@ -124,9 +124,9 @@ expect(await add({ scopes: ['write'] })).toBe(200);
 expect(await add({ scopes: ['write'] }, 'red')).toBe(400);
 expect(await add({ scopes: ['read'] })).toBe(403);
 expect(await add({ caller: null })).toBe(401);
-const { record, el } = await mount(<App />, { reply: { theme: 'dark' } });
+const { record, el } = await mount(<App />, { reply: () => ({ theme: 'dark' }) });
 await pick(el.querySelector('[role="combobox"]'), 'dark');
-await click(el.querySelector('button'));
+await click(el.querySelector('button:not([role="combobox"])')); // a Select trigger is a button too
 expect(record.calls.at(-1)).toMatchObject({
   method: 'PUT',
   path: '/theme',

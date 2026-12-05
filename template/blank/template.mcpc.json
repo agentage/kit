@@ -1,0 +1,28 @@
+{
+  "serverInfo": {
+    "name": "agentage-template",
+    "version": "0.1.2"
+  },
+  "tools": [
+    {
+      "description": "Answer pong",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {},
+        "type": "object"
+      },
+      "name": "template_ping",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "msg": {
+            "type": "string"
+          }
+        },
+        "required": ["msg"],
+        "type": "object"
+      }
+    }
+  ]
+}

@@ -125,7 +125,7 @@ To test a refused call, make `reply` throw an `Error`: the screen shows its mess
 - The app page is `http://127.0.0.1:4243/<id>`. The api is `http://127.0.0.1:4243/api/<id>/...`.
 - Ctrl-C stops the watch. The daemon keeps the extension until `npx agentage extension down`.
 
-## 9. Replace the notes example
+## 9. Replace the example
 
 Each part shows the same feature, notes. When your feature is not notes, rename or delete these files, part by part:
 
@@ -133,10 +133,10 @@ Each part shows the same feature, notes. When your feature is not notes, rename 
 - api: the routes in `src/api/index.ts`. Keep `/ping`: the gate and the docs call it without a token.
 - mcp: the tools in `src/mcp/index.ts`.
 - store: `migrations/001-notes.sql` and `seeds/001-note.sql`. Never edit a migration that ran: add a new one.
-- app, ui, cli, worker: the screen `src/app/index.tsx`, the widget `src/ui/notes-tile.tsx`, the command in `src/cli/index.ts` and the job `count-notes` in `src/worker/index.ts`.
+- app, ui, worker: the screen `src/app/index.tsx`, the widget `src/ui/notes-tile.tsx` and the job `count-notes` in `src/worker/index.ts`. The cli command `ping` calls `/ping`: keep it or replace it.
 - Tests: `src/<part>/index.test.ts` beside each part, and `src/app-part.test.tsx` for the screen.
 - `openapi.json` and `<id>.mcpc.json` are generated: never edit them by hand. The fix command is `npm run build && npx agentage extension check --write`.
-- `README.md`, `CLAUDE.md` and `docs/run-locally.md` name the example in "What it serves", "Call it", "Answers" and "The app screen". Edit those lines. `create` already removed the lines of the parts you dropped.
+- `docs/parts.md` describes the example, part by part. Edit it. `create` already removed the lines of the parts you dropped.
 - The order of the loop that avoids red runs: edit, `npm run format`, `npm run build && npx agentage extension check --write`, `npm run verify` (it ends with `check`).
 
 A test caller with a scope (from `src/api/index.test.ts`; `Caller` is `{ sub, scopes }`):

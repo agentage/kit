@@ -48,9 +48,7 @@ npx agentage extension down     # removes the containers, the network and the vo
 With the api part, call it through the gateway before `down`:
 
 ```bash
-T=$(npx agentage extension token --scope template:write)
-curl -s -H "Authorization: Bearer $T" -H 'content-type: application/json' -d '{"text":"hi"}' localhost:4280/api/template/notes
-curl -s -H "Authorization: Bearer $T" localhost:4280/api/template/notes
+curl -s localhost:4280/api/template/ping
 ```
 
 <!-- /part:api -->
@@ -59,34 +57,23 @@ curl -s -H "Authorization: Bearer $T" localhost:4280/api/template/notes
 
 <!-- part:api -->
 
-- `POST /api/template/notes` with a write token adds a note; an empty `text`, 400.
-- `GET /api/template/notes` with a token lists the caller's notes, newest first.
-- `GET /api/template/ping` is public and answers 200 with `pong`.
-- A protected route without a token answers 401.
+- `GET /api/template/ping` is public and answers 200 with `pong`. `openapi.json` lists every route.
+- A route with scope `read`, `write` or `admin` answers 401 without a token.
 
 <!-- /part:api -->
 <!-- part:mcp -->
 
-- The MCP tools `template_list_notes` (read) and `template_add_note` (write) are at `POST /mcp`, with the same token.
+- The MCP tools are at `POST /mcp`, named `template_<name>`. `template.mcpc.json` lists them.
 
 <!-- /part:mcp -->
 <!-- part:cli -->
 
-- The command `agentage notes` lists your notes.
+- The command `agentage ping` calls the api route `/ping`.
 
 <!-- /part:cli -->
-<!-- part:api -->
 
-`openapi.json` lists the routes.
-
-<!-- /part:api -->
-<!-- part:mcp -->
-
-`template.mcpc.json` lists the tools.
-
-<!-- /part:mcp -->
-
-More: [answers](docs/run-locally.md#answers) and [health and logs](docs/run-locally.md#health-and-logs).
+The calls of each part and their answers: [docs/parts.md](docs/parts.md). Health and logs:
+[docs/run-locally.md](docs/run-locally.md#health-and-logs).
 
 ## What it serves
 
@@ -97,44 +84,41 @@ More: [answers](docs/run-locally.md#answers) and [health and logs](docs/run-loca
 <!-- /part:pages -->
 <!-- part:ui -->
 
-- ui, `src/ui`: the widget `<template-notes>`, a tile that shows the latest notes.
+- ui, `src/ui`: the widgets of `src/ui/index.ts`, custom elements named `<template-name>`.
 
 <!-- /part:ui -->
-<!-- part:ui+mcp -->
-
-- ui and mcp: the widget loads the notes with the tool `template_list_notes`.
-
-<!-- /part:ui+mcp -->
 <!-- part:api -->
 
-- api, `src/api`: `GET /api/template/notes` (scope `template:read`), `POST /api/template/notes` (scope `template:write`) and `GET /api/template/ping` (public). The notes live in the store part when you keep it, else in memory. The routes reach them through `notesOf` in `src/lib/notes.ts`.
+- api, `src/api`: the routes under `/api/template/`, with the public `GET /api/template/ping`.
 
 <!-- /part:api -->
 <!-- part:mcp -->
 
-- mcp, `src/mcp`: the tools `template_list_notes` (scope `template:read`) and `template_add_note` (scope `template:write`). They use the same seam, `src/lib/notes.ts`.
+- mcp, `src/mcp`: the tools, served as `template_<name>`.
 
 <!-- /part:mcp -->
 <!-- part:worker -->
 
-- worker, `src/worker`: the job `count-notes`, daily at 04:17 UTC: it logs the count of notes, or a skip without the store part.
+- worker, `src/worker`: the jobs, each on a five-field cron in UTC.
 
 <!-- /part:worker -->
 <!-- part:store -->
 
-- store, `migrations/` and `seeds/`: postgres, the table `notes`. A seed runs once, on an empty store.
+- store, `migrations/`: postgres. Each file applies once, in order. A file in `seeds/` runs once, on an empty store.
 
 <!-- /part:store -->
 <!-- part:cli -->
 
-- cli, `src/cli`: `agentage notes` lists your notes through the api.
+- cli, `src/cli`: the commands of `agentage.commands` in `package.json`.
 
 <!-- /part:cli -->
 <!-- part:app -->
 
-- app, `src/app`: the shell page `/template`, the screen Notes. It lists your notes (`GET /notes`), has a `Select` for the limit and a form that adds a note (`POST /notes`). It shows the message of the api when the text is refused. It is built only from `@agentage/components`.
+- app, `src/app`: the shell page `/template`, built only from `@agentage/components`.
 
 <!-- /part:app -->
+
+What each part does, part by part: [docs/parts.md](docs/parts.md).
 
 With the api or the mcp part: after you change a route or a tool, write its contract again
 (`openapi.json`, `template.mcpc.json`). Until you do, `npm run verify` is red:

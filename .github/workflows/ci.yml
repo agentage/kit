@@ -44,8 +44,18 @@ jobs:
       matrix:
         # 22 is the engines floor; 24 runs the SQLite authorizer tests (setAuthorizer, Node 24.10+).
         node-version: [22, 24]
+    # The data service's postgres tests need real non-superuser roles (the estate's image); PGlite has none.
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
     env:
       REQUIRE_SQLITE_AUTHORIZER: ${{ matrix.node-version == 24 && '1' || '' }}
+      DATA_PG_URL: postgres://postgres:ci@127.0.0.1:5432/postgres
+      REQUIRE_DATA_POSTGRES: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@v7

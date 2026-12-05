@@ -93,13 +93,13 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 - api: the route rules are in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#3-the-api-part).
   A part that calls `route()` and also returns a router is refused.
 - `openapi.json` is a committed contract, generated from the routes. `check` compares it to the
-  code. The command that writes it again, and the coverage floor: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md).
+  code. `npm run verify` writes it; commit it. The coverage floor: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md).
 
 <!-- /part:api -->
 <!-- part:mcp -->
 
 - mcp: give each tool a `scope` beside its schemas. The kit names it `{id}_{name}`.
-- `template.mcpc.json` is a committed contract, generated from the tools. `check --write` writes it again.
+- `template.mcpc.json` is a committed contract, generated from the tools. `npm run verify` writes it; commit it.
 
 <!-- /part:mcp -->
 <!-- part:app -->
@@ -124,16 +124,15 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 
 <!-- /part:store -->
 
-After a change, in this order:
-edit, `npm run format`, `npm run build && npx agentage extension check --write`, `npm run verify` (it ends with `check`).
+After a change, in this order: edit, `npm run format`, `npm run verify`, commit the contract files it wrote.
 A test caller with a scope: `startTestServer({ create, scopes: ['write'] })` (caller `usr_test` with `template:write`).
 
 ## 4. The loop on a laptop
 
 The commands are in [README.md](README.md#run-it-on-your-machine). Rules for the agent:
 
-- Run `npm run verify` before every push: it ends with `npx agentage extension check`. After a
-  route or tool change it is red until `npm run build && npx agentage extension check --write`.
+- Run `npm run verify` before every push: it ends with `agentage extension check --write`, which
+  writes the contract files. Commit them: CI fails when they are not committed.
 
 <!-- part:ui -->
 

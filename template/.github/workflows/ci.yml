@@ -35,6 +35,11 @@ jobs:
       - name: Verify (type-check, lint, format, test with coverage, build, check)
         run: npm run verify
 
+      - name: The contract files that verify wrote are committed
+        run: |
+          git add -N .
+          git diff --exit-code || { echo '::error::commit the contract files that verify wrote'; exit 1; }
+
   local:
     # The name stays: a required check of the ruleset.
     name: up and the e2e gate on local

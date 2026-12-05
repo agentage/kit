@@ -539,6 +539,11 @@ jobs:
         working-directory: template
         run: npm run verify
 
+      # verify writes the contract files; a drift is a failure here (the candidate check stays strict).
+      - name: The contract files are committed
+        working-directory: template
+        run: git diff --exit-code -- openapi.json '*.mcpc.json'
+
   template-local:
     name: Template up and the e2e gate on local
     needs: template-changes
@@ -680,6 +685,7 @@ jobs:
           git init -q -b master && git add -A
           git -c user.name=ci -c user.email=ci@example.com commit -qm init
           npm run verify
+          git add -N . && git diff --exit-code
 
   # The one context for the template: green when its jobs passed or this change did not touch it.
   template:

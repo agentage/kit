@@ -22,6 +22,7 @@ const askAuth = (options: SignOutOptions & { issuer: string }, cookie: string) =
     headers: { 'content-type': 'application/json', origin: options.issuer, cookie },
     body: '{}',
     signal: AbortSignal.timeout(options.timeoutMs ?? SIGN_OUT_MS),
+    redirect: 'error',
   }).catch(() => null);
 
 // The clear of each session cookie when auth sent none: the Domain auth sets (the issuer's parent).

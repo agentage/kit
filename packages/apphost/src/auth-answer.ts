@@ -23,7 +23,8 @@ export interface AskOptions {
 
 const AnswerSchema = z.object({
   data: z.object({
-    token: z.string().min(1),
+    // The shape auth mints: aga_ and a three-part JWT; anything else is a broken auth.
+    token: z.string().regex(/^aga_[\w-]+\.[\w-]+\.[\w-]+$/),
     user: z.object({ id: z.string().min(1), email: z.string().optional() }),
     expiresAt: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
   }),
@@ -53,6 +54,8 @@ const post = (options: AskOptions, credential: Credential, id: string, access: A
       headers: { 'content-type': 'application/json', ...credential },
       body: JSON.stringify({ extension: id, ...(access !== 'held' && { access }) }),
       signal: AbortSignal.timeout(options.timeoutMs),
+      // A redirect would send the credential to, and take a token from, another host.
+      redirect: 'error',
     })
     .catch(() => {
       throw authDown('auth is unreachable');

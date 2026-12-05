@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { askAuth } from './auth-answer.js';
-import { createAddressLimit, createExchange } from './auth-exchange.js';
+import { createExchange } from './auth-exchange.js';
+import { createAddressLimit } from './exchange-budget.js';
 
 const SESSION = 'better-auth.session_token=s1.sig';
 const ISSUER = 'https://auth.test';
@@ -8,7 +9,9 @@ const LATER = () => new Date(Date.now() + 300_000).toISOString();
 const USER = { id: 'u1', email: 'e2e@agentage.io' };
 
 const tokenAt = (expiresAt: string) =>
-  new Response(JSON.stringify({ data: { token: 't', user: USER, expiresAt } }), { status: 201 });
+  new Response(JSON.stringify({ data: { token: 'aga_t.p.s', user: USER, expiresAt } }), {
+    status: 201,
+  });
 
 // A fetcher that counts calls and answers `answer(access)`.
 const counted = (answer: (access: string) => Response = () => tokenAt(LATER())) => {
@@ -74,7 +77,7 @@ describe('the auth exchange: cache and levels (J.4.4 row 2)', () => {
     );
     const exchange = createExchange({ issuer: ISSUER, fetcher, allow: createAddressLimit(1) });
     const data = await exchange({ cookie: SESSION }, 'ext', ['admin', 'write'], 'a');
-    expect(data?.token).toBe('t');
+    expect(data?.token).toBe('aga_t.p.s');
   });
 
   it('sign-out forgets the admin and the write entry', async () => {
@@ -101,7 +104,9 @@ describe('the auth exchange: cache and levels (J.4.4 row 2)', () => {
       access === 'admin' ? new Response('{}', { status: 400 }) : tokenAt(LATER())
     );
     const exchange = createExchange({ issuer: ISSUER, fetcher });
-    expect((await exchange({ cookie: SESSION }, 'ext', ['admin', 'write']))?.token).toBe('t');
+    expect((await exchange({ cookie: SESSION }, 'ext', ['admin', 'write']))?.token).toBe(
+      'aga_t.p.s'
+    );
     expect(seen).toEqual(['admin', 'write']);
   });
 
@@ -139,7 +144,7 @@ describe('the auth exchange: cache and levels (J.4.4 row 2)', () => {
     });
     const exchange = createExchange({ issuer: ISSUER, fetcher, now: () => clock });
     const c = { cookie: SESSION };
-    expect((await exchange(c, 'ext', ['admin', 'write']))?.token).toBe('t');
+    expect((await exchange(c, 'ext', ['admin', 'write']))?.token).toBe('aga_t.p.s');
     await exchange(c, 'other', ['admin', 'write']);
     seen.length = 0;
     clock = 200_000;
@@ -177,7 +182,7 @@ describe('the auth exchange: cache and levels (J.4.4 row 2)', () => {
     expect(
       await codeOf(exchange({ cookie: 'better-auth.session_token=r1' }, 'ext', 'read', 'a'))
     ).toBe('429 RATE_LIMITED');
-    expect((await exchange({ cookie: SESSION }, 'ext', 'read', 'a'))?.token).toBe('t');
+    expect((await exchange({ cookie: SESSION }, 'ext', 'read', 'a'))?.token).toBe('aga_t.p.s');
     expect(seen).toHaveLength(1);
   });
 });

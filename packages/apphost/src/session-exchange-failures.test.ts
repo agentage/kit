@@ -62,7 +62,7 @@ describe('the auth exchange: every outside input fails closed (J.4.4 row 2)', ()
   });
 
   it('a 201 with an expiresAt that is not a date is 503', async () => {
-    const bad = JSON.stringify({ data: { token: 't', user: USER, expiresAt: 'soon' } });
+    const bad = JSON.stringify({ data: { token: 'aga_t.p.s', user: USER, expiresAt: 'soon' } });
     expect(await once(answering(bad))).toBe('503 UNAVAILABLE');
   });
 
@@ -76,7 +76,7 @@ describe('the auth exchange: every outside input fails closed (J.4.4 row 2)', ()
 
   it('only the id and the email of the user are kept', async () => {
     const extra = JSON.stringify({
-      data: { token: 't', user: { ...USER, role: 'x' }, expiresAt: LATER() },
+      data: { token: 'aga_t.p.s', user: { ...USER, role: 'x' }, expiresAt: LATER() },
     });
     const data = await createExchange({ issuer: ISSUER, fetcher: answering(extra) })(
       { cookie: SESSION },

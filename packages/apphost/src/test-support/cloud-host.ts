@@ -35,7 +35,7 @@ export interface FakeAuth {
 const tokenOf = (body: string) => {
   const { extension } = JSON.parse(body) as { extension: string };
   const expiresAt = new Date(Date.now() + 300_000).toISOString();
-  return { success: true, data: { token: `aga_${extension}.jwt`, user: USER, expiresAt } };
+  return { success: true, data: { token: `aga_${extension}.p.s`, user: USER, expiresAt } };
 };
 
 const signOutAnswer = (status: number) => {

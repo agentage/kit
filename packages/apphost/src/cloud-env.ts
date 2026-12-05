@@ -1,5 +1,6 @@
 import { CommitSchema, type Program } from '@agentage/extension/internal';
 import { PROGRAM_VERSION } from './program-version.js';
+import { routerKeyOf } from './router-key.js';
 
 // What the cloud entry reads of its environment; a bad value refuses the start, never a guess.
 export interface CloudEnv {
@@ -15,6 +16,8 @@ export interface CloudEnv {
   exchangeAll: boolean;
   // AGENTAGE_EXCHANGE_BUDGET: exchanges per 15 minutes auth allows this router; default 3000.
   exchangeBudget: number;
+  // AGENTAGE_ROUTER_KEY_FILE: the file with the router key sent to auth on an exchange; unset, none.
+  routerKey?: string;
   build: { version: string; commit: string; buildTime: string };
 }
 
@@ -106,6 +109,7 @@ const budgetOf = (value = '3000'): number => {
 export const cloudEnvOf = (env: NodeJS.ProcessEnv): CloudEnv => {
   const local = env[LOCAL_FLAG] === '1';
   checkCore(env, local);
+  const routerKey = routerKeyOf(env['AGENTAGE_ROUTER_KEY_FILE']);
   return {
     own: ownOf(env, local),
     issuer: issuerOf(env['AGENTAGE_ISSUER'], local),
@@ -115,6 +119,7 @@ export const cloudEnvOf = (env: NodeJS.ProcessEnv): CloudEnv => {
     upstreamsFile: env['AGENTAGE_UPSTREAMS_FILE'] ?? `${MOUNTED}/upstreams.json`,
     exchangeAll: exchangeAllOf(env['AGENTAGE_EXCHANGE_ALL']),
     exchangeBudget: budgetOf(env['AGENTAGE_EXCHANGE_BUDGET']),
+    ...(routerKey && { routerKey }),
     build: buildOf(env),
   };
 };

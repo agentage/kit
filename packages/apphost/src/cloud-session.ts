@@ -32,6 +32,8 @@ export interface CloudSessionOptions {
   exchangeAll?: boolean;
   // AGENTAGE_EXCHANGE_BUDGET: auth's exchange limit per 15 minutes; 80 percent of it is the soft ceiling.
   exchangeBudget?: number;
+  // AGENTAGE_ROUTER_KEY_FILE: sent to auth on the exchange call only.
+  routerKey?: string;
   log?: Log;
 }
 
@@ -57,13 +59,14 @@ const signedOut = { exchange: noExchange, identity: noIdentity };
 const authOf = (issuer: string | null, o: CloudSessionOptions) => {
   if (!issuer) return signedOut;
   const options = { issuer, allow: createAddressLimit(), ...(o.fetcher && { fetcher: o.fetcher }) };
+  const keyed = o.routerKey && { routerKey: o.routerKey };
   const all = o.exchangeAll && {
     earlyMs: EXCHANGE_ALL_EARLY_MS,
     minted: mintedLog(o.log),
     budget: createBudget(o.exchangeBudget),
   };
   return {
-    exchange: createExchange({ ...options, ...all }),
+    exchange: createExchange({ ...options, ...all, ...keyed }),
     identity: createIdentityRead(options),
   };
 };

@@ -1,11 +1,11 @@
 import {
   type ApiContext,
-  type Caller,
   createTestContext,
   ok,
   startTestServer,
   type PartContext,
   type Store,
+  type TestVerb,
 } from '@agentage/extension';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { create } from './index.js';
@@ -27,10 +27,11 @@ const json = { 'content-type': 'application/json' };
 const post = (text: unknown) => ({ method: 'POST', headers: json, body: JSON.stringify({ text }) });
 const NOTE = { id: expect.any(Number), createdAt: expect.any(String) };
 
+type Who = { scopes: TestVerb[] } | { caller: null };
 // One request on a server of its own: no store (notes in memory) unless ctx brings one.
-const once = async (path: string, init?: RequestInit, given?: PartContext, caller?: Caller) => {
+const once = async (path: string, init?: RequestInit, given?: PartContext, who?: Who) => {
   const ctx = given ?? createTestContext({ store: false });
-  const one = await startTestServer({ create, ctx, ...(caller && { caller }) });
+  const one = await startTestServer({ create, ctx, ...who });
   const res = await one.fetch(`/api/template${path}`, init);
   await one.close();
   return { status: res.status, body: (await res.json()) as unknown };
@@ -91,10 +92,13 @@ describe('POST and GET /api/template/notes', () => {
     expect((await once('/notes?limit=101')).status).toBe(400);
   });
 
-  it('refuses a write from a read-only caller with 403, and lets it read', async () => {
-    const reader = { sub: 'usr_r', scopes: ['template:read'] };
-    expect((await once('/notes', post('hi'), undefined, reader)).status).toBe(403);
-    expect((await once('/notes', undefined, undefined, reader)).status).toBe(200);
+  it('checks the token scope: write adds, read is 403, anonymous is 401', async () => {
+    const add = (who: Who, text: unknown = 'hi') => once('/notes', post(text), undefined, who);
+    expect((await add({ scopes: ['write'] })).status).toBe(200);
+    expect((await add({ scopes: ['write'] }, '')).status).toBe(400);
+    expect((await add({ scopes: ['read'] })).status).toBe(403);
+    expect((await add({ caller: null })).status).toBe(401);
+    expect((await once('/notes', undefined, undefined, { scopes: ['read'] })).status).toBe(200);
   });
 });
 

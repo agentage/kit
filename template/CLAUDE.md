@@ -126,7 +126,7 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 
 After a change, in this order:
 edit, `npm run format`, `npm run build && npx agentage extension check --write`, `npm run verify` (it ends with `check`).
-A test caller with a scope: `startTestServer({ create, caller: { sub: 'usr_a', scopes: ['template:write'] } })`.
+A test caller with a scope: `startTestServer({ create, scopes: ['write'] })` (caller `usr_test` with `template:write`).
 
 ## 4. The loop on a laptop
 

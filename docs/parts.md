@@ -116,6 +116,12 @@ A PGlite data folder records the PostgreSQL major that made it (`PG_VERSION`). A
 another major is refused before PGlite opens it, with the code `DATA_VERSION`, both majors and
 the path; the folder is not changed. PGlite 0.5 is PostgreSQL 18, PGlite 0.6 is PostgreSQL 19.
 
+The kit's migration `kit:002-own-table` adds the SQL function `agentage_own_table('<table>')`: row
+level security (forced) on a table with an `owner_sub text` column, the policy "the row of the bound
+owner only", `owner_sub` defaulting to that owner, and grants to the role `agentage_app` (made when
+missing). Only a query bound to an owner sees rows (`ownedStore`, internal, for the coming `ctx.db()`);
+on a server where the migrate user is not a superuser, its plain `ctx.store` queries then see none.
+
 `ctx.store` is a ready connection pool. A query gets 10 s. A connection gets 5 s. A store that
 cannot answer gives `UNAVAILABLE` (503, with `Retry-After`), never a 500.
 

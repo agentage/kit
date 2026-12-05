@@ -35,12 +35,18 @@ The deployed proof of the same shape is the probe extension in [agentage/example
 ## 1. What an extension is
 
 - One npm package. The `agentage` block of `package.json` is its manifest. A part is one folder in `src/` that exports `create(ctx)` only; the part table is in [README.md](README.md#what-it-serves).
+
 <!-- part:ui -->
+
 - The ui part exports `widgets` too.
+
 <!-- /part:ui -->
 <!-- part:app -->
+
 - The app part (`src/app/index.tsx`) exports a default root component for the shell.
+
 <!-- /part:app -->
+
 - The kit owns the server, `/health`, auth, the store pool, the scheduler and the images. You write only the part code.
 
 ## 2. Start

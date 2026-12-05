@@ -18,6 +18,32 @@ Before that, CI builds [the probe extension](https://github.com/agentage/example
 packed packages, runs `up`, and checks every part image and the served discovery document. A kit
 change is proven in containers before it ships.
 
+## Release order, kit to template
+
+A kit change reaches new extensions in this order. Do the steps one at a time. When a merge or a
+run fails, stop and find the cause: never start a later step on a failed one.
+
+1. Kit release PR (`chore(release): extension X.Y.Z`): set `version` in
+   `packages/<name>/package.json` and add a line on the change to `packages/<name>/README.md`.
+   `scripts/check-bumps.mjs` refuses a version that moves with no other change in its package.
+2. Set the same version in `package-lock.json` by script, not with `npm version -w` or
+   `npm install`: both remove the `libc` fields from the lock. A `JSON.parse` and
+   `JSON.stringify(lock, null, 2)` round trip keeps the file as npm writes it:
+   `node -e "const fs=require('fs'),l=JSON.parse(fs.readFileSync('package-lock.json'));l.packages['packages/<name>'].version='X.Y.Z';fs.writeFileSync('package-lock.json',JSON.stringify(l,null,2)+'\n')"`
+3. Merge the PR when CI is green. Push the tag on the merge commit (only the owner, or an agent
+   that the owner asks): `git tag vX.Y.Z <merge commit> && git push origin vX.Y.Z`.
+4. Wait for npm: `npm view @agentage/<name>@X.Y.Z version` prints the version after about 3
+   minutes.
+5. Cli pin PR in `agentage/cli`: set the exact kit version in `package.json`, `package-lock.json`
+   and `src/core/kit-bundle.test.ts`. Merge it when CI is green.
+6. Only after the pin PR is merged: `gh workflow run prepare-release.yml -R agentage/cli -f bump=auto`.
+   It opens the `chore(release)` PR with auto-merge; its merge publishes the cli. Wait for
+   `npm view @agentage/cli version`.
+7. Template pin PR in this repo: set `@agentage/cli` in `template/package.json` and
+   `template/package-lock.json` (and `@agentage/extension` and `engines.agentage` for a kit minor).
+   The template lock is the one place of the cli version: kit CI (`Template create`) and the
+   template `release.yml` take the cli from it. `create` copies `template/` from master at once.
+
 ## When a release run fails
 
 Run the failed run of the tag again (`gh run rerun <id> -R agentage/kit`). Do not open a

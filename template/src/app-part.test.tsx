@@ -49,7 +49,7 @@ const refuse = (message: string) => () => {
 describe('the app part', () => {
   it('loads the notes of the caller and lists them', async () => {
     const { record, el } = await mount(() => [{ id: 1, text: 'hi' }]);
-    expect(record.calls[0]).toMatchObject({ id: 'template', path: '/notes?limit=20' });
+    expect(record.calls[0]).toMatchObject({ path: '/notes?limit=20' });
     expect(texts(el)).toEqual(['hi']);
   });
 

@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Frame, type FrameProps } from './frame.js';
-import { createRegionHost } from './regions.js';
+import { createRegionHost } from '@agentage/shell-core';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

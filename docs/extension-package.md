@@ -12,6 +12,10 @@ correlation id, the response envelope, the store pool, the scheduler and argumen
 schemas. The host document has the optional key `program { version, commit }`: a cloud
 app host fills it with its program; the daemon leaves it out.
 The route `GET /api/{id}/caller` (the caller's own token facts) exists.
+The kit runs each api route (also the routes of a router the api part returns), mcp tool, mcp
+instructions function and the files owner check and files handler with the verified caller in a
+request scope: `currentCaller()` (internal) reads it, `runAsCaller()` sets it.
+A worker, a request with no token and startup code have no caller.
 The app kit has `setNavSection`: an open app gives the shell a titled nav section.
 `@agentage/extension/logs` is the event line (`EventSchema`, `parseLine`, `createLogger`,
 `createEventsClient`, `KINDS`, `LEVELS`, `USER_TYPES`), built into the kit's own tarball.

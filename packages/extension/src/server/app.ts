@@ -7,6 +7,7 @@ import { mountFiles } from '../api/files.js';
 import { type FilesEntry } from '../api/files-registry.js';
 import { CALLER_PATH } from '../auth/caller.schema.js';
 import { methodsOf, routeAccess, sameShape } from '../auth/route-access.js';
+import { callerScopeMiddleware } from '../auth/caller-scope.js';
 import { setCaller, setCleared, type TokenCheck } from '../auth/token-check.js';
 import { type BuildInfo, type ServedRecord } from '../discovery/discovery.js';
 import { type AppRowDoc } from '../discovery/served.schema.js';
@@ -181,7 +182,7 @@ export const mountApiRoutes = (app: Express, options: ApiAppOptions): void => {
   // Only where tokens are checked: a host with no check has no caller to name.
   if (options.tokenCheck) app.get(`${prefix}${CALLER_PATH}`, callerHandler(id, options.tokenCheck));
   const json = express.json({ limit: BODY_LIMIT });
-  app.use(prefix, routeGuard(options), json, options.router);
+  app.use(prefix, routeGuard(options), json, callerScopeMiddleware, options.router);
 };
 
 export const createApiApp = (options: ApiAppOptions): Express =>

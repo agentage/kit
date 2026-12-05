@@ -1,5 +1,6 @@
 import { McpServer, type AuthInfo, type McpRequestContext } from '@modelcontextprotocol/server';
 import { agcidOf } from '../agcid/agcid.js';
+import { runAsCaller } from '../auth/caller-scope.js';
 import { type Caller } from '../auth/token-check.js';
 import { currentAgcid } from '../agcid/current.js';
 import { fail, isFailure, type Failure } from '../envelope/envelope.js';
@@ -67,7 +68,8 @@ const callback =
     const start = performance.now();
     const ms = () => Math.round(performance.now() - start);
     try {
-      const result = resultOf(entry, await entry.handler(argsOf(entry, args), caller));
+      const answer = await runAsCaller(caller, () => entry.handler(argsOf(entry, args), caller));
+      const result = resultOf(entry, answer);
       log.mcp({ tool, ms: ms() });
       return result;
     } catch (err) {
@@ -108,7 +110,8 @@ const textOf = async (
   if (typeof instructions !== 'function') return instructions;
   if (!isOpening(ctx)) return undefined;
   try {
-    return await instructions(callerOf(ctx));
+    const caller = callerOf(ctx);
+    return await runAsCaller(caller, () => instructions(caller));
   } catch (err) {
     log.error(err, 'instructions');
     return undefined;

@@ -5,6 +5,7 @@ import { type FilesEntry } from '../api/files-registry.js';
 import { createRouteRegistry, type ApiContext, type RouteEntry } from '../api/routes.js';
 import { type WellKnownEntry } from '../api/well-known.js';
 import { type PartContext } from '../context/context.js';
+import { runAsCaller } from '../auth/caller-scope.js';
 import { clearedAt, rank } from '../auth/token-check.js';
 import { fail, isReply, ok, reply } from '../envelope/envelope.js';
 import { parse } from '../envelope/parse.js';
@@ -60,15 +61,17 @@ const handlerOf =
     const { params: schema } = entry.spec;
     const params = schema ? parse(schema, req.params, 'Invalid path') : req.params;
     const ifMatch = req.get('if-match');
-    const answer = await entry.handler({
-      input,
-      query,
-      params,
-      caller,
-      ifMatch,
-      ip: req.ip ?? '',
-      header: (name) => req.get(name),
-    });
+    const answer = await runAsCaller(caller, () =>
+      entry.handler({
+        input,
+        query,
+        params,
+        caller,
+        ifMatch,
+        ip: req.ip ?? '',
+        header: (name) => req.get(name),
+      })
+    );
     const { produces } = entry.spec;
     if (isDownload(answer) !== (produces !== undefined))
       throw new Error(

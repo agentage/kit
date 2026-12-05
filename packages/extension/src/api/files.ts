@@ -1,4 +1,5 @@
 import { type Express, type Request, type RequestHandler } from 'express';
+import { runAsCaller } from '../auth/caller-scope.js';
 import { setCaller, type Access, type Caller, type TokenCheck } from '../auth/token-check.js';
 import { fail, isFailure } from '../envelope/envelope.js';
 import { type FilesEntry, type FilesOptions } from './files-registry.js';
@@ -81,11 +82,12 @@ const filesGuard =
     const caller: Caller | null = await callerFor(req, access, check);
     if (caller) res.setHeader('Cache-Control', 'no-store');
     setCaller(req, caller);
-    if (options.owner && !(await options.owner(req as never, caller)))
+    const owner = options.owner;
+    if (owner && !(await runAsCaller(caller, () => owner(req as never, caller))))
       throw fail('FORBIDDEN', 'Not the owner of this path');
     if (access === 'write' && options.maxPushBytes !== undefined)
       capBody(req, options.maxPushBytes);
-    next();
+    runAsCaller(caller, () => next());
   };
 
 // No token check (a daemon child): anonymous, but the dot, owner and size checks still run.

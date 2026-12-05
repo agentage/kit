@@ -13,6 +13,8 @@ ARG VERSION=0.0.0
 ENV NODE_ENV=production COMMIT_SHA=$COMMIT_SHA BUILD_TIME=$BUILD_TIME VERSION=$VERSION PORT=8080
 LABEL org.opencontainers.image.source=https://github.com/agentage/kit \
   org.opencontainers.image.revision=$COMMIT_SHA org.opencontainers.image.version=$VERSION
+# git serves the git type (upload-pack, receive-pack); with none, only that type is refused.
+RUN apk add --no-cache git
 WORKDIR /app
 COPY --from=build /src/package.json /src/package-lock.json ./
 COPY --from=build /src/node_modules ./node_modules

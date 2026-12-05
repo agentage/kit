@@ -40,6 +40,11 @@ const EnvSchema = z.object({
   AGENTAGE_DATA_BODY_TIMEOUT_MS: count(600_000).default(30_000),
   AGENTAGE_DATA_MAX_CONNECTIONS: count(100_000).default(512),
   AGENTAGE_DATA_SQLITE_FILE_BYTES: count(2 ** 40).default(2 ** 30),
+  // Git: processes at once, the kernel data limit of each, the repo quota and the push cap (spec 3.5).
+  AGENTAGE_DATA_GIT_PROCESSES: count(64).default(4),
+  AGENTAGE_DATA_GIT_MEMORY_MB: count(4096).default(64),
+  AGENTAGE_DATA_GIT_REPO_BYTES: count(2 ** 40).default(2 ** 30),
+  AGENTAGE_DATA_GIT_PUSH_BYTES: count(2 ** 40).default(100 * 2 ** 20),
   VERSION: z
     .string()
     .regex(/^\d+\.\d+\.\d+/)
@@ -97,7 +102,13 @@ export const configFromEnv = (env: Env) => {
     migrateKeysDir,
     secretsDir: read.data.AGENTAGE_DATA_SECRETS_DIR,
   };
-  return { port, version, ...paths, build, issuer, audience, sqlite, limits };
+  const git = {
+    processes: read.data.AGENTAGE_DATA_GIT_PROCESSES,
+    memoryMb: read.data.AGENTAGE_DATA_GIT_MEMORY_MB,
+    repoBytes: read.data.AGENTAGE_DATA_GIT_REPO_BYTES,
+    pushBytes: read.data.AGENTAGE_DATA_GIT_PUSH_BYTES,
+  };
+  return { port, version, ...paths, build, issuer, audience, sqlite, limits, git };
 };
 
 export type DataConfig = ReturnType<typeof configFromEnv>;

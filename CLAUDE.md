@@ -25,7 +25,7 @@ docker-deploy, security, backend); this file only adds what the tree does not sa
 - Sign in, page token, `mintToken`, `revokeToken`, sign out: `docs/identity.md`.
 - The extension template: `template/` (its own `CLAUDE.md`, lockfile and CI files). It is not a workspace: it takes the kit
   from npm, and the root lint, format, tests, type-check, build and image context leave it out. The `Template` check
-  runs its verify, `extension check`, `up --docker`, the e2e gate and `Template create` (short and long id) when
+  runs its verify (which ends with `extension check`), `up --docker`, the e2e gate and `Template create` (short and long id) when
   `template/` or `ci.yml` changes. Its `README.md` is copied into each new extension with `template` replaced by the
   id: keep the id out of tables (prettier aligns them). The cli refuses a symbolic link in it.
 - CI jobs: `.github/workflows/ci.yml`. Coverage floor: `vitest.config.ts`. Release rules: `docs/release.md` (proof: `.github/workflows/release.yml`).

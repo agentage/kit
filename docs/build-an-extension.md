@@ -107,9 +107,9 @@ To test a refused call, make `reply` throw an `Error`: the screen shows its mess
 
 ## 7. The loop
 
-1. `npm run verify`: type-check, lint, format check, tests with coverage, build.
-2. After any route or tool change: `npm run build && npx agentage extension check --write`. `check --write` writes the contract files in the prettier format of the extension (cli 0.81 or newer), so `npm run format` is not needed after it. Until the routes and the contract agree, `check` is red: run this command once after your first route change.
-3. `npx agentage extension check` must print `PASS <id> <version> conforms (6 rules)`. It reads `dist/`: build first. On FAIL, it names the rule:
+1. `npm run verify`: type-check, lint, format check, tests with coverage, build, then `npm run check` (`agentage extension check`, the cli version that `package.json` pins).
+2. After any route or tool change: `npm run build && npx agentage extension check --write`. `check --write` writes the contract files in the prettier format of the extension (cli 0.81 or newer), so `npm run format` is not needed after it. Until the routes and the contract agree, `check` and so `verify` are red: run this command once after your first route change.
+3. `check` must print `PASS <id> <version> conforms (6 rules)`. It reads `dist/`: build first. On FAIL, it names the rule:
 
 - `manifest`: the `agentage` block of `package.json` is valid. Fix the id or the block.
 - `entries`: `dist/` exists, each part exports only `create`. Build; move other exports to `src/lib`.
@@ -136,7 +136,7 @@ Each part shows the same feature, notes. When your feature is not notes, rename 
 - Tests: `src/<part>/index.test.ts` beside each part, and `src/app-part.test.tsx` for the screen.
 - `openapi.json` and `<id>.mcpc.json` are generated: never edit them by hand. The fix command is `npm run build && npx agentage extension check --write`.
 - `README.md`, `CLAUDE.md` and `docs/run-locally.md` name the example in "What it serves", "Call it", "Answers" and "The app screen". Edit those lines. `create` already removed the lines of the parts you dropped.
-- The order of the loop that avoids red runs: edit, `npm run format`, `npm run build && npx agentage extension check --write`, `npm run verify`, `npx agentage extension check`.
+- The order of the loop that avoids red runs: edit, `npm run format`, `npm run build && npx agentage extension check --write`, `npm run verify` (it ends with `check`).
 
 A test caller with a scope (from `src/api/index.test.ts`; `Caller` is `{ sub, scopes }`):
 
@@ -147,8 +147,7 @@ const server = await startTestServer({ create, ctx, caller });
 
 ## 10. Done
 
-- [ ] `npm run verify` is green, coverage at 70% or more.
-- [ ] `npx agentage extension check` prints PASS, after the contracts were written again.
+- [ ] `npm run verify` is green, coverage at 70% or more, and it prints the `check` PASS line.
 - [ ] The example is renamed or replaced; `README.md` names only the parts you kept.
 - [ ] Each part you kept has its tests beside it in `src/<part>/`.
 - [ ] Under `up`, the page and each route answer as their tests say.

@@ -31,11 +31,9 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Verify (type-check, lint, format, test with coverage, build)
+      # check is last: the kit's six rules on dist/; the store rule uses the runner's docker.
+      - name: Verify (type-check, lint, format, test with coverage, build, check)
         run: npm run verify
-
-      - name: Conformance (the kit's six rules; the store rule uses the runner's docker)
-        run: node_modules/.bin/agentage extension check
 
   local:
     # The name stays: a required check of the ruleset.

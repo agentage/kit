@@ -11,8 +11,7 @@ You need Node 22 or newer, npm 10 or newer and git. `up --docker` also needs Doc
 
 ```bash
 npm ci
-npm run verify                  # type-check, lint, format, test, build
-npx agentage extension check    # PASS template <version> conforms (6 rules)
+npm run verify                  # type-check, lint, format, test, build, check: PASS template <version>
 git init -b master && git add -A && git commit -m "feat: template extension"
 ```
 
@@ -139,7 +138,7 @@ More: [answers](docs/run-locally.md#answers) and [health and logs](docs/run-loca
 
 <!-- part:api+mcp -->
 
-After you change a route or a tool, write the contracts again:
+After you change a route or a tool, write the contracts again. Until you do, `npm run verify` is red:
 
 ```bash
 npm run build && npx agentage extension check --write
@@ -171,7 +170,7 @@ then serves `/api/template/...` and `/mcp/template` at its own address. More:
 ## For agents
 
 Read [CLAUDE.md](CLAUDE.md) first: the rules for a change, where each fact lives, and what CI
-checks. Run `npm run verify` and `npx agentage extension check` before each push.
+checks. Run `npm run verify` before each push: it ends with `agentage extension check`.
 
 ## License
 

@@ -30,6 +30,10 @@ in that folder, or find the holder with `docker ps`.
 Every answer has an `Agcid` response header with the request id. An error body also carries it as
 `error.agcid`. A success body does not.
 
+## The app screen
+
+`up` serves the screen at `127.0.0.1:4243/template`. It lists the notes of the caller. The Select sets the limit and reloads the list. The Add button posts the text to `/notes`. An empty text shows the 400 message of the api.
+
 ## Health and logs
 
 - The gateway answers 404 on `/health`. Each part serves its own `/health` on container port 3000.

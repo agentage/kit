@@ -1,6 +1,6 @@
 # Build an extension
 
-This page is enough to build one extension and get it green. The examples use the id `my-ext`.
+This page is enough to build one extension and get it green. The code examples are lines of the `template/` folder, which `create` copies: the word `template` in them is your id.
 
 ## 1. Create
 
@@ -37,29 +37,28 @@ cd extension-my-ext && npm ci
 - To fail with a status, `throw fail(code, message)` from `@agentage/extension`, for example `VALIDATION_ERROR` 400, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `RATE_LIMITED` 429, `UNAVAILABLE` 503.
 
 ```ts
-import { fail, type ApiContext } from '@agentage/extension';
-import { Note, NoteInput } from '../lib/note.schema.js';
-export function create({ route }: ApiContext) {
-  const spec = { summary: 'Save a note', scope: 'write', input: NoteInput, output: Note } as const;
-  route('put', '/notes/{key}', spec, (req) => {
-    if (req.params.key === 'new') throw fail('CONFLICT', 'The key new is reserved');
-    return { key: req.params.key, text: req.input.text, by: req.caller?.sub ?? 'local' };
-  });
-}
+// src/api/notes.schema.ts
+export const NoteInput = z.object({ text: z.string().trim().min(1).max(500) });
+export const NoteQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) });
+// src/api/index.ts, inside create({ route, store, extension })
+const list = { summary: 'List my notes, newest first', input: NoteQuery, output: z.array(Note) };
+route('get', '/notes', list, (req) => notes.list(req.caller?.sub ?? 'local', req.input.limit));
+const add = { summary: 'Add a note', scope: 'write', input: NoteInput, output: Note } as const;
+route('post', '/notes', add, (req) => notes.add(req.caller?.sub ?? 'local', req.input.text));
 ```
 
 ## 4. The app part
 
-`src/app/index.tsx` default-exports one React component. Call the own api with `useAppHost().api<T>(path, init?: RequestInit)` from `@agentage/extension/app`. The path is under `/api/<id>`. It returns the envelope `data`, or throws an error with `code` and `status`. Raw `fetch` in `src/app` is a lint error. Send a JSON body with its content type:
+`src/app/index.tsx` default-exports one React component. Call the own api with `useAppHost().api<T>(path, init?: RequestInit)` from `@agentage/extension/app`. The path is under `/api/<id>`. It returns the envelope `data`, or throws an error with `code` and `status`. Raw `fetch` in `src/app` is a lint error. Send a JSON body with its content type (a `GET` needs no `init`):
 
 ```tsx
 const { api } = useAppHost();
-const note = await api<Note>('/notes/a', {
-  method: 'PUT',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ text: 'hi' }),
-});
+const list = await api<Note[]>(`/notes?limit=${limit}`);
+const init = { method: 'POST', headers: { 'content-type': 'application/json' } };
+const note = await api<Note>('/notes', { ...init, body: JSON.stringify({ text }) });
 ```
+
+`src/app/index.tsx` is the whole screen: a list with an empty state and a load-failure `Alert`, a `FormField` with an `Input`, a `Select` for the limit and an Add `Button` with `pending` (the width does not change). The api validates the text: the screen shows the message of the error and does not repeat the rule.
 
 Build the UI only from `@agentage/components`, by subpath (`@agentage/components/button`); `check` accepts `^0.21` to `^0.24`. Find components in the catalog <https://components.next.agentage.io>. The props are in `node_modules/@agentage/components/dist/components/<name>.d.ts`.
 
@@ -82,35 +81,29 @@ Tests sit beside the code in `src/<part>/`. The floor in `vitest.config.ts` is 7
 - A `Select` of `@agentage/components` renders a `button[role="combobox"]`. Click it, then click the `[role="option"]` with your label. The options render in jsdom, so this is stable.
 
 ```ts
-const caller = { sub: 'usr_1', scopes: ['my-ext:write'] };
-const server = await startTestServer({ create, caller });
-const headers = { 'content-type': 'application/json' };
-const init = { method: 'PUT', headers, body: '{"text":"hi"}' };
-const res = await server.fetch('/api/my-ext/notes/a', init);
-expect(await res.json()).toEqual(ok({ key: 'a', text: 'hi', by: 'usr_1' }));
+const json = { 'content-type': 'application/json' };
+const post = (text: unknown) => ({ method: 'POST', headers: json, body: JSON.stringify({ text }) });
+const server = await startTestServer({ create, ctx: createTestContext({ store: false }) });
+const res = await server.fetch('/api/template/notes', post('  hi  '));
+expect(await res.json()).toEqual(ok({ id: 1, text: 'hi', createdAt: expect.any(String) }));
 await server.close();
 ```
 
-An app test, in a `// @vitest-environment jsdom` file with `IS_REACT_ACT_ENVIRONMENT` set as in `src/app-part.test.tsx`:
+An app test, in a `// @vitest-environment jsdom` file with `IS_REACT_ACT_ENVIRONMENT` set as in `src/app-part.test.tsx`, which has the helpers `mount`, `click`, `button` and `type` (the last sets an input value):
 
 ```tsx
-const record = createTestRecord();
-const reply = (_call: TestCall) => ({});
-const el = document.body.appendChild(document.createElement('div'));
-await act(async () =>
-  createRoot(el).render(
-    <TestHost id="my-ext" record={record} reply={reply}>
-      <App />
-    </TestHost>
-  )
-);
-const click = (node?: Element) => act(async () => (node as HTMLElement).click());
+const reply = (call: TestCall) => (call.method === 'POST' ? { id: 2, text: 'new' } : []);
+const { record, el } = await mount(reply);
+await type(el, 'new');
+await click(button(el, 'Add'));
+expect(record.calls[1]).toMatchObject({ method: 'POST', path: '/notes', body: { text: 'new' } });
 await click(el.querySelector('button[role="combobox"]') ?? undefined);
 const options = [...document.querySelectorAll('[role="option"]')];
-await click(options.find((o) => o.textContent?.includes('Beta')));
-await click([...el.querySelectorAll('button')].find((b) => b.textContent === 'Save'));
-expect(record.calls[0]).toMatchObject({ path: '/notes/a', method: 'PUT', body: { text: 'b' } });
+await click(options.find((o) => o.textContent?.includes('Show 5')));
+expect(record.calls[2]?.path).toBe('/notes?limit=5');
 ```
+
+To test a refused call, make `reply` throw an `Error`: the screen shows its message.
 
 ## 7. The loop
 
@@ -132,27 +125,17 @@ expect(record.calls[0]).toMatchObject({ path: '/notes/a', method: 'PUT', body: {
 - The app page is `http://127.0.0.1:4243/<id>`. The api is `http://127.0.0.1:4243/api/<id>/...`.
 - Ctrl-C stops the watch. The daemon keeps the extension until `npx agentage extension down`.
 
-## 9. Remove the demo
+## 9. The example is a notes feature
 
-The api and the store are an example feature, notes: keep them and change them to your own feature.
+Rename it and edit it. Each part shows the same feature: the table `notes` (`migrations/`, `seeds/`), `src/api/notes.ts` (`notesOf`, the one data-access seam), the routes, the mcp tools, the widget, the command `notes`, the job `count-notes` and the app screen. Keep `/ping`: the gate and the docs call it without a token. Edit the lines of `README.md` and `docs/run-locally.md` that name the example.
 
-- store: `migrations/001-notes.sql` (the table `notes`) and `seeds/001-note.sql`. Rename the table and its columns.
-- api: `src/api/notes.schema.ts` (the Zod schemas), `src/api/notes.ts` (`notesOf`, the one data-access seam: the store, or memory without the store part), the routes in `src/api/index.ts` and their tests. Keep `/ping`: it is the public route that the gate and the docs call without a token.
-- app: `src/app/index.tsx` lists the notes; `src/app-part.test.tsx` tests it.
-
-The other parts show the same notes feature. Keep them and change them, or replace them, in the parts you kept:
-
-- mcp: `src/mcp/index.ts` (the tools `list_notes` and `add_note`), `src/mcp/notes.ts` (its own copy of the api seam) and the test. ui: `src/ui/notes-tile.tsx`, `index.ts`, `harness.spec.ts`.
-- cli and worker: the command `notes` (also in `package.json`) and the job `count-notes`.
-- The demo lines in `README.md` and `docs/run-locally.md`.
-
-`openapi.json` and `<id>.mcpc.json` are generated by `check --write`. Never edit them by hand.
+`openapi.json` and `<id>.mcpc.json` are generated by `check --write`. These files are generated: never edit them by hand.
 
 ## 10. Done
 
 - [ ] `npm run verify` is green, coverage at 70% or more.
 - [ ] `npx agentage extension check` prints PASS, after the contracts were written again.
-- [ ] No demo code or demo text is left; `README.md` names only the parts you kept.
+- [ ] The example is renamed or replaced; `README.md` names only the parts you kept.
 - [ ] Each part you kept has its tests beside it in `src/<part>/`.
 - [ ] Under `up`, the page and each route answer as their tests say.
 

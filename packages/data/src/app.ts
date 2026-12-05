@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { type Server } from 'node:http';
+import { join } from 'node:path';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import * as kit from '@agentage/extension/internal';
 import { configFromEnv, type DataConfig, type Env, FILE_MB } from './config.js';
+import { type AuditStore, NO_AUDIT_STORE, pgAudit } from './audit.js';
 import { createBodyBudget } from './body-budget.js';
 import { type DataFile, parseDataFile } from './data-file.js';
 import { type KeyRing, loadKeys } from './keys.js';
@@ -30,6 +32,8 @@ type Tokens = Pick<UserTokenDeps, 'keys'> & {
   // With none, a postgres name goes to the sqlite path and is UNDECLARED there.
   postgres?: PgDatabases;
   git?: Partial<GitParts>;
+  // With none, every admin call is refused: no record, no read.
+  audit?: AuditStore;
 };
 export type DataServer = Server & { endStores: () => Promise<void> };
 
@@ -72,7 +76,8 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   const { limits } = config;
   const budget = createBodyBudget(limits.bodyBytes);
   const replies = createReplyGate(limits.replyBytes);
-  const sql = { dataDir, file, ring, tokens, pool, guards, fileBytes: sqlite.fileBytes };
+  const doors = { audit: deps.audit ?? NO_AUDIT_STORE, log, fileBytes: sqlite.fileBytes };
+  const sql = { dataDir, file, ring, tokens, pool, guards, ...doors };
   const postgres = deps.postgres && pgAnswer({ file, postgres: deps.postgres });
   const body = { budget, bodyMs: limits.bodyMs };
   app.post('/v1/db/:name/sql', ...sqlRoute({ ...sql, ...body, replies, postgres }));
@@ -97,7 +102,8 @@ export const startData = async (env: Env, log?: kit.Log): Promise<DataServer> =>
   const ring = await loadKeys(file, config);
   const { keys } = kit.remoteKeys(config.issuer);
   const postgres = createPgDatabases({ logins: fileLogins(config.secretsDir), log: used });
-  const app = dataApp({ config, file, ring, log: used }, { keys, postgres });
+  const audit = pgAudit(join(config.secretsDir, 'audit'), used);
+  const app = dataApp({ config, file, ring, log: used }, { keys, postgres, audit });
   const server = await kit.listen(app, config.port, '0.0.0.0');
   hardenServer(server, config);
   return Object.assign(server, { endStores: postgres.end });

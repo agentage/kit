@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startOn, type TestServer } from '@agentage/extension/internal';
+import { type AuditStore } from '../audit.js';
 import { dataApp, dataLog } from '../app.js';
 import { configFromEnv } from '../config.js';
 import { parseDataFile } from '../data-file.js';
@@ -22,6 +23,7 @@ export const PG_DATA_FILE = {
     tasks: {
       ext: 'tasks',
       databases: { gpg: { type: 'postgres', global: true }, pg2: { type: 'postgres' } },
+      system: true,
     },
   },
 };
@@ -36,11 +38,14 @@ const secretsOf = (ownerUrl: string): string => {
   return dir;
 };
 
-type More = Partial<Pick<PgDatabasesDeps, 'max' | 'callMs' | 'recheckMs'>> & { bare?: boolean };
+type More = Partial<Pick<PgDatabasesDeps, 'max' | 'callMs' | 'recheckMs'>> & {
+  bare?: boolean;
+  audit?: AuditStore;
+};
 
 // The data app with a real postgres fixture (read through fileLogins) and real sqlite workers.
 export const pgServer = async (more: More = {}) => {
-  const { bare, ...limits } = more;
+  const { bare, audit, ...limits } = more;
   const fx = await pgFixture(5, undefined, bare);
   const env = { ...fixtureDir(PG_DATA_FILE).env, AGENTAGE_DATA_PG_MIGRATE: 'on' };
   const config = configFromEnv(env);
@@ -51,7 +56,7 @@ export const pgServer = async (more: More = {}) => {
   const postgres = createPgDatabases({ logins: fileLogins(secrets), log, ...limits });
   const pool = createSqlitePool({ executor: worker });
   const server: TestServer = await startOn(
-    dataApp({ config, file, ring, log }, { keys, pool, postgres })
+    dataApp({ config, file, ring, log }, { keys, pool, postgres, audit })
   );
   const close = async () => {
     await server.close();

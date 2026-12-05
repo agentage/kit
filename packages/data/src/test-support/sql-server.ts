@@ -3,8 +3,9 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type ExecutorOf, processExecutor, startOn } from '@agentage/extension/internal';
-import { type TestServer } from '@agentage/extension/internal';
+import { type Log, type TestServer } from '@agentage/extension/internal';
 import { dataApp, dataLog } from '../app.js';
+import { type AuditStore } from '../audit.js';
 import { configFromEnv, type DataConfig } from '../config.js';
 import { parseDataFile } from '../data-file.js';
 import { loadKeys, SERVICE_HEADER } from '../keys.js';
@@ -30,6 +31,8 @@ type More = {
   pool?: Partial<PoolOptions>;
   config?: (c: DataConfig) => DataConfig;
   git?: Partial<GitParts>;
+  audit?: AuditStore;
+  log?: Log;
 };
 
 // The data app on a free port with its own data folder and a pool of real worker processes.
@@ -40,7 +43,10 @@ export const sqlServer = async (more: More = {}) => {
   const ring = await loadKeys(file, config);
   const pool = createSqlitePool({ executor: worker, ...more.pool });
   const server = await startOn(
-    dataApp({ config, file, ring, log: dataLog('0.1.0') }, { keys, pool, git: more.git ?? {} })
+    dataApp(
+      { config, file, ring, log: more.log ?? dataLog('0.1.0') },
+      { keys, pool, git: more.git ?? {}, audit: more.audit }
+    )
   );
   const close = async () => (await server.close(), await pool.close());
   return { server, pool, dataDir: config.dataDir, close };

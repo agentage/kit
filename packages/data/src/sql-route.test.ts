@@ -73,7 +73,7 @@ describe.runIf(SQLITE_TESTS)('POST /v1/db/:name/sql on sqlite', () => {
     expect((await sql(await as('user-1'), 'lite', { op: 'batch', steps })).status).toBe(200);
   });
 
-  it('D18: ATTACH and load_extension are refused; the system and admin doors are closed', async () => {
+  it('D18: ATTACH and load_extension are refused; a user token cannot use the system or admin door', async () => {
     const other = join(dataDir, 'user-2', 'notes', 'sqlite', 'lite', 'db.sqlite');
     const attach = { op: 'run', sql: `ATTACH DATABASE '${other}' AS o` };
     expect((await sql(await as('user-1'), 'lite', attach)).error.code).toBe('NOT_ALLOWED');

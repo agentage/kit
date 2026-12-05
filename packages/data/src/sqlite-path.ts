@@ -31,6 +31,12 @@ export const migrationsPath = (
   return join(resolve(dataDir), '_migrations', ext, name);
 };
 
+// <dataDir>/_global/<ext>/sqlite/<name>/db.sqlite: a constant segment, never a value from a call.
+export const globalSqlitePath = (dataDir: string, parts: Omit<SqliteParts, 'sub'>): string => {
+  checkedOwn(parts);
+  return join(resolve(dataDir), '_global', parts.ext, 'sqlite', parts.name, 'db.sqlite');
+};
+
 // <dataDir>/<sub>/<ext>/sqlite/<name>/db.sqlite, and never a file outside <dataDir>/<sub>/<ext>/.
 export const sqlitePath = (dataDir: string, parts: SqliteParts): string => {
   const { sub, ext, name } = checked(parts);

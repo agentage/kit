@@ -1,8 +1,5 @@
 {
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "rootDir": ".",
-    "lib": ["ES2024", "DOM", "DOM.Iterable"]
-  },
+  "extends": ["./tsconfig.json", "@agentage/extension/config/tsconfig.lint.json"],
+  "compilerOptions": { "rootDir": "." },
   "include": ["src", "vitest.config.ts", "playwright.config.ts"]
 }

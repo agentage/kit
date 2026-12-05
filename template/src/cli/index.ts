@@ -1,8 +1,14 @@
 import { type CliContext } from '@agentage/extension';
 
-// One handler per command in agentage.commands: `agentage ping [msg]`.
-export function create({ out, args }: CliContext) {
+type Note = Record<string, unknown>;
+
+// One handler per command in agentage.commands: `agentage notes` lists my notes through the api.
+export function create({ out, client }: CliContext) {
   return {
-    ping: () => out.log(args.msg ? `pong ${args.msg}` : 'pong'),
+    notes: async () => {
+      const notes = (await client.api('get', '/notes')) as Note[];
+      if (notes.length) out.table(notes);
+      else out.log('no notes yet');
+    },
   };
 }

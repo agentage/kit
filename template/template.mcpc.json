@@ -5,29 +5,82 @@
   },
   "tools": [
     {
-      "description": "Echo a message back",
+      "description": "List my notes, newest first",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
-          "msg": {
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
           }
         },
-        "required": ["msg"],
         "type": "object"
       },
-      "name": "template_echo",
+      "name": "template_list_notes",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "msg": {
+          "notes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "id": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "text", "createdAt"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["notes"],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Add a note",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "text": {
+            "maxLength": 500,
+            "minLength": 1,
             "type": "string"
           }
         },
-        "required": ["msg"],
+        "required": ["text"],
+        "type": "object"
+      },
+      "name": "template_add_note",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "text", "createdAt"],
         "type": "object"
       }
     }

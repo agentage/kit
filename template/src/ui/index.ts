@@ -1,3 +1,3 @@
-import { Echo } from './echo.js';
+import { NotesTile } from './notes-tile.js';
 
-export const widgets = { echo: Echo };
+export const widgets = { notes: NotesTile };

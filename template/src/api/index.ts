@@ -12,7 +12,7 @@ const countNotes = async (store: Store) => {
 // Mounted at /api/template; openapi.json is generated from these routes.
 export function create({ route, store, extension }: ApiContext) {
   const notes = notesOf(extension.store ? store : undefined);
-  // The local daemon (up) checks no token: its caller is null, so its notes belong to local.
+  // On the local daemon the caller is the signed-in cli user; with nobody signed in it is null: local.
   const list = { summary: 'List my notes, newest first', input: NoteQuery, output: z.array(Note) };
   route('get', '/notes', list, (req) => notes.list(req.caller?.sub ?? 'local', req.input.limit));
   const add = { summary: 'Add a note', scope: 'write', input: NoteInput, output: Note } as const;

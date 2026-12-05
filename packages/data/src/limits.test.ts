@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { errorHandler, REQUEST_CAPS, startOn } from '@agentage/extension/internal';
 import { dataLog } from './app.js';
 import { holdSlot, inFlight, jsonBody, SERVICE_LIMITS, sqlCallOf } from './limits.js';
+import { until } from './test-support/until.js';
 
 const refusal = (fn: () => unknown) => {
   try {
@@ -62,42 +63,48 @@ describe('the server limits', () => {
     const { error } = (await res.json()) as { error: { code: string } };
     expect([res.status, error.code]).toEqual([413, 'TOO_LARGE']);
     const open = [server.fetch('/w'), server.fetch('/w')];
-    while (hold.length < 2) await new Promise((r) => setTimeout(r, 10));
+    await until(() => hold.length === 2);
     const busy = await server.fetch('/w');
     expect([busy.status, busy.headers.get('retry-after')]).toEqual([429, '30']);
     hold.forEach((answer) => answer());
     await Promise.all(open);
-    const held = new Promise((r) => setTimeout(r, 100, 'held'));
-    expect(await Promise.race([server.fetch('/w'), held])).toBe('held');
-    hold.at(-1)?.();
+    const again = server.fetch('/w');
+    await until(() => hold.length === 3);
+    hold[2]?.();
+    expect((await again).status).toBe(200);
     await server.close();
   });
 });
 
+const gate = () => {
+  let open = () => {};
+  return { done: new Promise<void>((r) => (open = r)), open: () => open() };
+};
+
 describe('the in-flight slot', () => {
   it('stays taken when the client aborts, until the call ends', async () => {
     const app = express();
-    let end = () => {};
-    const work = new Promise<void>((done) => (end = done));
+    const [work, inside, gone, after] = [gate(), gate(), gate(), gate()];
     app.use((_req, res, next) => void ((res.locals['dataCaller'] = { service: 's' }), next()));
     app.get('/w', inFlight(1), async (_req, res) => {
-      await holdSlot(res, () => work);
+      inside.open();
+      res.once('close', gone.open);
+      await holdSlot(res, () => work.done);
+      after.open();
       if (!res.closed) res.json({});
     });
     app.use(errorHandler(dataLog('0.0.0')));
     const server = await startOn(app);
     const abort = new AbortController();
-    const gone = server.fetch('/w', { signal: abort.signal }).catch(() => 'aborted');
-    await new Promise((r) => setTimeout(r, 50));
+    const aborted = server.fetch('/w', { signal: abort.signal }).catch(() => 'aborted');
+    await inside.done;
     abort.abort();
-    expect(await gone).toBe('aborted');
-    await new Promise((r) => setTimeout(r, 50));
+    expect(await aborted).toBe('aborted');
+    await gone.done;
     expect((await server.fetch('/w')).status).toBe(429);
-    end();
-    await work;
-    await new Promise((r) => setTimeout(r, 10));
-    const next = server.fetch('/w');
-    expect((await next).status).toBe(200);
+    work.open();
+    await after.done;
+    expect((await server.fetch('/w')).status).toBe(200);
     await server.close();
   });
 });

@@ -26,8 +26,14 @@ export const createBodyBudget = (total: number): BodyBudget => {
   return { reserve };
 };
 
-// A response sent before the body arrived: read 64 KiB more at most (node would drain it all), then drop the socket.
+// A response sent before the body arrived says Connection: close, so node ends the socket after the flush (no half-read body on a live socket).
+// The grace read (64 KiB at most) and the destroy are the backstop for a client that keeps sending.
 export const closeUnread: RequestHandler = (req, res, next) => {
+  const writeHead = res.writeHead.bind(res) as (...args: unknown[]) => Response;
+  res.writeHead = ((...args: unknown[]) => {
+    if (!req.complete) res.setHeader('Connection', 'close');
+    return writeHead(...args);
+  }) as Response['writeHead'];
   res.once('prefinish', () => {
     if (req.complete) return;
     let seen = 0;

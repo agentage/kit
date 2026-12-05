@@ -3,6 +3,7 @@ import { type DbOutcome, type ExecutorOf, type TestServer } from '@agentage/exte
 import { KEYS } from './test-support/fixture.js';
 import { migrateOn, SQLITE_TESTS, sqlServer } from './test-support/sql-server.js';
 import { SERVICE_HEADER } from './keys.js';
+import { until } from './test-support/until.js';
 
 const gates: (() => void)[] = [];
 // A worker whose answer waits for the test: a validation that is slow.
@@ -13,7 +14,8 @@ const slow: ExecutorOf = () => ({
 });
 const file = (n: number) => ({ name: `00${n}-t.sql`, sql: `CREATE TABLE t${n} (id INTEGER);` });
 const set = (n: number) => ({ files: Array.from({ length: n }, (_, at) => file(at + 1)) });
-const tick = () => new Promise((r) => setTimeout(r, 30));
+// The call is in the worker once its gate is queued.
+const inWorker = (n: number) => until(() => gates.length === n);
 
 let [server, stop] = [{} as TestServer, async () => {}];
 const migrate = migrateOn(() => server);
@@ -30,17 +32,18 @@ afterAll(() => stop());
 describe.runIf(SQLITE_TESTS)('the migrate route admits a body like the SQL route', () => {
   it('takes two calls in flight for a key, answers the third 429 BUSY, and frees a slot at the end', async () => {
     const one = migrate('lite', set(1));
-    await tick();
-    const two = migrate('lite', set(2));
-    await tick();
-    const busy = await migrate('lite', set(3));
-    expect([busy.status, busy.error.code]).toEqual([429, 'BUSY']);
+    await inWorker(1);
+    // Whichever of these two reaches the route last is the third in flight; the other waits behind the first.
+    const rest = [migrate('lite', set(2)), migrate('lite', set(3))];
+    const first = await Promise.race(rest.map((call, at) => call.then((reply) => ({ reply, at }))));
+    expect([first.reply.status, first.reply.error.code]).toEqual([429, 'BUSY']);
     gates[0]?.();
-    await tick();
+    await inWorker(2);
     gates[1]?.();
-    expect([(await one).status, (await two).status]).toEqual([200, 200]);
-    const next = migrate('lite', set(3));
-    await tick();
+    const waited = await rest[1 - first.at];
+    expect([(await one).status, waited?.status]).toEqual([200, 200]);
+    const next = migrate('lite', set(4));
+    await inWorker(3);
     gates[2]?.();
     expect((await next).status).toBe(200);
   });

@@ -10,6 +10,7 @@ import { SQLITE_TESTS } from './test-support/sql-server.js';
 
 const OK: DbOutcome = { ok: true, value: 1 };
 const later = (out: DbOutcome, ms: number) => new Promise<DbOutcome>((r) => setTimeout(r, ms, out));
+const never = new Promise<DbOutcome>(() => undefined);
 const MB = 2 ** 20;
 const reads = (...sizes: ReturnType<Status['rss']>[]): Status => ({
   rss: () => (sizes.length > 1 ? sizes.shift() : sizes[0]),
@@ -27,7 +28,7 @@ describe('watched', () => {
   it('kills the worker and answers TOO_LARGE when a sample passes the limit mid call', async () => {
     const kill = vi.fn();
     const watch = { limit: 100 * MB, everyMs: 5 };
-    expect(await watched(reads(101 * MB), later(OK, 2000), kill, watch)).toEqual(OVER);
+    expect(await watched(reads(101 * MB), never, kill, watch)).toEqual(OVER);
     expect(kill).toHaveBeenCalled();
   });
 
@@ -48,7 +49,7 @@ describe('watched', () => {
   it('a worker that is gone is dropped and the call fails UNAVAILABLE', async () => {
     const kill = vi.fn();
     const watch = { limit: 100 * MB, everyMs: 5 };
-    expect(await watched(reads('gone'), later(OK, 2000), kill, watch)).toEqual(GONE);
+    expect(await watched(reads('gone'), never, kill, watch)).toEqual(GONE);
     const none = await watched(undefined, Promise.resolve(OK), kill, watch);
     expect([none, kill.mock.calls.length]).toEqual([GONE, 2]);
     expect(GONE).toMatchObject({ ok: false, code: 'UNAVAILABLE' });
@@ -57,9 +58,10 @@ describe('watched', () => {
 
 describe.runIf(existsSync('/proc/self/status'))('openStatus', () => {
   it('reads a process from the one descriptor until it has ended, then says gone', async () => {
-    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 200)']);
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 1e6)']);
     const status = openStatus(child.pid ?? 0);
     expect(status.rss()).toBeGreaterThan(0);
+    child.kill('SIGKILL');
     await once(child, 'exit');
     expect(status.rss()).toBe('gone');
     status.close();

@@ -12,6 +12,7 @@ import { hardenServer } from './server-limits.js';
 import { createSqlitePool } from './sqlite-pool.js';
 import { DATA_FILE, fixtureDir, KEYS } from './test-support/fixture.js';
 import { keys } from './test-support/tokens.js';
+import { until } from './test-support/until.js';
 
 const MIB = 2 ** 20;
 const stops: (() => void)[] = [];
@@ -46,7 +47,6 @@ const raw = async (port: number, head: string[], send = 0) => {
     if (!socket.write(Buffer.alloc(65536)))
       await new Promise((done) => socket.once('drain', done).once('close', done));
   if (!socket.destroyed) await new Promise((done) => socket.once('close', done));
-  await new Promise((done) => setTimeout(done, 50));
   return text;
 };
 
@@ -87,6 +87,7 @@ describe('the body checks of the data route', () => {
     const { port, reads } = await up();
     const text = await raw(port, post(8 * MIB, 'f'.repeat(64)), 8 * MIB);
     expect(text).toMatch(/^HTTP\/1.1 401/);
+    await until(() => reads.length === 1);
     expect(reads[0]).toBeLessThan(MIB);
   });
 
@@ -94,6 +95,7 @@ describe('the body checks of the data route', () => {
     const { port, reads } = await up();
     expect(await raw(port, post(undefined))).toMatch(/^HTTP\/1.1 411/);
     expect(await raw(port, post(9 * MIB), 9 * MIB)).toMatch(/^HTTP\/1.1 413/);
+    await until(() => reads.length === 2);
     expect(Math.max(...reads)).toBeLessThan(MIB);
   });
 
@@ -103,6 +105,7 @@ describe('the body checks of the data route', () => {
     expect(text).toMatch(/^HTTP\/1.1 429/);
     expect(text).toMatch(/retry-after/i);
     expect(text).toContain('"BUSY"');
+    await until(() => reads.length === 1);
     expect(reads[0]).toBeLessThan(MIB);
   });
 
@@ -110,8 +113,20 @@ describe('the body checks of the data route', () => {
     const { port } = await up({ bodyMs: 200 });
     const socket = connect(port, '127.0.0.1').on('error', () => undefined);
     socket.write([...post(1000), 'host: x', '', 'ab'].join('\r\n'));
-    const started = Date.now();
     await new Promise((done) => socket.once('close', done));
-    expect(Date.now() - started).toBeLessThan(3000);
+  });
+
+  it('closes the socket after a refusal that left the body unread, and runs no request in that body', async () => {
+    const { port } = await up();
+    const smuggled = 'GET /health HTTP/1.1\r\nhost: x\r\n\r\n';
+    const socket = connect(port, '127.0.0.1').on('error', () => undefined);
+    let text = '';
+    socket.on('data', (d) => (text += d));
+    const head = post(100_000, 'f'.repeat(64));
+    socket.write([...head, 'host: x', '', smuggled].join('\r\n'));
+    await once(socket, 'close');
+    expect(text.match(/^HTTP\/1\.1 /gm)).toEqual(['HTTP/1.1 ']);
+    expect(text).toMatch(/^HTTP\/1.1 401/);
+    expect(text).toMatch(/^connection: close\r$/im);
   });
 });

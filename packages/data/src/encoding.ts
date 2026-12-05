@@ -4,16 +4,19 @@ import { fail } from '@agentage/extension/internal';
 export type SqlValue = null | number | string | bigint | Uint8Array;
 
 const INT64 = [-(2n ** 63n), 2n ** 63n - 1n] as const;
-const isPlain = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === Object.prototype;
+const isPlain = (v: unknown): v is Record<string, unknown> => {
+  if (typeof v !== 'object' || v === null) return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+};
 const bad = (message: string) => fail('VALIDATION_ERROR', message);
 
-// A reply value as JSON: a Date is its ISO text (no third tag); an object or array is walked.
+// A reply value as JSON (a postgres boolean, a node:sqlite null-prototype row): a Date is its ISO text (no third tag); an object or array is walked.
 export const encodeValue = (value: unknown): unknown => {
   if (typeof value === 'bigint') return { $bigint: value.toString() };
   if (value instanceof Uint8Array) return { $bytes: Buffer.from(value).toString('base64') };
   if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString();
-  if (value === null || typeof value === 'string') return value;
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (Array.isArray(value)) return value.map(encodeValue);
   if (isPlain(value))

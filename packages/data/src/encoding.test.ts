@@ -12,8 +12,13 @@ describe('value encoding (spec 3.3)', () => {
         ...{ n: null, x: 1.5, s: 'a' },
       },
     ]);
-    for (const value of [NaN, Infinity, undefined, true, new Date(NaN), new Map()])
+    for (const value of [NaN, Infinity, undefined, new Date(NaN), new Map()])
       expect(() => encodeValue({ value })).toThrow(/no JSON form/);
+  });
+
+  it('encodes a boolean and a null-prototype row, as postgres and node:sqlite return them', () => {
+    const row = Object.assign(Object.create(null), { ok: true, no: false, id: 1n });
+    expect(encodeValue([row])).toEqual([{ ok: true, no: false, id: { $bigint: '1' } }]);
   });
 
   it('decodes the tags both ways, and only the canonical forms', () => {

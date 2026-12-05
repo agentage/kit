@@ -11,7 +11,13 @@ export type UserTokenDeps = { issuer: string; audience: string; keys: JWTVerifyG
 
 // Only an exchange token: 5 minutes or less, so a replay window stays at 5 minutes (spec 5).
 const MAX_LIFE_S = 300;
-const VERIFY = { algorithms: ['EdDSA'], typ: 'at+jwt', requiredClaims: ['exp', 'iat', 'jti'] };
+// maxTokenAge also refuses an iat in the future, so a token cannot be minted ahead of its life.
+const VERIFY = {
+  algorithms: ['EdDSA'],
+  typ: 'at+jwt',
+  requiredClaims: ['exp', 'iat', 'jti'],
+  maxTokenAge: `${MAX_LIFE_S}s`,
+};
 const ClaimsSchema = z.object({
   aud: z.string(),
   iat: z.number(),

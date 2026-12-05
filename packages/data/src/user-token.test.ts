@@ -28,6 +28,8 @@ describe('checkUserToken (spec 4.2, in order)', () => {
       await token({ aud: [AUDIENCE, 'other'] }),
       await token({ iat: undefined }),
       await token({ iat: now - 1, exp: now + 300 }),
+      await token({ iat: now + 31_536_000, exp: now + 31_536_300 }),
+      await token({ iat: now + 60, exp: now + 360 }),
       await token({ jti: 'xt_short' }),
     ];
     for (const authorization of cases) expect(await check(authorization)).toContain(401);

@@ -16,7 +16,7 @@ export const dataLog = (version: string): kit.Log =>
   kit.createLog({ extension: 'data', part: 'api', version });
 
 // Server to server only: no CORS header, no cookie, no page. /health names it as a kit part.
-export const dataApp = ({ config, file, ring, log }: DataParts, { keys }: Tokens): Express => {
+export const dataApp = ({ config, ring, log }: DataParts, { keys }: Tokens): Express => {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet(), kit.agcidMiddleware);
@@ -27,9 +27,10 @@ export const dataApp = ({ config, file, ring, log }: DataParts, { keys }: Tokens
   );
   app.use(kit.requestLine(log, () => undefined));
   const user = requireUser({ issuer: config.issuer, audience: config.audience, keys }, 'read');
+  // A diagnostic: removed when the data routes arrive.
   app.get('/v1/caller', requireKey(ring, 'service'), inFlight(), user, (_req, res) => {
     const [{ service, ext }, { sub, verb }] = [keyOf(res), userOf(res)];
-    res.set('Cache-Control', 'no-store').json(kit.ok({ host: file.host, service, ext, sub, verb }));
+    res.set('Cache-Control', 'no-store').json(kit.ok({ service, ext, sub, verb }));
   });
   app.use(kit.notFound, kit.errorHandler(log));
   return app;

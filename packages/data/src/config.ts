@@ -6,11 +6,18 @@ export type Env = Readonly<Record<string, string | undefined>>;
 const PathSchema = z.string().startsWith('/', { message: 'an absolute path' });
 
 const EnvSchema = z.object({
-  PORT: z.coerce.number().int().min(0).max(65535).default(8080),
+  PORT: z
+    .string()
+    .regex(/^\d{1,5}$/, 'a port number')
+    .transform(Number)
+    .pipe(z.number().max(65535))
+    .default(8080),
   AGENTAGE_DATA_FILE: PathSchema,
   AGENTAGE_DATA_KEYS_DIR: PathSchema.default('/run/secrets/callers'),
   AGENTAGE_DATA_MIGRATE_KEYS_DIR: PathSchema.default('/run/secrets/migrate'),
-  AGENTAGE_ISSUER: z.url({ protocol: /^https?$/ }),
+  AGENTAGE_ISSUER: z
+    .url({ protocol: /^https$/ })
+    .refine((v) => new URL(v).origin === v, 'an https origin with no path or trailing slash'),
   AGENTAGE_AUDIENCE: z.string().min(1),
   VERSION: z
     .string()

@@ -30,7 +30,7 @@ export const sqlCallOf = (body: unknown): DbCall => {
   const read = SqlBodySchema.safeParse(body);
   if (!read.success) throw fail('VALIDATION_ERROR', 'Not a SQL call');
   const { steps, ...call } = read.data;
-  if (steps && steps.length > 10_000) throw tooLarge('over 10000 steps');
+  if (steps && steps.length > caps.maxSteps) throw tooLarge(`over ${caps.maxSteps} steps`);
   const parsed = steps?.map((s) => {
     const step = StepSchema.safeParse(s);
     if (!step.success) throw fail('VALIDATION_ERROR', 'Not a SQL step');

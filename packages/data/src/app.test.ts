@@ -38,7 +38,6 @@ describe('the data service', () => {
   it('names the extension from the key and the user from the token', async () => {
     const { data } = await call(KEYS.notes.service, await token());
     expect(data).toEqual({
-      host: 'test',
       service: 'notes',
       ext: 'notes',
       sub: 'user-1',

@@ -24,7 +24,7 @@ describe('sqlCallOf (spec 3.2, 3.5)', () => {
   it('refuses over 999 params and 10000 steps as TOO_LARGE, a bad shape as a 400', () => {
     const params = Array.from({ length: REQUEST_CAPS.maxParams + 1 }, () => 1);
     expect(refusal(() => sqlCallOf({ op: 'run', sql: 'x', params }))).toBe('TOO_LARGE');
-    const steps = Array.from({ length: 10_001 }, () => ({ sql: 'x' }));
+    const steps = Array.from({ length: REQUEST_CAPS.maxSteps + 1 }, () => ({ sql: 'x' }));
     expect(refusal(() => sqlCallOf({ op: 'batch', steps }))).toBe('TOO_LARGE');
     for (const body of [{ op: 'drop' }, { op: 'run', id: 1 }, { op: 'batch', steps: [{}] }])
       expect(refusal(() => sqlCallOf(body))).toBe('VALIDATION_ERROR');

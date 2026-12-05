@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runAsCaller } from '../auth/caller-scope.js';
 import { createContext } from '../context/context.js';
 import { type ErrorCode } from '../envelope/codes.js';
@@ -8,7 +8,7 @@ import { errorEnvelope, fail, type Failure } from '../envelope/envelope.js';
 import { validateManifest } from '../manifest/read-manifest.js';
 import { SharedError } from '../shared/shared-error.js';
 import { API_MANIFEST, json, tempPackage } from '../test-support/packages.js';
-import { cloudDatabases, dataDatabases, type DataTarget } from './data-databases.js';
+import { cloudDatabases, dataDatabases, hostDatabases, type DataTarget } from './data-databases.js';
 
 const PKG = validateManifest({
   ...API_MANIFEST,
@@ -196,5 +196,54 @@ describe('cloudDatabases: the data env', () => {
     expect(await as('a', async () => db?.all('SELECT'))).toEqual([]);
     expect(String(spy.mock.calls[0]?.[0])).toBe('http://data.test/v1/db/notes/sql');
     spy.mockRestore();
+  });
+});
+
+describe('hostDatabases: the explicit order', () => {
+  const sender = process.send;
+  afterEach(() => {
+    process.send = sender;
+    vi.restoreAllMocks();
+  });
+  const setup = async () => {
+    const dir = await tempPackage({ 'package.json': json(PKG), key: `${KEY}\n` });
+    const base = { AGENTAGE_EXTENSION_DIR: dir };
+    const cloud = {
+      AGENTAGE_DATA_URL: 'http://data.test/',
+      AGENTAGE_DATA_KEY_FILE: join(dir, 'key'),
+    };
+    return { base, cloud };
+  };
+  const viaIpc = () => {
+    const send = vi.fn((_msg: unknown, cb?: (err: Error | null) => void) => cb?.(new Error('x')));
+    process.send = send as unknown as typeof process.send;
+    return send;
+  };
+
+  it('uses the cloud client when the data env is set, even with an IPC channel', async () => {
+    const { base, cloud } = await setup();
+    const send = viaIpc();
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok([]));
+    const db = (await hostDatabases({ ...base, ...cloud }))?.('notes');
+    expect(await as('a', async () => db?.all('SELECT'))).toEqual([]);
+    expect(spy).toHaveBeenCalledOnce();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('uses IPC with a channel and no data env', async () => {
+    const { base } = await setup();
+    const send = viaIpc();
+    const db = (await hostDatabases(base))?.('notes');
+    await expect(db?.all('SELECT')).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it('is none with neither, and ctx.db() names the missing data service', async () => {
+    const { base } = await setup();
+    process.send = undefined;
+    expect(await hostDatabases(base)).toBeUndefined();
+    expect(() => createContext(BASE).db('notes')).toThrow(
+      expect.objectContaining({ message: expect.stringContaining('no data service') })
+    );
   });
 });

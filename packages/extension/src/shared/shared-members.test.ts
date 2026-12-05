@@ -122,7 +122,7 @@ describe('ctx.db', () => {
     );
     expect(code(() => ctx.db('state'))).toEqual([
       'UNAVAILABLE',
-      'database state: this host serves no database',
+      'database state: this host serves no database: no daemon channel and no data service (AGENTAGE_DATA_URL)',
     ]);
   });
 });

@@ -64,7 +64,17 @@ describe.runIf(live)('postgres pools (real roles)', () => {
         return seen.every((o) => o === sub) ? 'ok' : `call ${i} saw ${seen.join()}`;
       });
     };
-    const out = await Promise.allSettled(Array.from({ length: 1000 }, (_, i) => run(i)));
+    // 8 workers on a pool of 4: always a queue, never 1000 waiters racing the 5 s connect timeout.
+    const out: PromiseSettledResult<string>[] = new Array(1000);
+    let next = 0;
+    const worker = async () => {
+      for (let i = next++; i < 1000; i = next++)
+        out[i] = await run(i).then(
+          (value) => ({ status: 'fulfilled', value }),
+          (reason: unknown) => ({ status: 'rejected', reason })
+        );
+    };
+    await Promise.all(Array.from({ length: 8 }, worker));
     expect(out.filter((r) => r.status === 'rejected')).toHaveLength(10);
     expect(out.filter((r) => r.status === 'fulfilled' && r.value !== 'ok')).toEqual([]);
     const sql = "select owner from notes where body like 'd%'";

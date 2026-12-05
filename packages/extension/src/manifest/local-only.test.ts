@@ -18,11 +18,19 @@ describe('estate refusal', () => {
     expect(refusal).toBeInstanceOf(LocalOnlyError);
     expect(refusal).toMatchObject({ name: 'LocalOnlyError', fields: ['databases', 'uses'] });
     expect(refusal?.message).toBe(
-      'probe declares databases and uses: a local host runs it, the estate does not yet'
+      'probe declares databases and uses: a local host runs it, the estate does not yet; databases also run where AGENTAGE_DATA_URL is set'
     );
     expect(localOnlyRefusal(pkg({ uses: { databases: ['notes.main'] } }))?.fields).toEqual([
       'uses',
     ]);
+  });
+
+  it('serves databases on a host with a data service, and still refuses uses', () => {
+    const env = { AGENTAGE_DATA_URL: 'http://data.test' };
+    expect(localOnlyRefusal(pkg({ databases: { main: {} } }), env)).toBeUndefined();
+    const both = pkg({ databases: { main: {} }, uses: { settings: ['memory.limit'] } });
+    expect(localOnlyRefusal(both, env)?.fields).toEqual(['uses']);
+    expect(localOnlyRefusal(pkg({ databases: { main: {} } }), {})?.fields).toEqual(['databases']);
   });
 
   it('allows share, shared keys, an empty uses and no databases', () => {

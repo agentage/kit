@@ -18,10 +18,6 @@ Before that, CI builds [the probe extension](https://github.com/agentage/example
 packed packages, runs `up`, and checks every part image and the served discovery document. A kit
 change is proven in containers before it ships.
 
-## Before the next release
-
-The repo is now `agentage/kit` (it was `agentage/platform`). npm provenance and trusted publishing match the repo and the workflow file, so the owner must change the trusted publisher on npmjs.com of each of the five packages (`@agentage/extension`, `@agentage/apphost`, `@agentage/identity`, `@agentage/shell-dashboard`, `@agentage/widget`) to repository `agentage/kit` and workflow `release.yml` before the next kit release. The program image name stays `ghcr.io/agentage/platform/apphost`: old release records name it.
-
 ## When a release run fails
 
 Run the failed run of the tag again (`gh run rerun <id> -R agentage/kit`). Do not open a

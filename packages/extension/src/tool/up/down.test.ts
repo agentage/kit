@@ -53,7 +53,7 @@ describe('down', () => {
     ]);
   });
 
-  it('uses its own rendered compose file, and still removes the shared project of kit 0.2.0', async () => {
+  it('uses its own rendered compose file', async () => {
     const dir = await probe();
     const project = projectName('probe', await realpath(dir));
     await rendered(dir, project);
@@ -68,15 +68,6 @@ describe('down', () => {
       '-p',
       project,
     ]);
-    await writeFile(file, json({ name: 'agentage-probe', services: {} }));
-    const { run, calls } = fakeRun(0, ' Container agentage-probe-api-1  Removed\n');
-    const lines: string[] = [];
-    const result = await down({ dir, keepData: true, onLine: (l) => void lines.push(l) }, run);
-    expect(result).toEqual({ project: 'agentage-probe', containers: 1, networks: 0, volumes: 0 });
-    expect(lines).toEqual([
-      'removed  1 container · 0 networks · 0 volumes (the store volume kept)  agentage-probe',
-    ]);
-    expect(calls[0]?.args).toEqual(['docker', 'compose', '-p', 'agentage-probe', ...DOWN]);
   });
 
   it('a copy made with cp -r ignores the compose file it carries: never the original project', async () => {

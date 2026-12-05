@@ -8,9 +8,6 @@ import { readJsonIfExists } from '../../manifest/read-manifest.js';
 export const projectName = (id: string, dir: string): string =>
   `agentage-${id}-${createHash('sha256').update(dir).digest('hex').slice(0, 8)}`;
 
-// Kit 0.2.0 named one project per id, shared by every copy; down still removes it.
-export const legacyProject = (id: string): string => `agentage-${id}`;
-
 // Absolute, symlinks resolved, so one working copy always gets the same project name.
 export const workingCopy = async (dir = '.'): Promise<string> => {
   const absolute = resolve(dir);

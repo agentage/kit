@@ -5,7 +5,7 @@ import { quietly, runCommand, type Run } from '../exec.js';
 import { composeArgs, type ComposeTarget } from './compose-run.js';
 import { plural, stepLine } from './lines.js';
 import { LOCAL_DIR } from './local-record.js';
-import { legacyProject, projectName, renderedProject, workingCopy } from './project.js';
+import { projectName, renderedProject, workingCopy } from './project.js';
 
 export interface DownOptions {
   dir?: string;
@@ -48,7 +48,7 @@ const targetOf = async (dir: string): Promise<ComposeTarget> => {
   const rendered = await renderedProject(file);
   const project = projectName(id, dir);
   if (rendered === project) return { file, project };
-  return { project: rendered === legacyProject(id) ? rendered : project };
+  return { project };
 };
 
 // Everything `up` started in this working copy goes, and only that; --keep-data keeps the store.

@@ -15,7 +15,7 @@ const HEADERS = {
   'mcp-protocol-version': '2025-11-25',
 };
 
-// memory__write in the production snapshot (agentage-old/web packages/memory-mcp/.mcpc.json).
+// The frozen memory write tool contract.
 const WRITE_TITLE = 'Save to your memory';
 const WRITE_ANNOTATIONS = {
   readOnlyHint: false,

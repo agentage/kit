@@ -89,10 +89,32 @@ describe('ctx.db() in the cloud: the data service over HTTP', () => {
     expect(sent).toEqual([]);
   });
 
-  it('refuses a shared, global or non-sqlite database before any call', () => {
+  it('refuses a shared, global or undeclared database before any call', () => {
     const ctx = ctxOf();
-    for (const name of ['memory.notes', 'shared', 'tree', 'both'])
+    for (const name of ['memory.notes', 'shared', 'ghost'])
       expect(() => ctx.db(name)).toThrow(expect.objectContaining({ code: 'UNDECLARED' }));
+  });
+
+  it('a postgres database takes the same route; its run has no row id', async () => {
+    reply = () => ok({ changes: 2 });
+    const ran = await as('a', () => ctxOf().db('both').run('UPDATE'));
+    expect(ran).toEqual({ changes: 2, lastInsertRowid: 0 });
+    expect(sent[0]?.url).toBe('http://data.test/v1/db/both/sql');
+  });
+
+  it('a git database is a remote: the URL, and headers of the user in scope at each call', async () => {
+    const db = ctxOf().db('tree');
+    expect(db.remote?.url).toBe('http://data.test/v1/git/tree/repo.git');
+    const headers = (user: 'a' | 'b') => as(user, async () => db.remote?.headers());
+    expect(await headers('a')).toEqual({
+      'x-agentage-service': KEY,
+      authorization: `Bearer ${TOKENS.a}`,
+    });
+    expect((await headers('b'))?.['authorization']).toBe(`Bearer ${TOKENS.b}`);
+    expect(() => db.remote?.headers()).toThrow(expect.objectContaining({ code: 'NO_CALLER' }));
+    expect((await as('a', () => refusalOf(db.all('SELECT 1'))))?.code).toBe('NOT_ALLOWED');
+    expect(JSON.stringify(db)).not.toContain(KEY);
+    expect(sent).toEqual([]);
   });
 
   it('maps each refusal of the service to the code the local handle throws', async () => {

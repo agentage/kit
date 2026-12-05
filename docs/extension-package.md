@@ -162,7 +162,9 @@ never the schema. `run`, `all` and `get` refuse `BEGIN`, `COMMIT`, `END`, `ROLLB
 and `RELEASE` with `NO_TRANSACTION` on every handle: `batch` is the one transaction. Every handle refuses `ATTACH`,
 `DETACH`, `VACUUM INTO` and extension loading where Node has `setAuthorizer` (24.10 or later).
 Without it a `write` handle throws `NO_AUTHORIZER`. The methods are `all`, `get`, `run` and
-`batch` (one transaction), each async.
+`batch` (one transaction), each async. In the cloud a database can also be `postgres` or `git`; a
+`git` handle has `remote` (`url`, `headers()`) in place of SQL, see
+[part-image.md](part-image.md#host-one-extension).
 
 Every failure of `ctx.setting`, `ctx.secret` and `ctx.db` is a `SharedError` with one of these codes,
 the same on the cli, through the daemon and through the data service. A SQLite error keeps

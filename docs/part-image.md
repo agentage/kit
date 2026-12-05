@@ -76,10 +76,18 @@ through the data service of its app host when the estate sets `AGENTAGE_DATA_URL
 `AGENTAGE_DATA_KEY_FILE` (the service key, 32 to 256 hex, read once at start; one of the two
 alone, or a bad key, stops the start). With neither it has no database (`UNAVAILABLE`).
 
-In the cloud `ctx.db('<name>')` serves an own database of cloud type `sqlite`; a `global` one,
-another type and a used `<owner>.<name>` throw `UNDECLARED` for now. Each call is one `POST
+In the cloud `ctx.db('<name>')` serves an own database of cloud type `sqlite`, `postgres` or `git`;
+a `global` one and a used `<owner>.<name>` throw `UNDECLARED` for now. Each SQL call is one `POST
 /v1/db/<name>/sql` with the service key and the bearer of the current request, so each user gets
-their own file. With no request in scope (a worker) a call throws `NO_CALLER` and sends nothing.
+their own file or rows. No handle takes a user id: the user is always the one of the token in scope.
+A `postgres` handle has the same four methods; its values follow the type rule of
+[data-service.md](data-service.md) (an `int8` over 2^53 is a `bigint`, `bytea` is a `Uint8Array`,
+`bool`, ints and floats are values, any other type is its postgres text) and its `run` gives
+`lastInsertRowid: 0` (use `RETURNING`). A `git` handle has `remote`: `url`, the smart HTTP URL of
+the user's one repo (`/v1/git/<name>/repo.git`), and `headers()`, the service key and the bearer of
+the request in scope, read at each call (no request is `NO_CALLER`). Give them to a git client as
+`-c http.extraHeader=<name>: <value>`, or to `isomorphic-git` as `headers`. A first push makes the
+repo; a fetch before it is a 404. Its SQL methods throw `NOT_ALLOWED`. With no request in scope (a worker) a call throws `NO_CALLER` and sends nothing.
 The caps are checked before sending; a failed `all` or `get` is tried once more on a connection
 error, a `run` or `batch` never; no answer in 60 s is `TIMEOUT`. The error codes are those of the
 local handle, so the same code and tests run on both hosts.

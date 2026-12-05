@@ -15,6 +15,7 @@ import {
   type SqlParams,
   type SqlStep,
 } from '../shared/shared.types.js';
+import { gitDatabase } from './data-git.js';
 import { daemonDatabases } from './ipc-databases.js';
 
 export const DATA_ENV = { url: 'AGENTAGE_DATA_URL', keyFile: 'AGENTAGE_DATA_KEY_FILE' } as const;
@@ -24,7 +25,7 @@ export const DATA_WAIT_MS = 60_000;
 
 export interface DataTarget {
   url: string;
-  // The service key: held here only, never on ctx, never in a message.
+  // The service key: never in a message; only a git remote's headers() hand it to the git client.
   key: string;
   waitMs?: number;
   fetch?: typeof fetch;
@@ -66,12 +67,11 @@ const checkedText = (name: string, body: WireBody & { op: DbOp }): string => {
 const NO_CALLER_WHY = 'ctx.db() needs a user request; a worker needs the system grant';
 
 // The bearer of the request in scope, read at each call: a handle made in create() serves every user.
-const headersOf = (key: string, name: string): Record<string, string> => {
+const identityOf = (key: string, name: string): Record<string, string> => {
   const bearer = currentBearer();
   if (!bearer) throw fault('NO_CALLER', name, NO_CALLER_WHY);
   const agcid = currentAgcid();
   return {
-    'content-type': 'application/json',
     [SERVICE_HEADER]: key,
     authorization: `Bearer ${bearer}`,
     ...(agcid && { 'x-agentage-agcid': agcid }),
@@ -105,7 +105,7 @@ const answerOf = async (name: string, res: Response): Promise<unknown> => {
 };
 
 const callOf = (t: DataTarget) => async (name: string, op: DbOp, body: WireBody) => {
-  const headers = headersOf(t.key, name);
+  const headers = { 'content-type': 'application/json', ...identityOf(t.key, name) };
   const text = checkedText(name, { op, ...body });
   const res = await reach(t, name, op, { method: 'POST', headers, body: text, redirect: 'error' });
   return answerOf(name, res);
@@ -113,6 +113,9 @@ const callOf = (t: DataTarget) => async (name: string, op: DbOp, body: WireBody)
 
 type Call = ReturnType<typeof callOf>;
 type Ran = Awaited<ReturnType<Database['run']>>;
+// Postgres answers { changes } only: 0 keeps the one type; RETURNING gives the id.
+const ranOf = (answer: unknown): Ran =>
+  ({ lastInsertRowid: 0, ...(answer as Partial<Ran>) }) as Ran;
 
 const facade = (call: Call, name: string): Database => ({
   mode: 'own',
@@ -120,25 +123,29 @@ const facade = (call: Call, name: string): Database => ({
     (await call(name, 'all', { sql, ...paramsOf(params) })) as Row[],
   get: async <Row>(sql: string, params?: SqlParams) =>
     ((await call(name, 'get', { sql, ...paramsOf(params) })) ?? undefined) as Row | undefined,
-  run: async (sql, params) => (await call(name, 'run', { sql, ...paramsOf(params) })) as Ran,
+  run: async (sql, params) => ranOf(await call(name, 'run', { sql, ...paramsOf(params) })),
   batch: async (steps) => void (await call(name, 'batch', { steps: steps.map(stepOf) })),
 });
 
-// The service serves an own, user, sqlite database for now: the rest is refused with its codes.
-const ownSqlite = (pkg: ExtensionPackage, name: string): void => {
+// The service serves an own user database for now: the rest is refused with its codes.
+const ownType = (pkg: ExtensionPackage, name: string) => {
   if (name.includes('.'))
     throw fault('UNDECLARED', name, 'a shared database is not served in the cloud yet');
   const entry = ownKey(pkg.agentage.databases, name);
-  if (!entry || databaseTypeOf(entry, 'cloud') !== 'sqlite')
-    throw fault('UNDECLARED', name, `${pkg.agentage.id} declares no such cloud sqlite database`);
+  if (!entry) throw fault('UNDECLARED', name, `${pkg.agentage.id} declares no such database`);
   if (isGlobalDatabase(entry))
     throw fault('UNDECLARED', name, 'a global database is not served in the cloud yet');
+  return databaseTypeOf(entry, 'cloud');
 };
 
 // ctx.db() of a cloud part: each call goes to the data service of its app host over HTTP.
 export const dataDatabases = (pkg: ExtensionPackage, target: DataTarget): DatabaseProvider => {
   const call = callOf(target);
-  return (name) => (ownSqlite(pkg, name), facade(call, name));
+  const headers = (name: string) => () => identityOf(target.key, name);
+  return (name) =>
+    ownType(pkg, name) === 'git'
+      ? gitDatabase(target.url, name, headers(name))
+      : facade(call, name);
 };
 
 const keyIn = async (file: string): Promise<string> => {

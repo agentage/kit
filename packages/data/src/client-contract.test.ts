@@ -107,8 +107,4 @@ describe.runIf(SQLITE_TESTS)('the ctx.db() cloud client against the real data se
     const bad = await providerFor('f'.repeat(64));
     expect(await refused(asUser(A, () => bad('lite').all('SELECT 1')))).toBe('UNAUTHORIZED');
   });
-
-  it('a postgres database is refused by the client: the service serves it, the client does not', () => {
-    expect(() => provider('pg')).toThrow(expect.objectContaining({ code: 'UNDECLARED' }));
-  });
 });

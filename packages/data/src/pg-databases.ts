@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { type DbCall, type Log, SharedError } from '@agentage/extension/internal';
 import { loginCache, type PgLogins } from './pg-logins.js';
-import { installGuard } from './postgres/guard-install.js';
+import { installGuard, verifyGuard } from './postgres/guard-install.js';
 import { type MigrationFile, migratePg } from './postgres/migrate.js';
 import { createPgPools, LOGIN_CHANGED, type PgMode, type PgTarget } from './postgres/pools.js';
 
@@ -12,6 +12,8 @@ export interface PgDatabasesDeps {
   // Connections of the app login for each (service, database); one call more is BUSY.
   max?: number;
   callMs?: number;
+  // The owner login can change the catalog at any time: each entry is checked again after this.
+  recheckMs?: number;
 }
 
 const PG_MAX = 5;
@@ -45,19 +47,25 @@ const gate = (max: number) => {
   };
 };
 
-// The guard install of each service once, and again after each migrate; a failure is kept 5 s.
-type Install = { at: number; done: Promise<void>; failed?: boolean };
-const guarded = (now = Date.now) => {
-  const held = new Map<string, Install>();
-  const once = (service: string, run: () => Promise<void>) => {
+// The install at the first use, then the check again every recheckMs (lazily, at the next call); a failure is kept 5 s.
+type Check = { at: number; done: Promise<void>; state: 'run' | 'ok' | 'failed' };
+type Steps = { install: () => Promise<void>; verify: () => Promise<void> };
+const FAILED_MS = 5_000;
+const guarded = (recheckMs: number, now = Date.now) => {
+  const held = new Map<string, Check>();
+  const kept = (e: Check) =>
+    e.state === 'run' || now() - e.at < (e.state === 'ok' ? recheckMs : FAILED_MS);
+  const once = (service: string, steps: Steps) => {
     const entry = held.get(service);
-    if (entry && (!entry.failed || now() - entry.at < 5_000)) return entry.done;
-    const next: Install = { at: now(), done: run() };
-    next.done.catch(() => Object.assign(next, { at: now(), failed: true }));
+    if (entry && kept(entry)) return entry.done;
+    const run = entry?.state === 'ok' ? steps.verify : steps.install;
+    const next: Check = { at: now(), state: 'run', done: run() };
+    const settle = (state: Check['state']) => () => Object.assign(next, { at: now(), state });
+    next.done.then(settle('ok'), settle('failed'));
     held.set(service, next);
     return next.done;
   };
-  const failing = () => [...held.values()].some((e) => e.failed);
+  const failing = () => [...held.values()].some((e) => e.state === 'failed');
   return { once, failing, reset: (service: string) => void held.delete(service) };
 };
 
@@ -74,7 +82,7 @@ export const createPgDatabases = (deps: PgDatabasesDeps) => {
     key: (t) => readKey(logins.of(t.service).controlUrl),
     ...{ log: deps.log, max, callMs: deps.callMs },
   });
-  const [limited, guard] = [gate(max), guarded()];
+  const [limited, guard] = [gate(max), guarded(deps.recheckMs ?? 60_000)];
   // A rejected password: the next call reads the secret files again and makes new pools.
   const relogin = (service: string) => (err: unknown) => {
     if (isLoginChange(err)) {
@@ -85,7 +93,11 @@ export const createPgDatabases = (deps: PgDatabasesDeps) => {
   };
   const ready = async (service: string) => {
     const login = await logins.load(service);
-    await guard.once(service, () => installGuard(login.controlUrl, login.roles, deps.log));
+    const { controlUrl: url, roles } = login;
+    await guard.once(service, {
+      install: () => installGuard(url, roles, deps.log),
+      verify: () => verifyGuard(url, roles, deps.log),
+    });
   };
   const call = (t: PgTarget, sub: string, mode: PgMode, dbCall: DbCall) =>
     ready(t.service)

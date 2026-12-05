@@ -60,7 +60,6 @@ describe.runIf(live)('POST /v1/migrate/:name on postgres', () => {
     expect((await migrate([NOTES, older])).error?.code).toBe('CONFLICT');
     expect((await migrate([{ name: '1-x.sql', sql: '' }])).error?.code).toBe('BAD_NAME');
     expect((await migrate([NOTES, NOTES])).error?.code).toBe('BAD_NAME');
-    expect((await migrate([NOTES], KEYS.notes.service)).status).toBe(401);
     expect(await ledger()).toBe(1);
   });
 
@@ -111,5 +110,7 @@ describe.runIf(live)('POST /v1/migrate/:name on postgres', () => {
     expect(
       await one("select count(*)::int as n from pg_class where relname in ('t1', 't2')")
     ).toEqual({ n: 0 });
+    // Last: a refused key leaves the body unread, and the service drops that keep-alive socket.
+    expect((await migrate([NOTES], KEYS.notes.service)).status).toBe(401);
   });
 });

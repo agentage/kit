@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, afterEach } from 'vitest';
 import { createLog } from '@agentage/extension/internal';
-import { CALLER_FUNCTION_SQL, ownedTableSql } from '../postgres/caller.js';
+import { callerFunctionSql, ownedTableSql } from '../postgres/caller.js';
 import { lockdownSql } from '../postgres/lockdown.js';
 import { createPgPools } from '../postgres/pools.js';
 
@@ -66,7 +66,7 @@ export const pgFixture = async (max = 5, callMs?: number, bare = false) => {
   await Promise.all([guard.connect(), root.connect()]);
   const table = 'create table notes (id serial primary key, body text)';
   const ownerUrl = urlOf(o, [o, 'o']);
-  if (!bare) await guard.query(CALLER_FUNCTION_SQL);
+  if (!bare) await guard.query(callerFunctionSql('agentage'));
   if (!bare) await run(ownerUrl, [table, ownedTableSql('notes', x)]);
   const key = async () =>
     (await guard.query<{ k: Buffer }>('select k from agentage.key')).rows[0]?.k ?? Buffer.alloc(0);

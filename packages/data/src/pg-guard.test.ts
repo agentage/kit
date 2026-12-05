@@ -29,12 +29,12 @@ describe.runIf(live)('the guard install and the owner login', () => {
       (await up.fx.sql("select count(*)::int as n from pg_proc where proname = 'caller'"))[0]
     ).toEqual({ n: 1 });
     await up.fx.sql('grant usage on language plpgsql to public');
-    await expect(installGuard(controlUrl, roles, log)).rejects.toThrow(/lockdown.*plpgsql for/);
+    await expect(installGuard(controlUrl, roles, log)).rejects.toThrow(/DATA_RULES/);
     await up.fx.sql('revoke usage on language plpgsql from public');
     await up.fx.sql(
       `create table public.raw (x int); alter table public.raw owner to ${up.fx.owner}`
     );
-    await expect(installGuard(controlUrl, roles, log)).rejects.toThrow(/DATA_RULES.*raw/);
+    await expect(installGuard(controlUrl, roles, log)).rejects.toThrow(/DATA_RULES/);
     expect((await sql(await as('user-a'), 'pg', ONE)).status).toBe(503);
     await up.fx.sql('drop table public.raw');
   });

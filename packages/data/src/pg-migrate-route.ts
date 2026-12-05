@@ -6,7 +6,6 @@ import { keyOf } from './keys.js';
 import { holdSlot, inFlight, jsonBody } from './limits.js';
 import { type PgDatabases } from './pg-databases.js';
 import { errorOf, pgEntry } from './pg-route.js';
-import { MIGRATE_MS } from './postgres/migrate.js';
 
 export type PgMigrateDeps = { file: DataFile; postgres: PgDatabases };
 
@@ -43,4 +42,4 @@ const answer =
 
 // After migrateRoute's key check: one run of a service at a time, held until the run ends.
 export const pgMigrate = (deps: PgMigrateDeps): RequestHandler =>
-  Router({ mergeParams: true }).use(inFlight(1, MIGRATE_MS + 10_000), ...jsonBody, answer(deps));
+  Router({ mergeParams: true }).use(inFlight(1), ...jsonBody, answer(deps));

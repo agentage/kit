@@ -61,7 +61,12 @@ export {
   type DbRequest,
 } from '../database/broker-protocol.js';
 export { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
-export { databaseModes, qualifiedSecretNames } from '../shared/declared.js';
+export {
+  databaseModes,
+  databaseTypeOf,
+  isGlobalDatabase,
+  qualifiedSecretNames,
+} from '../shared/declared.js';
 export {
   resolveShared,
   type DatabaseTarget,

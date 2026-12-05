@@ -36,10 +36,24 @@ export const SecretSchema = z.union([
   }),
 ]);
 
-export const DatabasesSchema = z.record(
-  DatabaseNameSchema,
-  z.strictObject({ share: z.enum(['read', 'write']).optional() })
-);
+export const DatabaseTypeSchema = z.enum(['sqlite', 'postgres', 'git']);
+
+// One engine for every host, or one for each host kind.
+const DatabaseTypesSchema = z.union([
+  DatabaseTypeSchema,
+  z.strictObject({ local: DatabaseTypeSchema, cloud: DatabaseTypeSchema }),
+]);
+
+export const DatabaseSchema = z.strictObject({
+  share: z.enum(['read', 'write']).optional(),
+  type: DatabaseTypesSchema.optional(),
+  global: z.boolean().optional(),
+});
+
+export const DatabasesSchema = z.record(DatabaseNameSchema, DatabaseSchema);
+
+export type DatabaseType = z.infer<typeof DatabaseTypeSchema>;
+export type DatabaseDeclaration = z.infer<typeof DatabaseSchema>;
 
 const OWNER = '[a-z][a-z0-9-]*';
 const SETTING_PATH = '[a-z][A-Za-z0-9]*(?:\\.[a-z][A-Za-z0-9]*)*';

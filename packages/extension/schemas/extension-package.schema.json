@@ -393,6 +393,47 @@
                   "read",
                   "write"
                 ]
+              },
+              "type": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "sqlite",
+                      "postgres",
+                      "git"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "local": {
+                        "type": "string",
+                        "enum": [
+                          "sqlite",
+                          "postgres",
+                          "git"
+                        ]
+                      },
+                      "cloud": {
+                        "type": "string",
+                        "enum": [
+                          "sqlite",
+                          "postgres",
+                          "git"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "local",
+                      "cloud"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "global": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false

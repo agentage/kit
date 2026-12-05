@@ -1,3 +1,4 @@
+import { type DatabaseDeclaration, type DatabaseType } from '../manifest/share.schema.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { isSharedKey, parseDatabaseUse, qualify } from '../manifest/qualified-key.js';
 import { type DatabaseMode } from './shared.types.js';
@@ -27,6 +28,15 @@ export const databaseModes = (agentage: Agentage): Record<string, DatabaseMode> 
   });
   return Object.fromEntries([...own, ...used]);
 };
+
+// The engine the entry names for a host kind; sqlite when it names none.
+export const databaseTypeOf = (
+  entry: DatabaseDeclaration,
+  host: 'local' | 'cloud'
+): DatabaseType => (typeof entry.type === 'object' ? entry.type[host] : (entry.type ?? 'sqlite'));
+
+// A global database holds data of no user; any other holds the data of users.
+export const isGlobalDatabase = (entry: DatabaseDeclaration): boolean => entry.global === true;
 
 // The qualified secret names a host fills beside the own ones: shared.<name> and used.
 export const qualifiedSecretNames = (agentage: Agentage): string[] => [

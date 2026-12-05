@@ -15,9 +15,23 @@ widget kit `@agentage/widget`, are in their npm READMEs.
 - Start steps, running on a laptop, calling it, health and logs: `README.md` "Quick start", "Run it on your machine", "Call it"; health and logs: `docs/run-locally.md` "Health and logs".
 - What each part does and its folder: `README.md` "What it serves".
 - The manifest, commands, settings and secrets: the `agentage` block of `package.json`.
-- Routes, scopes, status codes (if you kept the api part): `openapi.json` (generated; never edit by hand).
-- MCP tools and their inputs (if you kept the mcp part): `<id>.mcpc.json` (generated; never edit by hand).
-- Database tables and migration rules (if you kept the store part): `migrations/`, `seeds/`; the rules are in section 3 below.
+
+<!-- part:api -->
+
+- Routes, scopes, status codes: `openapi.json` (generated; never edit by hand).
+
+<!-- /part:api -->
+<!-- part:mcp -->
+
+- MCP tools and their inputs: `<id>.mcpc.json` (generated; never edit by hand).
+
+<!-- /part:mcp -->
+<!-- part:store -->
+
+- Database tables and migration rules: `migrations/`, `seeds/`; the rules are in section 3 below.
+
+<!-- /part:store -->
+
 - CI jobs and the `MIN_EXECUTED` floor: `.github/workflows/ci.yml`. Release rules and refusals: `.github/workflows/release.yml`, `README.md` "Release".
 - How a release goes live: `README.md` "Deploy", sections 6 and 7 below.
 - The target design (the extension model, the app host, the app shell): the north star in the agentage product vault, `projects/architecture/`. Do not copy it into this repo.
@@ -28,8 +42,19 @@ Read the file named here before you read `src/`.
 
 - An extension is one npm package. The `agentage` block of `package.json` is its manifest: the
   id, the parts, the commands, the settings and the secrets.
-- A part is one folder in `src/`. Each exports `create(ctx)` only; the ui part exports `widgets`,
-  and the app part (`src/app/index.tsx`) a default root component for the shell.
+- A part is one folder in `src/`. Each exports `create(ctx)` only.
+
+<!-- part:ui -->
+
+- The ui part exports `widgets` too.
+
+<!-- /part:ui -->
+<!-- part:app -->
+
+- The app part (`src/app/index.tsx`) exports a default root component for the shell.
+
+<!-- /part:app -->
+
 - The kit owns the server, `/health`, auth, the store pool, the scheduler and the images. You
   write only the part code.
 
@@ -45,8 +70,7 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 - An extension lives in its own repo, or as the folder `extensions/<id>` in a shared repo. The
   agentage extensions use the shared repos `host-core`, `host-platform` and `examples`. The default
   branch is `master`.
-- Edit to the parts you kept: the part table and the lines of [README.md](README.md), and
-  `description` in `package.json`.
+- Replace the notes example with your feature (the checklist in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#9-replace-the-notes-example)), and set `description` in `package.json`.
 - `MIN_EXECUTED` in `ci.yml` is the gate's floor, the fewest tests the gate must run (the gate is
   the shared end-to-end suite, in a private repo). `25` fits all eight parts. With fewer parts
   `create` sets it to `1`: after the first green run, set it to the count of the gate.
@@ -62,31 +86,68 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 - The kit checks the token before a route runs. A part needs no token check.
 - Each part has its tests beside it in `src/{part}/`. One part can go without breaking another.
 - Test only the lines you wrote: `check` and the kit's own tests cover the rest.
+
+<!-- part:api -->
+
 - api: the route rules are in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#3-the-api-part).
   A part that calls `route()` and also returns a router is refused.
+- The api reads and writes notes only through `notesOf` in `src/api/notes.ts`: the store when
+  `ctx.extension.store` is set, else memory. Without a store, `/ping` does not query.
+- `openapi.json` is a committed contract, generated from the routes. `check` compares it to the
+  code. The command that writes it again, and the coverage floor: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md).
+
+<!-- /part:api -->
+<!-- part:mcp -->
+
 - mcp: give each tool a `scope` beside its schemas. The kit names it `{id}_{name}`.
-- app, ui and pages: the UI is built from `@agentage/components`. Look in the catalog
+- The notes seam of the mcp part is `src/mcp/notes.ts` (a part cannot import `src/api`).
+- `template.mcpc.json` is a committed contract, generated from the tools. `check --write` writes it again.
+
+<!-- /part:mcp -->
+<!-- part:api+mcp -->
+
+- The api part and the mcp part keep one copy of the notes seam each. Change both together.
+
+<!-- /part:api+mcp -->
+<!-- part:app -->
+
+- app: the UI is built from `@agentage/components`. Look in the catalog
   first: <https://components.next.agentage.io>. Compose from its components and pattern pages
   before you write local UI. Fix a missing or wrong component with a pull request in
   `agentage/components`, not with a local copy, and say the gap in the reply. Do not use
   `@agentage/design-system` in new work. A prototype or an HTML draft uses the same tokens and
   scale. Scale, props and names: the `CLAUDE.md` of `agentage/components`.
-- The api reads and writes notes only through `notesOf` in `src/api/notes.ts`: the store when
-  `ctx.extension.store` is set, else memory. Without a store, `/ping` does not query.
 - The app screen (`src/app/index.tsx`) is the model for a write from the app: `useAppHost().api` with `method: 'POST'`, the JSON header and a JSON body, never `fetch`. Its tests are `src/app-part.test.tsx`: keep them there, `create` prunes only that file and `src/app/` with the part.
-- The mcp part keeps its own copy of that seam in `src/mcp/notes.ts` (a part cannot import `src/api`). Change both together.
+
+<!-- /part:app -->
+<!-- part:ui -->
+
+- ui: the widget is built from `@agentage/components` too; look in the catalog first: <https://components.next.agentage.io>.
+
+<!-- /part:ui -->
+<!-- part:store -->
+
 - store: add a numbered file in `migrations/`. Never edit a migration that ran.
-- `openapi.json` and `template.mcpc.json` are committed contracts, generated from the routes and
-  tools. `check` compares them to the code. The command that writes them again, and the coverage
-  floor: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md).
+
+<!-- /part:store -->
+
+Replace the notes example in this order (the file list is in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#9-replace-the-notes-example)):
+edit, `npm run format`, `npm run build && npx agentage extension check --write`, `npm run verify`, `npx agentage extension check`.
+A test caller with a scope: `startTestServer({ create, caller: { sub: 'usr_a', scopes: ['template:write'] } })`.
 
 ## 4. The loop on a laptop
 
 The commands are in [README.md](README.md#run-it-on-your-machine). Rules for the agent:
 
 - Run `npm run verify` and `npx agentage extension check` before every push.
+
+<!-- part:ui -->
+
 - `npm run test:e2e` runs the widget test in a browser (axe WCAG A/AA). It needs `up` running and
   Chromium: `npx playwright install chromium`.
+
+<!-- /part:ui -->
+
 - `up` runs the folder on the daemon and reloads each saved change. `up --docker` runs the release
   images, postgres with your migrations, a dev issuer (4281) and a gateway (4280) laid out like
   `next` (the shared test environment). Both write `.agentage/` (ignored).
@@ -113,7 +174,13 @@ small PR or one owner action.
 - `apphosts` `build.json`: `sources.{id}` (the source repo), `parts.<host>.{id}`, `stores.<host>.{id}`, and `secrets` when needed.
 - `e2e` `extensions.json`: `{ "id": "{id}", "token": "GATE_TOKENS", "targets": ["docker", "next"] }`.
 - The `GATE_TOKENS` secret (owner): a `"{id}"` entry, the bearer your gate sends on `next`.
-- The auth service's scopes (owner): the id in `EXTENSION_IDS`. The notes routes declare `{id}:read` and `{id}:write`, so it is needed.
+- The auth service's scopes (owner): the id in `EXTENSION_IDS`.
+
+<!-- part:api -->
+
+- The notes routes declare `{id}:read` and `{id}:write`, so the scopes row is needed.
+
+<!-- /part:api -->
 
 - The `installation.json` row puts the extension on an app host: one service at
   `{app host}/api/{id}/...` and `{app host}/mcp/{id}`. A row names an exact release; `"track": "latest"` makes it float.

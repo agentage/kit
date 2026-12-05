@@ -20,6 +20,7 @@ import { createSqlitePool, type SqlitePool } from './sqlite-pool.js';
 import { type UserTokenDeps } from './user-token.js';
 import { createPgDatabases, type PgDatabases } from './pg-databases.js';
 import { fileLogins } from './pg-logins.js';
+import { pgMigrate } from './pg-migrate-route.js';
 import { pgAnswer, pgHealth } from './pg-route.js';
 
 export type DataParts = { config: DataConfig; file: DataFile; ring: KeyRing; log: kit.Log };
@@ -75,7 +76,9 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   const postgres = deps.postgres && pgAnswer({ file, postgres: deps.postgres });
   const body = { budget, bodyMs: limits.bodyMs };
   app.post('/v1/db/:name/sql', ...sqlRoute({ ...sql, ...body, replies, postgres }));
-  const migrate = { file, ring, sqlite: sqliteMigrate({ ...sql, ...body }) };
+  const pg =
+    deps.postgres && config.pgMigrate ? pgMigrate({ postgres: deps.postgres, file }) : undefined;
+  const migrate = { file, ring, sqlite: sqliteMigrate({ ...sql, ...body }), postgres: pg };
   app.post('/v1/migrate/:name', ...migrateRoute(migrate));
   app.use('/v1/git', gitOf({ config, file, ring, log }, tokens, deps.git));
   app.use(kit.notFound, kit.errorHandler(log));

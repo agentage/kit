@@ -20,28 +20,38 @@ export const signCaller = (key: Uint8Array, sub: string, bind: string): string =
   return `${signed}|${createHmac('sha256', key).update(signed).digest('hex')}`;
 };
 
-const part = (n: number) => `split_part(v, '|', ${n})`;
-// Digests of both sides: the text compare stops at the first differing byte, a digest's place is random.
-const digest = (text: string) => `agentage.digest(${text}, 'sha256')`;
-
-// Run as agentage_guard (idempotent), so guard owns it and only guard reads agentage.key.
-export const CALLER_FUNCTION_SQL = `create or replace function agentage.caller() returns text
-language sql stable security definer set search_path = pg_catalog, agentage as $fn$
-  select ${part(1)} from (select current_setting('${CALLER_SETTING}', true) as v) s, agentage.key
-  where v ~ '${VALUE}' and ${part(2)} = ${BIND_SQL}
-    and ${digest(part(3))} = ${digest(`encode(agentage.hmac(convert_to(${part(1)} || '|' || ${part(2)}, 'UTF8'), k, 'sha256'), 'hex')`)}
-$fn$`;
-
 const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
+const part = (n: number) => `pg_catalog.split_part(v, '|'::text, ${n})`;
+const TEXT = '::pg_catalog.text';
+
+// BEGIN ATOMIC binds each pgcrypto call by oid at create time: a function planted later is never picked.
+export const callerFunctionSql = (crypto: string): string => {
+  const digest = (text: string) => `${ident(crypto)}.digest(${text}, 'sha256'${TEXT})`;
+  const signed = `pg_catalog.convert_to(${part(1)} || '|'${TEXT} || ${part(2)}, 'UTF8'::pg_catalog.name)`;
+  const mac = `${ident(crypto)}.hmac(${signed}, k, 'sha256'${TEXT})`;
+  return `create or replace function agentage.caller() returns text
+language sql stable security definer set search_path = pg_catalog, agentage begin atomic
+  select ${part(1)} from (select pg_catalog.current_setting('${CALLER_SETTING}'${TEXT}, true) as v) s,
+    agentage.key where v ~ '${VALUE}'${TEXT} and ${part(2)} = ${BIND_SQL}
+    and ${digest(part(3))} = ${digest(`pg_catalog.encode(${mac}, 'hex'${TEXT})`)};
+end`;
+};
+
 const literal = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
-// Spec 8.2 owned-table rule, run as the owner role; (select ...) makes caller() one check per statement.
-export const ownedTableSql = (table: string, adminRole: string): string => {
-  const [t, admin] = [ident(table), literal(adminRole)];
+export type TableAt = { schema?: string; partition?: boolean };
+
+// Spec 8.2 rule; a partition gets owner from its parent but needs its own policies (a direct read uses them).
+export const ownedTableSql = (table: string, adminRole: string, at: TableAt = {}): string => {
+  const [t, admin] = [`${ident(at.schema ?? 'public')}.${ident(table)}`, literal(adminRole)];
   const rule = `owner = (select agentage.caller()) or current_user = ${admin}`;
+  const add = at.partition
+    ? ''
+    : 'add column if not exists owner text not null default agentage.caller(),';
   return [
-    `alter table ${t} add column if not exists owner text not null default agentage.caller(),
-      enable row level security, force row level security`,
+    `alter table ${t} ${add} enable row level security, force row level security`,
+    // An owner column of the author's keeps no default or NULL of its own.
+    `alter table ${t} alter column owner set default agentage.caller(), alter column owner set not null`,
     `drop policy if exists agentage_owner on ${t}`,
     `create policy agentage_owner on ${t} as restrictive using (${rule}) with check (${rule})`,
     `drop policy if exists agentage_all on ${t}`,

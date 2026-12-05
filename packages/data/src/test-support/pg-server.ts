@@ -5,11 +5,11 @@ import { startOn, type TestServer } from '@agentage/extension/internal';
 import { dataApp, dataLog } from '../app.js';
 import { configFromEnv } from '../config.js';
 import { parseDataFile } from '../data-file.js';
-import { loadKeys } from '../keys.js';
+import { loadKeys, SERVICE_HEADER } from '../keys.js';
 import { createPgDatabases, type PgDatabasesDeps } from '../pg-databases.js';
 import { fileLogins } from '../pg-logins.js';
 import { createSqlitePool } from '../sqlite-pool.js';
-import { DATA_FILE, fixtureDir } from './fixture.js';
+import { DATA_FILE, fixtureDir, KEYS } from './fixture.js';
 import { pgFixture } from './postgres.js';
 import { worker } from './sql-server.js';
 import { keys } from './tokens.js';
@@ -36,17 +36,19 @@ const secretsOf = (ownerUrl: string): string => {
   return dir;
 };
 
-type More = Partial<Pick<PgDatabasesDeps, 'max' | 'callMs'>>;
+type More = Partial<Pick<PgDatabasesDeps, 'max' | 'callMs' | 'recheckMs'>> & { bare?: boolean };
 
 // The data app with a real postgres fixture (read through fileLogins) and real sqlite workers.
 export const pgServer = async (more: More = {}) => {
-  const fx = await pgFixture();
-  const config = configFromEnv(fixtureDir(PG_DATA_FILE).env);
+  const { bare, ...limits } = more;
+  const fx = await pgFixture(5, undefined, bare);
+  const env = { ...fixtureDir(PG_DATA_FILE).env, AGENTAGE_DATA_PG_MIGRATE: 'on' };
+  const config = configFromEnv(env);
   const file = parseDataFile(JSON.stringify(PG_DATA_FILE), 'data.json');
   const ring = await loadKeys(file, config);
   const log = dataLog('0.1.0');
-  const logins = fileLogins(secretsOf(fx.ownerUrl));
-  const postgres = createPgDatabases({ logins, log, ...more });
+  const secrets = secretsOf(fx.ownerUrl);
+  const postgres = createPgDatabases({ logins: fileLogins(secrets), log, ...limits });
   const pool = createSqlitePool({ executor: worker });
   const server: TestServer = await startOn(
     dataApp({ config, file, ring, log }, { keys, pool, postgres })
@@ -56,5 +58,17 @@ export const pgServer = async (more: More = {}) => {
     await Promise.all([pool.close(), postgres.end()]);
     await fx.drop();
   };
-  return { server, fx, postgres, dataDir: config.dataDir, close };
+  return { server, fx, postgres, secrets, dataDir: config.dataDir, close };
+};
+
+// POST /v1/migrate/pg of the notes service with its migrate key: the status and the reply.
+export const migrateOn = async (server: TestServer, files: unknown[]) => {
+  const headers = { 'content-type': 'application/json', [SERVICE_HEADER]: KEYS.notes.migrate };
+  const res = await server.fetch('/v1/migrate/pg', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ files }),
+  });
+  const reply = (await res.json()) as { error?: { code: string; message: string } };
+  return { status: res.status, ...reply };
 };

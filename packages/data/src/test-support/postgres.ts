@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, afterEach } from 'vitest';
 import { createLog } from '@agentage/extension/internal';
-import { CALLER_FUNCTION_SQL, ownedTableSql } from '../postgres/caller.js';
+import { callerFunctionSql, ownedTableSql } from '../postgres/caller.js';
 import { lockdownSql } from '../postgres/lockdown.js';
 import { createPgPools } from '../postgres/pools.js';
 
@@ -56,17 +56,18 @@ const inside = (o: string, a: string, x: string) => [
 ];
 
 // One fresh database with the four roles of spec 8.1 and the owned table notes(id, body, owner).
-export const pgFixture = async (max = 5, callMs?: number) => {
+// bare: the estate part only (no caller(), no table), as the data service finds a new database.
+export const pgFixture = async (max = 5, callMs?: number, bare = false) => {
   const o = `t${randomBytes(4).toString('hex')}__s`;
   const [a, x] = [`${o}__a`, `${o}__x`];
   await run(PG_URL, cluster(o, a, x));
   await run(urlOf(o), inside(o, a, x));
   const [guard, root] = [new pg.Client(urlOf(o, [GUARD, 'g'])), new pg.Client(urlOf(o))];
   await Promise.all([guard.connect(), root.connect()]);
-  await guard.query(CALLER_FUNCTION_SQL);
   const table = 'create table notes (id serial primary key, body text)';
   const ownerUrl = urlOf(o, [o, 'o']);
-  await run(ownerUrl, [table, ownedTableSql('notes', x)]);
+  if (!bare) await guard.query(callerFunctionSql('agentage'));
+  if (!bare) await run(ownerUrl, [table, ownedTableSql('notes', x)]);
   const key = async () =>
     (await guard.query<{ k: Buffer }>('select k from agentage.key')).rows[0]?.k ?? Buffer.alloc(0);
   const log = createLog({ extension: 'data', part: 'test', version: '0.0.0' });

@@ -31,6 +31,8 @@ const CALL_MS = 12_000;
 
 // The message can echo a whole value (a cast of a 30 MB text): the reply cap is not reached by it.
 const MESSAGE_MAX = 1024;
+// A rejected password: the caller reads its logins again (a rotation needs no restart).
+export const LOGIN_CHANGED = 'the data login was changed';
 const OUTAGE = /^(08|57P0[1-3]$|53300$|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE)/;
 const BY_STATE: Record<string, SharedError['code']> = { 25006: 'READ_ONLY', 42501: 'NOT_ALLOWED' };
 
@@ -39,7 +41,7 @@ export const pgError = (err: unknown): SharedError => {
   if (err instanceof SharedError) return err;
   const { code, message } = (err ?? {}) as { code?: unknown; message?: unknown };
   const text = (typeof message === 'string' ? message : String(err)).slice(0, MESSAGE_MAX);
-  if (code === '28P01') return new SharedError('UNAVAILABLE', 'the data login was changed');
+  if (code === '28P01') return new SharedError('UNAVAILABLE', LOGIN_CHANGED);
   if (typeof code === 'string' && OUTAGE.test(code))
     return new SharedError('UNAVAILABLE', 'The store is unavailable');
   if (code === '57014' || /timeout|Connection terminated/i.test(text))
@@ -132,5 +134,13 @@ export const createPgPools = (deps: PgPoolsDeps) => {
   };
   // A lost control connection of any entry: its calls are UNAVAILABLE until it is back.
   const degraded = () => [...open.values()].some((e) => e.control.isDown());
-  return { runAs, runCall, end, degraded };
+  // A changed login: the service's pools end, its next call makes them on the new URLs.
+  const forget = (service: string) => {
+    for (const [id, e] of open)
+      if ((JSON.parse(id) as string[])[0] === service) {
+        open.delete(id);
+        void Promise.all([e.control.end(), e.pool.end()]).catch(() => undefined);
+      }
+  };
+  return { runAs, runCall, end, degraded, forget };
 };

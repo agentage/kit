@@ -18,7 +18,7 @@ const undeclared = (name: string, why: string) =>
   kit.fail('NOT_FOUND', `database ${name}: ${why}`, { code: 'UNDECLARED' });
 
 // An own postgres entry of the key's service, by the service's data.json; any other name goes on to sqlite.
-const pgEntry = (file: DataFile, service: string, name: string) => {
+export const pgEntry = (file: DataFile, service: string, name: string) => {
   const declared = file.services[service]?.databases ?? {};
   const entry = Object.hasOwn(declared, name) ? declared[name] : undefined;
   if (!entry || !isPg(entry)) return undefined;
@@ -29,7 +29,7 @@ const pgEntry = (file: DataFile, service: string, name: string) => {
   return entry;
 };
 
-const errorOf = (err: unknown) => (err instanceof kit.SharedError ? failOf(err) : err);
+export const errorOf = (err: unknown) => (err instanceof kit.SharedError ? failOf(err) : err);
 
 // POST /v1/db/:name/sql on postgres: as the token's sub, read only for a read token.
 export const pgAnswer =

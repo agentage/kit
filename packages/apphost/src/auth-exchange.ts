@@ -7,29 +7,15 @@ import {
   type ExchangeAnswer,
   type Outcome,
 } from './auth-answer.js';
+import { type AddressLimit, type Budget } from './exchange-budget.js';
 import { type Credential } from './cloud-credentials.js';
 
-const MINUTE_MS = 60_000;
 const EARLY_MS = 30_000;
 const SIGNED_OUT_MS = 30_000;
 // An admin refusal lasts about as long as a write token, so a non-admin probes admin once per token.
 const REFUSED_MS = 240_000;
 const EXCHANGE_MS = 5000;
 const MAX_CACHED = 5000;
-
-export type AddressLimit = (address: string) => boolean;
-
-// allow(address): false over `max` exchanges at auth per address in a minute.
-export const createAddressLimit = (max = 30, now = Date.now): AddressLimit => {
-  const seen = new Map<string, { start: number; n: number }>();
-  return (address) => {
-    const hit = seen.get(address);
-    if (hit && now() - hit.start < MINUTE_MS) return ++hit.n <= max;
-    if (seen.size >= MAX_CACHED) seen.clear();
-    seen.set(address, { start: now(), n: 1 });
-    return true;
-  };
-};
 
 // The session token value alone: a rotated data cookie or an added cookie must hit the same entry.
 const TOKEN = /^(?:__Secure-|__Host-)?better-auth[.-]session_token=(.*)$/;
@@ -55,6 +41,8 @@ export interface ExchangeOptions {
   fetcher?: typeof fetch;
   now?: () => number;
   allow?: AddressLimit;
+  // The own count of exchange calls and of refusals (exchange-budget.ts); none: no such limit.
+  budget?: Budget;
   timeoutMs?: number;
   // A cached token is reused until this long before its end (default 30 s).
   earlyMs?: number;
@@ -86,10 +74,15 @@ interface Cache {
   early: number;
   minted: NonNullable<ExchangeOptions['minted']>;
   ask: AskOptions;
+  budget?: Budget | undefined;
 }
 
-type Pay = () => boolean;
-type One = (credential: Credential, id: string, access: Access, pay: Pay) => Promise<Outcome>;
+interface Gate {
+  // Throws when this address may not cost a call at auth now.
+  pay(): void;
+  refused(): void;
+}
+type One = (credential: Credential, id: string, access: Access, gate: Gate) => Promise<Outcome>;
 
 const cacheOf = (options: ExchangeOptions): Cache => ({
   entries: new Map(),
@@ -101,6 +94,7 @@ const cacheOf = (options: ExchangeOptions): Cache => ({
     fetcher: options.fetcher ?? fetch,
     timeoutMs: options.timeoutMs ?? EXCHANGE_MS,
   },
+  budget: options.budget,
 });
 
 // A failed exchange leaves no entry: the next call asks auth again.
@@ -133,28 +127,30 @@ const hitOf = (cache: Cache, key: string): Entry | undefined => {
 
 const oneOf =
   (cache: Cache, input = ''): One =>
-  async (credential, id, access, pay) => {
+  async (credential, id, access, gate) => {
     const key = `${keyOf(credential, id)}:${access}`;
     // In flight or still good: parallel calls of one page share one exchange.
     const hit = hitOf(cache, key);
     if (hit) return hit.data;
     // Only a miss costs a call to auth: random cookies from one address cannot use up auth's limit.
-    if (!pay()) throw fail('RATE_LIMITED', 'too many sign-in checks');
+    gate.pay();
     makeRoom(cache);
+    cache.budget?.asked();
     const entry: Entry = { data: askAuth(cache.ask, credential, id, access), until: 0 };
     cache.entries.set(key, entry);
     const data = await settle(cache, key, entry);
     if (data) cache.minted(data.token, id, input);
+    if (data === null) gate.refused();
     return data;
   };
 
 // The level list is tried in order; the first answer wins and the list costs one address-limit hit.
 const levelsOf =
   (one: One) =>
-  async (credential: Credential, id: string, levels: Access[], pay: Pay): Promise<Outcome> => {
+  async (credential: Credential, id: string, levels: Access[], gate: Gate): Promise<Outcome> => {
     for (const [i, level] of levels.entries()) {
       // A failed admin probe (429, 5xx) must not block a write token that is cached or obtainable.
-      const data = await one(credential, id, level, pay).catch((err: unknown) => {
+      const data = await one(credential, id, level, gate).catch((err: unknown) => {
         if (i === levels.length - 1) throw err;
         return false as const;
       });
@@ -171,8 +167,16 @@ export const createExchange = (options: ExchangeOptions): Exchange => {
   const cache = cacheOf(options);
   const outcome: Exchange['outcome'] = (credential, id, access, address = '', input) => {
     let paid: boolean | undefined;
-    const pay = () => (paid ??= allow(address));
-    return levelsOf(oneOf(cache, input))(credential, id, [access].flat(), pay);
+    const pay = () => {
+      if (!(paid ??= allow(address))) throw fail('RATE_LIMITED', 'too many sign-in checks');
+      const wait = cache.budget?.wait(address);
+      if (wait)
+        throw Object.assign(fail('RATE_LIMITED', 'too many sign-in checks', { retryAfter: wait }), {
+          limited: wait,
+        });
+    };
+    const gate = { pay, refused: () => cache.budget?.refused(address) };
+    return levelsOf(oneOf(cache, input))(credential, id, [access].flat(), gate);
   };
   const exchange = async (...call: Parameters<Exchange>) => (await outcome(...call)) || null;
   const forget = (credential: Credential) => {

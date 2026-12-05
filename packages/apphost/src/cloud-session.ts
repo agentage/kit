@@ -1,7 +1,8 @@
 import { type IncomingHttpHeaders } from 'node:http';
 import { type RequestHandler } from 'express';
 import { fail, type Log } from '@agentage/extension/internal';
-import { createAddressLimit, createExchange, type Exchange } from './auth-exchange.js';
+import { createExchange, type Exchange } from './auth-exchange.js';
+import { createAddressLimit, createBudget } from './exchange-budget.js';
 import { createIdentityRead, type IdentityRead } from './auth-identity-cache.js';
 import {
   addressOf,
@@ -29,6 +30,8 @@ export interface CloudSessionOptions {
   signOut?: boolean;
   // AGENTAGE_EXCHANGE_ALL: every part credential is swapped (cloud-swap.ts); off, today's rules.
   exchangeAll?: boolean;
+  // AGENTAGE_EXCHANGE_BUDGET: auth's exchange limit per 15 minutes; 80 percent of it is the soft ceiling.
+  exchangeBudget?: number;
   log?: Log;
 }
 
@@ -54,7 +57,11 @@ const signedOut = { exchange: noExchange, identity: noIdentity };
 const authOf = (issuer: string | null, o: CloudSessionOptions) => {
   if (!issuer) return signedOut;
   const options = { issuer, allow: createAddressLimit(), ...(o.fetcher && { fetcher: o.fetcher }) };
-  const all = o.exchangeAll && { earlyMs: EXCHANGE_ALL_EARLY_MS, minted: mintedLog(o.log) };
+  const all = o.exchangeAll && {
+    earlyMs: EXCHANGE_ALL_EARLY_MS,
+    minted: mintedLog(o.log),
+    budget: createBudget(o.exchangeBudget),
+  };
   return {
     exchange: createExchange({ ...options, ...all }),
     identity: createIdentityRead(options),

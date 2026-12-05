@@ -3,7 +3,7 @@ import { fail, type Log } from '@agentage/extension/internal';
 import { type Access, type Outcome } from './auth-answer.js';
 import { type Exchange } from './auth-exchange.js';
 import { addressOf, type CloudRequest, type Credential } from './cloud-credentials.js';
-import { foreignPage, sessionCookies } from './cloud-credentials.js';
+import { foreignPage, tokenCookie } from './cloud-credentials.js';
 
 // AGENTAGE_EXCHANGE_ALL=1: every credential on a part path becomes a 5 min token of that one id.
 export type SwapPart = 'api' | 'mcp' | 'connector' | 'files';
@@ -73,7 +73,7 @@ const presentedOf = (
     if (!kind) throw unauthorized(own, target);
     return { credential: { authorization: `Bearer ${token}` }, kind };
   }
-  const cookie = on && target.part === 'api' ? sessionCookies(req.headers.cookie) : '';
+  const cookie = on && target.part === 'api' ? tokenCookie(req.headers.cookie) : '';
   if (!cookie) return null;
   if (foreignPage(req, own)) throw fail('FORBIDDEN', 'not a page of this host');
   return { credential: { cookie }, kind: 'cookie' };

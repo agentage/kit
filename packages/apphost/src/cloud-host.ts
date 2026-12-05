@@ -81,7 +81,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     log,
     discovery,
   };
-  const { issuer, own, local, exchangeAll } = env;
+  const { issuer, own, local, exchangeAll, exchangeBudget } = env;
   const fetcher = o.fetcher && { fetcher: o.fetcher };
   const signOut = shell !== undefined;
   const session = createCloudSession({
@@ -90,6 +90,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     local,
     signOut,
     exchangeAll,
+    exchangeBudget,
     log,
     ...fetcher,
   });

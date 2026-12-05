@@ -13,6 +13,8 @@ export interface CloudEnv {
   upstreamsFile: string;
   // AGENTAGE_EXCHANGE_ALL=1: every part credential is exchanged (cloud-swap.ts); default off.
   exchangeAll: boolean;
+  // AGENTAGE_EXCHANGE_BUDGET: exchanges per 15 minutes auth allows this router; default 3000.
+  exchangeBudget: number;
   build: { version: string; commit: string; buildTime: string };
 }
 
@@ -94,6 +96,12 @@ const exchangeAllOf = (value = '0'): boolean => {
   return value === '1';
 };
 
+const budgetOf = (value = '3000'): number => {
+  if (!/^[1-9]\d{0,6}$/.test(value))
+    throw new Error(`AGENTAGE_EXCHANGE_BUDGET "${value}": not a count`);
+  return Number(value);
+};
+
 // The start checks of the cloud entry (J.4.4): AGENTAGE_URL is an https origin.
 export const cloudEnvOf = (env: NodeJS.ProcessEnv): CloudEnv => {
   const local = env[LOCAL_FLAG] === '1';
@@ -106,6 +114,7 @@ export const cloudEnvOf = (env: NodeJS.ProcessEnv): CloudEnv => {
     installationFile: env['AGENTAGE_INSTALLATION_FILE'] ?? `${MOUNTED}/installation.json`,
     upstreamsFile: env['AGENTAGE_UPSTREAMS_FILE'] ?? `${MOUNTED}/upstreams.json`,
     exchangeAll: exchangeAllOf(env['AGENTAGE_EXCHANGE_ALL']),
+    exchangeBudget: budgetOf(env['AGENTAGE_EXCHANGE_BUDGET']),
     build: buildOf(env),
   };
 };

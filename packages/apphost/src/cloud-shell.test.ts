@@ -101,7 +101,7 @@ describe('the fixes of the review of #164', () => {
       fetcher: auth.fetcher,
     });
     const headers = await session.headersFor({ headers: PAGE }, 'echo');
-    expect(headers.authorization).toBe('Bearer aga_echo.jwt');
+    expect(headers.authorization).toBe('Bearer aga_echo.p.s');
   });
 
   it.each(['http://auth.next.agentage.io', 'https://auth.next.agentage.io/x', 'httpx'])(

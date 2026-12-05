@@ -119,7 +119,7 @@ describe('the upstream headers of the cloud session (J.4.4 row 2)', () => {
     const auth = fakeAuth();
     const { call, upstream } = await start(auth);
     await call('/api/market/items', { cookie: SESSION, ...PAGE });
-    expect(upstream[0]?.authorization).toBe('Bearer aga_market.jwt');
+    expect(upstream[0]?.authorization).toBe('Bearer aga_market.p.s');
     expect(upstream[0]?.cookie).toBeUndefined();
     expect(JSON.parse(exchangesOf(auth)[0]!.body)).toEqual({
       extension: 'market',
@@ -137,7 +137,7 @@ describe('the upstream headers of the cloud session (J.4.4 row 2)', () => {
     await call('/api/market/x');
     expect(upstream.map((h) => h.authorization)).toEqual([
       'Bearer aga_pat',
-      'Bearer aga_market.jwt',
+      'Bearer aga_market.p.s',
       undefined,
     ]);
     expect(exchangesOf(auth)[0]!.headers.get('authorization')).toBe('Bearer oauth-opaque');
@@ -186,7 +186,7 @@ describe('the upstream headers of the cloud session (J.4.4 row 2)', () => {
     const { call, upstream } = await start(auth);
     for (let i = 0; i < 2; i++) await call('/api/market/state', { cookie: SESSION, ...PAGE });
     expect(accesses(auth)).toEqual(['admin']);
-    expect(upstream[1]?.authorization).toBe('Bearer aga_market.jwt');
+    expect(upstream[1]?.authorization).toBe('Bearer aga_market.p.s');
   });
 
   it('a non-admin falls back to write once; a repeat call is cached for both levels', async () => {
@@ -194,6 +194,6 @@ describe('the upstream headers of the cloud session (J.4.4 row 2)', () => {
     const { call, upstream } = await start(auth);
     for (let i = 0; i < 2; i++) await call('/api/market/state', { cookie: SESSION, ...PAGE });
     expect(accesses(auth)).toEqual(['admin', 'write']);
-    expect(upstream[1]?.authorization).toBe('Bearer aga_market.jwt');
+    expect(upstream[1]?.authorization).toBe('Bearer aga_market.p.s');
   });
 });

@@ -1,5 +1,6 @@
 import { fail } from '@agentage/extension/internal';
-import { type AddressLimit, keyOf } from './auth-exchange.js';
+import { keyOf } from './auth-exchange.js';
+import { type AddressLimit } from './exchange-budget.js';
 import { askIdentity, type IdentityOptions, type Seen } from './auth-identity.js';
 import { type Credential } from './cloud-credentials.js';
 import { type SessionUser } from './session.js';

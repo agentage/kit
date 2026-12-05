@@ -124,7 +124,7 @@ describe('cloud routes: only public routes of running entries', () => {
     const { echo, auth, call } = await start();
     const page = { cookie: SESSION, 'sec-fetch-site': 'same-origin' };
     await call('/api/echo/hi', { headers: page });
-    expect(last(echo).headers.authorization).toBe('Bearer aga_echo.jwt');
+    expect(last(echo).headers.authorization).toBe('Bearer aga_echo.p.s');
     await call('/mcp/echo', { method: 'POST', headers: page });
     expect(last(echo).headers).not.toHaveProperty('authorization');
     expect(last(echo).headers).not.toHaveProperty('cookie');

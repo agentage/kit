@@ -43,7 +43,7 @@ describe('the cloud sign-out (J.4.4 row 2)', () => {
     const { session, signOut, api, upstream } = await start(auth);
     await api();
     expect((await session()).user?.id).toBe('u1');
-    expect(upstream[0]?.authorization).toBe('Bearer aga_market.jwt');
+    expect(upstream[0]?.authorization).toBe('Bearer aga_market.p.s');
     expect((await signOut()).status).toBe(200);
     auth.exchange = () => 401;
     auth.user = null;

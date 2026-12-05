@@ -65,7 +65,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test --pass-with-no-tests",
     "check": "agentage extension check",
-    "verify": "npm run type-check && npm run lint && npm run format:check && npm run test:coverage && npm run build && npm run check",
+    "verify": "npm run type-check && npm run lint && npm run format:check && npm run test:coverage && npm run build && npm run check -- --write",
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {

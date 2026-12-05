@@ -120,12 +120,8 @@ The calls of each part and their answers: [docs/parts.md](docs/parts.md). Health
 
 What each part does, part by part: [docs/parts.md](docs/parts.md).
 
-With the api or the mcp part: after you change a route or a tool, write its contract again
-(`openapi.json`, `template.mcpc.json`). Until you do, `npm run verify` is red:
-
-```bash
-npm run build && npx agentage extension check --write
-```
+With the api or the mcp part, `npm run verify` writes the contract files (`openapi.json`,
+`template.mcpc.json`). Commit them: CI refuses a contract that is not committed.
 
 ## Release
 

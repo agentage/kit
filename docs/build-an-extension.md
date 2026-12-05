@@ -38,7 +38,6 @@ Leave out `--blank` to get a worked notes example in every part (a list, a form,
 - `input` is a Zod object, read from the query on `get` and `delete` (use `z.coerce` for numbers) and from the JSON body otherwise. It arrives validated as `req.input`; a bad input is a 400.
 - `scope` is `read` (the default), `write`, `admin`, `public` (no token) or `optional` (no token or a read token). The scopes rank `read`, `write`, `admin`: a token passes a route when it carries `<id>:<verb>` of that rank or a higher one, so `<id>:write` passes a `read` route and `<id>:admin` passes all three.
 - The caller is `req.caller` (`sub`, `scopes`). Its type is `Caller` on `read`, `write` and `admin` routes and `Caller | null` on `public` and `optional` routes. On the local daemon with no signed-in user it is still null, and on admin routes there. Write `req.caller?.sub ?? 'local'`.
-- After a route change, run `npm run build && npx agentage extension check --write` before `verify`: the contract files must match the routes.
 - To fail with a status, `throw fail(code, message)` from `@agentage/extension`, for example `VALIDATION_ERROR` 400, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `RATE_LIMITED` 429, `UNAVAILABLE` 503.
 
 ```ts
@@ -147,13 +146,12 @@ expect(record.calls[2]?.path).toBe('/notes?limit=5');
 
 ## 7. The loop
 
-1. `npm run verify`: type-check, lint, format check, tests with coverage, build, then `npm run check` (`agentage extension check`, the cli version that `package.json` pins).
-2. After any route or tool change, before `verify`: `npm run build && npx agentage extension check --write` (cli 0.81 or newer). It writes the contract files in prettier format. Until the routes and the contract agree, `check` and so `verify` are red.
-3. `check` must print `PASS <id> <version> conforms (6 rules)`. It reads `dist/`: build first. On FAIL, it names the rule:
+1. `npm run verify`: type-check, lint, format check, tests with coverage, build, then `npm run check -- --write` (`agentage extension check --write`, the cli version that `package.json` pins). It writes the contract files (`openapi.json`, `<id>.mcpc.json`) from the built code, then checks every rule. Commit the files it wrote: CI fails when they are not committed. `npm run check` alone is the strict check and writes nothing.
+2. `check` must print `PASS <id> <version> conforms (6 rules)`. It reads `dist/`: build first. On FAIL, it names the rule:
 
 - `manifest`: the `agentage` block of `package.json` is valid. Fix the id or the block.
 - `entries`: `dist/` exists, each part exports only `create`. Build; move other exports to `src/lib`.
-- `surface`: `openapi.json` and `<id>.mcpc.json` equal the code. Run step 2.
+- `surface`: `openapi.json` and `<id>.mcpc.json` equal the code. `verify` writes them; run `npm run build` first when you run `check` alone.
 - `stack`: express 5, zod 4, `@modelcontextprotocol/server` 2, the kit in `engines.agentage`. Fix the ranges.
 - `store`: the migrations apply on postgres (skipped without Docker). Add a new migration; never edit one that ran.
 - `sealing`: no `process`, no `listen()`, no absolute agentage URL, no import of another part. Read settings from `ctx`.
@@ -170,7 +168,7 @@ Each part shows the same feature, notes (`create --blank` starts without it). Re
 - api, mcp: the routes in `src/api/index.ts` and the tools in `src/mcp/index.ts`. Keep `/ping`: the gate calls it without a token.
 - store: `migrations/001-notes.sql` and `seeds/001-note.sql`. Never edit a migration that ran: add a new one.
 - app, ui, worker: `src/app/index.tsx`, `src/ui/notes-tile.tsx` and the job `count-notes`. Tests sit beside each, and `src/app-part.test.tsx`.
-- `docs/parts.md` describes the example. Regenerate `openapi.json` and `<id>.mcpc.json` (section 7, step 2).
+- `docs/parts.md` describes the example. Run `npm run verify` to write `openapi.json` and `<id>.mcpc.json` again.
 
 ## 10. Done
 

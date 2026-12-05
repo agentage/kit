@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { act, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import type {
   AppContextValue,
   AppRoute,
@@ -136,4 +137,63 @@ export const TestHost = (props: TestHostProps) => {
       ))}
     </AppContext.Provider>
   );
+};
+
+export type MountOptions = Omit<TestHostProps, 'children' | 'id' | 'record'> & { id?: string };
+
+// record: what the app did (api calls, notices, pages); el: the element that holds it.
+export interface Mounted {
+  record: TestRecord;
+  el: HTMLElement;
+}
+
+const roots: Root[] = [];
+
+// Unmounts every app that mount() rendered; call it in afterEach.
+export const cleanup = (): void => {
+  for (const root of roots.splice(0)) act(() => root.unmount());
+  document.body.innerHTML = '';
+};
+
+// Renders the app in a test host and waits for its first api calls; `reply` answers each call.
+export const mount = async (app: ReactElement, options: MountOptions = {}): Promise<Mounted> => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const { id = 'test', ...host } = options;
+  const record = createTestRecord();
+  const el = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(el);
+  roots.push(root);
+  await act(async () =>
+    root.render(
+      <TestHost {...host} id={id} record={record}>
+        {app}
+      </TestHost>
+    )
+  );
+  return { record, el };
+};
+
+const found = (node: Element | null | undefined, what: string): HTMLElement => {
+  if (!node) throw new Error(`${what}: no such element`);
+  return node as HTMLElement;
+};
+
+export const click = (node: Element | null | undefined): Promise<void> =>
+  act(async () => found(node, 'click').click());
+
+// Sets the value of an input and fires the event React listens to.
+export const type = async (input: Element | null | undefined, value: string): Promise<void> => {
+  const field = found(input, 'type') as HTMLInputElement;
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  await act(async () => {
+    set?.call(field, value);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+};
+
+// Opens a Select by its trigger (role combobox) and picks the option whose text has `text`.
+export const pick = async (trigger: Element | null | undefined, text: string): Promise<void> => {
+  await click(trigger);
+  const options = [...document.querySelectorAll('[role="option"]')];
+  await click(options.find((o) => o.textContent?.includes(text)));
 };

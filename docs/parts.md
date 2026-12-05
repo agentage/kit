@@ -1,5 +1,7 @@
 # Write the parts
 
+To build one extension from start to green, start at [Build an extension](build-an-extension.md).
+
 Each part of an extension package exports only `create(ctx)`. The kit owns servers, ports,
 `/health`, discovery, the envelope, the store connection, the scheduler and argument parsing. The
 envelope is the kit's standard JSON answer shape: `{ success, data, meta? }` or `{ success: false, error }`.

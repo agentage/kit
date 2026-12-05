@@ -1,5 +1,9 @@
 # CLAUDE.md - rules for changing this extension
 
+Start here: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md).
+It has the create command, the parts, the route and app rules, the tests, the check loop and the
+done list. This page adds only what that page does not say.
+
 Humans start at [README.md](README.md): the start steps, running on a laptop, calling it and the
 release. This page is for the agent that changes the code. Do not repeat the README here.
 The deployed proof of the same shape is the probe extension in [agentage/examples](https://github.com/agentage/examples) (`extensions/probe`).
@@ -35,8 +39,7 @@ The part table is in [README.md](README.md#what-it-serves).
 
 The start steps are in [README.md](README.md#quick-start). After `create`:
 
-- Keep at least one of pages, ui, api or mcp. Name the parts you keep after the id, separated by
-  spaces: `npx @agentage/cli@latest extension create my-ext app api`. Without parts, `create` keeps all eight.
+- The create command and its parts: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#1-create).
 - `create` deletes the folders and contracts of the parts you drop, and writes your id into every
   text file. When you keep fewer than all parts, it also sets `MIN_EXECUTED` in `ci.yml` to `1`.
 - An extension lives in its own repo, or as the folder `extensions/<id>` in a shared repo. The
@@ -59,11 +62,8 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 - The kit checks the token before a route runs. A part needs no token check.
 - Each part has its tests beside it in `src/{part}/`. One part can go without breaking another.
 - Test only the lines you wrote: `check` and the kit's own tests cover the rest.
-- api: the part exports only `create`. Declare each route with `route(method, path, { summary, scope?, input?, output? }, handler)`;
-  a part that calls `route()` and also returns a router is refused.
-  The scope is `read` (the default), `write`, `admin` or `public` (anonymous). `input` is read
-  from the query on get and delete and from the body otherwise: use `z.coerce` for numbers.
-  The handler returns the data; the kit answers `ok(...)`.
+- api: the route rules are in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#3-the-api-part).
+  A part that calls `route()` and also returns a router is refused.
 - mcp: give each tool a `scope` beside its schemas. The kit names it `{id}_{name}`.
 - app, ui and pages: the UI is built from `@agentage/components`. Look in the catalog
   first: <https://components.next.agentage.io>. Compose from its components and pattern pages
@@ -74,9 +74,8 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 - The api reads `ctx.extension.store`. Without a store, `/ping` does not query.
 - store: add a numbered file in `migrations/`. Never edit a migration that ran.
 - `openapi.json` and `template.mcpc.json` are committed contracts, generated from the routes and
-  tools. `check` compares them to the code. After any route or tool change, run
-  `npm run build && npx agentage extension check --write && npm run format`.
-- The coverage floor is 70%.
+  tools. `check` compares them to the code. The command that writes them again, and the coverage
+  floor: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md).
 
 ## 4. The loop on a laptop
 

@@ -45,6 +45,8 @@ A PGlite data folder of another PostgreSQL major (for example one made by PGlite
 
 `check --write` writes the contract files in the format of the extension's own prettier, and a `surface` failure names the command that fixes it.
 
+`startTestServer({ create, scopes: ['write'] })` runs the token check with a test caller that holds those scopes. In an app, `useAppHost().fetch(path, init)` gives the `Response` of the app's own api, with its status and headers.
+
 A `{core}` setting value resolves to the core address, and `extension up` passes `AGENTAGE_CORE_URL` on to the local run.
 
 - The subpaths, the core client, the check report and secrets:

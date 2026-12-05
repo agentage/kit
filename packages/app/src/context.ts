@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo } from 'react';
-import { callApi } from './api.js';
+import { callApi, requestApi } from './api.js';
 import type { AppContextValue, AppHost, AppShell } from './app.types.js';
 
 export const AppContext = createContext<AppContextValue | null>(null);
@@ -25,6 +25,7 @@ export const useAppHost = (): AppHost => {
       user: host.user,
       scopes: host.scopes,
       api: <T>(path: string, init?: RequestInit) => callApi<T>(host, id, path, init),
+      fetch: (path: string, init?: RequestInit) => requestApi(host, id, path, init),
     }),
     [id, host]
   );

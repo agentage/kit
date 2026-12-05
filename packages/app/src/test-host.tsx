@@ -44,7 +44,7 @@ export interface TestHostProps {
   // C7 `extension.version` and `host`; defaults 0.0.0 and a local host.
   version?: string;
   at?: HostInfo;
-  // The api reply for a path; the default echoes `{ path }` in an ok envelope.
+  // The api reply for a path in an ok envelope (default: `{ path }`); a Response goes as it is.
   reply?: (call: TestCall) => unknown;
   record?: TestRecord;
   store?: StateStore;
@@ -75,7 +75,9 @@ const testRequest =
     const body = typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
     const call = { id, path, method: init.method ?? 'GET', headers, body };
     record.calls.push(call);
-    return new Response(JSON.stringify({ success: true, data: reply(call) }), {
+    const data = reply(call);
+    if (data instanceof Response) return data;
+    return new Response(JSON.stringify({ success: true, data }), {
       headers: { 'Content-Type': 'application/json' },
     });
   };

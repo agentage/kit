@@ -99,6 +99,8 @@ export interface AppHost {
   scopes: string[];
   // A call to the app's own extension api: `api('/echo')` -> `/api/{id}/echo`, the envelope data.
   api: <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
+  // The same call, the Response as it came (status, headers, body), with no throw on an error status.
+  fetch: (path: string, init?: RequestInit) => Promise<Response>;
 }
 
 // Values kept by the shell per app id and key, so a remount with a new module keeps them.

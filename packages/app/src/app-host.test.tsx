@@ -42,6 +42,15 @@ describe('useAppHost C7', () => {
     expect(host.host).toEqual(at);
   });
 
+  it('fetch gives the status and headers of its own api; api still gives the data', async () => {
+    const refused = new Response('{"success":false}', { status: 400, headers: { 'X-Id': 'a' } });
+    const reply = ({ path }: { path: string }) => (path === '/bad' ? refused : { path });
+    const host = await read({ reply });
+    const res = await host.fetch('/bad', { method: 'PUT' });
+    expect([res.status, res.headers.get('X-Id')]).toEqual([400, 'a']);
+    expect(await host.api('/ok')).toEqual({ path: '/ok' });
+  });
+
   it('the test host defaults to a local host', async () => {
     const host = await read();
     expect(host.host.kind).toBe('local');

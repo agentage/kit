@@ -525,6 +525,8 @@ jobs:
           if [ "$CANDIDATE" = true ]; then
             npm install --no-audit --no-fund ./.kit/agentage-*.tgz
             npm pkg set engines.agentage=">=0.6"
+            # The cli bundles the released kit and its rules: verify checks with the candidate's own.
+            npm pkg set scripts.check="node $GITHUB_WORKSPACE/scripts/check-candidate.mjs"
           fi
 
       # create rewrites the word template to the id only: a kit repo URL or a directory would break npm provenance.
@@ -532,16 +534,10 @@ jobs:
         working-directory: template
         run: jq -e '.private == true and (.repository.url | test("agentage/(platform|kit)") | not) and (.repository.directory == null) and (.bugs.url | test("agentage/(platform|kit)") | not)' package.json
 
-      - name: Verify (type-check, lint, format, test with coverage, build)
+      # check is last: the kit's six rules on dist/; the store rule uses the runner's docker.
+      - name: Verify (type-check, lint, format, test with coverage, build, check)
         working-directory: template
         run: npm run verify
-
-      # On the candidate, the kit's own check: the cli bundles the released kit and its rules.
-      - name: Conformance (the kit's six rules; the store rule uses the runner's docker)
-        working-directory: template
-        run: |
-          if [ "$CANDIDATE" = true ]; then node "$GITHUB_WORKSPACE/scripts/check-candidate.mjs"
-          else node_modules/.bin/agentage extension check; fi
 
   template-local:
     name: Template up and the e2e gate on local
@@ -649,6 +645,10 @@ jobs:
           - { case: api part only, id: demo, parts: api }
           - { case: app and api, id: demo, parts: app api }
     steps:
+      # Only for the cli version: the one pin is template/package-lock.json.
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -663,8 +663,9 @@ jobs:
           REF: ${{ github.head_ref || github.ref_name }}
         run: |
           set -euo pipefail
+          cli=$(jq -r '.packages["node_modules/@agentage/cli"].version' template/package-lock.json)
           mkdir "$RUNNER_TEMP/made" && cd "$RUNNER_TEMP/made"
-          npx -y @agentage/cli@0.81.2 extension create "$ID" $PARTS --from "$REPO#$REF:template" --yes --no-install
+          npx -y "@agentage/cli@$cli" extension create "$ID" $PARTS --from "$REPO#$REF:template" --yes --no-install
 
       - name: Install, commit (build needs a clean git tree) and verify
         working-directory: ${{ runner.temp }}/made/extension-${{ matrix.id }}

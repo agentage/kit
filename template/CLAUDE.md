@@ -132,14 +132,15 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 <!-- /part:store -->
 
 Replace the notes example in this order (the file list is in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#9-replace-the-notes-example)):
-edit, `npm run format`, `npm run build && npx agentage extension check --write`, `npm run verify`, `npx agentage extension check`.
+edit, `npm run format`, `npm run build && npx agentage extension check --write`, `npm run verify` (it ends with `check`).
 A test caller with a scope: `startTestServer({ create, caller: { sub: 'usr_a', scopes: ['template:write'] } })`.
 
 ## 4. The loop on a laptop
 
 The commands are in [README.md](README.md#run-it-on-your-machine). Rules for the agent:
 
-- Run `npm run verify` and `npx agentage extension check` before every push.
+- Run `npm run verify` before every push: it ends with `npx agentage extension check`. After a
+  route or tool change it is red until `npm run build && npx agentage extension check --write`.
 
 <!-- part:ui -->
 

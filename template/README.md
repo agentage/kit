@@ -1,4 +1,4 @@
-# extension-template
+# template
 
 An agentage extension: one npm package that adds pages, a widget, an API, MCP tools, a job,
 terminal commands and an app to agentage. `agentage extension create` made this repo. Each part is

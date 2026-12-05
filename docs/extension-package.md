@@ -9,18 +9,28 @@ The agentage extension kit. Each server and cli part (pages, api, mcp, worker, c
 correlation id, the response envelope, the store pool, the scheduler and argument parsing.
 `@agentage/extension/tool` is the tool behind `agentage extension check | build | up --docker | down | token`.
 `@agentage/extension/host` is the host and the daemon, `@agentage/extension/contracts` the wire
-schemas. The host document has the optional key `program { version, commit }` since 0.20.4: a cloud
+schemas. The host document has the optional key `program { version, commit }`: a cloud
 app host fills it with its program; the daemon leaves it out.
-The route `GET /api/{id}/caller` (the caller's own token facts) exists since 0.21.0.
-The app kit has `setNavSection` since 0.22.0: an open app gives the shell a titled nav section.
+The route `GET /api/{id}/caller` (the caller's own token facts) exists.
+The app kit has `setNavSection`: an open app gives the shell a titled nav section.
 `@agentage/extension/logs` is the event line (`EventSchema`, `parseLine`, `createLogger`,
 `createEventsClient`, `KINDS`, `LEVELS`, `USER_TYPES`), built into the kit's own tarball.
 `@agentage/extension/core` is the one client of the core's services (see "The core client").
 `@agentage/extension/app` is the app part: `useAppShell()` (route, regions, notices, state) and
-`useAppHost()` (`user`, `scopes`, `api`, and since 0.18.2 `extension { id, version }` and
+`useAppHost()` (`user`, `scopes`, `api`, `extension { id, version }` and
 `host { kind, url }`, kind `local`, `desktop` or `cloud`).
 
-````bash
+The app calls its own api with `useAppHost().api<T>(path, init?: RequestInit)`. The path is
+relative to `/api/{id}`, and the call answers the `data` of the envelope. A failed call throws.
+
+```tsx
+const { api } = useAppHost();
+const saved = await api<{ msg: string }>('/notes/1', {
+  method: 'PUT',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ msg: 'hello' }),
+});
+```
 
 ## The core client
 
@@ -76,7 +86,7 @@ warning; below the floor or above the running kit it is a problem:
   ],
   "skipped": {}
 }
-````
+```
 
 Secrets: `agentage.secrets` lists names, never values. A plain name is mounted in every part
 but ui; `{ "name": "github-app-key", "parts": ["worker"] }` only in the parts it names. Any

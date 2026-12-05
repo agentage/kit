@@ -5,10 +5,13 @@ Each part of an extension package exports only `create(ctx)`. The kit owns serve
 envelope is the kit's standard JSON answer shape: `{ success, data, meta? }` or `{ success: false, error }`.
 
 ```ts
-// src/api/index.ts: an Express router mounted at /api/{id}/
-export const create = (ctx: PartContext): Router => {
-  /* ctx.store.query(...) */
-};
+// src/api/index.ts: routes mounted at /api/{id}/. Declare them with route() and return nothing.
+export function create({ route, store }: ApiContext) {
+  route('get', '/count', { summary: 'Count rows', output }, async () => {
+    /* store.query(...) */
+  });
+}
+// An api part returns a router or calls route(), never both: the kit refuses a part that does both.
 // src/mcp/index.ts: tools served as {id}_{name} on POST /mcp (SDK v2, stateless)
 export function create(ctx: McpContext) {
   ctx.tool(
@@ -91,7 +94,7 @@ The app part is one root component in `src/app/index.tsx`, its default export. I
   - Styles: classes from the compiled `dist/app` stylesheet, or the React `style` prop. An injected `<style>` element, and a `style` attribute in an HTML string, are refused.
   - No `eval` and no `new Function`.
   - A refusal is a "Content Security Policy" error in the browser console and a `securitypolicyviolation` event on the page.
-- `check` refuses an app part whose package.json does not declare `@agentage/components` in `^0.21 || ^0.22 || ^0.23` (the kit app code imports it); `@agentage/extension` lists it as an optional peer. An app part that declares only `@agentage/design-system` is refused with the advice to switch. Both together give a warning: kit 0.22 and older still import the old library.
+- `check` refuses an app part whose package.json does not declare `@agentage/components` in `^0.21 || ^0.22 || ^0.23 || ^0.24` (the kit app code imports it); `@agentage/extension` lists it as an optional peer. An app part that declares only `@agentage/design-system` is refused with the advice to switch. Both together give a warning.
 
 The manifest is the `agentage` block of the extension's `package.json`. See
 [the probe extension](https://github.com/agentage/examples) for every part kind.
@@ -154,6 +157,13 @@ writable (`checks.store`, `checks["store:git"]`).
   setting and secret values. `ctx.db(name)` opens a throwaway SQLite file with the own migrations.
   Inside the extension package the keys are checked against its manifest.
 - `startTestServer({ create })` tests an api part. `startTestMcp({ create })` tests an mcp part.
+- `startTestServer` runs no token check by default. A handler that reads the caller gets the test
+  caller of the context: `sub` `usr_test` with the one scope `{id}:read`. Pass `caller` to run the
+  real check: `startTestServer({ create, caller: { sub: 'usr_1', scopes: ['{id}:write'] } })`. Each
+  route is then checked for its scope: a missing scope is 403. `caller: null` is an anonymous
+  request: `public` and `optional` routes answer, the others answer 401.
+- Each `startTestServer` call builds its own part instance: it runs `create` again, so one test
+  does not share state with the next. Call `close()` in `afterEach`.
 - `mcpSnapshot(url, '2025-11-25' | '2026-07-28')` from `@agentage/extension/tool` writes the
   committed `{id}.mcpc.json`.
 - The wire schemas a client reads are in `@agentage/extension/contracts`.

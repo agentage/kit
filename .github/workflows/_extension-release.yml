@@ -1,0 +1,94 @@
+name: Extension release
+
+# A merge is the release: agentage extension release --changed gives each extension whose folder
+# differs from its last <id>@* tag a date version YYYY.MDD.N, the tag <id>@<version>, its images,
+# the records on the GitHub release and npm with OIDC (a private package skips npm). One that fails
+# does not stop the others; the run ends with one table and is red when any failed.
+# The caller keeps `on:`, `concurrency:` and `permissions:` (contents write, packages write,
+# id-token write) and the file name release.yml: npm takes the caller as the trusted publisher.
+on:
+  workflow_call:
+    inputs:
+      publisher-check:
+        description: 'true: ask npm before any tag whether this workflow is the publisher of each public package'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+jobs:
+  release:
+    name: Images, records, packages of the changed extensions
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: extensions/*/package-lock.json
+
+      # A hold line without a reason fails the run (release-hold.sh), so a typo never releases a held folder.
+      # A held folder leaves this checkout (sparse), so the cli neither sees it nor tags it; .github stays for the scripts.
+      - name: Hold the extensions named in .github/release-hold
+        id: hold
+        run: |
+          set -euo pipefail
+          keep=()
+          for d in extensions/*/; do
+            name=$(basename "$d")
+            why=$(.github/scripts/release-hold.sh .github/release-hold "$name")
+            if [ -n "$why" ]; then
+              echo "AMBER $name: not released: $why"
+              echo "::warning title=$name is held::$why"
+            else
+              keep+=("${d%/}")
+            fi
+          done
+          if [ "${#keep[@]}" -lt "$(find extensions -mindepth 1 -maxdepth 1 -type d | wc -l)" ]; then
+            git sparse-checkout set --cone .github "${keep[@]}"
+          fi
+          test -z "$(git status --porcelain)"
+          echo "any=$([ "${#keep[@]}" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "folders=${keep[*]}" >> "$GITHUB_OUTPUT"
+
+      - name: Install and verify each extension (its own lockfile)
+        if: steps.hold.outputs.any == 'true'
+        run: |
+          set -euo pipefail
+          for d in extensions/*/; do
+            (cd "$d" && npm ci --ignore-scripts && npm run verify)
+            .github/scripts/app-sheet-colours.sh "${d%/}"
+          done
+      - if: steps.hold.outputs.any == 'true'
+        run: npm install -g npm@11 # OIDC needs npm >= 11.5.1
+      - if: steps.hold.outputs.any == 'true'
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # Before any tag: a publish that npm refuses would leave a tag and images with no record.
+      - name: npm takes this workflow as the publisher of each public package
+        if: steps.hold.outputs.any == 'true' && inputs.publisher-check
+        run: .github/scripts/npm-publisher-check.sh extensions/*/
+      # The cli is the one in the lockfiles of the kept folders; with several versions the highest runs.
+      - name: Release the changed extensions with the cli of the lockfiles
+        if: steps.hold.outputs.any == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOLDERS: ${{ steps.hold.outputs.folders }}
+        run: |
+          set -euo pipefail
+          best=''; top=''
+          for d in $FOLDERS; do
+            v=$(jq -r .version "$d/node_modules/@agentage/cli/package.json")
+            echo "$d: @agentage/cli $v"
+            if [ -z "$top" ] || [ "$(printf '%s\n%s\n' "$top" "$v" | sort -V | tail -1)" = "$v" ]; then top=$v; best=$d; fi
+          done
+          echo "release cli: $top from $best" | tee -a "$GITHUB_STEP_SUMMARY"
+          "$best/node_modules/.bin/agentage" extension release --changed

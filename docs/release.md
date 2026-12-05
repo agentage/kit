@@ -18,6 +18,14 @@ Before that, CI builds [the probe extension](https://github.com/agentage/example
 packed packages, runs `up`, and checks every part image and the served discovery document. A kit
 change is proven in containers before it ships.
 
+## Reusable workflows for extension repos
+
+A repo of extensions calls `.github/workflows/_extension-ci.yml` and `_extension-release.yml` of
+this repo instead of keeping its own copy. The caller keeps `on:`, `concurrency:`, `permissions:`
+and a `ci-required` job that needs the called CI. Pin the call to a commit of this repo with a
+`# v` comment. The release uses the `@agentage/cli` of the lockfiles of the extensions that it
+releases, so no hand pin is needed.
+
 ## Release order, kit to template
 
 A kit change reaches new extensions in this order. Do the steps one at a time. When a merge or a

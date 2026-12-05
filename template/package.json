@@ -34,8 +34,8 @@
     },
     "commands": [
       {
-        "name": "notes",
-        "summary": "list my notes"
+        "name": "ping",
+        "summary": "call the api route /ping"
       }
     ],
     "settings": {},

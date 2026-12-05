@@ -70,7 +70,7 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 - An extension lives in its own repo, or as the folder `extensions/<id>` in a shared repo. The
   agentage extensions use the shared repos `host-core`, `host-platform` and `examples`. The default
   branch is `master`.
-- Replace the notes example with your feature (the checklist in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#9-replace-the-notes-example)), and set `description` in `package.json`.
+- Put your feature in the parts: replace the example, if `create` kept one (the checklist in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#9-replace-the-example)), and set `description` in `package.json`.
 - `MIN_EXECUTED` in `ci.yml` is the gate's floor, the fewest tests the gate must run (the gate is
   the shared end-to-end suite, in a private repo). `25` fits all eight parts. With fewer parts
   `create` sets it to `1`: after the first green run, set it to the count of the gate.
@@ -92,8 +92,6 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 
 - api: the route rules are in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#3-the-api-part).
   A part that calls `route()` and also returns a router is refused.
-- The api reads and writes notes only through `notesOf` in `src/lib/notes.ts`: the store when
-  `ctx.extension.store` is set, else memory. Without a store, `/ping` does not query.
 - `openapi.json` is a committed contract, generated from the routes. `check` compares it to the
   code. The command that writes it again, and the coverage floor: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md).
 
@@ -104,11 +102,6 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 - `template.mcpc.json` is a committed contract, generated from the tools. `check --write` writes it again.
 
 <!-- /part:mcp -->
-<!-- part:api+mcp -->
-
-- The api part and the mcp part share the notes seam and schemas in `src/lib/`. A change there changes both.
-
-<!-- /part:api+mcp -->
 <!-- part:app -->
 
 - app: the UI is built from `@agentage/components`. Look in the catalog
@@ -117,7 +110,7 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
   `agentage/components`, not with a local copy, and say the gap in the reply. Do not use
   `@agentage/design-system` in new work. A prototype or an HTML draft uses the same tokens and
   scale. Scale, props and names: the `CLAUDE.md` of `agentage/components`.
-- The app screen (`src/app/index.tsx`) is the model for a write from the app: `useAppHost().api` with `method: 'POST'`, the JSON header and a JSON body, never `fetch`. Its tests are `src/app-part.test.tsx`: keep them there, `create` prunes only that file and `src/app/` with the part.
+- app: a write from the app uses `useAppHost().api` with `method: 'POST'`, the JSON header and a JSON body, never `fetch`. Its tests are `src/app-part.test.tsx`: keep them there, `create` prunes only that file and `src/app/` with the part.
 
 <!-- /part:app -->
 <!-- part:ui -->
@@ -131,7 +124,7 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 
 <!-- /part:store -->
 
-Replace the notes example in this order (the file list is in [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#9-replace-the-notes-example)):
+After a change, in this order:
 edit, `npm run format`, `npm run build && npx agentage extension check --write`, `npm run verify` (it ends with `check`).
 A test caller with a scope: `startTestServer({ create, caller: { sub: 'usr_a', scopes: ['template:write'] } })`.
 
@@ -179,7 +172,7 @@ small PR or one owner action.
 
 <!-- part:api -->
 
-- The notes routes declare `{id}:read` and `{id}:write`, so the scopes row is needed.
+- A route with scope `read`, `write` or `admin` needs the scopes row.
 
 <!-- /part:api -->
 

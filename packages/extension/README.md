@@ -43,6 +43,8 @@ The `ctx` of the cli and server parts carries `setting`, `secret` and `db`, and 
 
 A PGlite data folder of another PostgreSQL major (for example one made by PGlite 0.5) is refused with `DATA_VERSION` and left unchanged.
 
+`check --write` writes the contract files in the format of the extension's own prettier, and a `surface` failure names the command that fixes it.
+
 A `{core}` setting value resolves to the core address, and `extension up` passes `AGENTAGE_CORE_URL` on to the local run.
 
 - The subpaths, the core client, the check report and secrets:

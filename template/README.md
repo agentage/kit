@@ -64,7 +64,7 @@ npx agentage extension down     # removes the containers, the network and the vo
 - worker, `src/worker`: the job `count-notes`, daily at 04:17 UTC: it logs the count of notes, or a skip without the store part.
 - store, `migrations/` and `seeds/`: postgres, the table `notes`. A seed runs once, on an empty store.
 - cli, `src/cli`: `agentage notes` lists your notes through the api.
-- app, `src/app`: the shell page `/template`, a button that lists the notes from the api.
+- app, `src/app`: the shell page `/template`, the screen Notes. It lists your notes (`GET /notes`), has a `Select` for the limit and a form that adds a note (`POST /notes`). It shows the message of the api when the text is refused. It is built only from `@agentage/components`.
 
 After you change a route or a tool, write the contracts again:
 

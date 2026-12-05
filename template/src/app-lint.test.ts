@@ -22,7 +22,7 @@ describe('the app lint rule: no raw fetch in src/app', () => {
   );
 
   it('fetch outside src/app is allowed', async () => {
-    const rules = await lint("export const x = () => fetch('/x');\n", 'src/api/index.ts');
+    const rules = await lint("export const x = () => fetch('/x');\n", 'src/app-lint.test.ts');
     expect(rules).toEqual([]);
   });
 });

@@ -14,6 +14,10 @@ The same run builds the app host program image from `packages/apphost/Dockerfile
 the release. A re-run records the image that it pushed before. It refuses a version tag with
 another digest. The decision and the record are in `packages/apphost/scripts/image-release.mjs`.
 
+The data service image comes from the same job, in the same way: `packages/data/Dockerfile`,
+`ghcr.io/agentage/platform/data`, the record `agentage-data.json` on the release
+`@agentage/data@<version>`. The package `@agentage/data` is private: it is never on npm.
+
 Before that, CI builds [the probe extension](https://github.com/agentage/examples) on the
 packed packages, runs `up`, and checks every part image and the served discovery document. A kit
 change is proven in containers before it ships.

@@ -21,6 +21,26 @@ const apphost = {
 const kit = { version: '0.20.4' };
 
 describe('imageRecord', () => {
+  it('names the data image with no shell, and the data release in main', () => {
+    const data = { name: '@agentage/data', version: '0.1.0' };
+    expect(imageRecord({ apphost: data, kit, commit: A, digest: D1 })).toEqual({
+      package: '@agentage/data',
+      version: '0.1.0',
+      commit: A,
+      image: `ghcr.io/agentage/platform/data:0.1.0@${D1}`,
+      kit: '0.20.4',
+    });
+    const asked = [];
+    const run = (cmd, args) => {
+      asked.push(args.join(' '));
+      if (cmd === 'git') return { status: 0, stdout: '' };
+      return { status: 1, stderr: cmd === 'gh' ? 'release not found' : 'manifest unknown' };
+    };
+    expect(main(['decide'], { root: '.', commit: A, run, pkg: 'data' })).toMatch(/action=build/);
+    expect(asked[0]).toMatch(/^release view @agentage\/data@\d/);
+    expect(asked.at(-1)).toMatch(/inspect ghcr\.io\/agentage\/platform\/data:\d/);
+  });
+
   it('has the exact form of the release record', () => {
     expect(imageRecord({ apphost, kit, commit: A, digest: D1 })).toEqual({
       package: '@agentage/apphost',

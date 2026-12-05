@@ -1,10 +1,10 @@
-// The apphost-image job of release.yml: the record content, the facts and the decision to build,
-// record, skip or refuse. Commands go through `run`, so the tests need no registry.
+// The image job of release.yml, for one image package (apphost or data): the record content, the
+// facts and the decision to build, record, skip or refuse. Commands go through `run` (no registry in tests).
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-export const IMAGE = 'ghcr.io/agentage/platform/apphost';
-export const ASSET = 'agentage-apphost.json';
+export const imageOf = (pkg) => `ghcr.io/agentage/platform/${pkg}`;
+export const assetOf = (pkg) => `agentage-${pkg}.json`;
 const SHELL = '@agentage/shell-dashboard';
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
@@ -14,11 +14,13 @@ const need = (ok, message) => {
   if (!ok) throw new Error(message);
 };
 
-/** The asset agentage-apphost.json of release @agentage/apphost@<version>. */
+/** The asset agentage-<pkg>.json of release @agentage/<pkg>@<version>; only apphost names a shell. */
 export const imageRecord = ({ apphost, kit, commit, digest }) => {
+  const pkg = apphost.name?.replace('@agentage/', '') ?? '';
   const shell = apphost.dependencies?.[SHELL];
-  need(SEMVER.test(apphost.version ?? ''), `apphost version ${apphost.version} is not semver`);
-  need(SEMVER.test(shell ?? ''), `${SHELL} ${shell} is not an exact version in apphost`);
+  need(SEMVER.test(apphost.version ?? ''), `${pkg} version ${apphost.version} is not semver`);
+  if (pkg === 'apphost')
+    need(SEMVER.test(shell ?? ''), `${SHELL} ${shell} is not an exact version in apphost`);
   need(SEMVER.test(kit.version ?? ''), `kit version ${kit.version} is not semver`);
   need(COMMIT.test(commit ?? ''), `commit ${commit} is not 40 hex`);
   need(DIGEST.test(digest ?? ''), `digest ${digest} is not sha256:<64 hex>`);
@@ -26,15 +28,15 @@ export const imageRecord = ({ apphost, kit, commit, digest }) => {
     package: apphost.name,
     version: apphost.version,
     commit,
-    image: `${IMAGE}:${apphost.version}@${digest}`,
-    shell: { package: SHELL, version: shell },
+    image: `${imageOf(pkg)}:${apphost.version}@${digest}`,
+    ...(pkg === 'apphost' && { shell: { package: SHELL, version: shell } }),
     kit: kit.version,
   };
 };
 
 /** f: hasAsset, releaseCommit ('' = no tag), commit, versionDigest and commitDigest ('' = absent). */
 export const imageDecision = (f) => {
-  if (f.hasAsset) return { action: 'skip', reason: `${ASSET} is on the release` };
+  if (f.hasAsset) return { action: 'skip', reason: 'the image record is on the release' };
   if (f.releaseCommit && f.releaseCommit !== f.commit)
     return { action: 'skip', reason: `released at ${f.releaseCommit}, not this commit: no image` };
   const digest = f.versionDigest;
@@ -84,36 +86,37 @@ export const tagCommit = (run, tag) => {
   return (lines.find(([, r]) => r.endsWith('^{}')) ?? lines[0])?.[0] ?? '';
 };
 
-export const facts = (run, { version, commit }) => {
-  const tag = `@agentage/apphost@${version}`;
+export const facts = (run, { version, commit, pkg = 'apphost' }) => {
+  const tag = `@agentage/${pkg}@${version}`;
   const assets = releaseAssets(run, tag);
+  const [image, asset] = [imageOf(pkg), assetOf(pkg)];
   return {
-    hasAsset: Array.isArray(assets) && assets.includes(ASSET),
+    hasAsset: Array.isArray(assets) && assets.includes(asset),
     releaseCommit: tagCommit(run, tag),
     commit,
     // Read only when the decision needs them: a skip makes no registry call.
     get versionDigest() {
-      return registryDigest(run, `${IMAGE}:${version}`);
+      return registryDigest(run, `${image}:${version}`);
     },
     get commitDigest() {
-      return registryDigest(run, `${IMAGE}:${commit}`);
+      return registryDigest(run, `${image}:${commit}`);
     },
   };
 };
 
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
-const manifests = (root) => ({
-  apphost: read(`${root}/packages/apphost/package.json`),
+const manifests = (root, pkg) => ({
+  apphost: read(`${root}/packages/${pkg}/package.json`),
   kit: read(`${root}/packages/extension/package.json`),
 });
 
 /** decide: GITHUB_OUTPUT lines (version, action, digest, reason); record DIGEST: the asset JSON. */
-export const main = ([command, digest], { root, commit, run }) => {
-  const m = manifests(root);
+export const main = ([command, digest], { root, commit, run, pkg = 'apphost' }) => {
+  const m = manifests(root, pkg);
   if (command === 'record')
     return `${JSON.stringify(imageRecord({ ...m, commit, digest }), null, 2)}\n`;
   need(command === 'decide', 'usage: image-release.mjs decide | record DIGEST');
-  const d = imageDecision(facts(run, { version: m.apphost.version, commit }));
+  const d = imageDecision(facts(run, { version: m.apphost.version, commit, pkg }));
   return `version=${m.apphost.version}\naction=${d.action}\ndigest=${d.digest ?? ''}\nreason=${d.reason}\n`;
 };
 
@@ -124,6 +127,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     root: '.',
     commit: process.env.GITHUB_SHA,
     run: spawn,
+    pkg: process.env.IMAGE_PACKAGE || 'apphost',
   });
   process.stdout.write(out);
   if (out.includes('\naction=refuse\n')) {

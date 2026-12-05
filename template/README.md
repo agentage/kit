@@ -37,14 +37,16 @@ npx agentage extension down     # removes it from the daemon again
 
 ```bash
 npx agentage extension up --docker
-T=$(npx agentage extension token --scope template:read)
-curl -s -H "Authorization: Bearer $T" "localhost:4280/api/template/echo?msg=hi"
+T=$(npx agentage extension token --scope template:write)
+curl -s -H "Authorization: Bearer $T" -H 'content-type: application/json' -d '{"text":"hi"}' localhost:4280/api/template/notes
+curl -s -H "Authorization: Bearer $T" localhost:4280/api/template/notes
 npx agentage extension down     # removes the containers, the network and the volume
 ```
 
 ### Call it
 
-- `GET /api/template/echo?msg=hi` with a token answers 200; without `msg`, 400.
+- `POST /api/template/notes` with a write token adds a note; an empty `text`, 400.
+- `GET /api/template/notes` with a token lists the caller's notes, newest first.
 - `GET /api/template/ping` is public and answers 200 with `pong`.
 - A protected route without a token answers 401.
 - The MCP tool `template_echo` is at `POST /mcp`, with the same token.
@@ -56,12 +58,12 @@ npx agentage extension down     # removes the containers, the network and the vo
 
 - pages, `src/pages`: `/` shows the id, the version and the commit.
 - ui, `src/ui`: the widget `<template-echo>`.
-- api, `src/api`: `GET /api/template/echo` (scope `template:read`) and `GET /api/template/ping` (public).
+- api, `src/api`: `GET /api/template/notes` (scope `template:read`), `POST /api/template/notes` (scope `template:write`) and `GET /api/template/ping` (public). Without the store part, the notes live in memory.
 - mcp, `src/mcp`: the tool `template_echo` (scope `template:read`).
 - worker, `src/worker`: the job `tick`, every minute.
-- store, `migrations/` and `seeds/`: postgres. A seed runs once, on an empty store.
+- store, `migrations/` and `seeds/`: postgres, the table `notes`. A seed runs once, on an empty store.
 - cli, `src/cli`: `agentage ping [msg]` prints `pong`.
-- app, `src/app`: the shell page `/template`, an Echo button that calls the api.
+- app, `src/app`: the shell page `/template`, a button that lists the notes from the api.
 
 After you change a route or a tool, write the contracts again:
 

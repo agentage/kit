@@ -24,16 +24,16 @@ const mount = async (reply: (c: { path: string }) => unknown) => {
       </TestHost>
     )
   );
-  const echo = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Echo');
-  await act(async () => echo?.click());
+  const load = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Load notes');
+  await act(async () => load?.click());
   return { record, el };
 };
 
 describe('the app part', () => {
-  it('Echo calls the own api with the message and shows the answer', async () => {
-    const { record, el } = await mount(() => ({ msg: 'hi' }));
-    expect(record.calls[0]).toMatchObject({ id: 'template', path: '/echo?msg=hi' });
-    expect(el.textContent).toContain('"msg":"hi"');
+  it('Load notes calls the own api and lists the notes', async () => {
+    const { record, el } = await mount(() => [{ id: 1, text: 'hi' }]);
+    expect(record.calls[0]).toMatchObject({ id: 'template', path: '/notes' });
+    expect([...el.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['hi']);
   });
 
   it('a refused call shows its error code and does not reject', async () => {

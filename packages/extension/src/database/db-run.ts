@@ -1,10 +1,15 @@
 import { SharedError } from '../shared/shared-error.js';
 import { type Database } from '../shared/shared.types.js';
 import { sqlError } from '../shared/sql-error.js';
-import { type DbOutcome, type DbRequest } from './broker-protocol.js';
+import { type DbOutcome, type DbRequest, MAX_BATCH_STEPS } from './broker-protocol.js';
 
 // One call's bounds: its size, its params, and the calls open at once for one child.
-export const REQUEST_CAPS = { maxBytes: 8 * 1024 * 1024, maxParams: 999, maxInFlight: 32 };
+export const REQUEST_CAPS = {
+  maxBytes: 8 * 1024 * 1024,
+  maxParams: 999,
+  maxInFlight: 32,
+  maxSteps: MAX_BATCH_STEPS,
+};
 
 export interface ReplyCaps {
   maxRows: number;

@@ -35,6 +35,9 @@ const SqlValueSchema = z.union([
 
 const ParamsSchema = z.union([z.array(SqlValueSchema), z.record(z.string(), SqlValueSchema)]);
 
+// The steps of one batch call; REQUEST_CAPS.maxSteps is this number.
+export const MAX_BATCH_STEPS = 10_000;
+
 export const DbRequestSchema = z.strictObject({
   type: z.literal(DB_MESSAGE),
   id: z.number().int().nonnegative(),
@@ -44,7 +47,7 @@ export const DbRequestSchema = z.strictObject({
   params: ParamsSchema.optional(),
   steps: z
     .array(z.strictObject({ sql: z.string(), params: ParamsSchema.optional() }))
-    .max(10_000)
+    .max(MAX_BATCH_STEPS)
     .optional(),
 });
 

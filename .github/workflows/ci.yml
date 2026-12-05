@@ -205,7 +205,8 @@ jobs:
           d=$(mktemp -d) && mkdir "$d/c" "$d/m" && openssl rand -hex 32 > "$d/c/a" && openssl rand -hex 32 > "$d/m/a"
           echo '{"host":"h","services":{"a":{"ext":"a"}}}' > "$d/data.json" && chmod -R a+rX "$d"
           id=$(docker run -d -v "$d:/run/d:ro" -e AGENTAGE_DATA_FILE=/run/d/data.json \
-            -e AGENTAGE_DATA_KEYS_DIR=/run/d/c -e AGENTAGE_DATA_MIGRATE_KEYS_DIR=/run/d/m data:ci)
+            -e AGENTAGE_DATA_KEYS_DIR=/run/d/c -e AGENTAGE_DATA_MIGRATE_KEYS_DIR=/run/d/m \
+            -e AGENTAGE_ISSUER=https://auth.example.org -e AGENTAGE_AUDIENCE=smoke data:ci)
           for _ in $(seq 30); do [ "$(docker inspect -f '{{.State.Health.Status}}' "$id")" = healthy ] && break; sleep 2; done
           docker inspect -f '{{.State.Health.Status}}' "$id" | grep -qx healthy || { docker logs "$id"; exit 1; }
           docker stop -t 10 "$id" >/dev/null && test "$(docker inspect -f '{{.State.ExitCode}}' "$id")" = 0

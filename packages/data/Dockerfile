@@ -16,7 +16,9 @@ LABEL org.opencontainers.image.source=https://github.com/agentage/kit \
 WORKDIR /app
 COPY --from=build /src/package.json /src/package-lock.json ./
 COPY --from=build /src/node_modules ./node_modules
-COPY --from=build /src/packages ./packages
+# Only what runs: the service, and the kit it imports (workspace links in node_modules point here).
+COPY --from=build /src/packages/data ./packages/data
+COPY --from=build /src/packages/extension ./packages/extension
 USER node
 EXPOSE 8080
 STOPSIGNAL SIGTERM

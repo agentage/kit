@@ -1,0 +1,60 @@
+import express from 'express';
+import { describe, expect, it } from 'vitest';
+import { errorHandler, REQUEST_CAPS, startOn } from '@agentage/extension/internal';
+import { dataLog } from './app.js';
+import { inFlight, jsonBody, sqlCallOf } from './limits.js';
+
+const refusal = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (err) {
+    return (err as { code: string }).code;
+  }
+  return undefined;
+};
+
+describe('sqlCallOf (spec 3.2, 3.5)', () => {
+  it('decodes params of a call and of each step', () => {
+    const call = sqlCallOf({ op: 'all', sql: 'select ?', params: [{ $bigint: '7' }] });
+    expect(call).toEqual({ op: 'all', sql: 'select ?', params: [7n] });
+    const steps = [{ sql: 'x', params: { a: null } }];
+    expect(sqlCallOf({ op: 'batch', steps })).toEqual({ op: 'batch', steps });
+  });
+
+  it('refuses over 999 params and 10000 steps as TOO_LARGE, a bad shape as a 400', () => {
+    const params = Array.from({ length: REQUEST_CAPS.maxParams + 1 }, () => 1);
+    expect(refusal(() => sqlCallOf({ op: 'run', sql: 'x', params }))).toBe('TOO_LARGE');
+    const steps = Array.from({ length: REQUEST_CAPS.maxSteps + 1 }, () => ({ sql: 'x' }));
+    expect(refusal(() => sqlCallOf({ op: 'batch', steps }))).toBe('TOO_LARGE');
+    for (const body of [{ op: 'drop' }, { op: 'run', id: 1 }, { op: 'batch', steps: [{}] }])
+      expect(refusal(() => sqlCallOf(body))).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('the server limits', () => {
+  it('refuses a body over 8 MiB with TOO_LARGE and the 33rd call in flight with BUSY', async () => {
+    const app = express();
+    const hold: (() => void)[] = [];
+    app.use((_req, res, next) => void ((res.locals['dataCaller'] = { service: 's' }), next()));
+    app.use('/b', jsonBody);
+    app.post('/b', (_req, res) => void res.json({}));
+    app.get('/w', inFlight(2), (_req, res) => void hold.push(() => res.json({})));
+    app.use(errorHandler(dataLog('0.0.0')));
+    const server = await startOn(app);
+    const big = JSON.stringify({ sql: 'x'.repeat(REQUEST_CAPS.maxBytes) });
+    const post = { method: 'POST', headers: { 'content-type': 'application/json' } };
+    const res = await server.fetch('/b', { ...post, body: big });
+    const { error } = (await res.json()) as { error: { code: string } };
+    expect([res.status, error.code]).toEqual([413, 'TOO_LARGE']);
+    const open = [server.fetch('/w'), server.fetch('/w')];
+    while (hold.length < 2) await new Promise((r) => setTimeout(r, 10));
+    const busy = await server.fetch('/w');
+    expect([busy.status, busy.headers.get('retry-after')]).toEqual([429, '30']);
+    hold.forEach((answer) => answer());
+    await Promise.all(open);
+    const held = new Promise((r) => setTimeout(r, 100, 'held'));
+    expect(await Promise.race([server.fetch('/w'), held])).toBe('held');
+    hold.at(-1)?.();
+    await server.close();
+  });
+});

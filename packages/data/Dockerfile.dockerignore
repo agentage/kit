@@ -1,1 +1,6 @@
-../apphost/Dockerfile.dockerignore
+# The context is the repo root: only the source goes in, never a local build or install.
+.git
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+template

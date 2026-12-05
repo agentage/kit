@@ -31,19 +31,19 @@ export function create(ctx: McpContext) {
 }
 ```
 
-Since 0.24.0 the kit names each tool `{id}_{name}`, with one underscore. Since 0.25.0 its schemas refuse
-the old two-underscore form, and a tool of another id.
+The kit names each tool `{id}_{name}`, with one underscore.
 
-Start a new extension with `npx @agentage/cli extension create my-ext`: it pins this kit for you.
+Start a new extension with `npx @agentage/cli extension create my-ext app api`: it pins this kit for you.
+The parts after the id are separated by spaces.
 
-Since 0.23.0, `check` asks an app part for `@agentage/components` ^0.21 (^0.21 || ^0.22 || ^0.23 since 0.25.5, ^0.24 since 0.25.6), the library that replaces
-`@agentage/design-system`.
+An app part needs `@agentage/components` in `^0.21 || ^0.22 || ^0.23 || ^0.24`: `check` refuses other ranges.
+This library replaces `@agentage/design-system`.
 
-Since 0.25.7 the `ctx` carries `setting`, `secret` and `db` on the cli and server parts, and the manifest has `share`, `uses` and `databases`.
+The `ctx` of the cli and server parts carries `setting`, `secret` and `db`, and the manifest has `share`, `uses` and `databases`.
 
-Since 0.25.8 a PGlite data folder of another PostgreSQL major (for example one made by PGlite 0.5) is refused with `DATA_VERSION` and left unchanged, in place of `PGlite failed to initialize properly`.
+A PGlite data folder of another PostgreSQL major (for example one made by PGlite 0.5) is refused with `DATA_VERSION` and left unchanged.
 
-Since 0.25.5 a `{core}` setting value resolves to the core address, and `extension up` passes `AGENTAGE_CORE_URL` on to the local run.
+A `{core}` setting value resolves to the core address, and `extension up` passes `AGENTAGE_CORE_URL` on to the local run.
 
 - The subpaths, the core client, the check report and secrets:
   [docs/extension-package.md](https://github.com/agentage/kit/blob/master/docs/extension-package.md).

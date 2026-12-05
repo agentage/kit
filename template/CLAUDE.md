@@ -35,15 +35,18 @@ The part table is in [README.md](README.md#what-it-serves).
 
 The start steps are in [README.md](README.md#quick-start). After `create`:
 
-- Keep at least one of pages, ui, api or mcp.
+- Keep at least one of pages, ui, api or mcp. Name the parts you keep after the id, separated by
+  spaces: `npx @agentage/cli@latest extension create my-ext app api`. Without parts, `create` keeps all eight.
 - `create` deletes the folders and contracts of the parts you drop, and writes your id into every
-  text file. It does not edit `ci.yml`.
-- Push to a new public repo `agentage/extension-<id>`, default branch `master`.
+  text file. When you keep fewer than all parts, it also sets `MIN_EXECUTED` in `ci.yml` to `1`.
+- An extension lives in its own repo, or as the folder `extensions/<id>` in a shared repo. The
+  agentage extensions use the shared repos `host-core`, `host-platform` and `examples`. The default
+  branch is `master`.
 - Edit to the parts you kept: the part table and the lines of [README.md](README.md), and
   `description` in `package.json`.
 - `MIN_EXECUTED` in `ci.yml` is the gate's floor, the fewest tests the gate must run (the gate is
-  the shared end-to-end suite, in a private repo). `25` fits all eight parts. With fewer parts the gate runs fewer
-  tests, so lower it, or the job is red.
+  the shared end-to-end suite, in a private repo). `25` fits all eight parts. With fewer parts
+  `create` sets it to `1`: after the first green run, set it to the count of the gate.
 
 ## 3. Write parts
 
@@ -56,7 +59,8 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 - The kit checks the token before a route runs. A part needs no token check.
 - Each part has its tests beside it in `src/{part}/`. One part can go without breaking another.
 - Test only the lines you wrote: `check` and the kit's own tests cover the rest.
-- api: declare each route with `route(method, path, { summary, scope?, input?, output? }, handler)`.
+- api: the part exports only `create`. Declare each route with `route(method, path, { summary, scope?, input?, output? }, handler)`;
+  a part that calls `route()` and also returns a router is refused.
   The scope is `read` (the default), `write`, `admin` or `public` (anonymous). `input` is read
   from the query on get and delete and from the body otherwise: use `z.coerce` for numbers.
   The handler returns the data; the kit answers `ok(...)`.
@@ -70,8 +74,9 @@ The start steps are in [README.md](README.md#quick-start). After `create`:
 - The api reads `ctx.extension.store`. Without a store, `/ping` does not query.
 - store: add a numbered file in `migrations/`. Never edit a migration that ran.
 - `openapi.json` and `template.mcpc.json` are committed contracts, generated from the routes and
-  tools. `check` compares them to the code. After a change, run `npm run build`,
-  `npx agentage extension check --write`, then `npm run format`.
+  tools. `check` compares them to the code. After any route or tool change, run
+  `npm run build && npx agentage extension check --write && npm run format`.
+- The coverage floor is 70%.
 
 ## 4. The loop on a laptop
 
@@ -102,31 +107,29 @@ The commands are in [README.md](README.md#run-it-on-your-machine). Rules for the
 An extension runs where an operator lists it. These touches are outside this repo. Each is one
 small PR or one owner action.
 
-| Where                               | What                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------- |
-| the app host's `installation.json`  | `{ "id": "{id}", "version", "store", "expose": { "api": "public" } }`     |
-| the estate's `estate.yaml`          | `extensions.{id}: { version, parts: { api: api, ... } }`                  |
-| the shared gate's `extensions.json` | `{ "id": "{id}", "token": "GATE_TOKENS", "targets": ["docker", "next"] }` |
-| the `GATE_TOKENS` secret (owner)    | a `"{id}"` entry: the bearer your gate sends on `next`                    |
-| the auth service's scopes (owner)   | the id in `EXTENSION_IDS`: echo declares `{id}:read`, so it is needed     |
+- `apphosts` `<host>/installation.json`: a row `{ "id": "{id}", "version", "store", "expose": { "api": "public" } }`.
+- `apphosts` `build.json`: `sources.{id}` (the source repo), `parts.<host>.{id}`, `stores.<host>.{id}`, and `secrets` when needed.
+- `e2e` `extensions.json`: `{ "id": "{id}", "token": "GATE_TOKENS", "targets": ["docker", "next"] }`.
+- The `GATE_TOKENS` secret (owner): a `"{id}"` entry, the bearer your gate sends on `next`.
+- The auth service's scopes (owner): the id in `EXTENSION_IDS`. Echo declares `{id}:read`, so it is needed.
 
-- An extension has one of the two rows. The `installation.json` row puts it on an app host: one
-  service at `{app host}/api/{id}/...` and `{app host}/mcp/{id}`. This is the target shape.
-- The `estate.yaml` row is the older shape: one container per part at `{id}.next.agentage.io`.
-  It can also set `host`, `market`, `public`, `source`, `resources` and `settings`. Pools: `web`
-  for pages and ui, `api` for api, mcp and worker, `data` for store.
-- The schema of each file is in its repo.
+- The `installation.json` row puts the extension on an app host: one service at
+  `{app host}/api/{id}/...` and `{app host}/mcp/{id}`. A row names an exact release; `"track": "latest"` makes it float.
+- Every id needs an entry in `build.json`: `sources` lists the repos of its releases, `parts` the part kinds a
+  release may have and `stores` the stores a row may use. A release that asks for more is refused until a person widens the list.
+- The gate row in `e2e` `extensions.json` has `repo` and `dir` of the extension.
+- The steps and the schema: `apphosts` `docs/installation.md`. The owner creates the repo, publishes the first release, mints the tokens and sets the secrets.
 
 ## 7. Operate
 
-- A merge to master of the estate, or of the app hosts, deploys `next`. The deploy applies the stacks, checks each part's
+- A merge to master of `apphosts` or of the estate deploys `next`. The deploy applies the stacks, checks each part's
   `/health`, then runs your gate: `npm run e2e -- {id} gate next`.
 - Read a red run of the estate deploy (the owner has access). The run names the part and the check.
   A part logs JSON lines with the request's `agcid`: search for it.
 - A release goes live so:
   - A merge to master runs `release.yml`: the date version, the images, the records and the package.
   - The market lists the version.
-  - A floating row (`"track": "latest"` in `installation.json`, `version: latest` in `estate.yaml`): the cloud extension opens a PR that changes the version. It merges by itself and the deploy to `next` runs. A red deploy is reverted by a PR.
+  - A floating row (`"track": "latest"` in `installation.json`): the `cloud` extension opens a PR in `apphosts` that changes the version. It merges by itself and the deploy to `next` runs. A red deploy is reverted by a PR.
   - A row with an exact version (a pin: the version never moves by itself) changes only by a PR to its file.
 
 ## 8. What the platform promises
@@ -135,4 +138,4 @@ small PR or one owner action.
 - The gateway of `up --docker` serves `/`, `/ui/{version}/`, `/api/{id}/` and `/mcp`. It drops the `Cookie` header.
 - The estate runs the migrations as a job before the rollout. A release never restarts the store.
 - The same smoke and contract gate runs for every extension in the e2e registry.
-- A kit minor reaches this repo through the weekly Dependabot group PR. Merge it when CI is green.
+- A kit minor reaches this repo through the daily Dependabot group PR (01:07 UTC). Merge it when CI is green.

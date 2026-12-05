@@ -4,11 +4,14 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import * as kit from '@agentage/extension/internal';
 import { configFromEnv, type DataConfig, type Env, FILE_MB } from './config.js';
+import { createBodyBudget } from './body-budget.js';
 import { type DataFile, parseDataFile } from './data-file.js';
 import { type KeyRing, loadKeys } from './keys.js';
 import { SERVICE_LIMITS } from './limits.js';
 import { capHolds, executorOf } from './memory-cap.js';
+import { createReplyGate } from './reply-gate.js';
 import { UNWATCHED } from './memory-watch.js';
+import { hardenServer } from './server-limits.js';
 import { sqlRoute } from './sql-route.js';
 import { createSqlitePool, type SqlitePool } from './sqlite-pool.js';
 import { type UserTokenDeps } from './user-token.js';
@@ -59,9 +62,15 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   const found = guardsFound(config);
   const guards = deps.guards ?? (() => found);
   const { dataDir, sqlite } = config;
+  const { limits } = config;
+  const budget = createBodyBudget(limits.bodyBytes);
+  const replies = createReplyGate(limits.replyBytes);
   const sql = { dataDir, file, ring, tokens, pool, guards, fileBytes: sqlite.fileBytes };
   const postgres = deps.postgres && pgAnswer({ file, postgres: deps.postgres });
-  app.post('/v1/db/:name/sql', ...sqlRoute({ ...sql, postgres }));
+  app.post(
+    '/v1/db/:name/sql',
+    ...sqlRoute({ ...sql, budget, bodyMs: limits.bodyMs, replies, postgres })
+  );
   app.use(kit.notFound, kit.errorHandler(log));
   return app;
 };
@@ -80,5 +89,6 @@ export const startData = async (env: Env, log?: kit.Log): Promise<DataServer> =>
   const postgres = createPgDatabases({ logins: fileLogins(config.secretsDir), log: used });
   const app = dataApp({ config, file, ring, log: used }, { keys, postgres });
   const server = await kit.listen(app, config.port, '0.0.0.0');
+  hardenServer(server, config);
   return Object.assign(server, { endStores: postgres.end });
 };

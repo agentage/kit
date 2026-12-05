@@ -71,13 +71,14 @@ with a date version such as `2026.1122.1`.
 
 ## For agents
 
+- Build an extension: start at [docs/build-an-extension.md](docs/build-an-extension.md).
 - Read [AGENTS.md](AGENTS.md) (the same file as `CLAUDE.md`): commands, layout, rules and where each fact lives.
 - Required checks: `Verify`, `Widget screenshots`, `Probe local gate on this kit`, `Image smokes`, `Template`.
 - Never publish to npm by hand, never push a `v*` tag unless the owner asks, and in automation never run `extension create` without `--no-install`.
 
 ## Links
 
-- [docs/parts.md](docs/parts.md), [docs/tool.md](docs/tool.md),
+- [docs/build-an-extension.md](docs/build-an-extension.md), [docs/parts.md](docs/parts.md), [docs/tool.md](docs/tool.md),
   [docs/part-image.md](docs/part-image.md), [docs/daemon.md](docs/daemon.md),
   [docs/release.md](docs/release.md).
 - [agentage/cli](https://github.com/agentage/cli): the `agentage` command (`@agentage/cli`).

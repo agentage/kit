@@ -1,5 +1,7 @@
 # template
 
+Start here: [Build an extension](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md), the one page to build and check this extension.
+
 An agentage extension: one npm package that adds pages, a widget, an API, MCP tools, a job,
 terminal commands and an app to agentage. `agentage extension create` made this repo. Each part is
 one folder in `src/`; the `store` part is `migrations/` and `seeds/`. Delete the lines of this

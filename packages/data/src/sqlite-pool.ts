@@ -17,6 +17,8 @@ export type PoolOptions = SlotOptions & {
 
 export type SqlitePool = {
   call(input: PoolInput, call: DbCall): Promise<DbOutcome>;
+  // Closes the handles that match, so the next call opens again (and migrates).
+  invalidate(match: (input: PoolInput) => boolean): Promise<void>;
   size(): number;
   close(): Promise<void>;
 };
@@ -86,5 +88,5 @@ export const createSqlitePool = (options: Partial<PoolOptions> = {}): SqlitePool
     slots.release(key, held);
     return out;
   };
-  return { call, size: slots.size, close: slots.close };
+  return { call, invalidate: slots.invalidate, size: slots.size, close: slots.close };
 };

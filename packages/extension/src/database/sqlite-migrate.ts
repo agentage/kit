@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { sqlFiles } from '../store/migrations.js';
+import { SharedError } from '../shared/shared-error.js';
 import { authorizeMigration } from './authorizer.js';
 
 export interface Migration {
@@ -11,10 +12,20 @@ export interface Migration {
   sql: string;
 }
 
-// O_NOFOLLOW: a symlinked file is refused (ELOOP), so a migration never reads outside its folder.
+// The most one migration file may hold; the data service refuses a larger one when it stores it.
+export const MIGRATION_MAX_BYTES = 1024 * 1024;
+
+// O_NOFOLLOW refuses a symlink; O_NONBLOCK keeps a FIFO from hanging the open; fstat then keeps only a plain, small file.
 const readPlain = async (path: string): Promise<string> => {
-  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+  const handle = await open(path, flags);
   try {
+    const { size, mode } = await handle.stat();
+    if ((mode & constants.S_IFMT) !== constants.S_IFREG || size > MIGRATION_MAX_BYTES)
+      throw new SharedError(
+        'UNAVAILABLE',
+        `${path}: not a regular file of at most ${MIGRATION_MAX_BYTES} bytes`
+      );
     return await handle.readFile('utf8');
   } finally {
     await handle.close();

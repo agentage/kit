@@ -11,8 +11,10 @@ import { SERVICE_LIMITS } from './limits.js';
 import { capHolds, executorOf } from './memory-cap.js';
 import { createReplyGate } from './reply-gate.js';
 import { UNWATCHED } from './memory-watch.js';
+import { migrateRoute } from './migrate-route.js';
 import { hardenServer } from './server-limits.js';
 import { sqlRoute } from './sql-route.js';
+import { sqliteMigrate } from './sqlite-migrate-route.js';
 import { createSqlitePool, type SqlitePool } from './sqlite-pool.js';
 import { type UserTokenDeps } from './user-token.js';
 import { createPgDatabases, type PgDatabases } from './pg-databases.js';
@@ -28,8 +30,9 @@ type Tokens = Pick<UserTokenDeps, 'keys'> & {
 };
 export type DataServer = Server & { endStores: () => Promise<void> };
 
-const poolOf = (config: DataConfig): SqlitePool =>
+const poolOf = (config: DataConfig, extensions: number): SqlitePool =>
   createSqlitePool({
+    extensions,
     maxProcs: config.sqlite.processes,
     rssBytes: (config.sqlite.capMb + FILE_MB) * 2 ** 20,
     executor: executorOf(config),
@@ -58,7 +61,8 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   );
   app.use(kit.requestLine(log, () => undefined));
   const tokens = { issuer: config.issuer, audience: config.audience, keys: deps.keys };
-  const pool = deps.pool ?? poolOf(config);
+  const pool =
+    deps.pool ?? poolOf(config, new Set(Object.values(file.services).map((s) => s.ext)).size);
   const found = guardsFound(config);
   const guards = deps.guards ?? (() => found);
   const { dataDir, sqlite } = config;
@@ -67,10 +71,10 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   const replies = createReplyGate(limits.replyBytes);
   const sql = { dataDir, file, ring, tokens, pool, guards, fileBytes: sqlite.fileBytes };
   const postgres = deps.postgres && pgAnswer({ file, postgres: deps.postgres });
-  app.post(
-    '/v1/db/:name/sql',
-    ...sqlRoute({ ...sql, budget, bodyMs: limits.bodyMs, replies, postgres })
-  );
+  const body = { budget, bodyMs: limits.bodyMs };
+  app.post('/v1/db/:name/sql', ...sqlRoute({ ...sql, ...body, replies, postgres }));
+  const migrate = { file, ring, sqlite: sqliteMigrate({ ...sql, ...body }) };
+  app.post('/v1/migrate/:name', ...migrateRoute(migrate));
   app.use(kit.notFound, kit.errorHandler(log));
   return app;
 };

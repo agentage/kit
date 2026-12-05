@@ -11,8 +11,17 @@ export type SlotOptions = {
   queue: number;
   idleMs: number;
   callMs: number;
+  // Declared extensions: with more than one, one of them never holds the last process.
+  extensions?: number;
 };
-export type Open = { ext: string; executor: Executor; busy: number; idle?: NodeJS.Timeout };
+export type Open = {
+  ext: string;
+  input: PoolInput;
+  executor: Executor;
+  busy: number;
+  idle?: NodeJS.Timeout;
+  stale?: boolean;
+};
 type Got = [string, Open] | undefined;
 type Wait = { key: string; ext: string; input: PoolInput; go: (got: Got) => void };
 type Slots = {
@@ -27,9 +36,15 @@ const count = (s: Slots) => s.open.size + s.closing;
 const half = (s: Slots) => Math.max(1, Math.floor(s.o.maxProcs / 2));
 const held = (s: Slots, ext: string) => [...s.open.values()].filter((h) => h.ext === ext).length;
 
+const working = (s: Slots, ext: string) =>
+  [...s.open.values()].filter((h) => h.ext === ext && h.busy > 0).length;
+// With several extensions declared, one never works on the last process; an idle handle of its own gives way.
+const capped = (s: Slots, ext: string) =>
+  (s.o.extensions ?? 1) > 1 && working(s, ext) >= Math.max(1, s.o.maxProcs - 1);
 // Share rule: at half of the processes, an extension gives way to a waiting one below half.
-const fair = (s: Slots, ext: string) =>
-  held(s, ext) < half(s) || !s.waiting.some((w) => w.ext !== ext && held(s, w.ext) < half(s));
+const fair = (s: Slots, w: Wait) =>
+  !(capped(s, w.ext) && !s.open.has(w.key)) &&
+  (held(s, w.ext) < half(s) || !s.waiting.some((o) => o.ext !== w.ext && held(s, o.ext) < half(s)));
 
 // A process counts until it has exited; a handle given is dropped only if it is still the one open.
 const drop = async (s: Slots, key: string, only?: Open): Promise<void> => {
@@ -42,7 +57,8 @@ const drop = async (s: Slots, key: string, only?: Open): Promise<void> => {
 };
 
 const place = (s: Slots, w: Slots['waiting'][number]) => {
-  const one = s.open.get(w.key) ?? { ext: w.ext, executor: s.o.executor(w.input), busy: 0 };
+  const { ext, input } = w;
+  const one = s.open.get(w.key) ?? { ext, input, executor: s.o.executor(input), busy: 0 };
   s.open.delete(w.key);
   s.open.set(w.key, one);
   clearTimeout(one.idle);
@@ -56,7 +72,7 @@ const place = (s: Slots, w: Slots['waiting'][number]) => {
 const pump = (s: Slots): void => {
   let short = 0;
   for (const w of s.waiting) {
-    if (!fair(s, w.ext)) continue;
+    if (!fair(s, w) || s.open.get(w.key)?.stale) continue;
     if (s.open.has(w.key) || count(s) < s.o.maxProcs) return (place(s, w), pump(s));
     if (s.closing >= ++short) continue;
     const spare = [...s.open].find(([, one]) => one.busy === 0);
@@ -80,9 +96,17 @@ const take = (s: Slots, input: PoolInput): Promise<Got> =>
 
 const release = (s: Slots, key: string, one: Open) => {
   one.busy--;
-  if (s.open.get(key) === one && one.busy === 0)
+  if (one.stale && one.busy === 0) void drop(s, key, one);
+  else if (s.open.get(key) === one && one.busy === 0)
     one.idle = setTimeout(() => void drop(s, key, one), s.o.idleMs).unref();
   pump(s);
+};
+
+// New files for a database: an idle handle closes now, a busy one when its call ends.
+const invalidate = async (s: Slots, match: (input: PoolInput) => boolean): Promise<void> => {
+  const hit = [...s.open].filter(([, one]) => match(one.input));
+  for (const [, one] of hit) one.stale = true;
+  await Promise.all(hit.filter(([, one]) => one.busy === 0).map(([key, one]) => drop(s, key, one)));
 };
 
 const close = async (s: Slots) => {
@@ -96,6 +120,7 @@ export const createSlots = (o: SlotOptions) => {
     take: (input: PoolInput) => take(s, input),
     release: (key: string, one: Open) => release(s, key, one),
     drop: (key: string, one: Open) => drop(s, key, one),
+    invalidate: (match: (input: PoolInput) => boolean) => invalidate(s, match),
     close: () => close(s),
     size: () => count(s),
   };

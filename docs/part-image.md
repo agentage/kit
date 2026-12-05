@@ -84,6 +84,13 @@ The caps are checked before sending; a failed `all` or `get` is tried once more 
 error, a `run` or `batch` never; no answer in 60 s is `TIMEOUT`. The error codes are those of the
 local handle, so the same code and tests run on both hosts.
 
+Migrations of a cloud SQLite database reach the service through `POST /v1/migrate/<name>`: the
+migrate key of the extension and `{ files: [{ name, sql }] }`, the whole set. The service runs the
+set on an empty database first, then keeps the files; a user's file runs the pending ones at its next
+open. A stored file is final (same content is kept, a change or removal is `409`). Caps: 1 MiB a
+file, 500 files, 4 MiB in all. A migration that fails on a user's file fails that open and cannot be
+replaced: ship a new, higher-numbered file. No command removes a stored migration yet.
+
 A setting value that is exactly `{core}` becomes `AGENTAGE_CORE_URL`; a value that starts with `{core}/` becomes that address plus the rest of the path (a trailing slash of the address is dropped). Nothing else is a placeholder. It is resolved once, where `AGENTAGE_SETTINGS` is read, before the value is checked against its declared type. With `AGENTAGE_CORE_URL` unset or empty the start stops with `setting <key>: {core} needs AGENTAGE_CORE_URL, which is not set`. Only declared settings are resolved. `{core}` needs the app host to know its core address (`AGENTAGE_CORE_URL`, passed on to a child of the daemon and to the parts of `up` when the tool has it); the installation rows of cloud app hosts are the intended use. The installation key `core` is optional and not read.
 
 The one container (`build --container`) sets `AGENTAGE_HOST_BIND=all`, `PORT=8080` and

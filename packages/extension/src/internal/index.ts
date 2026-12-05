@@ -58,6 +58,7 @@ export {
   openDatabase,
   type OpenDatabaseInput,
 } from '../database/open-database.js';
+export { MIGRATION_MAX_BYTES, migrationsIn } from '../database/sqlite-migrate.js';
 export { ownerDatabaseDir } from '../database/database-path.js';
 export { type DatabaseHandle } from '../database/sqlite-database.js';
 export {

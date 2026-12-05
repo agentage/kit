@@ -77,6 +77,22 @@ describe('the SQLite process pool', () => {
     await pool.close();
   });
 
+  it('with two extensions declared, one cannot hold every process: the other starts at once', async () => {
+    const f = fake();
+    const options = { ...QUIET, executor: f.executor, maxProcs: 4, callMs: 5000, extensions: 2 };
+    const pool = createSqlitePool(options);
+    const files = Array.from({ length: 10 }, (_, at) => `a${at}`);
+    const calls = files.map((file) => pool.call(input('x', file), CALL));
+    await tick();
+    expect(f.started).toEqual(['x/a0', 'x/a1', 'x/a2']);
+    calls.push(pool.call(input('y', 'b0'), CALL));
+    await tick();
+    expect(f.started).toEqual(['x/a0', 'x/a1', 'x/a2', 'y/b0']);
+    for (let at = 0; at < 14; at++) (f.answers[at]?.(), await tick());
+    await Promise.all(calls);
+    await pool.close();
+  });
+
   it('two extensions at half each do not block each other', async () => {
     const f = fake();
     const pool = createSqlitePool({ ...QUIET, executor: f.executor, maxProcs: 2, callMs: 5000 });
@@ -118,6 +134,23 @@ describe('the SQLite process pool', () => {
     expect(await first).toMatchObject({ code: 'TIMEOUT' });
     await tick();
     expect(pool.size()).toBe(0);
+    await pool.close();
+  });
+
+  it('invalidate closes a busy handle after its call; the next call opens a new one', async () => {
+    const f = fake();
+    const pool = createSqlitePool({ ...QUIET, executor: f.executor, callMs: 5000 });
+    const busy = pool.call(input('x', 'a'), CALL);
+    await tick();
+    await pool.invalidate(() => true);
+    const next = pool.call(input('x', 'a'), CALL);
+    await tick();
+    expect([f.started.length, f.live()]).toEqual([1, 1]);
+    f.answers[0]?.();
+    await busy;
+    await tick();
+    f.answers[1]?.();
+    await next;
     await pool.close();
   });
 });

@@ -12,13 +12,21 @@ const outside = () => new SharedError('NO_TRANSACTION', 'The data service owns t
 // PREPARE TRANSACTION leaves no transaction (the status check); the statement check runs PREPARE.
 // COMMIT AND CHAIN leaves the connection in a transaction (status T), but a new one: its tag tells.
 const CONTROL_TAGS = new Set(['BEGIN', 'START', 'COMMIT', 'ROLLBACK', 'SAVEPOINT', 'RELEASE']);
+const STARTED = '(select backend_start::text from pg_stat_activity where pid = pg_backend_pid())';
 const STILL = `select ${BIND_SQL} as bind, current_setting('transaction_read_only') as ro`;
 
 // Spec 8.2 step 1 in one message (BEGIN, then the bind); step 2 the signed value as a parameter.
-export const bind = async (client: pg.PoolClient, key: Uint8Array, sub: string, mode: PgMode) => {
+export const bind = async (
+  client: pg.PoolClient,
+  [key, sub, mode]: [Uint8Array, string, PgMode],
+  backend: Backend
+) => {
   const open = mode === 'read' ? 'begin read only' : 'begin';
-  const results = (await client.query(`${open}; select ${BIND_SQL} as bind`)) as unknown;
-  const row = (results as pg.QueryResult<{ bind: string }>[])[1]?.rows[0];
+  const results = (await client.query(
+    `${open}; select ${BIND_SQL} as bind, ${STARTED} as started`
+  )) as unknown;
+  const row = (results as pg.QueryResult<{ bind: string; started: string }>[])[1]?.rows[0];
+  backend.started = row?.started;
   const value = signCaller(key, sub, row?.bind ?? '');
   const set = { text: `select set_config('${CALLER_SETTING}', $1, true)`, values: [value] };
   await client.query({ ...set, queryMode: 'extended' } as pg.QueryConfig);
@@ -103,6 +111,7 @@ export const openCall = (client: pg.PoolClient, control: Control, ms: number) =>
   const timer = setTimeout(() => stop('time'), ms);
   onOversize(client, () => stop('large'));
   return {
+    backend: state.backend,
     query: guarded(client, () => control.cancel(state.backend)),
     stopped: () => state.stop?.why,
     finish: (failed: boolean) => finish(failed, timer),

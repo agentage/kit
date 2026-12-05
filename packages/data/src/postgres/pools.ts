@@ -28,14 +28,16 @@ export interface PgPoolsDeps {
 
 const CALL_MS = 12_000;
 
+// The message can echo a whole value (a cast of a 30 MB text): the reply cap is not reached by it.
+const MESSAGE_MAX = 1024;
 const OUTAGE = /^(08|57P0[1-3]$|53300$|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE)/;
 const BY_STATE: Record<string, SharedError['code']> = { 25006: 'READ_ONLY', 42501: 'NOT_ALLOWED' };
 
-// A refusal keeps its code; an outage is UNAVAILABLE; the message is postgres's own, never the params.
+// A refusal keeps its code; an outage is UNAVAILABLE; the message is postgres's own (no DETAIL or HINT), cut to 1 KiB, never the params.
 export const pgError = (err: unknown): SharedError => {
   if (err instanceof SharedError) return err;
   const { code, message } = (err ?? {}) as { code?: unknown; message?: unknown };
-  const text = typeof message === 'string' ? message : String(err);
+  const text = (typeof message === 'string' ? message : String(err)).slice(0, MESSAGE_MAX);
   if (code === '28P01') return new SharedError('UNAVAILABLE', 'the data login was changed');
   if (typeof code === 'string' && OUTAGE.test(code))
     return new SharedError('UNAVAILABLE', 'The store is unavailable');
@@ -103,7 +105,7 @@ export const createPgPools = (deps: PgPoolsDeps) => {
     const client = await entry.pool.connect().catch((err: unknown) => Promise.reject(pgError(err)));
     const call = openCall(client, entry.control, deps.callMs ?? CALL_MS);
     try {
-      const bound = await bind(client, key, sub, mode);
+      const bound = await bind(client, [key, sub, mode], call.backend);
       const result = await fn(call.query);
       await stillBound(client, bound, mode);
       await client.query('commit');

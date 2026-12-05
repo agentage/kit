@@ -3,20 +3,20 @@ import { REPLY_CAPS, SharedError, sizeOf } from '@agentage/extension/internal';
 
 export type PgRow = Record<string, unknown>;
 export type PgResult = { rows: PgRow[]; rowCount: number | null; command: string };
-// keep false: rows are counted and dropped (run, batch); true: kept up to REPLY_CAPS.
+// keep false: rows are counted and dropped (run, batch); true: kept; both stop at REPLY_CAPS.
 export type PgQuery = (text: string, params?: unknown[], keep?: boolean) => Promise<PgResult>;
 
 export const tooLarge = () =>
   new SharedError('TOO_LARGE', 'the reply is too large: ask for fewer rows');
 
-// Each row is counted as it arrives; past a cap none is kept and over() stops the query at the server.
+// Each row is counted as it arrives, kept or not; past a cap none is kept and over() stops the query at the server.
 const rowSink = (keep: boolean, over: () => void) => {
   const rows: PgRow[] = [];
   let [bytes, big] = [0, false];
   const add = (row: PgRow) => {
-    if (big || !keep) return;
+    if (big) return;
     bytes += sizeOf(row);
-    rows.push(row);
+    if (keep) rows.push(row);
     if (rows.length <= REPLY_CAPS.maxRows && bytes <= REPLY_CAPS.maxBytes) return;
     [big, rows.length] = [true, 0];
     over();

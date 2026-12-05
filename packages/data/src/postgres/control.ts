@@ -1,7 +1,8 @@
 import pg from 'pg';
 import { type Log, SharedError } from '@agentage/extension/internal';
 
-export type Backend = { pid: number; login: string };
+// started: backend_start as text, so a reused pid is never hit; unset until the call is bound.
+export type Backend = { pid: number; login: string; started?: string };
 export type Control = ReturnType<typeof createControl>;
 export interface ControlOptions {
   url: string;
@@ -12,13 +13,15 @@ export interface ControlOptions {
   log: Log;
 }
 
-// The login too, so the guard never hits another role's backend.
-const WHERE = 'from pg_stat_activity where pid = $1 and usename = $2';
+// The login too, so the guard never hits another role's backend; backend_start, so never a reused pid.
+const WHERE = `from pg_stat_activity where pid = $1 and usename = $2
+  and ($3::text is null or backend_start = $3::timestamptz)`;
 const KILL = `select pg_cancel_backend(pid), pg_terminate_backend(pid, 5000) as gone ${WHERE}`;
 // Orphans of a lost control or an earlier process; xact_start needs pg_read_all_stats.
 const SWEEP = `select count(pg_terminate_backend(pid, 5000)) from pg_stat_activity where usename = $1
   and datname = current_database() and xact_start < now() - make_interval(secs => $2)`;
 const MAX_WAIT = 2_000;
+const args = (b: Backend) => [b.pid, b.login, b.started ?? null];
 
 const unavailable = () => new SharedError('UNAVAILABLE', 'The store is unavailable');
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -64,7 +67,7 @@ const killer =
   (pool: pg.Pool, down: () => boolean, failed: (err: unknown) => false) =>
   async (b: Backend): Promise<boolean> => {
     if (down()) return false;
-    const done = await pool.query<{ gone: boolean }>(KILL, [b.pid, b.login]).catch(failed);
+    const done = await pool.query<{ gone: boolean }>(KILL, args(b)).catch(failed);
     return done !== false && done.rows.every((r) => r.gone);
   };
 
@@ -78,7 +81,7 @@ export const createControl = (o: ControlOptions) => {
       if (down()) throw unavailable();
     },
     recovered: () => (state.ended ? Promise.reject(unavailable()) : (state.recovering ?? first)),
-    cancel: (b: Backend) => void pool.query(cancel, [b.pid, b.login]).catch(failed),
+    cancel: (b: Backend) => void pool.query(cancel, args(b)).catch(failed),
     kill: killer(pool, down, failed),
     end: () => {
       state.ended = true;

@@ -1,9 +1,11 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createLog } from '@agentage/extension/internal';
+import { createControl } from './control.js';
 import { livePg, pgFixture, type PgFixture } from '../test-support/postgres.js';
 
 // A lost control connection, as the review attacked it, on a real postgres.
-const live = livePg(3);
+const live = livePg(4);
 let fx: PgFixture;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const until = async (check: () => Promise<boolean>, ms: number) => {
@@ -70,8 +72,8 @@ describe.runIf(live)('a lost control connection fails closed', () => {
     const attack = Array.from({ length: 5 }, () =>
       codeOf(call('select pg_advisory_xact_lock(9), pg_sleep(20)'))
     );
-    const sleeping = `select count(*)::int as n from pg_stat_activity where wait_event in ('PgSleep', 'advisory')`;
-    await until(async () => (await fx.sql(sleeping))[0]?.['n'] === 5, 1_000);
+    const sleeping = `select count(*)::int as n from pg_stat_activity where datname = $1 and wait_event in ('PgSleep', 'advisory')`;
+    await until(async () => (await fx.sql(sleeping, [fx.owner]))[0]?.['n'] === 5, 1_000);
     await loseControl();
     expect(await Promise.all(attack)).toEqual(Array(5).fill('TIMEOUT'));
     expect(Date.now() - started).toBeLessThan(5_000);
@@ -85,6 +87,31 @@ describe.runIf(live)('a lost control connection fails closed', () => {
     expect(free.rows).toEqual([{ free: true }]);
     expect(await appCount()).toBeLessThanOrEqual(5);
   }, 30_000);
+
+  it('a kill carries backend_start, so a reused pid is never hit', async () => {
+    const log = createLog({ extension: 'data', part: 'test', version: '0.0.0' });
+    const control = createControl({ url: fx.controlUrl(), login: fx.app, staleMs: 60_000, log });
+    const app = new pg.Client(fx.appUrl);
+    app.on('error', () => undefined);
+    await app.connect();
+    const pid = (app as unknown as { processID: number }).processID;
+    const started = `select backend_start::text as s from pg_stat_activity where pid = $1`;
+    const real = String((await fx.sql(started, [pid]))[0]?.['s']);
+    const alive = async () =>
+      (await fx.sql('select 1 from pg_stat_activity where pid = $1', [pid])).length;
+    try {
+      await control.ready();
+      const other = { pid, login: fx.app, started: '2001-01-01 00:00:00+00' };
+      control.cancel(other);
+      await control.kill(other);
+      expect(await alive()).toBe(1);
+      await control.kill({ ...other, started: real });
+      expect(await alive()).toBe(0);
+    } finally {
+      await control.end();
+      await app.end().catch(() => undefined);
+    }
+  });
 
   it('at reconnect the sweep ends app transactions older than every deadline', async () => {
     const orphan = new pg.Client(fx.appUrl);

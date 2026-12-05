@@ -3,7 +3,7 @@ import { Button } from '@agentage/components/button';
 import { ToastProvider, useToast } from '@agentage/components/toast';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { NOTICE_LIFE_MS, unreadOf, type Notices } from './notices.js';
+import { NOTICE_LIFE_MS, unreadOf, type Notices } from '@agentage/shell-core';
 
 // The components toast variants: ok is success, error is destructive.
 const TOAST_VARIANT = { ok: 'success', error: 'destructive', info: 'info' } as const;

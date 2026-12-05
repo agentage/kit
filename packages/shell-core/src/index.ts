@@ -11,6 +11,16 @@ export type {
 export { createRegionHost } from './frame/regions.js';
 export { AppPage } from './loader/app-page.js';
 export { shellVersion } from './version.js';
+export { createAppBars, useAppBars, type AppBarsStore } from './chrome/app-bars.js';
+export {
+  NOTICE_LIFE_MS,
+  createNotices,
+  unreadOf,
+  useNotices,
+  type Notices,
+} from './notices/notices.js';
+export { navigate, replacePath, setAside, useRoute, type Route } from './route/router.js';
+export { createPorts, initials } from './shell-ports.js';
 export { useHostFeeds } from './host/feeds.js';
 export { safePath, safeSignIn } from './host/safe-sign-in.js';
 export { signOut } from './host/sign-out.js';

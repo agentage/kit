@@ -2,7 +2,7 @@ import { type AddressInfo } from 'node:net';
 import { type Express } from 'express';
 import { generatedOpenapi } from '../api/openapi-doc.js';
 import { type ApiContext } from '../api/routes.js';
-import { callerOf, type Caller } from '../auth/token-check.js';
+import { callerOf, scopeOf, type Caller, type VERBS } from '../auth/token-check.js';
 import { type PartContext } from '../context/context.js';
 import { createTestContext } from '../context/test-context.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
@@ -16,11 +16,15 @@ import { listen } from '../server/serve.js';
 import { KIT_VERSION } from '../tool/kit-version.js';
 import { callerCheck } from './test-caller.js';
 
+export type TestVerb = (typeof VERBS)[number];
+
 export interface TestServerOptions<C extends PartContext> {
   create: ApiCreate<C & ApiContext>;
   ctx?: C;
   // Every request as this caller (null: anonymous), each route checked for its access.
   caller?: Caller | null;
+  // Checked as usr_test holding <id>:<verb> for each verb ([]: none); not with caller.
+  scopes?: readonly TestVerb[];
 }
 
 export interface TestMcpOptions {
@@ -61,17 +65,27 @@ export const startOn = async (app: Express): Promise<TestServer> => {
   };
 };
 
+// undefined: no check at all (the context's default caller); null: anonymous.
+const checkedCaller = (
+  id: string,
+  { caller, scopes }: Pick<TestServerOptions<PartContext>, 'caller' | 'scopes'>
+): Caller | null | undefined => {
+  if (scopes && caller !== undefined)
+    throw new Error('startTestServer: caller or scopes, not both');
+  return scopes ? { sub: 'usr_test', scopes: scopes.map((verb) => scopeOf(id, verb)) } : caller;
+};
+
 // Runs an api part's create(ctx) inside the kit's real app on 127.0.0.1, port chosen by the OS.
 export const startTestServer = async <C extends PartContext = PartContext>(
   options: TestServerOptions<C>
 ): Promise<TestServer> => {
   const given = options.ctx ?? (createTestContext() as unknown as C);
-  const checked = options.caller !== undefined;
-  const ctx = checked ? { ...given, auth: { caller: callerOf } } : given;
+  const caller = checkedCaller(given.extension.id, options);
+  const ctx = caller !== undefined ? { ...given, auth: { caller: callerOf } } : given;
   const mounted = await mountApi(ctx, (api) => options.create({ ...ctx, ...api }));
   const pkg = testPackage(ctx, { api: true });
-  const guard = checked && {
-    tokenCheck: callerCheck(ctx.extension.id, options.caller ?? null),
+  const guard = caller !== undefined && {
+    tokenCheck: callerCheck(ctx.extension.id, caller),
     openapi: generatedOpenapi(pkg, mounted.routes),
   };
   const { documents: wellKnown, files } = mounted;

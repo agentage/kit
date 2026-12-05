@@ -52,6 +52,17 @@ describe('localDatabases', () => {
     );
   });
 
+  it('refuses a local type other than sqlite', () => {
+    const targets = { state: { ...TARGETS.state, type: 'postgres' as const } };
+    const dbs = localDatabases({ dataDir: '/d', owners: { sync: '/p' }, targets });
+    expect(() => dbs.provider('state')).toThrow(
+      expect.objectContaining({
+        code: 'UNAVAILABLE',
+        message: 'database state: the type is "postgres": this host supports only "sqlite" for now',
+      })
+    );
+  });
+
   it('closes nothing after a failed open', async () => {
     const open = vi.fn(async () => Promise.reject(new Error('locked')));
     const dbs = localDatabases({ dataDir: '/d', owners: { sync: '/p' }, targets: TARGETS, open });

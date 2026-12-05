@@ -99,8 +99,22 @@ Sharing is declared in the manifest only, with no grants in the installation fil
 - An owner marks a setting or a secret (object form) with `"share": "read"`.
 - A setting key or secret name that starts with `shared.` is one value for every extension that
   declares it, such as `shared.userNickName`.
-- `databases` maps a name (`^[a-z][a-z0-9-]*$`) to `{}`, `{ "share": "read" }` or
-  `{ "share": "write" }`.
+- `databases` maps a name (`^[a-z][a-z0-9-]*$`) to an object with these optional keys: `share`
+  (`"read"` or `"write"`), `type` and `global`. `type` is the engine: `"sqlite"` (the default),
+  `"postgres"` or `"git"`, or an object with both keys `{ "local": "sqlite", "cloud": "postgres" }`
+  to pick one for each host kind. `global: true` marks data with no user, one database for all
+  users; the default, `false`, means the data belongs to users. `databaseTypeOf(entry, host)` and
+  `isGlobalDatabase(entry)` read these keys. For now a local host opens only `sqlite`: any other
+  local type fails with `UNAVAILABLE`.
+
+```json
+"databases": {
+  "notes": {},
+  "catalog": { "global": true, "share": "read" },
+  "events": { "type": { "local": "sqlite", "cloud": "postgres" } }
+}
+```
+
 - `uses` lists what the extension reads from others: `settings` and `secrets` as `<owner>.<key>`,
   `databases` as `<owner>.<name>` with an optional `:write`. The owner is an extension id. An
   entry may not name the extension itself, repeat, or start with `shared.`.

@@ -8,10 +8,12 @@ import {
   qualify,
   SHARED_OWNER,
 } from '../manifest/qualified-key.js';
+import { type DatabaseType } from '../manifest/share.schema.js';
 import { type Env } from '../runtime/build-info.js';
 import { checkUses } from '../tool/types/uses-check.js';
 import {
   databaseModes,
+  databaseTypeOf,
   ownKey,
   ownSecretNames,
   sharedSecretNames,
@@ -32,6 +34,8 @@ export interface DatabaseTarget {
   owner: string;
   name: string;
   mode: DatabaseMode;
+  // The local engine the owner declared, set only when it is not sqlite.
+  type?: DatabaseType;
 }
 
 export interface ResolvedShared {
@@ -101,12 +105,23 @@ const secretsOf = (own: Agentage, buckets: SharedBuckets) => {
   return { secrets: pairsWithValue(mine), values: pairsWithValue(qualified) };
 };
 
-const databasesOf = (own: Agentage): Record<string, DatabaseTarget> =>
+const targetOf = (
+  owner: Agentage | undefined,
+  id: string,
+  name: string,
+  mode: DatabaseMode
+): DatabaseTarget => {
+  const entry = ownKey(owner?.databases, name);
+  const type = entry && databaseTypeOf(entry, 'local');
+  return type && type !== 'sqlite' ? { owner: id, name, mode, type } : { owner: id, name, mode };
+};
+
+const databasesOf = (own: Agentage, owners: Owners): Record<string, DatabaseTarget> =>
   Object.fromEntries(
     Object.entries(databaseModes(own)).map(([name, mode]) => {
-      if (mode === 'own') return [name, { owner: own.id, name, mode }];
+      if (mode === 'own') return [name, targetOf(own, own.id, name, mode)];
       const used = parseDatabaseUse(name);
-      return [name, { owner: used.owner, name: used.name, mode }];
+      return [name, targetOf(owners.get(used.owner), used.owner, used.name, mode)];
     })
   );
 
@@ -125,7 +140,7 @@ export const resolveShared = (
     settings,
     secrets,
     values: { settings: shared, secrets: values },
-    databases: databasesOf(own),
+    databases: databasesOf(own, owners),
     ignored,
   };
 };

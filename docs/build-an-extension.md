@@ -102,7 +102,7 @@ Build the UI only from `@agentage/components`, by subpath (`@agentage/components
 
 ## 5. Share types
 
-A part imports only its own folder and `src/lib/`. Put the code that parts share in `src/lib/`, with its test beside it: the template keeps the notes schemas and the seam there (`src/lib/notes.schema.ts`, `src/lib/notes.ts`). `create` removes a `src/lib` file that no kept part imports. A type-only import (`import type`) from another part is allowed. A value import is refused by the `sealing` rule and by `src/manifest.test.ts`.
+A part imports only its own folder and `src/lib/`. Put the code that parts share in `src/lib/`, with its test beside it: the template keeps the notes schemas and the seam there (`src/lib/notes.schema.ts`, `src/lib/notes.ts`). `create` removes a `src/lib` file that no kept part imports. A type-only import (`import type`) from another part is allowed. A value import is refused by the `sealing` rule.
 
 ## 6. Tests
 

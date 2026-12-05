@@ -31,7 +31,7 @@ updates:
           - '*'
 
   - package-ecosystem: 'docker'
-    directory: '/packages/apphost'
+    directories: ['/packages/apphost', '/packages/data']
     schedule:
       interval: daily
       time: '01:07'

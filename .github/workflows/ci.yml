@@ -29,7 +29,7 @@ jobs:
         run: |
           # Dependabot writes a long title for a group over many directories and cannot shorten it.
           if [ "$AUTHOR" = "dependabot[bot]" ] && [[ $TITLE =~ ^chore\(deps\):\  ]]; then exit 0; fi
-          scoped='^(feat|fix|refactor|test|chore|ci|docs|perf|build)\((extension|apphost|logs|widget|identity|shell|app|template|release|ci|docs|deps)\)!?: .{1,60}$'
+          scoped='^(feat|fix|refactor|test|chore|ci|docs|perf|build)\((extension|apphost|data|logs|widget|identity|shell|app|template|release|ci|docs|deps)\)!?: .{1,60}$'
           bare='^(ci|docs|chore|build): '
           if [ "${#TITLE}" -le 72 ] && { [[ $TITLE =~ $scoped ]] || [[ $TITLE =~ $bare ]]; }; then exit 0; fi
           echo "::error::PR title '$TITLE' breaks the commit title rules in CLAUDE.md (type(scope): text, max 72)"; exit 1
@@ -195,6 +195,20 @@ jobs:
           docker build -f packages/apphost/Dockerfile -t apphost:ci \
             --build-arg COMMIT_SHA="$GITHUB_SHA" --build-arg VERSION="$version" .
           node packages/apphost/scripts/image-smoke.mjs apphost:ci
+
+      # The data service image: user node, healthy on 127.0.0.1, stops with 0 inside the grace.
+      - name: Image smoke - the data service image
+        run: |
+          set -euo pipefail
+          docker build -f packages/data/Dockerfile -t data:ci --build-arg COMMIT_SHA="$GITHUB_SHA" .
+          test "$(docker inspect -f '{{.Config.User}}' data:ci)" = node
+          d=$(mktemp -d) && mkdir "$d/c" "$d/m" && openssl rand -hex 32 > "$d/c/a" && openssl rand -hex 32 > "$d/m/a"
+          echo '{"host":"h","services":{"a":{"ext":"a"}}}' > "$d/data.json" && chmod -R a+rX "$d"
+          id=$(docker run -d -v "$d:/run/d:ro" -e AGENTAGE_DATA_FILE=/run/d/data.json \
+            -e AGENTAGE_DATA_KEYS_DIR=/run/d/c -e AGENTAGE_DATA_MIGRATE_KEYS_DIR=/run/d/m data:ci)
+          for _ in $(seq 30); do [ "$(docker inspect -f '{{.State.Health.Status}}' "$id")" = healthy ] && break; sleep 2; done
+          docker inspect -f '{{.State.Health.Status}}' "$id" | grep -qx healthy || { docker logs "$id"; exit 1; }
+          docker stop -t 10 "$id" >/dev/null && test "$(docker inspect -f '{{.State.ExitCode}}' "$id")" = 0
 
       - name: Image smoke - the probe extension on this kit, every part through up
         env:

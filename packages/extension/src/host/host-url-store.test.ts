@@ -26,6 +26,7 @@ describe('postgresStore', () => {
     const pool = (): PoolStore => ({
       query: async (text) => (queries.push(text), { rows: [] }),
       end: async () => void (ended += 1),
+      transaction: (fn) => fn(async () => ({ rows: [] })),
     });
     const at = { dir: await hostedPackage() };
     const store = await postgresStore('postgres://x', at, recordedLog().log, pool);
@@ -44,6 +45,7 @@ describe('postgresStore in a part image', () => {
       throw Object.assign(new Error('no table'), { code: '42P01' });
     },
     end: async () => undefined,
+    transaction: (fn) => fn(async () => ({ rows: [] })),
   });
 
   it('a part with migrations: pending is degraded, never unavailable', async () => {

@@ -69,7 +69,7 @@ const open = async (at: StoreAt, log: Log): Promise<PgliteStore> => {
     opened.catch(() => undefined);
     log.warn('the store did not open in time: /health says unavailable until it does', { openMs });
   }
-  return { query: store.query, close };
+  return { query: store.query, transaction: store.transaction, close };
 };
 
 interface StoreAt {

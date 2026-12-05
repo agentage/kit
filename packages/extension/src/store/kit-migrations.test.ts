@@ -31,7 +31,11 @@ describe('the kit migration', () => {
         'create view runs as select job, agcid from agentage_job_runs;',
     });
     expect((await migrate(store, dir, recordedLog().log)).applied).toBe(1);
-    expect(await ledger()).toEqual([{ name: '001-runs-view.sql' }, { name: 'kit:001-job-runs' }]);
+    expect(await ledger()).toEqual([
+      { name: '001-runs-view.sql' },
+      { name: 'kit:001-job-runs' },
+      { name: 'kit:002-own-table' },
+    ]);
     expect((await store.query(COLUMNS)).rows.at(-1)).toEqual({ column_name: 'agcid' });
     expect((await migrate(store, dir, recordedLog().log)).applied).toBe(0);
   });

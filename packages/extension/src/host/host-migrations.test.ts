@@ -12,7 +12,11 @@ describe('pendingMigrations and migrationsCheck', () => {
   it('names every migration on a store with no ledger, none once the migrate job ran', async () => {
     const dir = await hostedPackage();
     const store = createTestStore(async () => undefined);
-    expect(await pendingMigrations(store, dir)).toEqual(['kit:001-job-runs', '001-hits.sql']);
+    expect(await pendingMigrations(store, dir)).toEqual([
+      'kit:001-job-runs',
+      'kit:002-own-table',
+      '001-hits.sql',
+    ]);
     const { log, lines } = recordedLog();
     const check = migrationsCheck(store, dir, log);
     expect([await check(), await check()]).toEqual(['unavailable', 'unavailable']);

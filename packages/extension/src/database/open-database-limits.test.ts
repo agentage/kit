@@ -39,4 +39,19 @@ describe('openDatabase limits', () => {
     });
     expect(await db.all('select body from notes')).toEqual([{ body: 'kept' }]);
   });
+
+  it.runIf(LENGTH)(
+    'takes the limits of the host: a value over length and a 17th column are refused',
+    async () => {
+      const limits = { length: 1024 * 1024, column: 16 };
+      expect(await hasLengthLimit(limits)).toBe(true);
+      const db = await opened({ limits });
+      await expect(db.get('select randomblob(1048577) as b')).rejects.toMatchObject({
+        code: 'TOO_LARGE',
+      });
+      const cols = (n: number) => Array.from({ length: n }, (_, i) => `${i} as c${i}`).join(', ');
+      expect(await db.get(`select ${cols(16)}`)).toBeDefined();
+      await expect(db.get(`select ${cols(17)}`)).rejects.toThrow(/too many columns/);
+    }
+  );
 });

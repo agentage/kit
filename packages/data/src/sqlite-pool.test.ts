@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { type DbOutcome, type ExecutorOf } from '@agentage/extension/internal';
 import { createSqlitePool, type PoolInput } from './sqlite-pool.js';
 
+// The fake has no /proc entry: the memory read is fixed.
+const QUIET = { status: () => ({ rss: () => 0, close: () => undefined }) };
+
 // A fake process: each call waits until the test answers it; started lists the files in order.
 const fake = () => {
   const started: string[] = [];
@@ -10,6 +13,7 @@ const fake = () => {
   const executor: ExecutorOf = (input) => {
     live++;
     return {
+      pid: 1,
       call: () =>
         new Promise<DbOutcome>((done) => {
           started.push(`${input.ownerId}/${input.file}`);
@@ -34,7 +38,13 @@ const tick = () => new Promise((r) => setImmediate(r));
 describe('the SQLite process pool', () => {
   it('never runs more processes than the cap, busy ones included; then a short queue, then BUSY', async () => {
     const f = fake();
-    const pool = createSqlitePool({ executor: f.executor, maxProcs: 2, queue: 1, callMs: 5000 });
+    const pool = createSqlitePool({
+      ...QUIET,
+      executor: f.executor,
+      maxProcs: 2,
+      queue: 1,
+      callMs: 5000,
+    });
     const calls = ['a', 'b', 'c'].map((file) => pool.call(input('x', file), CALL));
     await tick();
     expect([f.live(), f.started.length]).toEqual([2, 2]);
@@ -49,7 +59,7 @@ describe('the SQLite process pool', () => {
 
   it('an extension past half of the processes waits behind another one that waits', async () => {
     const f = fake();
-    const pool = createSqlitePool({ executor: f.executor, maxProcs: 4, callMs: 5000 });
+    const pool = createSqlitePool({ ...QUIET, executor: f.executor, maxProcs: 4, callMs: 5000 });
     const calls = ['a', 'b', 'c', 'd'].map((file) => pool.call(input('x', file), CALL));
     await tick();
     expect(f.live()).toBe(4);
@@ -69,7 +79,7 @@ describe('the SQLite process pool', () => {
 
   it('two extensions at half each do not block each other', async () => {
     const f = fake();
-    const pool = createSqlitePool({ executor: f.executor, maxProcs: 2, callMs: 5000 });
+    const pool = createSqlitePool({ ...QUIET, executor: f.executor, maxProcs: 2, callMs: 5000 });
     const calls = [input('x', 'a'), input('y', 'b')].map((i) => pool.call(i, CALL));
     await tick();
     calls.push(pool.call(input('x', 'c'), CALL), pool.call(input('y', 'd'), CALL));
@@ -85,7 +95,7 @@ describe('the SQLite process pool', () => {
 
   it('calls on open handles of an extension at half wait behind another extension', async () => {
     const f = fake();
-    const pool = createSqlitePool({ executor: f.executor, maxProcs: 2, callMs: 5000 });
+    const pool = createSqlitePool({ ...QUIET, executor: f.executor, maxProcs: 2, callMs: 5000 });
     const calls = ['a', 'b'].map((file) => pool.call(input('x', file), CALL));
     await tick();
     calls.push(pool.call(input('y', 'f'), CALL), pool.call(input('x', 'a'), CALL));
@@ -102,7 +112,7 @@ describe('the SQLite process pool', () => {
 
   it('a waiting call gets BUSY after the call time; a dead process frees its slot at once', async () => {
     const f = fake();
-    const pool = createSqlitePool({ executor: f.executor, maxProcs: 1, callMs: 50 });
+    const pool = createSqlitePool({ ...QUIET, executor: f.executor, maxProcs: 1, callMs: 50 });
     const first = pool.call(input('x', 'a'), CALL);
     expect(await pool.call(input('x', 'b'), CALL)).toMatchObject({ code: 'BUSY' });
     expect(await first).toMatchObject({ code: 'TIMEOUT' });

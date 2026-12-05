@@ -64,9 +64,24 @@ export const runCall = async (db: Database, call: DbCall, caps = REPLY_CAPS): Pr
   return capped(await db.all(sqlOf(call), call.params), caps);
 };
 
-// A kit refusal keeps its code; SQLite's own errors take the code the cli handle gives them.
+const SQLITE_NOMEM = 7;
+
+// A call past the memory limit of its process (SQLite's NOMEM, or a reply that cannot be copied).
+export const NO_MEMORY: DbOutcome = {
+  ok: false,
+  code: 'TOO_LARGE',
+  message: 'the call needs more memory than its database process may use',
+};
+
+// SQLite's own errors take the code the cli handle gives them; NOMEM is the call's size.
+export const dbError = (err: unknown): SharedError =>
+  (err as { errcode?: unknown } | null)?.errcode === SQLITE_NOMEM
+    ? new SharedError('TOO_LARGE', NO_MEMORY.message)
+    : sqlError(err);
+
+// A kit refusal keeps its code.
 export const outcomeOf = (err: unknown): DbOutcome => {
-  const { code, message } = sqlError(err);
+  const { code, message } = dbError(err);
   return { ok: false, code, message };
 };
 

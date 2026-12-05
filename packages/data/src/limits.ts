@@ -5,15 +5,28 @@ import { decodeValue } from './encoding.js';
 import { keyOf } from './keys.js';
 
 const caps = REQUEST_CAPS;
+
+// The daemon's value length; the kernel cap of each process bounds the memory of one call.
+export const SERVICE_LIMITS = { length: 16 * 1024 * 1024 };
 const tooLarge = (message: string) => fail('PAYLOAD_TOO_LARGE', message, { code: 'TOO_LARGE' });
+
+// A value over the SQLite length limit is refused here, before it reaches a worker.
+const valueOf = (raw: unknown) => {
+  const value = decodeValue(raw);
+  if (typeof value === 'string' || value instanceof Uint8Array) {
+    const size = typeof value === 'string' ? Buffer.byteLength(value) : value.byteLength;
+    if (size > SERVICE_LIMITS.length) throw tooLarge(`a value over ${SERVICE_LIMITS.length} bytes`);
+  }
+  return value;
+};
 
 const ParamsSchema = z
   .union([z.array(z.unknown()), z.record(z.string(), z.unknown())])
   .transform((p) => {
     if (Object.keys(p).length > caps.maxParams) throw tooLarge(`over ${caps.maxParams} params`);
     return Array.isArray(p)
-      ? p.map(decodeValue)
-      : Object.fromEntries(Object.entries(p).map(([k, v]) => [k, decodeValue(v)]));
+      ? p.map(valueOf)
+      : Object.fromEntries(Object.entries(p).map(([k, v]) => [k, valueOf(v)]));
   });
 const StepSchema = z.strictObject({ sql: z.string(), params: ParamsSchema.optional() });
 

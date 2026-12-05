@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -83,6 +83,43 @@ describe('openDatabase own', () => {
     await expect(openDatabase({ ...where, mode: 'own' })).rejects.toThrow(
       'sqlite migration 001-bad.sql'
     );
+  });
+});
+
+describe.runIf(AUTHORIZER || REQUIRED)('openDatabase migrations and the authorizer', () => {
+  const HOSTILE = [
+    ['ATTACH', (dir: string) => `attach database '${dir}/other.db' as o;`],
+    ['VACUUM INTO', (dir: string) => `vacuum into '${dir}/copy.db';`],
+    ['load_extension', () => "select load_extension('x');"],
+    ['user_version', () => 'pragma user_version = 99;'],
+    ['max_page_count', () => 'pragma max_page_count = 99999999;'],
+    ['COMMIT', () => 'commit; create table late (x);'],
+  ] as const;
+
+  it('D18: a migration that names a file or the ledger is refused and makes no file', async () => {
+    const elsewhere = await tempDir('agentage-db-elsewhere-');
+    for (const [label, sql] of HOSTILE) {
+      const where = await at({
+        'migrations/sqlite/notes/001-ok.sql': 'create table ok (x);',
+        'migrations/sqlite/notes/002-bad.sql': `create table half (x); ${sql(elsewhere)}`,
+      });
+      await expect(openDatabase({ ...where, mode: 'own' }), label).rejects.toThrow(
+        /002-bad\.sql: (.*not authorized|cannot VACUUM)/
+      );
+    }
+    expect(readdirSync(elsewhere)).toEqual([]);
+  });
+
+  it('still lets a migration use foreign keys, triggers, views and indexes', async () => {
+    const where = await at({
+      'migrations/sqlite/notes/001-all.sql': `pragma foreign_keys = on;
+        create table a (id integer primary key); create table b (a_id integer references a(id));
+        create index b_a on b (a_id); create view v as select * from a;
+        create trigger t after insert on a begin insert into b values (new.id); end;`,
+    });
+    const db = await opened({ ...where, mode: 'own' });
+    await db.run('insert into a default values');
+    expect(await db.get<{ n: number }>('select count(*) as n from b')).toEqual({ n: 1 });
   });
 });
 

@@ -9,6 +9,8 @@ import { type DbCall, runCall, settled } from './db-run.js';
 export interface Executor {
   call(call: DbCall): Promise<DbOutcome>;
   close(): Promise<void>;
+  // The OS process of the handle, when it has one: the data service reads its memory.
+  pid?: number;
 }
 
 export type ExecutorOf = (input: OpenDatabaseInput) => Executor;
@@ -46,15 +48,29 @@ const killed = (child: ChildProcess) => async () => {
   await exit;
 };
 
+// sh sets the kernel data limit (RLIMIT_DATA), then becomes node: with no limit set, no process starts.
+const CAPPED = 'ulimit -d "$1" && shift && exec "$@"';
+
+// How node starts: with a data limit in MiB, through sh in the same process (same pid).
+const startOf = (flags: string[], dataMb?: number) => {
+  const execArgv = ['--disable-warning=ExperimentalWarning', ...flags];
+  if (dataMb === undefined) return { execArgv };
+  const limit = String(dataMb * 1024);
+  return {
+    execPath: '/bin/sh',
+    execArgv: ['-c', CAPPED, 'sh', limit, process.execPath, ...execArgv],
+  };
+};
+
 // A process per handle: SIGKILL stops even a query that never yields, which a worker thread cannot.
-// More flags (the data service caps the heap of each process) go before the entry.
+// More flags (the data service caps the heap of each process) go before the entry; dataMb caps its memory.
 export const processExecutor =
-  (file = DB_WORKER, flags: string[] = []): ExecutorOf =>
+  (file = DB_WORKER, flags: string[] = [], dataMb?: number): ExecutorOf =>
   (input) => {
     const env = { ...process.env, [DB_OPEN_ENV]: JSON.stringify(input) };
     const stdio = ['ignore', 'ignore', 'inherit', 'ipc'] as const;
-    const execArgv = ['--disable-warning=ExperimentalWarning', ...flags];
-    const child = fork(file, [], { env, execArgv, stdio: [...stdio], serialization: 'advanced' });
+    const start = { env, stdio: [...stdio], serialization: 'advanced' as const };
+    const child = fork(file, [], { ...start, ...startOf(flags, dataMb) });
     const waiting: Waiting = new Map();
     answers(child, waiting);
     let next = 0;
@@ -64,15 +80,27 @@ export const processExecutor =
         waiting.set(id, resolve);
         child.send({ id, call: one }, (err) => err && waiting.get(id)?.(closed));
       });
-    return { call, close: killed(child) };
+    return { call, close: killed(child), ...(child.pid !== undefined && { pid: child.pid }) };
   };
 
 // The same calls in this process: the entry of the database process, and tests.
 export const inlineExecutor: ExecutorOf = (input) => {
-  const opening: Promise<DatabaseHandle> = openDatabase(input);
-  opening.catch(() => undefined);
+  const start = (): Promise<DatabaseHandle> => {
+    const one = openDatabase(input);
+    one.catch(() => undefined);
+    return one;
+  };
+  let opening: Promise<DatabaseHandle> | undefined = start();
+  // A failed open (a migration that failed) is tried again by the next call.
+  const handle = async () => {
+    const mine = (opening ??= start());
+    return mine.catch((err: unknown) => {
+      if (opening === mine) opening = undefined;
+      throw err;
+    });
+  };
   return {
-    call: (one) => settled(async () => runCall(await opening, one)),
-    close: async () => (await opening.catch(() => undefined))?.close(),
+    call: (one) => settled(async () => runCall(await handle(), one)),
+    close: async () => (await opening?.catch(() => undefined))?.close(),
   };
 };

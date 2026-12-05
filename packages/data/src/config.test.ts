@@ -10,7 +10,7 @@ describe('configFromEnv', () => {
       port: 8080,
       dataDir: '/data',
       ...keys,
-      sqlite: { processes: 6, heapMb: 64, fileBytes: 2 ** 30 },
+      sqlite: { processes: 4, capMb: 208, heapMb: 64, fileBytes: 2 ** 30, noCap: false },
     });
     const bad = {
       ...TOKEN_ENV,
@@ -18,6 +18,25 @@ describe('configFromEnv', () => {
       AGENTAGE_DATA_SQLITE_PROCESSES: '0',
     };
     expect(() => configFromEnv(bad)).toThrow(/AGENTAGE_DATA_SQLITE_PROCESSES/);
+  });
+
+  it("sizes the memory cap so that the processes, the service and node's code fit 1 GiB", () => {
+    const base = { ...TOKEN_ENV, AGENTAGE_DATA_FILE: '/d.json' };
+    const capOf = (n: string) =>
+      configFromEnv({ ...base, AGENTAGE_DATA_SQLITE_PROCESSES: n }).sqlite.capMb;
+    expect([capOf('2'), capOf('6')]).toEqual([208, 138]);
+    const seven = { ...base, AGENTAGE_DATA_SQLITE_PROCESSES: '7' };
+    expect(() => configFromEnv(seven)).toThrow(/7 processes of 118 MB need/);
+  });
+
+  it('refuses an explicit cap when processes times cap, the service and the code pass 1 GiB', () => {
+    const base = { ...TOKEN_ENV, AGENTAGE_DATA_FILE: '/d.json' };
+    const fits = { ...base, AGENTAGE_DATA_SQLITE_MEMORY_MB: '208' };
+    expect(configFromEnv(fits).sqlite.capMb).toBe(208);
+    const over = { ...base, AGENTAGE_DATA_SQLITE_MEMORY_MB: '216' };
+    expect(() => configFromEnv(over)).toThrow(/4 processes of 216 MB need 1056 MB of 1024/);
+    const low = { ...base, AGENTAGE_DATA_SQLITE_MEMORY_MB: '64' };
+    expect(() => configFromEnv(low)).toThrow(/4 processes of 64 MB/);
   });
 
   it('refuses a missing file setting, a relative path and a bad port, naming each', () => {

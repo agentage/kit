@@ -5,6 +5,34 @@ body {
   background: var(--color-background);
   color: var(--color-foreground);
 }
+/* Thin quiet scrollbars on the page and on every box that scrolls, the app content too. */
+/* Chromium: the webkit parts, since the standard properties keep its arrow buttons. */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-accent);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-muted-foreground);
+}
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-color: var(--color-accent) transparent;
+  }
+  /* Zero specificity: a box that hides its bar (the tabs row) keeps scrollbar-width: none. */
+  :where(*) {
+    scrollbar-width: thin;
+  }
+}
 #root {
   min-height: 100dvh;
 }
@@ -124,6 +152,10 @@ body {
 .docs-account.pending > * {
   visibility: hidden;
 }
+.docs-menu {
+  display: none;
+  align-self: center;
+}
 .docs-body {
   display: flex;
   align-items: flex-start;
@@ -196,6 +228,9 @@ body {
 .docs-bottom:empty {
   display: none;
 }
+.docs-scrim {
+  display: none;
+}
 .approot {
   min-width: 0;
 }
@@ -203,4 +238,97 @@ body {
   display: grid;
   place-items: center;
   padding: 48px 24px;
+}
+/* Under 1280 px the right column goes under the page. */
+@media (max-width: 1279px) {
+  .docs-cols {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .docs-aside {
+    position: static;
+    max-height: none;
+    padding: 0 0 64px 40px;
+  }
+}
+/* Under 1024 px the navbar is a drawer opened by the menu button in the top bar. */
+@media (max-width: 1023px) {
+  .docs {
+    --docs-gutter: 16px;
+  }
+  .docs {
+    --tabs-h: 44px;
+  }
+  .docs-top {
+    height: var(--head-h);
+    column-gap: 8px;
+  }
+  /* Section links drop to their own scrolling row; the order keeps the node where it is. */
+  .docs-top > .docs-sections {
+    order: 9;
+    flex: 0 0 100%;
+    height: var(--tabs-h);
+    margin-left: 0;
+  }
+  .docs-search {
+    flex: 1 1 0;
+    min-width: 96px;
+    width: auto;
+  }
+  .docs-actions {
+    flex: 0 1 auto;
+    overflow: hidden;
+  }
+  .docs-menu {
+    display: inline-flex;
+  }
+  .docs-nav {
+    display: none;
+  }
+  .docs.nav-open .docs-nav:not(.empty),
+  .docs.nav-open .docs-nav.empty:has([data-region='side']:not(:empty)) {
+    display: flex;
+    position: fixed;
+    z-index: 40;
+    left: 0;
+    top: var(--head-h);
+    width: min(320px, 86vw);
+    padding-left: 16px;
+    flex: none;
+    background: var(--color-background);
+    border-right: 1px solid var(--color-border);
+  }
+  .docs-scrim {
+    display: block;
+    position: fixed;
+    inset: var(--head-h) 0 0 0;
+    z-index: 35;
+    border: 0;
+    background: rgb(0 0 0 / 0.5);
+  }
+  .docs-bar,
+  .docs-main {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .docs-aside {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+@media (max-width: 479px) {
+  .docs-brand .word {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .docs-actions {
+    display: none;
+  }
+  .docs-search kbd {
+    display: none;
+  }
+  .docs-account {
+    width: auto;
+  }
 }

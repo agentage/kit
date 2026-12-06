@@ -9,6 +9,7 @@ interface Props {
   home: string;
   sections: ReactNode;
   actions: ReactNode;
+  menu: ReactNode;
   query: string;
   account: ReactNode;
   onQuery: (text: string) => void;
@@ -30,11 +31,21 @@ const useSearchKey = (field: RefObject<HTMLInputElement | null>) =>
   }, [field]);
 
 // One row: brand and section links left; the search (it filters the navbar), the app's actions and the account right.
-export const TopBar = ({ title, home, sections, actions, query, account, onQuery }: Props) => {
+export const TopBar = ({
+  title,
+  home,
+  sections,
+  actions,
+  menu,
+  query,
+  account,
+  onQuery,
+}: Props) => {
   const field = useRef<HTMLInputElement>(null);
   useSearchKey(field);
   return (
     <div className="docs-top" data-region="top">
+      {menu}
       <a className="docs-brand" href={home} aria-label={title ? `Agentage ${title}` : 'Agentage'}>
         <Logo />
         <span className="word" aria-hidden="true">

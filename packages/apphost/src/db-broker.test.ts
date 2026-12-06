@@ -14,7 +14,7 @@ import { tempDir } from '../../extension/src/test-support/packages.js';
 import { createBroker, type BrokerChannel, type BrokerTargets } from './db-broker.js';
 
 // An own handle opens as write: it needs setAuthorizer (Node 24.10), as the daemon does.
-const AUTHORIZER = await hasAuthorizer();
+const itFile = (await hasAuthorizer()) ? it : it.skip;
 
 // A child's IPC channel: what the daemon sends back is kept.
 const channelOf = () => {
@@ -60,52 +60,46 @@ const brokerOf = async (executor: ExecutorOf = inlineExecutor, ok = true, timeou
   });
 
 describe('the database broker file place', () => {
-  it.runIf(AUTHORIZER)(
-    'opens in the folder of the daemon user, and in _global for a global target',
-    async () => {
-      const configDir = await tempDir('agentage-broker-');
-      const broker = createBroker({
-        configDir,
-        timeoutMs: 2_000,
-        executor: inlineExecutor,
-        authorizer: async () => true,
-        user: () => 'u_a',
-      });
-      const c = channelOf();
-      const dir = await ownerDir();
-      const notes = { owner: 'keeper', name: 'notes', mode: 'own' as const, ownerDir: dir };
-      broker.attach('keeper', { notes, shared: { ...notes, global: true } }, c.channel);
-      await c.ask('notes', 'all', 'SELECT 1');
-      await c.ask('shared', 'all', 'SELECT 1');
-      expect(await readdir(join(configDir, 'data', 'u_a', 'keeper', 'sqlite', 'notes'))).toContain(
-        'db.sqlite'
-      );
-      expect(
-        await readdir(join(configDir, 'data', '_global', 'keeper', 'sqlite', 'notes'))
-      ).toContain('db.sqlite');
-      await broker.close();
-    }
-  );
+  itFile('opens in the folder of the daemon user, and in _global for a global target', async () => {
+    const configDir = await tempDir('agentage-broker-');
+    const broker = createBroker({
+      configDir,
+      timeoutMs: 2_000,
+      executor: inlineExecutor,
+      authorizer: async () => true,
+      user: () => 'u_a',
+    });
+    const c = channelOf();
+    const dir = await ownerDir();
+    const notes = { owner: 'keeper', name: 'notes', mode: 'own' as const, ownerDir: dir };
+    broker.attach('keeper', { notes, shared: { ...notes, global: true } }, c.channel);
+    await c.ask('notes', 'all', 'SELECT 1');
+    await c.ask('shared', 'all', 'SELECT 1');
+    expect(await readdir(join(configDir, 'data', 'u_a', 'keeper', 'sqlite', 'notes'))).toContain(
+      'db.sqlite'
+    );
+    expect(
+      await readdir(join(configDir, 'data', '_global', 'keeper', 'sqlite', 'notes'))
+    ).toContain('db.sqlite');
+    await broker.close();
+  });
 });
 
 describe('the database broker, as the data service', () => {
-  it.runIf(AUTHORIZER)(
-    'opens an own database as write with the file cap: schema only by migrations',
-    async () => {
-      const seen: OpenDatabaseInput[] = [];
-      const broker = await brokerOf((input) => (seen.push(input), inlineExecutor(input)));
-      const c = channelOf();
-      broker.attach('keeper', await targetsOf(), c.channel);
-      expect(await c.ask('notes', 'run', 'CREATE TABLE x (a)')).toMatchObject({
-        code: 'NOT_ALLOWED',
-      });
-      expect(await c.ask('notes', 'run', 'INSERT INTO notes VALUES (1)')).toMatchObject({
-        ok: true,
-      });
-      expect(seen[0]).toMatchObject({ mode: 'write', maxBytes: DAEMON_FILE_BYTES });
-      await broker.close();
-    }
-  );
+  itFile('opens an own database as write with the file cap', async () => {
+    const seen: OpenDatabaseInput[] = [];
+    const broker = await brokerOf((input) => (seen.push(input), inlineExecutor(input)));
+    const c = channelOf();
+    broker.attach('keeper', await targetsOf(), c.channel);
+    expect(await c.ask('notes', 'run', 'CREATE TABLE x (a)')).toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+    expect(await c.ask('notes', 'run', 'INSERT INTO notes VALUES (1)')).toMatchObject({
+      ok: true,
+    });
+    expect(seen[0]).toMatchObject({ mode: 'write', maxBytes: DAEMON_FILE_BYTES });
+    await broker.close();
+  });
 
   it('refuses a database of a local type other than sqlite', async () => {
     const broker = await brokerOf();
@@ -118,29 +112,26 @@ describe('the database broker, as the data service', () => {
 });
 
 describe('the database broker', () => {
-  it.runIf(AUTHORIZER)(
-    'runs the calls of a declared database on the handle of the attached child',
-    async () => {
-      const broker = await brokerOf();
-      const c = channelOf();
-      const detach = broker.attach('keeper', await targetsOf(), c.channel);
-      expect(await c.ask('notes', 'run', 'INSERT INTO notes VALUES (?)', ['x'])).toMatchObject({
-        ok: true,
-        value: { changes: 1 },
-      });
-      expect(await c.ask('notes', 'all', 'SELECT b FROM notes')).toMatchObject({
-        value: [{ b: 'x' }],
-      });
-      expect(await c.ask('notes', 'all')).toMatchObject({ ok: false, code: 'BAD_SQL' });
-      expect(await c.ask('other', 'all', 'SELECT 1')).toMatchObject({
-        ok: false,
-        code: 'UNDECLARED',
-      });
-      expect(await c.ask('constructor', 'all', 'SELECT 1')).toMatchObject({ code: 'UNDECLARED' });
-      await detach();
-      await broker.close();
-    }
-  );
+  itFile('runs the calls of a declared database on the handle of the attached child', async () => {
+    const broker = await brokerOf();
+    const c = channelOf();
+    const detach = broker.attach('keeper', await targetsOf(), c.channel);
+    expect(await c.ask('notes', 'run', 'INSERT INTO notes VALUES (?)', ['x'])).toMatchObject({
+      ok: true,
+      value: { changes: 1 },
+    });
+    expect(await c.ask('notes', 'all', 'SELECT b FROM notes')).toMatchObject({
+      value: [{ b: 'x' }],
+    });
+    expect(await c.ask('notes', 'all')).toMatchObject({ ok: false, code: 'BAD_SQL' });
+    expect(await c.ask('other', 'all', 'SELECT 1')).toMatchObject({
+      ok: false,
+      code: 'UNDECLARED',
+    });
+    expect(await c.ask('constructor', 'all', 'SELECT 1')).toMatchObject({ code: 'UNDECLARED' });
+    await detach();
+    await broker.close();
+  });
 
   it('ignores another message; a call that does not parse gets BAD_SQL when its id does', async () => {
     const broker = await brokerOf();
@@ -174,7 +165,7 @@ describe('the database broker', () => {
     expect(closed).toBe(1);
   });
 
-  it.runIf(AUTHORIZER)(
+  itFile(
     'closes the handles of a removed owner and opens none until it attaches again',
     async () => {
       let closed = 0;

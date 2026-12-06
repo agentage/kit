@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.26.1, `check` accepts `@agentage/components` `^0.25` and `^0.26` in an app part, and the exact peer is 0.26.0.
+
 Since 0.26.0, `ctx.db()` is a client of the data service in the cloud (SQLite, postgres and git types), and the local `ctx.db()` follows the same rules. Extensions name the kit `^0.26`.
 
 A part is one folder in `src/`. This MCP part, from the extension template, serves the tool

@@ -24,4 +24,6 @@ The shell shares its host, loader, router and notices code with the dashboard sh
 private `@agentage/shell-core` and is built from `@agentage/components` and `lucide-react`, in one
 dark theme. The page carries its own Content-Security-Policy, as the dashboard shell does.
 
+Since 0.2.0 the shell has the top bar, the navbar, the drawer and the narrow layout (0.1.0 was the bare frame).
+
 License: MIT

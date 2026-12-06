@@ -1,8 +1,8 @@
-/* Tailwind v4 with the components token files (no base.css) and the docs frame as a layer. */
+/* Tailwind v4 with the components token files (no base.css) and the docs frame in the components layer. */
 @import 'tailwindcss' source(none);
 @import '@agentage/components/primitives.css';
 @import '@agentage/components/styles/tokens.css';
 /* Global hljs classes for app code blocks: once per page, here, since an app sheet holds no rules. */
 @import '@agentage/components/styles/syntax.css' layer(components);
-@import './docs.css';
+@import './docs.css' layer(components);
 @source '../';

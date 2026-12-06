@@ -1,7 +1,7 @@
 # @agentage/shell-docs
 
 The agentage docs shell: one static folder that an app host serves at `/`. It is a docs-style frame
-for one app, or for several: a top bar with the section tabs and a search field, a left navbar, the
+for one app, or for several (the top bar, navbar and drawer come in the next PRs): a top bar with the section tabs and a search field, a left navbar, the
 open app, and a right column.
 
 A host finds the folder like this and serves `dist/*` at `/shell/*`:

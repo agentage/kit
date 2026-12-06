@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeItem, filterNav, hasItem, hrefOf, isOpen } from './nav.js';
+import { activeItem, filterNav, hasItem, isOpen } from './nav.js';
 
 const GROUPS = [
   {
@@ -19,11 +19,6 @@ const GROUPS = [
 ];
 
 describe('nav helpers', () => {
-  it('hrefOf joins the app id and the relative path', () => {
-    expect(hrefOf('docs', '')).toBe('/docs');
-    expect(hrefOf('docs', '/guide/start/')).toBe('/docs/guide/start');
-  });
-
   it('activeItem is the longest owning path; the empty path only matches the root', () => {
     expect(activeItem(GROUPS, 'api/kit/0')).toBe('api/kit/0');
     expect(activeItem(GROUPS, 'api/kit/9')).toBe('api/kit');

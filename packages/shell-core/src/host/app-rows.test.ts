@@ -22,4 +22,19 @@ describe('appRows', () => {
     expect(appRows(doc).map((r) => r.id)).toEqual(['a', 'b', 'c']);
     expect(appRows(null)).toEqual([]);
   });
+
+  it('marks the row the host names as primary (D5), and none without one', () => {
+    const doc: Discovery = {
+      host: 'local',
+      primary: 'b',
+      extensions: [row('a', 'A'), row('b', 'B')],
+    };
+    expect(appRows(doc).map((r) => [r.id, r.primary])).toEqual([
+      ['a', false],
+      ['b', true],
+    ]);
+    expect(appRows({ host: 'local', extensions: [row('a', 'A')] })).toEqual([
+      expect.objectContaining({ id: 'a', primary: false }),
+    ]);
+  });
 });

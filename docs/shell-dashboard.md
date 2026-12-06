@@ -85,6 +85,12 @@ while an app puts content in it through `Region name="side"`; the shell puts not
 | `src/notices/*`          | `notify()` adds a toast (role `status`) for 5 s; the inbox bell in the nav foot (`notices`) counts them; `?inbox=1` lists them in the aside, alone                                                                       |
 | `src/host/local-host.ts` | the local adapter: `/api/{id}{path}`, no token, scopes `{id}:read`, `{id}:write`, `{id}:admin`; host `kind: local`, `url` = the page origin                                                                              |
 
+The primary extension of a cloud host (D5) is a shell concern: a host with a shell names one
+primary extension. That extension overrides the default place of an app: its pages are at `/` and
+`/<page>`, and its api part answers the files at `/`. A host with no primary behaves as before.
+The dashboard shell reads no primary: `/` opens the first app as before, and the cloud host never
+names a primary for it.
+
 An app that leaves the list while its page is open shows "<Title> was removed". Nav icons are a fixed
 set of lucide names (`src/route/app-icon.tsx`; all of lucide would be 800 KB or 4700 chunk files); a
 name outside it shows `box`.

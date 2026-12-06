@@ -14,10 +14,12 @@ import {
   useAppBars,
   useHostFeeds,
   useRoute,
+  pageHref,
+  viewOf,
   type Session,
   type ShellDeps,
 } from '@agentage/shell-core';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DocsFrame } from './frame/docs-frame.js';
 import { Account } from './frame/account.js';
 import { AppSwitcher } from './frame/app-switcher.js';
@@ -47,18 +49,30 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
   const [store] = useState(createStateStore);
   const [notices] = useState(() => createNotices());
   const [bars] = useState(createAppBars);
-  const [shellFor] = useState(() => createPorts(notices, bars));
   const { discovery, session, seen, reloadSession } = useHostFeeds(deps);
-  const route = useRoute();
+  // The ids of the rows and the primary (D5) turn the raw path into the route of the host.
+  const host = useMemo(
+    () => discovery && { ids: discovery.extensions.map((e) => e.id), primary: discovery.primary },
+    [discovery]
+  );
+  const route = viewOf(useRoute(), host ?? undefined);
   const rows = appRows(discovery);
   const row = rows.find((r) => r.id === route.id);
   const own = useAppBars(bars, row?.id ?? '');
   const first = rows[0];
-  const toFirst = !!first && !route.id && !!discovery;
+  // `/` is the page of the primary row on a host that names one (D5): no redirect there.
+  const toFirst = !!first && !route.id && !!discovery && !discovery.primary;
   useEffect(() => {
     if (toFirst) replacePath(`/${first.id}${location.search}`);
   }, [toFirst, first?.id]);
+  // The app of the primary row navigates bare (D5): `/page`, `/` on its home. The ports stay one
+  // per app id while the host changes: the shell rebinds the host the ports read.
+  const [shellFor] = useState(() => createPorts(notices, bars, () => host ?? undefined));
+  useEffect(() => {
+    shellFor.setHost(() => host ?? undefined);
+  }, [host, shellFor]);
 
+  const bare = !!row?.primary;
   const removed = !row && discovery && Object.hasOwn(seen, route.id) ? seen[route.id] : undefined;
   let page: ReactNode = null;
   if (row && session)
@@ -82,16 +96,18 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
   const query = route.app.query['q'] ?? '';
   const groups = row ? own.nav : null;
   const switchRows = rows.map((r) => ({ id: r.id, title: r.app.title }));
+  // The href of a page of the open app (D5): bare on the primary row where the host serves it.
+  const hrefOfPage = (page: string) => pageHref(row?.id ?? route.id, page, host ?? undefined);
   const top = ({ menu, actions }: { menu: ReactNode; actions: ReactNode }) => (
     <TopBar
       title={row?.app.title ?? null}
-      home={row ? `/${row.id}` : first ? `/${first.id}` : '/'}
+      home={row ? (bare ? '/' : `/${row.id}`) : first ? `/${first.id}` : '/'}
       sections={
         <SectionLinks
-          base={`/${route.id}`}
+          href={hrefOfPage}
           links={row ? own.pages : []}
           active={activeTab(own.pages, route.page)}
-          onOpen={(path) => navigate(`/${route.id}/${path}`)}
+          onOpen={(path) => navigate(hrefOfPage(path))}
         />
       }
       actions={actions}
@@ -112,7 +128,7 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
           row &&
           groups && (
             <NavList
-              id={row.id}
+              href={hrefOfPage}
               groups={groups}
               page={route.page}
               query={query}

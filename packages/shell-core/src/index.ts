@@ -19,8 +19,18 @@ export {
   useNotices,
   type Notices,
 } from './notices/notices.js';
-export { navigate, replacePath, setAside, useRoute, type Route } from './route/router.js';
-export { createPorts, initials } from './shell-ports.js';
+export {
+  KEPT_FIRST_SEGMENTS,
+  navigate,
+  pageHref,
+  replacePath,
+  setAside,
+  useRoute,
+  viewOf,
+  type Route,
+  type RouteHost,
+} from './route/router.js';
+export { createPorts, type PortsFactory, initials } from './shell-ports.js';
 export { useHostFeeds } from './host/feeds.js';
 export { safePath, safeSignIn } from './host/safe-sign-in.js';
 export { signOut } from './host/sign-out.js';

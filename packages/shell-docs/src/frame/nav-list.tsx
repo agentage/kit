@@ -2,7 +2,7 @@ import type { NavSection } from '@agentage/app';
 import { NavRow, NavTree } from '@agentage/components/nav-tree';
 import { Fragment, useState } from 'react';
 import { readSession, writeSession } from '../lib/session-store.js';
-import { activeItem, filterNav, hasItem, hrefOf, isOpen } from '../route/nav.js';
+import { activeItem, filterNav, hasItem, isOpen } from '../route/nav.js';
 import { trim } from '../route/tabs.js';
 
 const KEY = 'ag.docs.nav';
@@ -18,7 +18,8 @@ const readChoices = (): Record<string, boolean> => {
 };
 
 interface Props {
-  id: string;
+  // The href of a page of the open app: bare on the primary row where the host serves it (D5).
+  href: (path: string) => string;
   groups: NavSection[];
   page: string;
   query: string;
@@ -26,7 +27,7 @@ interface Props {
 }
 
 // The navbar groups: the group of the active item is always open, the others follow the hand choice.
-export const NavList = ({ id, groups, page, query, onNavigate }: Props) => {
+export const NavList = ({ href, groups, page, query, onNavigate }: Props) => {
   const [choices, setChoices] = useState(readChoices);
   const here = activeItem(groups, page);
   const searching = query.trim() !== '';
@@ -51,7 +52,7 @@ export const NavList = ({ id, groups, page, query, onNavigate }: Props) => {
                   key={`${g.title}/${i.path}`}
                   depth={1}
                   selected={trim(i.path) === here}
-                  onClick={() => onNavigate(hrefOf(id, i.path))}
+                  onClick={() => onNavigate(href(i.path))}
                 >
                   {i.title}
                 </NavRow>

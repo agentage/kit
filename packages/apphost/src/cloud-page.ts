@@ -1,7 +1,11 @@
+import { ROOT_ROUTE_OWN } from '@agentage/extension/internal';
 import { type CloudDiscovery } from './cloud-discovery.js';
 import { type CloudInstallation } from './cloud-installation.js';
 import { CARRIED_SHELLS } from './shell-package.js';
 import { type PageRule, readShell, type Shell } from './shell-routes.js';
+
+// The first path segments the host keeps for itself: never pages of the primary.
+const FIRST_SEGMENTS: ReadonlySet<string> = new Set(ROOT_ROUTE_OWN);
 
 export interface Served {
   shell?: Shell;
@@ -40,10 +44,16 @@ export const servedShell = async (
   return refusals.length ? { refusals } : { shell, refusals };
 };
 
-// A page only for an Accept that names text/html (the stub router; e2e reads JSON for */*), and
-// 200 at /{id} only for an entry whose app part is public.
+// A page only for an Accept that names text/html (the stub router; e2e reads JSON for */*). The
+// page answers at /{id} of a row whose app part is public, as before; on a host with a primary
+// extension it also answers at every name of no row that the host does not keep for itself (D3):
+// those paths are pages of the primary row, and the shell shows its app there.
 export const cloudPageRule = (discovery: Pick<CloudDiscovery, 'current'>): PageRule => ({
   wantsPage: (req) => /text\/html/.test(req.headers.accept ?? ''),
-  isApp: (id) =>
-    discovery.current().document.extensions.some((e) => e.id === id && e.expose.app === 'public'),
+  isApp: (id) => {
+    const doc = discovery.current().document;
+    const row = doc.extensions.find((e) => e.id === id);
+    if (row) return row.expose.app === 'public';
+    return doc.primary !== undefined && !FIRST_SEGMENTS.has(id);
+  },
 });

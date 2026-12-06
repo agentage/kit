@@ -1,7 +1,14 @@
 // The stub router's pages.test.mjs (app host repo), ported: the site route, the reserved paths, D82.
 import { describe, expect, it } from 'vitest';
 import { normalPath } from './cloud-guards.js';
-import { partRoute, type Route, routeOf } from './route-of.js';
+import {
+  isFileOf,
+  partRoute,
+  primaryOf,
+  type HostDocument,
+  type Route,
+  routeOf,
+} from './route-of.js';
 
 const SITE: Route[] = [
   { prefix: '/api/site', id: 'site', part: 'api', upstream: 'http://a:8080', expose: 'public' },
@@ -70,5 +77,48 @@ describe('routeOf reads the one normalized path (requestGuard)', () => {
     ['/x/%2e%2e/health', undefined],
   ])('%s never reaches the site', (target, want) => {
     expect(routeOf(SITE, normalPath(target).split('?')[0] as string)).toEqual(want);
+  });
+});
+
+describe('primaryOf and isFileOf (D3)', () => {
+  const doc = {
+    primary: 'notes',
+    extensions: [{ id: 'notes' }, { id: 'other' }],
+  } as unknown as HostDocument;
+
+  it('a path of no other row and of no kept name belongs to the primary', () => {
+    expect(primaryOf(doc, '/')).toBe('notes');
+    expect(primaryOf(doc, '/llms.txt')).toBe('notes');
+    expect(primaryOf(doc, '/docs/connect.md')).toBe('notes');
+    expect(primaryOf(doc, '/notes/connect')).toBe('notes');
+  });
+
+  it('a first segment of another row, or one the host keeps, is never the primary', () => {
+    expect(primaryOf(doc, '/other/x.md')).toBeUndefined();
+    expect(primaryOf(doc, '/other/page')).toBeUndefined();
+    for (const path of [
+      '/api/notes/x',
+      '/mcp/notes',
+      '/app/notes/a.js',
+      '/shell/app.js',
+      '/health',
+      '/health/x.md',
+      '/files/x',
+      '/connector/x',
+      '/git/x',
+      '/.well-known/foo.txt',
+    ])
+      expect(primaryOf(doc, path), path).toBeUndefined();
+  });
+
+  it('a host with no primary takes nothing', () => {
+    expect(primaryOf({ ...doc, primary: undefined }, '/llms.txt')).toBeUndefined();
+  });
+
+  it('a file is a path whose last segment has a dot', () => {
+    expect(isFileOf('/llms.txt')).toBe(true);
+    expect(isFileOf('/docs/connect.md')).toBe(true);
+    expect(isFileOf('/v1.2/page')).toBe(false);
+    expect(isFileOf('/')).toBe(false);
   });
 });

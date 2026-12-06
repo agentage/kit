@@ -27,7 +27,9 @@ export const readShell = async (dir: string): Promise<Shell> => {
 const OWN = new Set(['api', 'mcp', 'host', 'shell', 'app', 'health', '.well-known']);
 
 export interface PageRule {
-  // The id has an app the page can show (else the page answers 404).
+  // The first segment names a page the shell can show: an id whose app part is public, or (on a
+  // cloud host with a primary extension, D3) a name of no row that the host does not keep.
+  // Else the page answers 404.
   isApp(id: string): boolean | Promise<boolean>;
   // The request asks for a page, not a JSON answer.
   wantsPage(req: Request): boolean;

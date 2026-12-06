@@ -27,10 +27,12 @@ export interface Checked {
   refusals: string[];
 }
 
-// The rows the combine reads, with the shell the program serves (the version reported is served).
+// The rows the combine reads, with the shell the program serves (the version reported is served)
+// and the primary the document reports (the router reads it there).
 export const hostInstallationOf = (installation: CloudRows, shell?: Shell): HostInstallation => {
   const served = shell && { shell: { package: shell.package, version: shell.version } };
-  return { host: installation.host, ...served, extensions: installation.extensions };
+  const leads = installation.primary !== undefined && { primary: installation.primary };
+  return { host: installation.host, ...served, ...leads, extensions: installation.extensions };
 };
 
 const jsonOf = (name: string, text: string | undefined) => {

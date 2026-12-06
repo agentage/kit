@@ -175,6 +175,8 @@ Statuses, not codes, tell a retry: 503 `UNAVAILABLE` is worth a retry after `Ret
 | `GET /shell/events`                   | server-sent events: `extensions` after each change, `app { id, entry, css }` after an app reload, `session { signedIn }` after a sign-in, sign-out or other change of `auth.json` (fetch `/shell/session` again)                                                                                                 |
 | `GET /app/{id}/*`                     | the package's `dist/app`, also while the child is down; hashed files `immutable`, `index.js` and `app.json` `no-cache`                                                                                                                                                                                           |
 
+The daemon reads no `primary`: the key of a cloud `installation.json` ([apphost.md](apphost.md)) round-trips but is ignored, and `/` stays the shell page at `/{id}/*` as the table above says.
+
 `X-Agentage-App: <id>` on `/api/{other}/*`, `/files/{other}/*` or `/connector/{other}` is 403 `FORBIDDEN`: an app calls only its own
 extension. The header is self-declared, so it is a guard against mistakes, not a boundary: a
 request with no header, or with a false one, is not stopped. `POST /host/extensions/{id}/reload` with body

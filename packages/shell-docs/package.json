@@ -37,7 +37,7 @@
     "@agentage/app": "*",
     "@agentage/components": "^0.26.0",
     "@agentage/shell-core": "*",
-    "lucide-react": "^1.85.0"
+    "lucide-react": "^1.86.0"
   },
   "keywords": [
     "agentage",

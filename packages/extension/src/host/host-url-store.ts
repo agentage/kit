@@ -1,10 +1,9 @@
-import { join } from 'node:path';
 import { type HealthCheck } from '../health/health.js';
 import { messageOf, type Log } from '../log/log.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { storeOf } from '../manifest/parts.js';
 import { createClickhouseStore } from '../store/clickhouse-store.js';
-import { sqlFiles } from '../store/migrations.js';
+import { storeMigrations } from '../store/migrations.js';
 import { createStore, storeCheck, type PoolStore } from '../store/store.js';
 import {
   isUrlStoreKind,
@@ -49,7 +48,7 @@ export const postgresStore = async (
 ): Promise<HostStore> => {
   const parts = pool(url, log);
   const store = { kind: 'postgres' as const, query: parts.query, close: () => parts.end() };
-  if (at.partImage && (await sqlFiles(join(at.dir, 'migrations'))).length === 0) return store;
+  if (at.partImage && (await storeMigrations(at.dir)).length === 0) return store;
   const pending = at.partImage ? 'degraded' : 'unavailable';
   return { ...store, checks: { 'store:migrations': migrationsCheck(parts, at.dir, log, pending) } };
 };

@@ -1,11 +1,10 @@
-import { join } from 'node:path';
 import { type HealthCheck } from '../health/health.js';
 import { createLog, type Log } from '../log/log.js';
 import { storeOf } from '../manifest/parts.js';
 import { readManifest } from '../manifest/read-manifest.js';
 import { type Env } from '../runtime/build-info.js';
 import { KIT_MIGRATIONS } from '../store/kit-migrations.js';
-import { migrate, sqlFiles, type MigrateResult } from '../store/migrations.js';
+import { migrate, storeMigrations, type MigrateResult } from '../store/migrations.js';
 import { createStore, MIGRATE_TIMEOUTS } from '../store/store.js';
 import { readStoreUrl, STORE_URL_FILE_ENV } from '../store/store-url.js';
 import { type Store } from '../store/store.types.js';
@@ -14,7 +13,7 @@ const UNDEFINED_TABLE = '42P01';
 
 // The kit's and the package's migration names the ledger does not hold yet.
 export const pendingMigrations = async (store: Store, dir: string): Promise<string[]> => {
-  const want = [...KIT_MIGRATIONS.map((m) => m.name), ...(await sqlFiles(join(dir, 'migrations')))];
+  const want = [...KIT_MIGRATIONS.map((m) => m.name), ...(await storeMigrations(dir))];
   try {
     const { rows } = await store.query<{ name: string }>('select name from _migrations');
     const done = new Set(rows.map((row) => row.name));

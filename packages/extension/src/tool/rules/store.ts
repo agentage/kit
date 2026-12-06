@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { migratesStore, storeOf } from '../../manifest/parts.js';
-import { sqlFiles } from '../../store/migrations.js';
+import { storeMigrations } from '../../store/migrations.js';
 import { type CheckRule, type Finding } from '../check.js';
 import { type Run } from '../exec.js';
 import { TIMEOUTS } from '../timeouts.js';
@@ -55,7 +55,7 @@ export const store: CheckRule = {
     const kind = storeOf(pkg);
     if (!kind) return { skipped: 'no store' };
     if (!migratesStore(pkg)) return { skipped: `kind ${kind} has no migrations` };
-    const files = await sqlFiles(join(dir, 'migrations'));
+    const files = await storeMigrations(dir);
     const meta = await metaCommands(dir, files);
     if (files.length === 0 || meta.length > 0) return meta;
     if (!(await dockerAnswers(run)))

@@ -8,7 +8,7 @@ import { runCheck } from './cloud-check-mode.js';
 import { PROGRAM_VERSION } from './program-version.js';
 
 const FIXTURES = new URL('../fixtures/check/', import.meta.url).pathname;
-const HOSTS = ['test', 'platform', 'core', 'root'];
+const HOSTS = ['test', 'platform', 'core', 'root', 'notes'];
 const program = { version: PROGRAM_VERSION };
 
 afterEach(() => vi.restoreAllMocks());
@@ -178,5 +178,66 @@ describe('each refusal of --check is one line', () => {
     expect(code).toBe(1);
     expect(lines[0]).toMatch(/^installation\.json: .*JSON/);
     expect(lines[1]).toMatch(/^upstreams\.json \[0\.address\]: /);
+  });
+});
+
+describe('the primary key of installation.json (D3)', () => {
+  it('a primary with no shell key is refused with one line', async () => {
+    const dir = await hostWith((doc) => ({ ...doc, primary: 'fixture', shell: undefined }));
+    expect(await check(dir)).toEqual({
+      code: 1,
+      lines: [
+        'installation.json primary: a primary extension needs the shell key: the shell shows its app',
+      ],
+    });
+  });
+
+  it('a primary of a row with no public app part is refused', async () => {
+    const dir = await hostWith((doc) => ({ ...doc, primary: 'platform' }));
+    expect(await check(dir)).toEqual({
+      code: 1,
+      lines: ['installation.json primary: platform is no row of this host with a public app part'],
+    });
+  });
+
+  it('a primary beside a public pages row is refused', async () => {
+    const dir = await hostWith((doc) => ({
+      ...doc,
+      primary: 'fixture',
+      extensions: [
+        ...(doc['extensions'] as object[]),
+        row({ id: 'web', expose: { pages: 'public' } }),
+      ],
+    }));
+    expect(await check(dir)).toEqual({
+      code: 1,
+      lines: [
+        'installation.json primary: a public pages part and the primary extension both answer /',
+        'shell: installation.json names @agentage/shell-dashboard and a public pages part (web); a host has one or the other',
+      ],
+    });
+  });
+
+  it.each(['files', 'connector', 'git'])(
+    'a primary of the reserved first segment %s is refused',
+    async (id) => {
+      const dir = await hostWith((doc) => ({
+        ...doc,
+        primary: id,
+        extensions: [...(doc['extensions'] as object[]), row({ id, expose: { app: 'public' } })],
+      }));
+      expect(await check(dir)).toEqual({
+        code: 1,
+        lines: [`installation.json primary: ${id} is a reserved first segment of this host`],
+      });
+    }
+  );
+
+  it('the notes fixture names a primary and passes', async () => {
+    const doc = JSON.parse(readFileSync(join(FIXTURES, 'notes', 'installation.json'), 'utf8')) as {
+      primary?: string;
+      shell?: unknown;
+    };
+    expect([doc.primary, doc.shell]).toEqual(['notes', { package: '@agentage/shell-docs' }]);
   });
 });

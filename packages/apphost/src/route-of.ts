@@ -1,7 +1,8 @@
-import { type combineHost } from '@agentage/extension/internal';
+import { ROOT_ROUTE_OWN, type combineHost } from '@agentage/extension/internal';
 
 export type Route = ReturnType<typeof combineHost>['routes'][number];
 export type RoutedPart = Route['part'];
+export type HostDocument = ReturnType<typeof combineHost>['document'];
 // public: only a route the installation exposes to every caller (cloud); any: also internal (daemon).
 export type Policy = 'public' | 'any';
 
@@ -50,3 +51,20 @@ export const routeOf = (
   const route = partRoute(routes, id, part, 'public');
   return route ? { route, under: route.prefix } : { id, part };
 };
+
+// D3: the paths of a host with a primary. A first segment that names another row of the host,
+// or one the host keeps for itself (the segments of ROOT_ROUTE_OWN: the api, mcp and app parts,
+// the shell files, the streams, the host names), answers as before; every other path belongs to
+// the primary. A host with no primary takes nothing.
+export const primaryOf = (document: HostDocument, path: string): string | undefined => {
+  const { primary } = document;
+  if (primary === undefined) return undefined;
+  const s = path.split('/')[1] ?? '';
+  if ((ROOT_ROUTE_OWN as readonly string[]).includes(s)) return undefined;
+  if (s !== primary && document.extensions.some((e) => e.id === s)) return undefined;
+  return primary;
+};
+
+// A path of the primary whose last segment names a file: it goes to the primary's api part with
+// the path kept. Every other path of the primary is a page the shell shows.
+export const isFileOf = (path: string): boolean => (path.split('/').at(-1) ?? '').includes('.');

@@ -5,6 +5,7 @@ export { currentBearer, currentCaller, runAsCaller } from '../auth/caller-scope.
 export { rank } from '../auth/token-check.js';
 export { remoteKeys } from '../auth/verify-token.js';
 export { type ApiContext } from '../api/routes.js';
+export { ROOT_ROUTE_OWN } from '../api/root-routes.js';
 export { fits, type Setting } from '../context/settings.js';
 export {
   type Answer,

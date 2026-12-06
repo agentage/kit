@@ -1,3 +1,4 @@
+import { ROOT_ROUTE_OWN } from '@agentage/extension/internal';
 import { type z } from 'zod';
 import {
   type CloudInstallation,
@@ -13,6 +14,10 @@ interface Refusal {
 
 // The router is a service of every stack, and the daemon keeps the id host for itself.
 const RESERVED = new Set(['router', 'host']);
+
+// The first path segments the host keeps: a primary extension may not take one (the router and
+// the api parts answer them before the primary's pages and files).
+const FIRST_SEGMENTS: ReadonlySet<string> = new Set(ROOT_ROUTE_OWN);
 
 // The shell is a library of the host, named by the shell key only; never an extension row.
 const isShell = (id: string, doc: CloudInstallation) =>
@@ -40,6 +45,26 @@ const pagesRefusals = (doc: CloudInstallation): Refusal[] =>
       message: 'a second row serves pages (one per app host)',
     }));
 
+// A host with a shell names one primary extension. Its pages are at / and /<page>, and its api
+// part answers the files at /; a public pages part would want the same paths.
+const primaryRefusals = (doc: CloudInstallation): Refusal[] => {
+  const { primary } = doc;
+  if (primary === undefined) return [];
+  const out: Refusal[] = [];
+  const add = (fails: boolean, message: string) => fails && out.push({ path: 'primary', message });
+  add(!doc.shell, 'a primary extension needs the shell key: the shell shows its app');
+  add(FIRST_SEGMENTS.has(primary), `${primary} is a reserved first segment of this host`);
+  add(
+    !doc.extensions.some((e) => e.id === primary && e.expose?.app === 'public'),
+    `${primary} is no row of this host with a public app part`
+  );
+  add(
+    doc.extensions.some((e) => e.expose?.pages === 'public'),
+    'a public pages part and the primary extension both answer /'
+  );
+  return out;
+};
+
 const pathOf = (path: PropertyKey[]) =>
   path
     .map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`))
@@ -56,7 +81,12 @@ const fileRefusals = (doc: CloudInstallation, folder?: string): Refusal[] => {
       ? [{ path: 'host', message: `${doc.host} is not the folder name ${folder}` }]
       : [];
   const seen = new Set<string>();
-  return [...host, ...doc.extensions.flatMap(rowRefusals(doc, seen)), ...pagesRefusals(doc)];
+  return [
+    ...host,
+    ...doc.extensions.flatMap(rowRefusals(doc, seen)),
+    ...pagesRefusals(doc),
+    ...primaryRefusals(doc),
+  ];
 };
 
 export interface CheckedInstallation {

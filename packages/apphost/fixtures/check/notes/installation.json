@@ -1,0 +1,10 @@
+{
+  "host": "notes",
+  "program": { "version": "0.10.0" },
+  "shell": { "package": "@agentage/shell-docs" },
+  "primary": "notes",
+  "extensions": [
+    { "id": "notes", "version": "1.0.0", "expose": { "api": "public", "app": "public" } },
+    { "id": "relay", "version": "1.0.0", "expose": { "app": "public" } }
+  ]
+}

@@ -46,6 +46,9 @@ export const CloudInstallationSchema = z.strictObject({
     .optional(),
   program: ProgramSchema,
   shell: ShellSchema.optional(),
+  // The primary extension: the shell shows its app at / and /<page>, and its api part answers
+  // the files at /. A host with no primary routes as before.
+  primary: z.string().max(48).regex(NAME).optional(),
   extensions: z.array(RowSchema),
   imports: z.array(ImportSchema).optional(),
 });
@@ -53,4 +56,4 @@ export const CloudInstallationSchema = z.strictObject({
 export type CloudInstallation = z.infer<typeof CloudInstallationSchema>;
 export type CloudRow = CloudInstallation['extensions'][number];
 // The keys the discovery and the runs read.
-export type CloudRows = Pick<CloudInstallation, 'host' | 'extensions'>;
+export type CloudRows = Pick<CloudInstallation, 'host' | 'primary' | 'extensions'>;

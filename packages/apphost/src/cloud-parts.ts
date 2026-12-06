@@ -5,7 +5,14 @@ import { type CloudDiscovery, type Combined } from './cloud-discovery.js';
 import { forwardTo } from './cloud-proxy.js';
 import { type CloudSession } from './cloud-session.js';
 import { bareHeaders } from './cloud-swap.js';
-import { type Route, type RoutedPart, routeOf } from './route-of.js';
+import {
+  isFileOf,
+  type Route,
+  type RoutedPart,
+  partRoute,
+  primaryOf,
+  routeOf,
+} from './route-of.js';
 
 // 503 with Retry-After for a public part whose entry is starting, down or failed.
 export const unavailableIf = ({ document }: Combined, id: string, part: RoutedPart): void => {
@@ -50,14 +57,46 @@ const notRouted = (
   unavailableIf(combined, id, part);
 };
 
-// Only a public route of a running entry is served, then the site of a pages host; else 404.
+// A file of the primary: a path of no other row whose last segment has a dot goes to the api
+// part of the primary with the path kept, anonymous like a page. No public api part is the 404
+// of a miss; a public api part of a starting or down row is the 503 of that part. True: handled.
+const primaryFile = async (
+  res: Parameters<RequestHandler>[1],
+  combined: Combined,
+  session: CloudSession,
+  req: Parameters<RequestHandler>[0],
+  next: Parameters<RequestHandler>[2]
+): Promise<boolean> => {
+  const id = primaryOf(combined.document, req.path);
+  if (id === undefined || !isFileOf(req.path)) return false;
+  const route = partRoute(combined.routes, id, 'api', 'public');
+  res.locals['route'] = `/api/${id}/*`;
+  if (!route) {
+    unavailableIf(combined, id, 'api');
+    throw fail('NOT_FOUND', 'Not found');
+  }
+  const headers = await headersOf(session, req, route);
+  forwardTo(req, res, next, {
+    id: route.id,
+    prefix: '/',
+    upstream: route.upstream,
+    headers,
+  });
+  return true;
+};
+
+// Only a public route of a running entry is served, then a file of the primary, then the site of
+// a pages host; else 404.
 export const partRoutes =
   (discovery: CloudDiscovery, session: CloudSession): RequestHandler =>
   async (req, res, next) => {
     const combined = discovery.current();
     const hit = routeOf(combined.routes, req.path);
     if (hit && !('route' in hit)) notRouted(res, combined, hit.id, hit.part);
-    if (!hit || !('route' in hit)) return next();
+    if (!hit || !('route' in hit)) {
+      if (await primaryFile(res, combined, session, req, next)) return;
+      return next();
+    }
     const { route, under } = hit;
     res.locals['route'] = templateOf(route, under);
     if (route.part === 'app' && req.method !== 'GET') return next();

@@ -40,6 +40,8 @@ export interface Rows {
   extensions: { id: string; expose?: Record<string, string> }[];
   upstreams: { id: string; address: string }[];
   shell?: { package: string };
+  // The primary extension (D3): its pages are at / and /<page>, its api part the files at /.
+  primary?: string;
 }
 
 // The two mounted files in a temp folder, and the env of a cloud host on port 0.
@@ -49,8 +51,12 @@ export const cloudEnv = async (rows: Rows, extra: Record<string, string> = {}) =
   const installationFile = join(dir, 'installation.json');
   const upstreamsFile = join(dir, 'upstreams.json');
   const shell = rows.shell && { shell: rows.shell };
+  const primary = rows.primary !== undefined && { primary: rows.primary };
   const program = { version: PROGRAM_VERSION };
-  await writeFile(installationFile, json({ host: 'site', program, ...shell, extensions }));
+  await writeFile(
+    installationFile,
+    json({ host: 'site', program, ...shell, ...primary, extensions })
+  );
   const listed = rows.upstreams.map((u) => ({ ...u, service: u.id }));
   await writeFile(upstreamsFile, json(listed));
   return {

@@ -1,0 +1,4 @@
+[
+  { "id": "notes", "service": "notes", "address": "http://notes:8080" },
+  { "id": "relay", "service": "relay", "address": "http://relay:8080" }
+]

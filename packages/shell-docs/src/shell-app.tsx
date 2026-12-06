@@ -15,7 +15,7 @@ import { useEffect, useState } from 'react';
 import { DocsFrame } from './frame/docs-frame.js';
 
 // The docs shell: the open app in the frame; the app host feeds give the rows and the session.
-export const ShellApp = ({ deps }: { deps: ShellDeps; version: string }) => {
+export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
   const [regions] = useState(createRegionHost);
   const [store] = useState(createStateStore);
   const [notices] = useState(() => createNotices());

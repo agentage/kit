@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { createTestContext } from '../context/test-context.js';
 import { ErrorEnvelopeSchema } from '../envelope/envelope.schema.js';
 import { download } from './download.js';
 import { createRootRouteRegistry, ROOT_ROUTE_OWN, type RootRouteSpec } from './root-routes.js';
-import { type ApiContext } from './routes.js';
+import { createRouteRegistry, type ApiContext } from './routes.js';
 import { startTestServer, type TestServer } from '../testing/test-server.js';
 
 const create = ({ route, rootRoute }: ApiContext) => {
@@ -15,6 +16,9 @@ const create = ({ route, rootRoute }: ApiContext) => {
   );
   rootRoute('/robots.json', { summary: 'Robots as JSON', produces: 'application/json' }, () =>
     download(JSON.stringify({ allow: '/' }))
+  );
+  rootRoute('/page.html', { summary: 'A page', produces: 'text/plain' }, () =>
+    download('<h1>hi</h1>', { contentType: 'text/html' })
   );
 };
 
@@ -78,6 +82,14 @@ describe('ctx.rootRoute', () => {
       ['/b.txt', 'B'],
     ]);
   });
+
+  it('a test context counts as an ApiContext and carries the root route registry', () => {
+    const ctx = createTestContext();
+    const registry = createRouteRegistry();
+    const full: ApiContext = { ...ctx, ...registry };
+    full.rootRoute('/x.txt', spec('X'), () => download('x'));
+    expect(registry.rootRoutes.map((r) => r.path)).toEqual(['/x.txt']);
+  });
 });
 
 describe('the root routes of the api app', () => {
@@ -92,6 +104,13 @@ describe('the root routes of the api app', () => {
     const json = await server!.fetch('/robots.json');
     expect(json.headers.get('content-type')).toBe('application/json');
     expect(await json.json()).toEqual({ allow: '/' });
+  });
+
+  it('adds the charset to an own text contentType too', async () => {
+    await start();
+    const page = await server!.fetch('/page.html');
+    expect(page.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(await page.text()).toBe('<h1>hi</h1>');
   });
 
   it('answers HEAD as GET with no body', async () => {

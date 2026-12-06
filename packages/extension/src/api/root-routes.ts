@@ -11,11 +11,13 @@ export const ROOT_ROUTE_OWN = [
   'health',
   'files',
   'connector',
+  'git',
   '.well-known',
 ] as const;
 
 // A root route: an exact path the api container answers at that literal path, GET and HEAD only.
-// A host whose primary extension forwards a file path at / sends it here with the path kept.
+// The host of a primary extension (an app host change) forwards the file paths at / here with
+// the path kept; no host does it yet.
 export interface RootRouteSpec {
   summary: string;
   // The media type of the body (text/plain); download() answers the route, the envelope never.

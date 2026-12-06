@@ -174,20 +174,16 @@ const routeGuard = (options: ApiAppOptions): RequestHandler => {
   };
 };
 
-// A root route answers its body as it is, with the media type it declares; the primary host
-// forwards these with no credential, so like the well-known names they are anonymous.
+// A root route answers its body as it is, with the media type it declares; the host of a
+// primary extension (an app host change) forwards these with no credential, so like the
+// well-known names they are anonymous.
 const rootRouteHandler =
   (entry: RootRouteEntry): RequestHandler =>
   async (_req, res) => {
     const answer = await entry.render();
     if (!isDownload(answer))
       throw new Error(`root route ${entry.path}: download() answers the route`);
-    const { produces } = entry.spec;
-    // A browser reads a text answer as UTF-8 only when the header says so; the registry
-    // refuses the parameter in produces, so the handler adds it for text types without one.
-    const type =
-      /^text\//.test(produces) && !produces.includes(';') ? `${produces}; charset=utf-8` : produces;
-    return sendDownload(res, answer, type);
+    return sendDownload(res, answer, entry.spec.produces);
   };
 
 // The api routes on an app: the part's own (createApiApp) or the host's one app of all parts.

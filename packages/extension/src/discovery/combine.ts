@@ -76,7 +76,8 @@ export interface CombineInput {
 }
 
 // No I/O: the installation and each container's answer in; the host document and routes out.
-// Throws only on an installation the host schema refuses (two rows of one id); a bad answer is refused.
+// Throws only on an installation the host schema refuses (two rows of one id, a primary that
+// no live row with a public app part carries); a bad answer is refused.
 export const combineHost = (input: CombineInput): Combined => {
   const { installation, answers, states } = input;
   const { byId, refused } = sortAnswers(installation.extensions, answers);

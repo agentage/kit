@@ -4,9 +4,14 @@ import { pipeline } from 'node:stream/promises';
 import { type Response } from 'express';
 import { type DownloadAnswer } from '../api/download.js';
 
+// A browser reads a text answer as UTF-8 only when the header says so; a type with its own
+// parameter stays as it is.
+const withTextCharset = (type: string): string =>
+  /^text\//i.test(type) && !type.includes(';') ? `${type}; charset=utf-8` : type;
+
 const setHeaders = (res: Response, answer: DownloadAnswer, produces: string): void => {
   if (answer.filename) res.attachment(answer.filename);
-  res.status(200).setHeader('Content-Type', answer.contentType ?? produces);
+  res.status(200).setHeader('Content-Type', withTextCharset(answer.contentType ?? produces));
 };
 
 async function* from(first: IteratorResult<unknown>, rest: AsyncIterator<unknown>) {

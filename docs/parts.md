@@ -78,12 +78,13 @@ A root route answers an exact path at `/` of the container, GET and HEAD only, w
   segment, no `{param}`, no pattern character (Express reads `:name` and `*` as one). A POST on
   it is a 404.
 - A first segment the kit owns (`api`, `mcp`, `app`, `ui`, `shell`, `host`, `health`, `files`,
-  `connector`, `.well-known`) is refused. So is a path registered twice.
+  `connector`, `git`, `.well-known`) is refused. So is a path registered twice.
 - The route declares its media type in `produces` and answers `download(...)`, like a route
   that declares `produces`. A text answer carries `; charset=utf-8`. Root routes stay out of
   `openapi.json` and take no token: they are documents a host forwards with no credential.
-- A host with a primary extension forwards the file paths at `/` to the api part of the
-  primary row with the path kept. An undeclared path there is a 404 envelope.
+- The host of a primary extension (an app host change) will forward the file paths at `/` to
+  the api part of the primary row with the path kept; no host does it yet. An undeclared path
+  there is a 404 envelope. A site of many slugs registers one literal path per slug.
 
 The pages part maps each path to a page:
 

@@ -55,7 +55,7 @@ export const ProgramSchema = z.strictObject({ version: VersionSchema, commit: Co
 // part answers the files at /. The row must exist, its app part must be public (the page shows
 // it) and it must not be disabled; down, failed and starting may come back.
 export const PRIMARY_RULE = {
-  message: 'names a row of this host whose app part is public',
+  message: 'names a row of this host that is not disabled and whose app part is public',
   path: ['primary'],
 };
 

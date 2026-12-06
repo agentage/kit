@@ -53,6 +53,11 @@
       ],
       "additionalProperties": false
     },
+    "primary": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^(?!(?:auth|www|api|shared|config|sync|mail|mcp|ui|app|shell|host|health|git|setup|status|update|extension|add|remove|help|con|prn|aux|nul|com[0-9]|lpt[0-9])$)[a-z][a-z0-9-]*$"
+    },
     "extensions": {
       "type": "array",
       "items": {

@@ -73,4 +73,22 @@ describe('host document schema', () => {
     expect(refused({ ...doc, program: { version: '0.2.3' } })).toBe(true);
     expect(refused({ ...doc, program: { ...program, image: 'x' } })).toBe(true);
   });
+
+  it('takes primary when its row has a public app part; refuses the rest', async () => {
+    const row = (id: string, app = false) => ({
+      id,
+      version: '0.1.0',
+      parts: [],
+      expose: app ? { app: 'public' } : {},
+      state: 'running',
+    });
+    const doc = { host: 'apps', kind: 'cloud', primary: 'docs', extensions: [row('docs', true)] };
+    expect(HostDocumentSchema.parse(doc).primary).toBe('docs');
+    expect(refused({ ...doc, extensions: [row('docs')] })).toBe(true);
+    expect(refused({ ...doc, primary: 'other' })).toBe(true);
+    expect(refused({ ...doc, primary: 'Docs' })).toBe(true);
+    expect(
+      HostDocumentSchema.parse({ host: 'apps', kind: 'cloud', extensions: [row('docs', true)] })
+    ).not.toHaveProperty('primary');
+  });
 });

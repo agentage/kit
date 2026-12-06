@@ -88,8 +88,8 @@ export const startTestServer = async <C extends PartContext = PartContext>(
     tokenCheck: callerCheck(ctx.extension.id, caller),
     openapi: generatedOpenapi(pkg, mounted.routes),
   };
-  const { documents: wellKnown, files } = mounted;
-  const base = { pkg, build: TEST_BUILD, log: ctx.log, wellKnown, files };
+  const { documents: wellKnown, files, rootRoutes } = mounted;
+  const base = { pkg, build: TEST_BUILD, log: ctx.log, wellKnown, files, rootRoutes };
   return startOn(
     createApiApp({ ...base, router: mounted.router, routes: mounted.routes, ...guard })
   );

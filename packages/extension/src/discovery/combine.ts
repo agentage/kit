@@ -17,6 +17,8 @@ export { type Route } from './route-table.js';
 export interface HostInstallation {
   host: string;
   shell?: { package: string; version: string };
+  // The primary extension (a cloud host with a shell): it owns the root of the host.
+  primary?: string;
   extensions: { id: string; version: string; enabled?: boolean; expose?: Expose }[];
 }
 
@@ -49,11 +51,12 @@ const entryOf = (row: Row, served: Served[], told?: CallerState): HostEntry => {
 
 const documentOf = (input: CombineInput, entries: HostEntry[]) => {
   const { installation, kind, program } = input;
-  const { shell } = installation;
+  const { shell, primary } = installation;
   const named = shell && { shell: { package: shell.package, version: shell.version } };
   const own = program && { program: { version: program.version, commit: program.commit } };
+  const leads = primary !== undefined && { primary };
   const { host } = installation;
-  return HostDocumentSchema.parse({ host, kind, ...own, ...named, extensions: entries });
+  return HostDocumentSchema.parse({ host, kind, ...own, ...named, ...leads, extensions: entries });
 };
 
 const pagesRefusal = (route: Route, site?: Route): Refusal => ({

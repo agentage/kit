@@ -51,8 +51,14 @@ export const registeredRoutes = async (
   pkg: ExtensionPackage
 ) => {
   const registry = createRouteRegistry();
-  const { route, wellKnown, files } = registry;
-  const returned = await create({ ...recordingContext(pkg, 'api'), route, wellKnown, files });
+  const { route, wellKnown, rootRoute, files } = registry;
+  const returned = await create({
+    ...recordingContext(pkg, 'api'),
+    route,
+    wellKnown,
+    rootRoute,
+    files,
+  });
   return { routes: registry.routes, returned };
 };
 

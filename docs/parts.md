@@ -45,6 +45,12 @@ ctx.route('get', '/export', { summary: 'Export', produces: 'application/zip' }, 
 ctx.route('get', '/sync', { summary: 'Sync', bare: true, etag: true, output }, () =>
   reply(body, { etag: '"v1"' })
 );
+// A root route: one exact path at / of the container, GET and HEAD only, no envelope.
+// A first segment the kit owns (api, mcp, app, shell, host, health, files, connector,
+// .well-known) is refused; a host with a primary extension forwards these paths here.
+ctx.rootRoute('/llms.txt', { summary: 'LLM index', produces: 'text/plain' }, () =>
+  download(llmsText)
+);
 // src/worker/index.ts: five-field cron, never twice at once, every run saved with its log
 export function create({ schedule, store, log }: WorkerContext) {
   schedule(
@@ -65,6 +71,17 @@ export const create = (ctx: PagesContext): PagesSite => ({ '/': versionPage(ctx)
 ```
 
 `tokenIdOf(caller)` returns the token id (jti) of a verified bearer caller, in a tool handler and in a route handler alike, and `undefined` for a caller with none (null, a token with no jti, a test caller). It never returns the token, and the id cannot be set from outside the kit.
+
+A root route answers an exact path at `/` of the container, GET and HEAD only, with the body as it is:
+
+- The path is exact: no `{param}` segment, and it starts with `/`. A POST on it is a 404.
+- A first segment the kit owns (`api`, `mcp`, `app`, `shell`, `host`, `health`, `files`,
+  `connector`, `.well-known`) is refused. So is a path registered twice.
+- The route declares its media type in `produces` and answers `download(...)`, like a route
+  that declares `produces`. Root routes stay out of `openapi.json` and take no token: they are
+  documents a host forwards with no credential.
+- A host with a primary extension forwards the file paths at `/` to the api part of the
+  primary row with the path kept. An undeclared path there is a 404 envelope.
 
 The pages part maps each path to a page:
 

@@ -54,10 +54,18 @@ export const callCreate = async <C>(
 const api = async (input: RunnerInput): Promise<PartMount> => {
   const ctx = input.ctx();
   const mounted = await mountApi(ctx, (api) => callCreate(input, 'api', api));
-  const { router, routes, documents, files } = mounted;
+  const { router, routes, documents, files, rootRoutes } = mounted;
   // Declared routes guard at their own scope, whatever the committed file says.
   const openapi = routes.length > 0 ? generatedOpenapi(input.pkg, routes) : input.openapi;
-  const options = { ...input.base, router, routes, openapi, wellKnown: documents, files };
+  const options = {
+    ...input.base,
+    router,
+    routes,
+    openapi,
+    wellKnown: documents,
+    files,
+    rootRoutes,
+  };
   const record = openapi ? { openapi: openapiPath(input.pkg.agentage.id) } : {};
   return { mount: (app) => mountApiRoutes(app, options), record };
 };

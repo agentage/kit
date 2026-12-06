@@ -21,6 +21,9 @@ import { discoveryHandler } from './discovery-handler.js';
 import { errorHandler, notFound } from './errors.js';
 import { requestLine } from './request-line.js';
 import { type ApiHandler } from './part.types.js';
+import { isDownload } from '../api/download.js';
+import { type RootRouteEntry } from '../api/root-routes.js';
+import { sendDownload } from './send-download.js';
 
 export interface PartAppBase {
   pkg: ExtensionPackage;
@@ -61,6 +64,8 @@ export interface ApiAppOptions extends PartAppBase {
   wellKnown?: WellKnownEntry[];
   // Registered ctx.route routes: a request none of them matches is 404 before any token check.
   routes?: { method: string; path: string }[];
+  // ctx.rootRoute routes: exact paths at / answered as their media type, GET and HEAD only.
+  rootRoutes?: RootRouteEntry[];
   // ctx.files: git smart-HTTP at /files/{id}/*.
   files?: FilesEntry;
 }
@@ -169,6 +174,17 @@ const routeGuard = (options: ApiAppOptions): RequestHandler => {
   };
 };
 
+// A root route answers its body as it is, with the media type it declares; the primary host
+// forwards these with no credential, so like the well-known names they are anonymous.
+const rootRouteHandler =
+  (entry: RootRouteEntry): RequestHandler =>
+  async (_req, res) => {
+    const answer = await entry.render();
+    if (!isDownload(answer))
+      throw new Error(`root route ${entry.path}: download() answers the route`);
+    return sendDownload(res, answer, entry.spec.produces);
+  };
+
 // The api routes on an app: the part's own (createApiApp) or the host's one app of all parts.
 export const mountApiRoutes = (app: Express, options: ApiAppOptions): void => {
   const { id } = options.pkg.agentage;
@@ -177,6 +193,7 @@ export const mountApiRoutes = (app: Express, options: ApiAppOptions): void => {
   app.use(prefix, cors(PUBLIC_CORS));
   for (const { name, render } of options.wellKnown ?? [])
     app.get(`/.well-known/${name}`, wellKnownHandler(render));
+  for (const entry of options.rootRoutes ?? []) app.get(entry.path, rootRouteHandler(entry));
   const { openapi } = options;
   if (openapi) app.get(`${prefix}/openapi.json`, openapiHandler(openapi));
   // Only where tokens are checked: a host with no check has no caller to name.

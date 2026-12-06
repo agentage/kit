@@ -5,6 +5,7 @@ import { type PartContext } from '../context/context.js';
 import { type Reply } from '../envelope/envelope.js';
 import { type DownloadAnswer } from './download.js';
 import { createFilesRegistry, type FilesRegistrar } from './files-registry.js';
+import { createRootRouteRegistry, type RootRouteRegistrar } from './root-routes.js';
 import { createWellKnownRegistry, type WellKnownRegistrar } from './well-known.js';
 
 export const ROUTE_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -101,6 +102,7 @@ export type RouteRegistrar = <
 export interface ApiContext extends PartContext {
   readonly route: RouteRegistrar;
   readonly wellKnown: WellKnownRegistrar;
+  readonly rootRoute: RootRouteRegistrar;
   readonly files: FilesRegistrar;
 }
 
@@ -147,5 +149,12 @@ export const createRouteRegistry = () => {
     routes.push(entry);
   };
   const { files, served } = createFilesRegistry();
-  return { route, routes, files, filesServed: served, ...createWellKnownRegistry() };
+  return {
+    route,
+    routes,
+    files,
+    filesServed: served,
+    ...createWellKnownRegistry(),
+    ...createRootRouteRegistry(),
+  };
 };

@@ -9,6 +9,7 @@ import { runAsCaller } from '../auth/caller-scope.js';
 import { clearedAt, rank } from '../auth/token-check.js';
 import { fail, isReply, ok, reply } from '../envelope/envelope.js';
 import { parse } from '../envelope/parse.js';
+import { type RootRouteEntry } from '../api/root-routes.js';
 import { type ApiHandler } from './part.types.js';
 import { sendDownload } from './send-download.js';
 
@@ -104,6 +105,7 @@ interface MountedApi {
   routes: RouteEntry[];
   documents: WellKnownEntry[];
   files?: FilesEntry;
+  rootRoutes: RootRouteEntry[];
 }
 
 // Runs the api part's create(ctx) with ctx.route; the runtime and the test server mount alike.
@@ -111,8 +113,9 @@ export const mountApi = async (
   ctx: PartContext,
   create: (ctx: ApiContext) => unknown
 ): Promise<MountedApi> => {
-  const { route, routes, wellKnown, documents, files, filesServed } = createRouteRegistry();
-  const returned = await create({ ...ctx, route, wellKnown, files });
+  const { route, routes, wellKnown, documents, files, filesServed, rootRoute, rootRoutes } =
+    createRouteRegistry();
+  const returned = await create({ ...ctx, route, wellKnown, rootRoute, files });
   const router = handlerFor(ctx, routes, returned, filesServed.files !== undefined);
-  return { router, routes, documents, files: filesServed.files };
+  return { router, routes, documents, files: filesServed.files, rootRoutes };
 };

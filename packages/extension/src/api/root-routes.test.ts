@@ -1,0 +1,114 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { ErrorEnvelopeSchema } from '../envelope/envelope.schema.js';
+import { download } from './download.js';
+import { createRootRouteRegistry, ROOT_ROUTE_OWN, type RootRouteSpec } from './root-routes.js';
+import { type ApiContext } from './routes.js';
+import { startTestServer, type TestServer } from '../testing/test-server.js';
+
+const create = ({ route, rootRoute }: ApiContext) => {
+  route('get', '/echo', { summary: 'Echo' }, () => ({ msg: 'hi' }));
+  rootRoute('/llms.txt', { summary: 'LLM index', produces: 'text/plain' }, () =>
+    download('# Docs\n\nAll of it.\n')
+  );
+  rootRoute('/connect.md', { summary: 'Connect page as markdown', produces: 'text/markdown' }, () =>
+    download('# Connect\n')
+  );
+  rootRoute('/robots.json', { summary: 'Robots as JSON', produces: 'application/json' }, () =>
+    download(JSON.stringify({ allow: '/' }))
+  );
+};
+
+let server: TestServer | undefined;
+afterEach(async () => server?.close());
+const start = async () => (server = await startTestServer({ create }));
+
+const spec = (summary = 'Say it'): RootRouteSpec => ({ summary, produces: 'text/plain' });
+
+describe('ctx.rootRoute', () => {
+  it('refuses a path that does not start with /', () => {
+    const { rootRoute } = createRootRouteRegistry();
+    expect(() => rootRoute('llms.txt', spec(), () => download('x'))).toThrow(/starts with \//);
+    expect(() => rootRoute('', spec(), () => download('x'))).toThrow(/starts with \//);
+  });
+
+  it('refuses a reserved first segment', () => {
+    const { rootRoute } = createRootRouteRegistry();
+    for (const own of ROOT_ROUTE_OWN)
+      expect(() => rootRoute(`/${own}/x.txt`, spec(), () => download('x'))).toThrow(
+        `/${own} is a reserved first segment`
+      );
+  });
+
+  it('refuses a {param} segment: the path is exact', () => {
+    const { rootRoute } = createRootRouteRegistry();
+    expect(() => rootRoute('/docs/{slug}.md', spec(), () => download('x'))).toThrow(/exact path/);
+  });
+
+  it('refuses a path registered twice', () => {
+    const { rootRoute } = createRootRouteRegistry();
+    rootRoute('/llms.txt', spec(), () => download('x'));
+    expect(() => rootRoute('/llms.txt', spec('Again'), () => download('y'))).toThrow(/twice/);
+  });
+
+  it('refuses no summary and a produces that is not a media type', () => {
+    const { rootRoute } = createRootRouteRegistry();
+    expect(() =>
+      rootRoute('/a.txt', { summary: '', produces: 'text/plain' }, () => download('x'))
+    ).toThrow(/summary/);
+    expect(() =>
+      rootRoute('/a.txt', { summary: 'S', produces: 'plain' }, () => download('x'))
+    ).toThrow(/media type/);
+  });
+
+  it('keeps the declared routes in order', () => {
+    const { rootRoute, rootRoutes } = createRootRouteRegistry();
+    rootRoute('/a.txt', spec('A'), () => download('a'));
+    rootRoute('/b.txt', spec('B'), () => download('b'));
+    expect(rootRoutes.map((r) => [r.path, r.spec.summary])).toEqual([
+      ['/a.txt', 'A'],
+      ['/b.txt', 'B'],
+    ]);
+  });
+});
+
+describe('the root routes of the api app', () => {
+  it('answers a declared path with its body and media type, no envelope', async () => {
+    await start();
+    const text = await server!.fetch('/llms.txt');
+    expect(text.status).toBe(200);
+    expect(text.headers.get('content-type')).toBe('text/plain');
+    expect(await text.text()).toBe('# Docs\n\nAll of it.\n');
+    const markdown = await server!.fetch('/connect.md');
+    expect(markdown.headers.get('content-type')).toBe('text/markdown');
+    const json = await server!.fetch('/robots.json');
+    expect(await json.json()).toEqual({ allow: '/' });
+  });
+
+  it('answers HEAD as GET with no body', async () => {
+    await start();
+    const head = await server!.fetch('/llms.txt', { method: 'HEAD' });
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-type')).toBe('text/plain');
+    expect(await head.text()).toBe('');
+  });
+
+  it('refuses POST and an undeclared path with the 404 envelope', async () => {
+    await start();
+    const post = ErrorEnvelopeSchema.parse(
+      await (await server!.fetch('/llms.txt', { method: 'POST' })).json()
+    );
+    expect(post.error.code).toBe('NOT_FOUND');
+    const miss = ErrorEnvelopeSchema.parse(await (await server!.fetch('/sitemap.xml')).json());
+    expect(miss.error.code).toBe('NOT_FOUND');
+  });
+
+  it('leaves the api routes, /health and /.well-known as they were', async () => {
+    await start();
+    expect(await (await server!.fetch('/api/test/echo')).json()).toEqual({
+      success: true,
+      data: { msg: 'hi' },
+    });
+    expect((await server!.fetch('/health')).status).toBe(200);
+    expect((await server!.fetch('/.well-known/agentage-extension.json')).status).toBe(200);
+  });
+});

@@ -31,7 +31,7 @@ export const NavList = ({ id, groups, page, query, onNavigate }: Props) => {
   const here = activeItem(groups, page);
   const searching = query.trim() !== '';
   const toggle = (g: NavSection, open: boolean) => {
-    if (hasItem(g, here)) return;
+    if (searching || hasItem(g, here)) return;
     const next = { ...choices, [g.title]: !open };
     setChoices(next);
     writeSession(KEY, JSON.stringify(next));

@@ -114,6 +114,7 @@ const search = (value: string) =>
 const main = () => document.querySelector('[data-region="main"]')?.textContent;
 
 afterEach(() => {
+  sessionStorage.clear();
   act(() => root?.unmount());
   document.body.innerHTML = '';
   document.head.querySelectorAll('link[data-app-css]').forEach((l) => l.remove());

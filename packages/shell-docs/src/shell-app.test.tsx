@@ -305,6 +305,11 @@ describe('the navbar', () => {
     ).toBeTruthy();
   });
 
+  it('holds the navbar in its own column, which draws the border', async () => {
+    await start('/a', doc('a'));
+    expect(region('nav-bar')?.parentElement?.classList.contains('docs-navcol')).toBe(true);
+  });
+
   it('hides the app switcher with one app and shows the rows with several', async () => {
     await start('/a', doc('a'));
     expect(region('switcher')).toBeNull();

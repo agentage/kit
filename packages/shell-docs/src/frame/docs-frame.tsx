@@ -75,18 +75,20 @@ export const DocsFrame = ({
         />
       )}
       <div className="docs-body">
-        <Sidebar
-          aria-label="Navigation"
-          width="w-full"
-          className={navEmpty ? 'docs-nav empty' : 'docs-nav'}
-          data-region="nav-bar"
-        >
-          <SidebarContent aria-label="Navigation menu">
-            {switcher}
-            <div data-region="side" ref={regionRef('side')} />
-            {list}
-          </SidebarContent>
-        </Sidebar>
+        <div className="docs-navcol">
+          <Sidebar
+            aria-label="Navigation"
+            width="w-full"
+            className={navEmpty ? 'docs-nav empty' : 'docs-nav'}
+            data-region="nav-bar"
+          >
+            <SidebarContent aria-label="Navigation menu">
+              {switcher}
+              <div data-region="side" ref={regionRef('side')} />
+              {list}
+            </SidebarContent>
+          </Sidebar>
+        </div>
         <div className="docs-col">
           <div className="docs-bar">
             <div className="docs-lead" data-region="lead" ref={regionRef('lead')} />

@@ -84,3 +84,21 @@ describe('the content security policy of the built page', () => {
     expect(directive('form-action')).toEqual(["'self'"]);
   });
 });
+
+// A page with no section links, and a page longer than the window (seen in a real browser).
+describe('the frame styles', () => {
+  const css = () => readFileSync(join(out, 'shell.css'), 'utf8').replace(/\s+/g, '');
+
+  it('the search, the first item of the right group, sits at the right edge', () => {
+    expect(css()).toMatch(/\.docs-search\{[^}]*margin-left:auto/);
+  });
+
+  it('the navbar column holds the border for the whole body; the navbar sticks and scrolls', () => {
+    const rule = (sel: string) =>
+      new RegExp(`${sel.replace('.', '\\.')}\\{([^}]*)\\}`).exec(css())?.[1] ?? '';
+    expect(rule('.docs-navcol')).toContain('align-self:stretch');
+    expect(rule('.docs-navcol')).toContain('border-right:');
+    expect(rule('.docs-nav')).toContain('position:sticky');
+    expect(rule('.docs-nav')).toContain('overflow-y:auto');
+  });
+});

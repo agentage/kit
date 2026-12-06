@@ -28,5 +28,6 @@ export const DocsFrame = ({ regionRef, children }: Props) => (
         <div className="docs-bottom" data-region="bottom" ref={regionRef('bottom')} />
       </div>
     </div>
+    <div data-region="notices" ref={regionRef('notices')} hidden />
   </div>
 );

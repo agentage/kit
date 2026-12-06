@@ -137,6 +137,10 @@ const baseFor = async (start: Start, store: HostStore | undefined, openapi: Open
   };
 };
 
+// The ui part never asks for a ctx, so a half-set data env must not stop it.
+const databasesFor = (start: Start) =>
+  start.part === 'ui' ? undefined : cloudDatabases(start.env);
+
 const inputFor = async (options: RunPartOptions, start: Start): Promise<RunnerInput> => {
   const store = await storeFor(start, options.dir);
   const openapi = await readOpenapi(options.dir);
@@ -145,7 +149,7 @@ const inputFor = async (options: RunPartOptions, start: Start): Promise<RunnerIn
     dir: options.dir,
     pkg: start.pkg,
     env: start.env,
-    ctx: lazyContext(start, store, base.checks, await cloudDatabases(start.env)),
+    ctx: lazyContext(start, store, base.checks, await databasesFor(start)),
     base,
     openapi,
     importModule: options.importModule,

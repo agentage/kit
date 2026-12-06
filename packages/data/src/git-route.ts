@@ -17,7 +17,8 @@ import {
 import { type GitSlots } from './git-slots.js';
 import { keyOf, type KeyRing, requireKey } from './keys.js';
 import { holdSlot, inFlight } from './limits.js';
-import { closedDoors, failOf } from './sql-route.js';
+import { closedDoors } from './doors.js';
+import { failOf } from './sql-route.js';
 import { requireUser, userOf, type UserTokenDeps } from './user-token.js';
 
 export type GitDeps = {

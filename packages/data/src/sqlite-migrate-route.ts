@@ -51,7 +51,7 @@ const store =
   async (req, res) => {
     const { service, ext } = keyOf(res);
     const name = String(req.params['name']);
-    declaredSqlite(deps.file, service, name);
+    declaredSqlite(deps.file, service, name, 'any');
     const files = filesOf(req.body);
     if (!(await deps.guards()))
       throw kit.fail('UNAVAILABLE', 'this Node has no SQLite authorizer or length limit');

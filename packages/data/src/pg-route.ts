@@ -5,7 +5,8 @@ import { encodeValue } from './encoding.js';
 import { keyOf } from './keys.js';
 import { holdSlot, sqlCallOf } from './limits.js';
 import { type PgDatabases } from './pg-databases.js';
-import { closedDoors, failOf } from './sql-route.js';
+import { userDoorOnly } from './doors.js';
+import { failOf } from './sql-route.js';
 import { userOf } from './user-token.js';
 
 export type PgRouteDeps = { file: DataFile; postgres: PgDatabases };
@@ -37,7 +38,7 @@ export const pgAnswer =
   async (req, res, next) => {
     const [{ service }, name] = [keyOf(res), String(req.params['name'])];
     if (!pgEntry(file, service, name)) return next();
-    closedDoors(req);
+    userDoorOnly(res);
     const call = sqlCallOf(req.body);
     const { sub, verb } = userOf(res);
     const target = { service, database: name };

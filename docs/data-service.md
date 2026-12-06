@@ -52,3 +52,21 @@ Each request starts one `git upload-pack --stateless-rpc` or `git receive-pack -
 | time                      | 5 minutes for each git process; the body must arrive in the server request time | -                              |
 
 A full process cap, or a second push to a repo while one runs, is `BUSY` (429). A repo over its size is `QUOTA`. When `git --version` fails at start, the git type is `UNAVAILABLE`; SQLite and postgres still serve. The worst memory of git is processes x 2 (git and its pack child) x the data limit: 512 MiB with the defaults.
+
+## Doors
+
+User data belongs to the user. A call opens it through one of three doors; only the admin door crosses from one user to another, and each crossing leaves a record. Today the system and admin doors are open for `sqlite` only: on `postgres` and `git` a door header is 403 and a call with no token is 401.
+
+| Door   | Proof                                                                                                                                                                             | Reaches                                                                                                            |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| user   | service key and `Bearer aga_<xt token>` with scope `<ext>:read` or `<ext>:write`                                                                                                  | `<dataDir>/<sub>/<ext>/...` of the token's `sub`; a `global` database is `UNDECLARED`                              |
+| system | service key, `system: true` for the service in `data.json`, and no `authorization` header                                                                                         | `<dataDir>/_global/<ext>/sqlite/<name>/db.sqlite` of a `global` database only; any other call with no token is 401 |
+| admin  | service key, an `xt_` token with scope `<ext>:admin` (only auth mints it), `x-agentage-admin-reason` (1 to 200 printable characters), `x-agentage-admin-user` (one other user id) | `<dataDir>/<user>/<ext>/...` of the named user, after the audit record                                             |
+
+`x-agentage-for-user` is always 403: a call with no user token never names a user. A service with no system grant and no token gets 401, as before. The admin user header follows the `sub` rule (`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`), so `_global`, `..`, a path, an empty value, two values and the caller's own id are 403. The migrate route also takes a `global` sqlite database, so global data has a schema.
+
+### Audit record
+
+Before the data service opens any folder or file of the target user, it writes one row to the table `audit` of the postgres database `agentage_audit` (one for the estate, spec section 7). If the write fails, the call is 503 with a message that starts `NO_AUDIT` and nothing is opened (fail closed). The row holds `at`, `apphost`, `extension`, `database`, `type`, `admin_sub`, `jti`, `reason`, `target_user`, `op`, `route` and `agcid`; never SQL text, parameters or rows. One log line `data.admin` carries the same fields without the reason.
+
+The writer URL (login `agentage_audit_writer`) is the file `audit` in `AGENTAGE_DATA_SECRETS_DIR`, read at each write. The estate makes the table (`AUDIT_TABLE_SQL` in `src/audit.ts`) and grants the writer `INSERT` only. No extension login and no route of the data service names that database, so an extension cannot read, change or remove a row through SQL, migrate or git.

@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type AuditRecord } from './audit.js';
 import { KEYS } from './test-support/fixture.js';
 import { pgServer } from './test-support/pg-server.js';
 import { livePg } from './test-support/postgres.js';
 import { as, seed, SQLITE_TESTS, sqlOn } from './test-support/sql-server.js';
 
 const live = livePg(5);
+const records: AuditRecord[] = [];
+const audit = { write: async (r: AuditRecord) => void records.push(r) };
 let up: Awaited<ReturnType<typeof pgServer>>;
 const sql = sqlOn(() => up.server);
 const INSERT = 'insert into notes (body) values ($1)';
@@ -13,7 +16,7 @@ const ALL = { op: 'all', sql: 'select body from notes order by id' };
 const count = async () => (await up.fx.sql('select count(*)::int as n from notes'))[0]?.['n'];
 
 beforeAll(async () => {
-  if (live) up = await pgServer({ max: 2 });
+  if (live) up = await pgServer({ max: 2, audit });
 });
 afterAll(() => up?.close());
 
@@ -78,6 +81,20 @@ describe.runIf(live)('POST /v1/db/:name/sql on postgres', () => {
     expect((await sql(await as('user-a'), 'pg', ALL, door)).status).toBe(403);
     const health = (await (await up.server.fetch('/health')).json()) as { data: unknown };
     expect(health.data).toMatchObject({ status: 'ok', checks: { postgres: 'ok' } });
+  });
+
+  it('an admin token with both admin headers is 403 on postgres and writes no record', async () => {
+    const boss = await as('admin-1', 'admin');
+    const door = { 'x-agentage-admin-reason': 'ticket 1', 'x-agentage-admin-user': 'user-a' };
+    const before = await count();
+    expect((await sql(boss, 'pg', insert('x'), door)).status).toBe(403);
+    expect((await sql(boss, 'pg', ALL, door)).status).toBe(403);
+    expect(records).toEqual([]);
+    expect(await count()).toBe(before);
+  });
+
+  it('a call with no token on a global postgres database is 401, not a door', async () => {
+    expect((await sql('', 'gpg', ALL, {}, KEYS.tasks)).status).toBe(401);
   });
 
   it.runIf(SQLITE_TESTS)('a sqlite database of the same extension still works', async () => {

@@ -36,6 +36,7 @@ export default defineConfig({
         'packages/extension/src/host/main.ts',
         'packages/apphost/src/cloud-main.ts',
         'packages/data/src/main.ts',
+        'packages/data/src/ops.ts',
         'packages/extension/src/database/db-worker.ts',
         'packages/extension/src/tool/cli.ts',
         'packages/extension/src/schemas/write-schemas.ts',

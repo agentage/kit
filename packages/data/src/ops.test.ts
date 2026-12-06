@@ -1,0 +1,166 @@
+import { execFileSync } from 'node:child_process';
+import { createWriteStream, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { PassThrough } from 'node:stream';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { runOps } from './ops-commands.js';
+
+let root = '';
+let data = '';
+let closedPort = '';
+const git = (args: string[], cwd = root) =>
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd }).toString();
+
+const sqlite = (user: string, ext: string, rows: number) => {
+  const dir = join(data, user, ext, 'sqlite', 'lite');
+  mkdirSync(dir, { recursive: true });
+  const db = new DatabaseSync(join(dir, 'db.sqlite'));
+  db.exec('PRAGMA journal_mode = WAL; CREATE TABLE t (v INTEGER)');
+  for (let i = 0; i < rows; i++) db.prepare('INSERT INTO t VALUES (?)').run(i);
+  return db;
+};
+
+const repo = (user: string) => {
+  const work = join(root, `work-${user}`);
+  git(['init', '-q', '-b', 'main', work]);
+  git(['commit', '-q', '--allow-empty', '-m', `note of ${user}`], work);
+  git(['clone', '-q', '--bare', work, join(data, user, 'memory', 'git', 'vaults', 'repo.git')]);
+};
+
+const run = async (args: string[], env: Record<string, string> = {}) => {
+  const [stdout, stderr] = [new PassThrough(), new PassThrough()];
+  const archive = join(root, 'out.tar');
+  const file = createWriteStream(archive);
+  stdout.pipe(file);
+  const err: Buffer[] = [];
+  const out: Buffer[] = [];
+  stderr.on('data', (c: Buffer) => err.push(c));
+  stdout.on('data', (c: Buffer) => out.push(c));
+  const code = await runOps(args, {
+    env: { AGENTAGE_DATA_DIR: data, PORT: closedPort, ...env },
+    stdout,
+    stderr,
+  });
+  stdout.end();
+  await new Promise((done) => file.on('close', done));
+  return { code, err: Buffer.concat(err).toString(), out: Buffer.concat(out).toString(), archive };
+};
+
+const unpack = (archive: string) => {
+  const dir = join(root, 'unpacked');
+  mkdirSync(dir);
+  execFileSync('tar', ['-x', '-f', archive, '-C', dir]);
+  return dir;
+};
+
+const count = (file: string) => {
+  const db = new DatabaseSync(file);
+  const check = db.prepare('PRAGMA integrity_check').get();
+  const n = db.prepare('SELECT count(*) AS n FROM t').get();
+  db.close();
+  return [check?.['integrity_check'], n?.['n']];
+};
+
+// A port that was free a moment ago: fetch itself refuses ports such as 1, which is not a refused connection.
+const freePort = async () => {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address();
+  await new Promise((done) => server.close(done));
+  return String(typeof address === 'object' && address ? address.port : 0);
+};
+
+beforeEach(async () => {
+  closedPort = await freePort();
+  root = await mkdtemp(join(tmpdir(), 'data-ops-'));
+  data = join(root, 'data');
+  for (const user of ['alice', 'bob', '_global']) sqlite(user, 'notes', 3).close();
+  repo('alice');
+  mkdirSync(join(root, 'outside'));
+  writeFileSync(join(root, 'outside', 'secret.txt'), 'secret');
+  symlinkSync(join(root, 'outside'), join(data, 'alice', 'notes', 'planted'));
+});
+
+afterEach(() => rm(root, { recursive: true, force: true }));
+
+describe('ops export-user', () => {
+  it('archives one user: SQLite mid-write opens cleanly, git as a bare repo, no other user', async () => {
+    const live = new DatabaseSync(join(data, 'alice', 'notes', 'sqlite', 'lite', 'db.sqlite'));
+    live.exec('BEGIN; INSERT INTO t VALUES (99)');
+    const got = await run(['export-user', 'alice']);
+    live.exec('COMMIT');
+    live.close();
+    expect(got.code).toBe(0);
+    expect(got.err).toContain('postgres: the rows of this user');
+    const dir = unpack(got.archive);
+    expect(count(join(dir, 'alice', 'notes', 'sqlite', 'lite', 'db.sqlite'))).toEqual(['ok', 3]);
+    const bare = join(dir, 'alice', 'memory', 'git', 'vaults', 'repo.git');
+    expect(git(['--git-dir', bare, 'log', '--format=%s', 'main'])).toBe('note of alice\n');
+    expect(existsSync(join(dir, 'bob'))).toBe(false);
+    expect(existsSync(join(dir, '_global'))).toBe(false);
+    expect(existsSync(join(dir, 'alice', 'notes', 'planted'))).toBe(false);
+  });
+
+  it('snapshot: every top folder in the estate member layout, git as a bundle, no dot part', async () => {
+    mkdirSync(join(data, 'alice', 'memory', 'git', 'vaults', '.deleted', 'old.git'), {
+      recursive: true,
+    });
+    const got = await run(['snapshot']);
+    expect(got.code).toBe(0);
+    const names = execFileSync('tar', ['-tf', got.archive]).toString().trim().split('\n');
+    expect(names.filter((n) => /(^|\/)\./.test(n) || n.endsWith('.git/'))).toEqual([]);
+    const dir = unpack(got.archive);
+    for (const user of ['alice', 'bob', '_global'])
+      expect(count(join(dir, user, 'notes', 'sqlite', 'lite', 'db.sqlite'))).toEqual(['ok', 3]);
+    const bundle = join(dir, 'alice', 'memory', 'git', 'vaults.bundle');
+    expect(git(['bundle', 'list-heads', bundle])).toContain('refs/heads/main');
+  });
+});
+
+describe('ops delete-user', () => {
+  it('removes one user only, prints paths and bytes, leaves a link target', async () => {
+    const got = await run(['delete-user', 'alice', '--yes', '--files-only']);
+    expect(got.code).toBe(0);
+    expect(got.err).toMatch(/^removed alice\/notes\/sqlite\/lite \d+ bytes$/m);
+    expect(got.err).toMatch(/^removed alice \d+ bytes in all$/m);
+    expect(got.out).toBe('');
+    expect(got.err).toContain('NOT covered');
+    expect(existsSync(join(data, 'alice'))).toBe(false);
+    expect(existsSync(join(data, 'bob', 'notes', 'sqlite', 'lite', 'db.sqlite'))).toBe(true);
+    expect(existsSync(join(data, '_global', 'notes'))).toBe(true);
+    expect(existsSync(join(root, 'outside', 'secret.txt'))).toBe(true);
+  });
+
+  it('needs --yes and --files-only (postgres rows are not covered)', async () => {
+    expect((await run(['delete-user', 'alice', '--files-only'])).code).toBe(1);
+    const got = await run(['delete-user', 'alice', '--yes']);
+    expect([got.code, got.err.includes('--files-only')]).toEqual([1, true]);
+    expect(existsSync(join(data, 'alice'))).toBe(true);
+  });
+
+  it('refuses while the data service answers on its port', async () => {
+    const server: Server = createServer((_req, res) => res.end('ok'));
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const address = server.address();
+    const port = typeof address === 'object' && address ? String(address.port) : '0';
+    const got = await run(['delete-user', 'alice', '--yes', '--files-only'], { PORT: port });
+    server.close();
+    expect([got.code, got.err.includes('stop it first')]).toEqual([1, true]);
+    expect(existsSync(join(data, 'alice'))).toBe(true);
+  });
+
+  it('refuses path attacks, _global and a planted link, and an unknown command', async () => {
+    symlinkSync(join(root, 'outside'), join(data, 'mallory'));
+    for (const user of ['..', '/', 'a/b', '../bob', '_global', '', '.', 'mallory'])
+      for (const command of ['export-user', 'delete-user'])
+        expect((await run([command, user, '--yes', '--files-only'])).code).toBe(1);
+    expect((await run(['split-git'])).code).toBe(1);
+    expect(existsSync(join(root, 'outside', 'secret.txt'))).toBe(true);
+    expect(existsSync(join(data, 'bob'))).toBe(true);
+    expect(existsSync(join(data, '_global'))).toBe(true);
+  });
+});

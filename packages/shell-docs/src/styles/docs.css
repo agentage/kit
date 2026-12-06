@@ -1,4 +1,4 @@
-/* The docs frame: one top bar row, then main | aside. Reads only the components tokens. */
+/* The docs frame: one top bar row, then nav | main | aside. Reads only the components tokens. */
 html,
 body {
   margin: 0;
@@ -128,6 +128,30 @@ body {
   display: flex;
   align-items: flex-start;
   padding: 0 var(--docs-gutter);
+}
+/* The navbar: a sticky column; Sidebar brings h-screen and a width, so both are set here. */
+.docs-nav {
+  position: sticky;
+  top: var(--head-h);
+  box-sizing: border-box;
+  min-width: 0;
+  flex: 0 0 256px;
+  height: calc(100dvh - var(--head-h));
+  border-right: 1px solid var(--color-border);
+  background: transparent;
+  padding: 8px 8px 24px 0;
+}
+.docs-nav > nav {
+  padding: 0;
+  /* The row fill starts at the brand's left edge; the 6px row padding keeps the text inset. */
+  margin-left: -6px;
+}
+.docs-nav [data-slot='nav-row'][aria-expanded]:not([aria-selected='true']):hover {
+  /* Only the active item is filled; a group header keeps the hover text color alone. */
+  background: transparent;
+}
+.docs-nav.empty:not(:has([data-region='side']:not(:empty))) {
+  display: none;
 }
 .docs-col {
   flex: 1 1 0;

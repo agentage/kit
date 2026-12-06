@@ -30,17 +30,38 @@ const doc = (...ids: string[]): Discovery => ({
   extensions: ids.map((id, i) => row(id, i + 1)),
 });
 
+const GROUPS = [
+  {
+    title: 'Guides',
+    items: [
+      { title: 'Overview', path: '' },
+      { title: 'Getting started', path: 'guide/start' },
+    ],
+  },
+  {
+    title: 'Reference',
+    items: [
+      { title: 'Kit routes', path: 'api/kit' },
+      { title: 'Docs routes', path: 'api/docs' },
+    ],
+  },
+];
+
 const AppA = () => {
-  const { setPages } = useAppShell();
+  const { setPages, setNav } = useAppShell();
   useEffect(() => {
     setPages([
       { title: 'Guides', path: '' },
       { title: 'API', path: 'api' },
     ]);
-  }, [setPages]);
+    setNav(GROUPS);
+  }, [setPages, setNav]);
   return (
     <div>
       <h1>App A</h1>
+      <Region name="side">
+        <p>side controls</p>
+      </Region>
       <Region name="lead">
         <span>lead text</span>
       </Region>
@@ -76,6 +97,20 @@ const links = () =>
   [...document.querySelectorAll('.docs-top [aria-label="Sections"] a')] as HTMLAnchorElement[];
 const current = () => document.querySelector('[aria-current="page"]')?.textContent;
 const clickEl = (el: Element | null | undefined) => act(async () => (el as HTMLElement).click());
+const navRows = () =>
+  [...document.querySelectorAll('[aria-label="Documentation"] [role="treeitem"]')].map(
+    (r) => r.textContent
+  );
+const rowOf = (text: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find(
+    (r) => r.textContent === text
+  )!;
+const search = (value: string) =>
+  act(async () => {
+    const field = document.querySelector<HTMLInputElement>('input[type="search"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 const main = () => document.querySelector('[data-region="main"]')?.textContent;
 
 afterEach(() => {
@@ -221,5 +256,64 @@ describe('notices', () => {
     expect(toast?.textContent).toContain('saved b');
     expect(toast?.className).toContain('border-destructive/50');
     expect(document.querySelector('[aria-label*="nbox"]')).toBeNull();
+  });
+});
+
+describe('the navbar', () => {
+  it('renders the groups of the app and marks the current item', async () => {
+    await start('/a/api/kit', doc('a'));
+    expect(navRows()).toEqual(['Guides', 'Reference', 'Kit routes', 'Docs routes']);
+    expect(rowOf('Kit routes').getAttribute('aria-selected')).toBe('true');
+    expect(rowOf('Reference').getAttribute('aria-expanded')).toBe('true');
+    expect(rowOf('Guides').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('an item opens its page; a group toggle is kept in sessionStorage', async () => {
+    await start('/a/api/kit', doc('a'));
+    await clickEl(rowOf('Docs routes'));
+    expect(location.pathname).toBe('/a/api/docs');
+    await clickEl(rowOf('Guides'));
+    expect(rowOf('Guides').getAttribute('aria-expanded')).toBe('true');
+    expect(JSON.parse(sessionStorage.getItem('ag.docs.nav') ?? '{}')).toMatchObject({
+      Guides: true,
+    });
+  });
+
+  it('the group of the active item stays open when it is clicked', async () => {
+    await start('/a/api/docs', doc('a'));
+    await clickEl(rowOf('Reference'));
+    expect(rowOf('Reference').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('the search writes ?q=, filters by title and opens every group', async () => {
+    await start('/a', doc('a'));
+    await search('ROUTES');
+    expect(location.search).toBe('?q=ROUTES');
+    expect(navRows()).toEqual(['Reference', 'Kit routes', 'Docs routes']);
+    await search('');
+    expect(navRows()).toContain('Guides');
+  });
+
+  it('draws the side region above the nav list, inside the navbar', async () => {
+    await start('/a', doc('a'));
+    const side = region('side')!;
+    expect(region('nav-bar')?.contains(side)).toBe(true);
+    expect(side.textContent).toBe('side controls');
+    expect(
+      side.compareDocumentPosition(region('nav')!) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('hides the app switcher with one app and shows the rows with several', async () => {
+    await start('/a', doc('a'));
+    expect(region('switcher')).toBeNull();
+    act(() => root?.unmount());
+    document.body.innerHTML = '';
+    await start('/a', doc('a', 'b'));
+    const items = [...region('switcher')!.querySelectorAll('[role="treeitem"]')];
+    expect(items.map((r) => r.textContent)).toEqual(['A', 'B']);
+    await clickEl(items[1]);
+    expect(location.pathname).toBe('/b');
+    expect(main()).toContain('App B');
   });
 });

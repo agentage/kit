@@ -137,3 +137,20 @@ describe('combineHost checks the primary', () => {
     expect(out.document).not.toHaveProperty('primary');
   });
 });
+
+describe('combineHost refuses a disabled primary row', () => {
+  it('a row the installation disables cannot be the primary; a down row may be it', async () => {
+    const { installation } = await setup();
+    const rows = installation.extensions.map((r) =>
+      r.id === 'probe' ? { ...r, enabled: false } : r
+    );
+    const bad = { ...installation, primary: 'probe', extensions: rows };
+    expect(() => combineHost({ kind: 'cloud', installation: bad, answers: [] })).toThrow(/primary/);
+    const down = combineHost({
+      kind: 'cloud',
+      installation: { ...installation, primary: 'probe' },
+      answers: [],
+    });
+    expect(down.document.primary).toBe('probe');
+  });
+});

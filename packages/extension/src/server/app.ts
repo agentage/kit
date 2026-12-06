@@ -182,7 +182,12 @@ const rootRouteHandler =
     const answer = await entry.render();
     if (!isDownload(answer))
       throw new Error(`root route ${entry.path}: download() answers the route`);
-    return sendDownload(res, answer, entry.spec.produces);
+    const { produces } = entry.spec;
+    // A browser reads a text answer as UTF-8 only when the header says so; the registry
+    // refuses the parameter in produces, so the handler adds it for text types without one.
+    const type =
+      /^text\//.test(produces) && !produces.includes(';') ? `${produces}; charset=utf-8` : produces;
+    return sendDownload(res, answer, type);
   };
 
 // The api routes on an app: the part's own (createApiApp) or the host's one app of all parts.

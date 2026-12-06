@@ -7,7 +7,7 @@ when it runs the image. The audience (`AGENTAGE_AUDIENCE`) is the host a token i
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Entry                                                     | `node node_modules/@agentage/extension/dist/runtime/main.js <part>`; port `3000` (`PORT` overrides)                                  |
 | `/api/{id}/*`, `/api/v1/*`                                | the api part's routes; the `/api/v1` prefix stays during the move                                                                    |
-| `GET /llms.txt` and its declared siblings                 | a root route of the api part (`ctx.rootRoute`): the exact path, GET and HEAD, the body as it is ([below](#discovery))                |
+| `GET /llms.txt` and its declared siblings                 | a root route of the api part (`ctx.rootRoute`): the exact path, GET and HEAD, the body as it is ([docs/parts.md](parts.md))          |
 | `GET /api/{id}/caller`                                    | the caller's own `sub` and scopes, where tokens are checked ([below](#host-one-extension))                                           |
 | `/health`                                                 | loopback only (the container `HEALTHCHECK`, an operator on the node); `404` from any other address                                   |
 | `/.well-known/agentage-extension.json`                    | the record at `/run/agentage/agentage-extension.json` (`AGENTAGE_RECORD_FILE`), the host, `serves` and `app` ([below](#discovery))   |
@@ -32,8 +32,9 @@ An app host combines these documents and its installation into
 `/.well-known/agentage-host.json`: `host`, `kind`, `program` (on a cloud host: the version and commit of the program), `shell`, `primary` and one entry for each installed id.
 A host with a shell names one primary extension. That extension overrides the default place of an
 app: its pages are at `/` and `/<page>`, and its api part answers the files at `/`. A host with no
-primary behaves as before. The primary row must exist and have a public app part; the combine
-throws otherwise, and so the start and `--check` refuse the installation.
+primary behaves as before. The primary row must exist, have a public app part and not be
+disabled; the combine throws otherwise. The app host passes the installation key to the combine
+in a change of its own; until then no installation can name a primary.
 `combineHost` (`@agentage/extension/contracts`, also `/host`) does it with no I/O and also gives the route table. An
 id with no valid answer is `down` and has no route. A part routes only when a container serves it
 and the installation exposes it. An answer for an id that is not installed is refused, and so is a second pages route. The caller can

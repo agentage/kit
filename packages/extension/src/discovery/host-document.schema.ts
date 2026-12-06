@@ -52,7 +52,8 @@ const ShellSchema = z.strictObject({ package: PackageNameSchema, version: Versio
 export const ProgramSchema = z.strictObject({ version: VersionSchema, commit: CommitSchema });
 
 // The primary extension owns the host root: the shell shows its app at / and /<page>, and its api
-// part answers the files at /. The row must exist and its app part must be public (the page shows it).
+// part answers the files at /. The row must exist, its app part must be public (the page shows
+// it) and it must not be disabled; down, failed and starting may come back.
 export const PRIMARY_RULE = {
   message: 'names a row of this host whose app part is public',
   path: ['primary'],
@@ -63,9 +64,10 @@ const primaryFits = ({
   extensions,
 }: {
   primary?: string;
-  extensions: { id: string; expose: { app?: unknown } }[];
+  extensions: { id: string; expose: { app?: unknown }; state: string }[];
 }): boolean =>
-  primary === undefined || extensions.some((e) => e.id === primary && e.expose.app === 'public');
+  primary === undefined ||
+  extensions.some((e) => e.id === primary && e.expose.app === 'public' && e.state !== 'disabled');
 
 const uniqueIds = ({ extensions }: { extensions: { id: string }[] }) =>
   new Set(extensions.map((e) => e.id)).size === extensions.length;

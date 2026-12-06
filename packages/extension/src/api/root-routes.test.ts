@@ -39,9 +39,18 @@ describe('ctx.rootRoute', () => {
       );
   });
 
-  it('refuses a {param} segment: the path is exact', () => {
+  it('refuses a path that is not an exact literal segment list', () => {
     const { rootRoute } = createRootRouteRegistry();
-    expect(() => rootRoute('/docs/{slug}.md', spec(), () => download('x'))).toThrow(/exact path/);
+    expect(() => rootRoute('/docs/{slug}.md', spec(), () => download('x'))).toThrow(
+      /exact and literal/
+    );
+    expect(() => rootRoute('/docs/:slug.md', spec(), () => download('x'))).toThrow(
+      /exact and literal/
+    );
+    expect(() => rootRoute('/docs/*', spec(), () => download('x'))).toThrow(/exact and literal/);
+    expect(() => rootRoute('/Docs', spec(), () => download('x'))).toThrow(/exact and literal/);
+    expect(() => rootRoute('/a//b.txt', spec(), () => download('x'))).toThrow(/exact and literal/);
+    expect(() => rootRoute('/llms.txt/', spec(), () => download('x'))).toThrow(/exact and literal/);
   });
 
   it('refuses a path registered twice', () => {
@@ -76,11 +85,12 @@ describe('the root routes of the api app', () => {
     await start();
     const text = await server!.fetch('/llms.txt');
     expect(text.status).toBe(200);
-    expect(text.headers.get('content-type')).toBe('text/plain');
+    expect(text.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(await text.text()).toBe('# Docs\n\nAll of it.\n');
     const markdown = await server!.fetch('/connect.md');
-    expect(markdown.headers.get('content-type')).toBe('text/markdown');
+    expect(markdown.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
     const json = await server!.fetch('/robots.json');
+    expect(json.headers.get('content-type')).toBe('application/json');
     expect(await json.json()).toEqual({ allow: '/' });
   });
 
@@ -88,7 +98,7 @@ describe('the root routes of the api app', () => {
     await start();
     const head = await server!.fetch('/llms.txt', { method: 'HEAD' });
     expect(head.status).toBe(200);
-    expect(head.headers.get('content-type')).toBe('text/plain');
+    expect(head.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(await head.text()).toBe('');
   });
 

@@ -5,6 +5,7 @@ export const ROOT_ROUTE_OWN = [
   'api',
   'mcp',
   'app',
+  'ui',
   'shell',
   'host',
   'health',
@@ -38,12 +39,17 @@ export interface RootRouteEntry {
 
 const MEDIA_TYPE = /^[a-z0-9][\w.+-]*\/[a-z0-9][\w.+-]*$/i;
 
+// The path is handed to Express as a route pattern: only exact literal segments are safe, and
+// Express matches without case, so uppercase (a reserved segment in disguise) is refused too.
+const EXACT_PATH = /^(?:\/[a-z0-9._~-]+)+$/;
+
 const problemOf = (routes: RootRouteEntry[], path: string, spec: RootRouteSpec): string | null => {
   if (!path.startsWith('/')) return 'path: starts with /';
+  if (!EXACT_PATH.test(path))
+    return 'path: exact and literal, of lowercase letters, digits, ., -, _ and ~ only';
   const first = path.split('/')[1] ?? '';
   if ((ROOT_ROUTE_OWN as readonly string[]).includes(first))
     return `path: /${first} is a reserved first segment`;
-  if (path.includes('{')) return 'path: the exact path, no {param} segments';
   if (routes.some((r) => r.path === path)) return 'is registered twice';
   if (!spec.summary) return 'needs a summary: it documents the route';
   if (!MEDIA_TYPE.test(spec.produces))

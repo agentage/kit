@@ -70,3 +70,20 @@ User data belongs to the user. A call opens it through one of three doors; only 
 Before the data service opens any folder or file of the target user, it writes one row to the table `audit` of the postgres database `agentage_audit` (one for the estate, spec section 7). If the write fails, the call is 503 with a message that starts `NO_AUDIT` and nothing is opened (fail closed). The row holds `at`, `apphost`, `extension`, `database`, `type`, `admin_sub`, `jti`, `reason`, `target_user`, `op`, `route` and `agcid`; never SQL text, parameters or rows. One log line `data.admin` carries the same fields without the reason.
 
 The writer URL (login `agentage_audit_writer`) is the file `audit` in `AGENTAGE_DATA_SECRETS_DIR`, read at each write. The estate makes the table (`AUDIT_TABLE_SQL` in `src/audit.ts`) and grants the writer `INSERT` only. No extension login and no route of the data service names that database, so an extension cannot read, change or remove a row through SQL, migrate or git.
+
+## Operator commands
+
+Commands in the image, run by the estate operator on the stores node as `docker exec <container> ops <command>` (the entry is `packages/data/dist/ops.js`). They are not HTTP routes, so no extension can reach them. Each one reads `AGENTAGE_DATA_DIR` (default `/data`); archives go to stdout, messages to stderr. The copy is made in a temp folder under `TMPDIR` first, then streamed by `tar`.
+
+| Command                                 | Does                                                                                                                              |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `export-user <user>`                    | a tar of `<user>/` across all extensions and types; git repos as bare repos (`git clone --mirror --no-local`)                     |
+| `snapshot`                              | the backup tar of every user, `_global` and `_migrations`: `<top>/<ext>/sqlite/<name>/db.sqlite`, `<top>/<ext>/git/<name>.bundle` |
+| `delete-user <user> --yes --files-only` | removes `<data>/<user>/`; prints each `<user>/<ext>/<type>/<name>` path and its bytes, then the total                             |
+
+- `snapshot` has the member layout that `scripts/backup-data-node.sh` of the estate checks (no dot part, no link). A repo with no ref has no bundle.
+- `<user>` has the rule of the token `sub`: `_global`, `_migrations`, `..`, a `/` or an empty name is refused. A symbolic link in place of the user folder is refused. A link or special file inside is skipped (export, snapshot) or removed as a link (delete), never followed. Dot names (`.deleted`, temp folders) are not copied.
+- A SQLite file is copied with the SQLite online backup, so a file that the service writes meanwhile gives a clean copy. A repo with alternates is refused, as in the service.
+- Postgres rows of the user in shared tables are not covered: the admin door on postgres does not exist yet. Each user command says so on stderr. `delete-user` refuses to run (and removes nothing) without `--files-only`, so nobody takes a file delete for a full delete.
+- `delete-user` cannot close the open handles of the running service: no signal for that exists. It refuses while anything answers on `127.0.0.1:$PORT`, so under `docker exec` it always refuses. Scale the service to 0 first, then run the image once with the same bind: `docker run --rm --entrypoint ops -v /var/lib/agentage/data/<host>:/data <image> delete-user <user> --yes --files-only`. The port check cannot see a service in another container: stopping the service is the duty of the operator.
+- `split-git` (the memory repo move) is not built yet.

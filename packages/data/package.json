@@ -9,7 +9,8 @@
     "node": ">=22"
   },
   "bin": {
-    "agentage-data": "dist/main.js"
+    "agentage-data": "dist/main.js",
+    "agentage-data-ops": "dist/ops.js"
   },
   "scripts": {
     "verify": "npm run verify --prefix ../.."

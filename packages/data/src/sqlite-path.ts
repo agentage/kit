@@ -5,7 +5,7 @@ import { DatabaseNameSchema, ExtensionIdSchema, fail } from '@agentage/extension
 export type SqliteParts = { sub: string; ext: string; name: string };
 
 // One plain folder name: no separator, no dot run, no leading . or _ (_global, _migrations are reserved).
-const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 const badName = (message: string) => fail('VALIDATION_ERROR', message, { code: 'BAD_NAME' });
 

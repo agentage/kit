@@ -18,7 +18,7 @@ export const Removed = ({ title }: { title: string }) => (
     <EmptyState
       icon={<CircleSlash {...I} />}
       title={`${title} was removed`}
-      description="Pick another app in the navigation, or install it again."
+      description="Open another app, or install it again."
     />
   </div>
 );

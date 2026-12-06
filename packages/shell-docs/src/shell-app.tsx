@@ -33,7 +33,7 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
     if (toFirst) replacePath(`/${first.id}${location.search}`);
   }, [toFirst, first?.id]);
 
-  const removed = !row && discovery ? seen[route.id] : undefined;
+  const removed = !row && discovery && Object.hasOwn(seen, route.id) ? seen[route.id] : undefined;
   let page: ReactNode = null;
   if (row && session)
     page = (

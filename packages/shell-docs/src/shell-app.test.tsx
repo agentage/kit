@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { Region } from '@agentage/app';
+import { Region, useAppShell } from '@agentage/app';
 import type { Discovery, Session } from '@agentage/shell-core';
 import { fakeHost } from '@agentage/shell-core/test-support';
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ShellApp } from './shell-app.js';
@@ -23,6 +23,12 @@ const doc = (...ids: string[]): Discovery => ({
   extensions: ids.map((id, i) => row(id, i + 1)),
 });
 
+const AppB = () => {
+  const { notify } = useAppShell();
+  useEffect(() => notify({ text: 'saved b', kind: 'error' }), [notify]);
+  return <h1>App B</h1>;
+};
+
 let root: Root | null = null;
 const flush = () => act(async () => new Promise((done) => setTimeout(done, 0)));
 const start = async (path: string, d: Discovery) => {
@@ -39,7 +45,7 @@ const start = async (path: string, d: Discovery) => {
       </Region>
     </div>
   ));
-  host.modules.set('/app/b/app-1.js', () => <h1>App B</h1>);
+  host.modules.set('/app/b/app-1.js', AppB);
   const div = document.body.appendChild(document.createElement('div'));
   root = createRoot(div);
   await act(async () => root?.render(<ShellApp deps={host.deps} />));
@@ -83,6 +89,11 @@ describe('page states', () => {
     expect(document.querySelector('[data-page="not-found"]')).not.toBeNull();
   });
 
+  it('a path named like an Object member is Not found, not a removed app', async () => {
+    await start('/constructor', doc('a'));
+    expect(document.querySelector('[data-page="not-found"]')).not.toBeNull();
+  });
+
   it('removes: the open page of a removed app says so', async () => {
     const host = await start('/b', doc('a', 'b'));
     host.state.doc = doc('a');
@@ -99,5 +110,15 @@ describe('regions', () => {
       expect(region(name), name).not.toBeNull();
     expect(region('aside')?.textContent).toBe('aside text');
     expect(region('lead')?.textContent).toBe('lead text');
+  });
+});
+
+describe('notices', () => {
+  it('an app notice is a toast with the variant of its kind; no inbox', async () => {
+    await start('/b', doc('a', 'b'));
+    const toast = document.querySelector('[data-slot="toast"]');
+    expect(toast?.textContent).toContain('saved b');
+    expect(toast?.className).toContain('border-destructive/50');
+    expect(document.querySelector('[aria-label*="nbox"]')).toBeNull();
   });
 });

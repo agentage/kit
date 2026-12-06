@@ -34,8 +34,14 @@ export const AppRoot = ({ id, title, entry, App, host, shell, route, store, regi
     () => ({ id, route, host, shell, store, regions }),
     [id, route, host, shell, store, regions]
   );
-  // The section belongs to the open app: it goes when the app unmounts or another app opens.
-  useEffect(() => () => shell.setNavSection(null), [shell]);
+  // The section and the nav groups belong to the open app: they go when it unmounts or another opens.
+  useEffect(
+    () => () => {
+      shell.setNavSection(null);
+      shell.setNav(null);
+    },
+    [shell]
+  );
   return (
     <AppContext.Provider value={value}>
       <AppBoundary

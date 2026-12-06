@@ -7,16 +7,17 @@ import { createTestRecord, TestHost } from './test-host.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-describe('setPages, setNavSection and setBottomBar', () => {
+describe('setPages, setNavSection, setNav and setBottomBar', () => {
   it('reach the shell through useAppShell', async () => {
     const record = createTestRecord();
     const App = () => {
-      const { setPages, setNavSection, setBottomBar } = useAppShell();
+      const { setPages, setNavSection, setNav, setBottomBar } = useAppShell();
       useEffect(() => {
         setPages([{ title: 'Files', path: '' }]);
         setNavSection({ title: 'Memories', items: [{ title: 'work', path: 'work' }] });
+        setNav([{ title: 'Guides', items: [{ title: 'Start', path: 'start' }] }]);
         setBottomBar({ title: 'Activity', count: 2 });
-      }, [setPages, setNavSection, setBottomBar]);
+      }, [setPages, setNavSection, setNav, setBottomBar]);
       return null;
     };
     const root = createRoot(document.createElement('div'));
@@ -32,6 +33,9 @@ describe('setPages, setNavSection and setBottomBar', () => {
       title: 'Memories',
       items: [{ title: 'work', path: 'work' }],
     });
+    expect(record.navGroups).toEqual([
+      { title: 'Guides', items: [{ title: 'Start', path: 'start' }] },
+    ]);
     expect(record.bottomBar).toEqual({ title: 'Activity', count: 2 });
     act(() => root.unmount());
   });

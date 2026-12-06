@@ -5,9 +5,10 @@ interface AppBars {
   pages: PageLink[];
   bottom: BottomBar | null;
   section: NavSection | null;
+  nav: NavSection[] | null;
 }
 
-const NONE: AppBars = { pages: [], bottom: null, section: null };
+const NONE: AppBars = { pages: [], bottom: null, section: null, nav: null };
 
 const same = (a: PageLink[], b: PageLink[]) =>
   a.length === b.length && a.every((p, i) => p.title === b[i]?.title && p.path === b[i]?.path);
@@ -22,6 +23,10 @@ const sameSection = (a: NavSection | null, b: NavSection | null) =>
       (x, i) =>
         x.title === b.items[i]?.title && x.path === b.items[i]?.path && x.icon === b.items[i]?.icon
     ));
+
+const sameNav = (a: NavSection[] | null, b: NavSection[] | null) =>
+  a === b ||
+  (!!a && !!b && a.length === b.length && a.every((g, i) => sameSection(g, b[i] ?? null)));
 
 // What each app gave for the frame bars (title page menu, bottom bar), kept per app id.
 export const createAppBars = () => {
@@ -39,6 +44,9 @@ export const createAppBars = () => {
     },
     setSection: (id: string, section: NavSection | null) => {
       if (!sameSection(byId.get(id)?.section ?? null, section)) set(id, { section });
+    },
+    setNav: (id: string, nav: NavSection[] | null) => {
+      if (!sameNav(byId.get(id)?.nav ?? null, nav)) set(id, { nav });
     },
     setBottom: (id: string, bottom: BottomBar | null) => set(id, { bottom }),
     snapshot: () => byId,

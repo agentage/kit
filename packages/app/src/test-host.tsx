@@ -34,6 +34,7 @@ export interface TestRecord {
   pages: string[];
   pageLinks: PageLink[];
   navSection: NavSection | null;
+  navGroups: NavSection[] | null;
   bottomBar: BottomBar | null;
 }
 
@@ -66,6 +67,7 @@ export const createTestRecord = (): TestRecord => ({
   pages: [],
   pageLinks: [],
   navSection: null,
+  navGroups: null,
   bottomBar: null,
 });
 
@@ -90,6 +92,7 @@ const testShell = (record: TestRecord): AppContextValue['shell'] => ({
   navigate: (page) => void record.pages.push(page),
   setPages: (pages) => void (record.pageLinks = pages),
   setNavSection: (section) => void (record.navSection = section),
+  setNav: (groups) => void (record.navGroups = groups),
   setBottomBar: (bar) => void (record.bottomBar = bar),
 });
 

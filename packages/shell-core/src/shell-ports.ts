@@ -16,6 +16,7 @@ export const createPorts = (notices: Notices, bars: AppBarsStore) => {
       navigate: (page) => navigate(`/${id}/${page.replace(/^\/+/, '')}`),
       setPages: (pages) => bars.setPages(id, pages),
       setNavSection: (section) => bars.setSection(id, section),
+      setNav: (groups) => bars.setNav(id, groups),
       setBottomBar: (bar) => bars.setBottom(id, bar),
     };
     ports.set(id, port);

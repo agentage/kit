@@ -12,9 +12,10 @@ declare global {
 }
 
 describe('AppRoot', () => {
-  it('clears the nav section of its app when it unmounts', async () => {
+  it('clears the nav section and the nav groups of its app when it unmounts', async () => {
     const setNavSection = vi.fn();
-    const shell = { setNavSection } as unknown as ShellPort;
+    const setNav = vi.fn();
+    const shell = { setNavSection, setNav } as unknown as ShellPort;
     const root = createRoot(document.createElement('div'));
     await act(async () =>
       root.render(
@@ -32,7 +33,9 @@ describe('AppRoot', () => {
       )
     );
     expect(setNavSection).not.toHaveBeenCalled();
+    expect(setNav).not.toHaveBeenCalled();
     act(() => root.unmount());
     expect(setNavSection).toHaveBeenCalledWith(null);
+    expect(setNav).toHaveBeenCalledWith(null);
   });
 });

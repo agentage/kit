@@ -11,4 +11,5 @@ playwright-report
 packages/shell-dashboard/dist-e2e
 packages/shell-dashboard/.vendor
 packages/shell-dashboard/shots
+packages/shell-docs/.vendor
 template

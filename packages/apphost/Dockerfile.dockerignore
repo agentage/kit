@@ -10,6 +10,7 @@
 packages/shell-dashboard/dist-e2e
 packages/shell-dashboard/.vendor
 packages/shell-dashboard/shots
+packages/shell-docs/.vendor
 packages/widget/src/ds/styles.generated.ts
 packages/widget/src/test-support/fixture/dist
 template

@@ -133,6 +133,19 @@ jobs:
           test "$(find node_modules -path '*/@agentage/extension/package.json' | wc -l)" = 1
           node --input-type=module -e "const a = await import('@agentage/apphost'); if (typeof a.createDaemon !== 'function') throw new Error('no createDaemon'); console.log('PASS apphost', a.DAEMON_PORT)"
 
+      - name: Pack smoke - docs shell (the built page in, tests out)
+        run: |
+          set -euo pipefail
+          npm pack -w @agentage/shell-docs --pack-destination /tmp/pack
+          tar -tzf /tmp/pack/agentage-shell-docs-*.tgz > /tmp/pack/docs-files.txt
+          for f in dist/index.html dist/shell.js dist/shell.css dist/vendor/react.js dist/vendor/app.js; do grep -qx "package/$f" /tmp/pack/docs-files.txt; done
+          if grep -Eq '\.test\.|/src/' /tmp/pack/docs-files.txt; then echo 'source or tests in the docs shell tarball'; exit 1; fi
+          alone=$(mktemp -d)
+          cp /tmp/pack/agentage-shell-docs-*.tgz "$alone"
+          cd "$alone" && npm init -y >/dev/null
+          npm install --omit=dev --no-audit --no-fund ./agentage-shell-docs-*.tgz
+          test -f node_modules/@agentage/shell-docs/dist/index.html
+
       - name: Pack smoke - widget (bin and harness in, tests out)
         run: |
           set -euo pipefail

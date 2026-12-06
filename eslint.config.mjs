@@ -24,6 +24,7 @@ export default [
       'packages/widget/src/ds/styles.generated.ts',
       'packages/shell-dashboard/dist-e2e/**',
       'packages/shell-dashboard/.vendor/**',
+      'packages/shell-docs/.vendor/**',
       '**/test-results/**',
       '**/playwright-report/**',
       // The extension template lints with its own config and node_modules (template/eslint.config.mjs).
@@ -83,6 +84,7 @@ export default [
       'packages/app/src/**/*.{ts,tsx}',
       'packages/shell-core/src/**/*.{ts,tsx}',
       'packages/shell-dashboard/src/**/*.{ts,tsx}',
+      'packages/shell-docs/src/**/*.{ts,tsx}',
       'packages/shell-dashboard/e2e/**/*.tsx',
     ],
     plugins: { 'jsx-a11y': jsxA11y, 'react-hooks': reactHooks },

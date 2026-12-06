@@ -20,6 +20,12 @@ interface Props {
 const useDrawer = (pageKey: string) => {
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pageKey;
+  // A page change closes it for good: coming back to the page does not open it again.
+  const [seen, setSeen] = useState(pageKey);
+  if (seen !== pageKey) {
+    setSeen(pageKey);
+    setOpenOn(null);
+  }
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpenOn(null);
@@ -34,7 +40,6 @@ const MenuButton = ({ open, onToggle }: { open: boolean; onToggle: () => void })
     <IconButton
       aria-label={open ? 'Close the navigation' : 'Open the navigation'}
       aria-expanded={open}
-      pressed={open}
       icon={open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
       onClick={onToggle}
     />

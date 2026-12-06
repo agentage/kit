@@ -2,7 +2,8 @@
 
 The agentage docs shell: one static folder that an app host serves at `/`. It is a docs-style frame
 for one app, or for several: a top bar with the section tabs and a search field, a left navbar, the
-open app, and a right column.
+open app, and a right column. Under 1280 px the right column goes under the page; under 1024 px the
+navbar is a drawer behind a menu button in the top bar and the section tabs get their own row.
 
 A host finds the folder like this and serves `dist/*` at `/shell/*`:
 
@@ -14,8 +15,9 @@ What the app gives the shell, through `@agentage/extension/app`:
 
 - `setPages(pages)`: the section tabs. The active tab is the longest page path above the open page.
 - `setNav(groups)`: the left navbar, groups of links (`path` is relative to `/{id}/`).
-- `Region` names `side` (above the nav list), `lead` and `actions` (a thin row above the content),
-  `aside` (the right column), `notices` and `bottom`.
+- `Region` names `side` (above the nav list), `lead` (a thin row above the content), `actions`
+  (the right side of the top bar; hidden under 640 px), `aside` (the right column), `notices` and
+  `bottom`.
 - The search field writes `?q=`; the shell filters the nav items by title, the app may filter its own content.
 
 The shell shares its host, loader, router and notices code with the dashboard shell through the

@@ -71,13 +71,14 @@ jobs:
           else
             picked=$(sed -n 's#^extensions/\([^/]*\)/.*#\1#p' <<<"$files" | sort -u | grep -Fxf <(echo "$all") || true)
           fi
+          # LOCAL_ONLY row of the kit: `uses` run on a local host only; `databases` run where a data service is.
           matrix=$(for n in $picked; do
-            jq -c --arg dir "extensions/$n" '{id: .agentage.id, dir: $dir, cli: ((.agentage.parts.cli // false) != false), store: (.agentage.parts.store // ""), localOnly: ((.agentage.databases // {} | length) > 0 or ([.agentage.uses // {} | .[] | length] | add // 0) > 0)}' "extensions/$n/package.json"
+            jq -c --arg dir "extensions/$n" '{id: .agentage.id, dir: $dir, cli: ((.agentage.parts.cli // false) != false), store: (.agentage.parts.store // ""), data: ((.agentage.databases // {} | length) > 0), localOnly: (([.agentage.uses // {} | .[] | length] | add // 0) > 0)}' "extensions/$n/package.json"
           done | jq -cs '{include: .}')
-          # databases or uses run on a local host only (the kit's LOCAL_ONLY): no image, no estate gate.
           estate=$(jq -c '{include: [.include[] | select(.localOnly | not)]}' <<<"$matrix")
           echo "picked: $(echo $picked)" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "local only: $(jq -r '[.include[] | select(.localOnly) | .id] | join(" ")' <<<"$matrix")" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "local only (uses): $(jq -r '[.include[] | select(.localOnly) | .id] | join(" ")' <<<"$matrix")" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "databases, no data service in the gate: $(jq -r '[.include[] | select(.data and (.localOnly | not)) | .id] | join(" ")' <<<"$matrix")" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "any=$([ -n "$picked" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "estate=$estate" >> "$GITHUB_OUTPUT"
@@ -226,6 +227,8 @@ jobs:
           hook="$GITHUB_WORKSPACE/.github/ci/${{ matrix.id }}.after-up.sh"
           if [ -f "$hook" ]; then bash "$hook"; fi
 
+      # `up --docker` starts no data service: an extension with databases boots, and ctx.db() answers
+      # with its reason. The smoke and the gate run what needs no database; the data path is checked on the gate host.
       - name: Smoke and the widget tests through the local gateway
         env:
           OPTIONAL: ${{ inputs.optional-widget-tests }}

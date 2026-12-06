@@ -137,6 +137,11 @@ In the manifest a key stays bare (`echo.prefix`). Everywhere else it is qualifie
 `databases` also run where the host env has `AGENTAGE_DATA_URL`: `localOnlyRefusal(pkg, env)`
 returns a `LocalOnlyError` for the rest (`LOCAL_ONLY`).
 
+The reusable workflows follow this rule (`_extension-ci.yml`, `_extension-release.yml`): only an
+extension with `uses` is local-only and loses the docker gate and the release; one with `databases` and
+no `uses` keeps both. `up --docker` starts no data service, so the gate runs what needs no database
+and the data path is checked on the gate host.
+
 ### Read shared values
 
 Every server part ctx and every command ctx has the same five members:

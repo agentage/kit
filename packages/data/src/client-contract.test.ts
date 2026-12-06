@@ -15,7 +15,7 @@ import { as, seed, SQLITE_TESTS, sqlServer } from './test-support/sql-server.js'
 const MANIFEST = {
   name: '@agentage/extension-notes',
   version: '0.1.0',
-  engines: { agentage: '^0.25.0' },
+  engines: { agentage: '^0.26.0' },
   agentage: {
     id: 'notes',
     parts: { api: true },

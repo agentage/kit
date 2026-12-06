@@ -20,7 +20,7 @@ import { as, seed, SQLITE_TESTS, sqlServer, WORKER } from './test-support/sql-se
 const MANIFEST = {
   name: '@agentage/extension-notes',
   version: '0.1.0',
-  engines: { agentage: '^0.25.0' },
+  engines: { agentage: '^0.26.0' },
   agentage: { id: 'notes', parts: { api: true }, databases: { lite: {} } },
 };
 const SCHEMA = 'CREATE TABLE t (id INTEGER PRIMARY KEY, body TEXT, raw BLOB);\n';

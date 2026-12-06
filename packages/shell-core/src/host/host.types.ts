@@ -18,6 +18,9 @@ export interface ExtensionRow {
 export interface Discovery {
   host: string;
   shell?: { package: string; version: string };
+  // The primary extension of the host (D5): its pages are at / and /<page>. Absent on a host
+  // that names none, and in a document of an older program.
+  primary?: string;
   extensions: ExtensionRow[];
 }
 

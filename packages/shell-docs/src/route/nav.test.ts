@@ -22,6 +22,9 @@ describe('nav helpers', () => {
   it('hrefOf joins the app id and the relative path', () => {
     expect(hrefOf('docs', '')).toBe('/docs');
     expect(hrefOf('docs', '/guide/start/')).toBe('/docs/guide/start');
+    // The primary row navigates bare (D5): the shell app passes '' as the id, '/' on its home.
+    expect(hrefOf('', 'guide/start')).toBe('/guide/start');
+    expect(hrefOf('', '')).toBe('/');
   });
 
   it('activeItem is the longest owning path; the empty path only matches the root', () => {

@@ -26,4 +26,14 @@ dark theme. The page carries its own Content-Security-Policy, as the dashboard s
 
 Since 0.2.0 the shell has the top bar, the navbar, the drawer and the narrow layout (0.1.0 was the bare frame).
 
+## The primary extension of the host
+
+A host with a shell names one primary extension. That extension overrides the default place of an
+app: its pages are at `/` and `/<page>`, and its api part answers the files at `/`. A host with no
+primary behaves as before. The shell reads the `primary` field of the host document: the row that
+it names is open at `/` and at every name of no other app, its brand link is `/`, and its section
+links, navbar and `navigate(page)` use the bare form (`/connect`, `/` on its home). A link of
+another app keeps the `/{id}/...` form, and `/` on a host with no primary still opens the first
+app row.
+
 License: MIT

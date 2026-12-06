@@ -14,6 +14,17 @@ shell gives the frame; the core gives the parts that do not depend on a frame.
 | `@agentage/shell-core`              | the host contract types, `useHostFeeds`, sign-in and sign-out; `AppPage` (loads and mounts the open app); `createRegionHost`; `shellVersion`; the router, the notices store, the app bars and the app ports (`createPorts`) |
 | `@agentage/shell-core/test-support` | `fakeHost` and the lab apps, for the tests of a shell                                                                                                                                                                       |
 
+## The primary extension of a host
+
+A host with a shell names one primary extension. That extension overrides the default place of an
+app: its pages are at `/` and `/<page>`, and its api part answers the files at `/`. A host with no
+primary behaves as before. The core reads it from the `primary` field of the host document: the
+router takes the ids of the rows and the primary (`parseRoute(path, search, host)`, `useRoute(host)`),
+so a path of no other row parses as a page of the primary row, `/` included; `createPorts` takes
+the primary and its app navigates bare (`navigate('guide')` goes to `/guide`, `navigate('')` to `/`).
+A first segment the host keeps (`api`, `shell`, `files` and its other own names) is never a page
+of the primary, and the row paths of today keep their form.
+
 ## Rules
 
 - The core never imports a shell package.

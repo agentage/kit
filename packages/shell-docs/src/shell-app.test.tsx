@@ -80,11 +80,15 @@ const AppB = () => {
 
 let root: Root | null = null;
 const flush = () => act(async () => new Promise((done) => setTimeout(done, 0)));
-const start = async (path: string, d: Discovery, session: Session = SIGNED_IN) => {
+const start = async (
+  path: string,
+  d: Discovery,
+  session: Session = SIGNED_IN,
+  apps: Record<string, unknown> = { '/app/a/app-1.js': AppA, '/app/b/app-1.js': AppB }
+) => {
   history.replaceState(null, '', path);
   const host = fakeHost(structuredClone(d), session);
-  host.modules.set('/app/a/app-1.js', AppA);
-  host.modules.set('/app/b/app-1.js', AppB);
+  for (const [url, mod] of Object.entries(apps)) host.modules.set(url, mod);
   const div = document.body.appendChild(document.createElement('div'));
   root = createRoot(div);
   await act(async () => root?.render(<ShellApp deps={host.deps} />));
@@ -118,6 +122,97 @@ afterEach(() => {
   act(() => root?.unmount());
   document.body.innerHTML = '';
   document.head.querySelectorAll('link[data-app-css]').forEach((l) => l.remove());
+});
+
+// The app of the primary row (D5): it shows the page path it got and can navigate bare.
+const Probe = () => {
+  const { route, navigate } = useAppShell();
+  return (
+    <div>
+      <h1>page:{route.path || 'home'}</h1>
+      <button onClick={() => navigate('guide/start')}>go</button>
+    </div>
+  );
+};
+const withProbe = { '/app/a/app-1.js': Probe };
+
+const primaryDoc = (primary: string, ...ids: string[]): Discovery => ({
+  ...doc(...ids),
+  primary,
+});
+
+describe('the primary row (D5)', () => {
+  it('/ stays / and gives the primary app the empty page', async () => {
+    await start('/', primaryDoc('a', 'a', 'b'), SIGNED_IN, withProbe);
+    expect(location.pathname).toBe('/');
+    expect(main()).toContain('page:home');
+  });
+
+  it('a bare path is a page of the primary row, an unknown name included', async () => {
+    await start('/connect', primaryDoc('a', 'a', 'b'), SIGNED_IN, withProbe);
+    expect(main()).toContain('page:connect');
+    await act(async () => history.replaceState(null, '', '/nope'));
+    await act(async () => window.dispatchEvent(new PopStateEvent('popstate')));
+    await flush();
+    expect(main()).toContain('page:nope');
+    expect(document.querySelector('[data-page="not-found"]')).toBeNull();
+  });
+
+  it('a path under the id of the primary row keeps the row form', async () => {
+    await start('/a/connect', primaryDoc('a', 'a', 'b'), SIGNED_IN, withProbe);
+    expect(location.pathname).toBe('/a/connect');
+    expect(main()).toContain('page:connect');
+  });
+
+  it("a path under another row's id is that row's page as before", async () => {
+    await start('/b', primaryDoc('a', 'a', 'b'));
+    expect(main()).toContain('App B');
+  });
+
+  it('a name the host keeps is not a page of the primary', async () => {
+    await start('/health', primaryDoc('a', 'a', 'b'));
+    expect(document.querySelector('[data-page="not-found"]')).not.toBeNull();
+  });
+
+  it('the brand link is / while the primary row is open', async () => {
+    await start('/connect', primaryDoc('a', 'a', 'b'));
+    const brand = document.querySelector<HTMLAnchorElement>('.docs-brand');
+    expect(brand?.getAttribute('href')).toBe('/');
+    expect(brand?.getAttribute('aria-label')).toBe('Agentage A');
+  });
+
+  it('the section links of the primary row are bare', async () => {
+    await start('/connect', primaryDoc('a', 'a', 'b'));
+    expect(links().map((l) => l.getAttribute('href'))).toEqual(['/', '/api']);
+    await clickEl(links()[1]);
+    expect(location.pathname).toBe('/api');
+  });
+
+  it('the nav of the primary row opens bare pages', async () => {
+    await start('/connect', primaryDoc('a', 'a', 'b'));
+    await clickEl(rowOf('Reference'));
+    await clickEl(rowOf('Kit routes'));
+    expect(location.pathname).toBe('/api/kit');
+  });
+
+  it('the switcher marks the primary row as the current one', async () => {
+    await start('/connect', primaryDoc('a', 'a', 'b'));
+    const items = [...region('switcher')!.querySelectorAll('[role="treeitem"]')];
+    expect(items.map((r) => r.textContent)).toEqual(['A', 'B']);
+    expect(items[0]?.getAttribute('aria-selected')).toBe('true');
+    expect(items[1]?.getAttribute('aria-selected')).toBe('false');
+    await clickEl(items[1]);
+    expect(location.pathname).toBe('/b');
+    expect(main()).toContain('App B');
+  });
+
+  it("navigate(page) of the primary row's app goes to /page", async () => {
+    await start('/connect', primaryDoc('a', 'a', 'b'), SIGNED_IN, withProbe);
+    const go = [...document.querySelectorAll('button')].find((b) => b.textContent === 'go');
+    await clickEl(go);
+    expect(location.pathname).toBe('/guide/start');
+    expect(main()).toContain('page:guide/start');
+  });
 });
 
 describe('the redirect from /', () => {

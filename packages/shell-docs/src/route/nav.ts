@@ -1,8 +1,10 @@
 import type { NavSection } from '@agentage/app';
 import { trim } from './tabs.js';
 
+// The links of the primary row are bare (D5): the shell app passes '' as the id, `/` on its home.
 export const hrefOf = (id: string, path: string) => {
   const rel = trim(path);
+  if (!id) return rel ? `/${rel}` : '/';
   return rel ? `/${id}/${rel}` : `/${id}`;
 };
 

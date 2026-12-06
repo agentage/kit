@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.26.2, `migrate` stores the files of `migrations/sqlite/<name>/` of each own SQLite database in the data service, when the job gets `AGENTAGE_DATA_URL` and `AGENTAGE_DATA_MIGRATE_KEY_FILE` (`docs/part-image.md`, the migrate job). Its JSON line gains `sqlite`, the names of those databases.
+
 Since 0.26.1, `check` accepts `@agentage/components` `^0.25` and `^0.26` in an app part, and the exact peer is 0.26.0.
 
 Since 0.26.0, `ctx.db()` is a client of the data service in the cloud (SQLite, postgres and git types), and the local `ctx.db()` follows the same rules. Extensions name the kit `^0.26`.

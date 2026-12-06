@@ -2,13 +2,19 @@ import type { RegionName } from '@agentage/app';
 import type { ReactNode } from 'react';
 
 interface Props {
+  top: (slots: { actions: ReactNode }) => ReactNode;
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
   children: ReactNode;
 }
 
-// The frame: the lead row, main and aside of the open app, and the bottom region.
-export const DocsFrame = ({ regionRef, children }: Props) => (
+// The frame: the head (one top bar row), the lead row, main and aside of the open app, and the bottom region.
+export const DocsFrame = ({ top, regionRef, children }: Props) => (
   <div className="docs">
+    <header className="docs-head">
+      {top({
+        actions: <div className="docs-actions" data-region="actions" ref={regionRef('actions')} />,
+      })}
+    </header>
     <div className="docs-body">
       <div className="docs-col">
         <div className="docs-bar">

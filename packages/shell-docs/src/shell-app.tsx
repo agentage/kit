@@ -6,27 +6,51 @@ import {
   createNotices,
   createPorts,
   createRegionHost,
+  navigate,
   replacePath,
+  safePath,
+  safeSignIn,
+  signOut,
+  useAppBars,
   useHostFeeds,
   useRoute,
+  type Session,
   type ShellDeps,
 } from '@agentage/shell-core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { DocsFrame } from './frame/docs-frame.js';
+import { Account } from './frame/account.js';
+import { SectionLinks } from './frame/section-links.js';
+import { TopBar } from './frame/top-bar.js';
 import { Toasts } from './notices/toasts.js';
 import { NoExtensions, NotFound, Removed } from './route/pages.js';
+import { setQuery } from './route/search.js';
+import { activeTab } from './route/tabs.js';
 
-// The docs shell: the open app in the frame; the app host feeds give the rows and the session.
+const accountOf = (session: Session | null, deps: ShellDeps, reload: () => void) => {
+  const user = session?.user ?? null;
+  const label = user ? (user.name ?? user.email ?? user.id) : null;
+  const out = user ? safePath(session?.signOut, location.origin) : undefined;
+  return {
+    label,
+    pending: !session,
+    signIn: user ? undefined : safeSignIn(session?.signIn, location.origin),
+    onSignOut: out ? () => signOut(deps, out, reload) : undefined,
+  };
+};
+
+// The docs shell: a top bar with section links, actions and search, then the open app in the frame.
 export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
   const [regions] = useState(createRegionHost);
   const [store] = useState(createStateStore);
   const [notices] = useState(() => createNotices());
   const [bars] = useState(createAppBars);
   const [shellFor] = useState(() => createPorts(notices, bars));
-  const { discovery, session, seen } = useHostFeeds(deps);
+  const { discovery, session, seen, reloadSession } = useHostFeeds(deps);
   const route = useRoute();
   const rows = appRows(discovery);
   const row = rows.find((r) => r.id === route.id);
+  const own = useAppBars(bars, row?.id ?? '');
   const first = rows[0];
   const toFirst = !!first && !route.id && !!discovery;
   useEffect(() => {
@@ -53,9 +77,29 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
   else if (route.id) page = <NotFound path={location.pathname} />;
   else page = rows.length ? null : <NoExtensions />;
 
+  const top = ({ actions }: { actions: ReactNode }) => (
+    <TopBar
+      title={row?.app.title ?? null}
+      home={row ? `/${row.id}` : first ? `/${first.id}` : '/'}
+      sections={
+        <SectionLinks
+          base={`/${route.id}`}
+          links={row ? own.pages : []}
+          active={activeTab(own.pages, route.page)}
+          onOpen={(path) => navigate(`/${route.id}/${path}`)}
+        />
+      }
+      actions={actions}
+      query={route.app.query['q'] ?? ''}
+      account={<Account {...accountOf(session, deps, reloadSession)} />}
+      onQuery={setQuery}
+    />
+  );
   return (
     <Toasts notices={notices}>
-      <DocsFrame regionRef={regions.ref}>{page}</DocsFrame>
+      <DocsFrame top={top} regionRef={regions.ref}>
+        {page}
+      </DocsFrame>
     </Toasts>
   );
 };

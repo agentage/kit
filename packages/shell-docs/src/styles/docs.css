@@ -182,7 +182,8 @@ body {
   height: calc(100dvh - var(--head-h));
   overflow-y: auto;
   background: transparent;
-  padding: 8px 8px 24px 0;
+  /* The 6px left padding keeps the row fill the nav list hangs out of the scroll box. */
+  padding: 8px 8px 24px 6px;
 }
 .docs-nav > nav {
   padding: 0;

@@ -18,12 +18,14 @@ shell gives the frame; the core gives the parts that do not depend on a frame.
 
 A host with a shell names one primary extension. That extension overrides the default place of an
 app: its pages are at `/` and `/<page>`, and its api part answers the files at `/`. A host with no
-primary behaves as before. The core reads it from the `primary` field of the host document: the
-router takes the ids of the rows and the primary (`parseRoute(path, search, host)`, `useRoute(host)`),
-so a path of no other row parses as a page of the primary row, `/` included; `createPorts` takes
-the primary and its app navigates bare (`navigate('guide')` goes to `/guide`, `navigate('')` to `/`).
-A first segment the host keeps (`api`, `shell`, `files` and its other own names) is never a page
-of the primary, and the row paths of today keep their form.
+primary behaves as before. The core reads it from the `primary` field of the host document:
+`viewOf(useRoute(), host)` turns a raw route into the route of the host, so a path of no other
+row is a page of the primary row, `/` included; `pageHref(id, page, host)` builds the href of a
+page, bare on the primary row where the host serves it bare; `createPorts(notices, bars, host)`
+takes the host and its app navigates through that href (`navigate('guide')` goes to `/guide`,
+`navigate('')` to `/`). A first segment the host keeps (`KEPT_FIRST_SEGMENTS`: `api`, `shell`,
+`files` and its other own names) and the id of a row are never bare, and the row paths of today
+keep their form.
 
 ## Rules
 

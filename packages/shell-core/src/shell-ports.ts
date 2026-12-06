@@ -1,27 +1,34 @@
 import type { ShellPort } from '@agentage/app';
 import type { AppBarsStore } from './chrome/app-bars.js';
 import type { Notices } from './notices/notices.js';
-import { navigate, setAside } from './route/router.js';
+import { navigate, pageHref, setAside, type RouteHost } from './route/router.js';
 
-// One stable port per app id, so an app's context does not change on a shell render. The app of
-// the primary extension (D5) navigates bare: `navigate(page)` goes to `/${page}`, `/` on ''.
+export interface PortsFactory {
+  // One stable port per app id, so an app's context does not change on a shell render.
+  (id: string): ShellPort;
+  // Rebinds the host the bare navigation of the primary row reads (D5): the ports stay stable
+  // while the ids and the primary of the host change.
+  setHost(host: () => RouteHost | undefined): void;
+}
+
+// The app of the primary extension (D5) navigates bare: `navigate(page)` goes to `/${page}`,
+// `/` on ''. The href is bare only where the host serves it bare; every other page of that row,
+// and every page of another row, keeps the row form.
 export const createPorts = (
   notices: Notices,
   bars: AppBarsStore,
-  primary: () => string | undefined = () => undefined
-) => {
+  host: () => RouteHost | undefined = () => undefined
+): PortsFactory => {
   const ports = new Map<string, ShellPort>();
-  return (id: string): ShellPort => {
+  const latest = { host };
+  const factory = ((id: string): ShellPort => {
     const known = ports.get(id);
     if (known) return known;
     const port: ShellPort = {
       notify: (n) => notices.push(id, n),
       openAside: (key) => setAside(key),
       closeAside: () => setAside(null),
-      navigate: (page) => {
-        const rest = page.replace(/^\/+/, '');
-        return navigate(primary() === id ? `/${rest}` : `/${id}/${rest}`);
-      },
+      navigate: (page) => navigate(pageHref(id, page, latest.host())),
       setPages: (pages) => bars.setPages(id, pages),
       setNavSection: (section) => bars.setSection(id, section),
       setNav: (groups) => bars.setNav(id, groups),
@@ -29,7 +36,11 @@ export const createPorts = (
     };
     ports.set(id, port);
     return port;
+  }) as PortsFactory;
+  factory.setHost = (next) => {
+    latest.host = next;
   };
+  return factory;
 };
 
 // "Alex Doe" -> AD, "lab@example.test" -> LA; "?" signed out.

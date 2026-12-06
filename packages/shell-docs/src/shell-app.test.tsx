@@ -131,6 +131,7 @@ const Probe = () => {
     <div>
       <h1>page:{route.path || 'home'}</h1>
       <button onClick={() => navigate('guide/start')}>go</button>
+      <button onClick={() => navigate('b/x')}>row</button>
     </div>
   );
 };
@@ -181,18 +182,21 @@ describe('the primary row (D5)', () => {
     expect(brand?.getAttribute('aria-label')).toBe('Agentage A');
   });
 
-  it('the section links of the primary row are bare', async () => {
+  it('the sections of the primary row are bare where the host serves them bare', async () => {
     await start('/connect', primaryDoc('a', 'a', 'b'));
-    expect(links().map((l) => l.getAttribute('href'))).toEqual(['/', '/api']);
+    expect(links().map((l) => l.getAttribute('href'))).toEqual(['/', '/a/api']);
+    await clickEl(links()[0]);
+    expect(location.pathname).toBe('/');
     await clickEl(links()[1]);
-    expect(location.pathname).toBe('/api');
+    expect(location.pathname).toBe('/a/api');
   });
 
-  it('the nav of the primary row opens bare pages', async () => {
+  it('the nav of the primary row keeps the row form over a kept name', async () => {
     await start('/connect', primaryDoc('a', 'a', 'b'));
     await clickEl(rowOf('Reference'));
     await clickEl(rowOf('Kit routes'));
-    expect(location.pathname).toBe('/api/kit');
+    expect(location.pathname).toBe('/a/api/kit');
+    expect(document.querySelector('[data-page="not-found"]')).toBeNull();
   });
 
   it('the switcher marks the primary row as the current one', async () => {
@@ -206,12 +210,20 @@ describe('the primary row (D5)', () => {
     expect(main()).toContain('App B');
   });
 
-  it("navigate(page) of the primary row's app goes to /page", async () => {
+  it("navigate(page) of the primary row's app goes to /page when the host serves it", async () => {
     await start('/connect', primaryDoc('a', 'a', 'b'), SIGNED_IN, withProbe);
     const go = [...document.querySelectorAll('button')].find((b) => b.textContent === 'go');
     await clickEl(go);
     expect(location.pathname).toBe('/guide/start');
     expect(main()).toContain('page:guide/start');
+  });
+
+  it('a page over a row id keeps the row form', async () => {
+    await start('/connect', primaryDoc('a', 'a', 'b'), SIGNED_IN, withProbe);
+    const row = [...document.querySelectorAll('button')].find((b) => b.textContent === 'row');
+    await clickEl(row);
+    expect(location.pathname).toBe('/a/b/x');
+    expect(main()).toContain('page:b/x');
   });
 });
 

@@ -14,6 +14,7 @@ import {
   useAppBars,
   useHostFeeds,
   useRoute,
+  pageHref,
   viewOf,
   type Session,
   type ShellDeps,
@@ -64,12 +65,12 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
   useEffect(() => {
     if (toFirst) replacePath(`/${first.id}${location.search}`);
   }, [toFirst, first?.id]);
-  // The app of the primary row navigates bare (D5): `/page`, `/` on its home. The ports keep one
-  // port per app id while the primary stays the same, so a context never changes on a render.
-  const shellFor = useMemo(
-    () => createPorts(notices, bars, () => discovery?.primary),
-    [notices, bars, discovery]
-  );
+  // The app of the primary row navigates bare (D5): `/page`, `/` on its home. The ports stay one
+  // per app id while the host changes: the shell rebinds the host the ports read.
+  const [shellFor] = useState(() => createPorts(notices, bars, () => host ?? undefined));
+  useEffect(() => {
+    shellFor.setHost(() => host ?? undefined);
+  }, [host, shellFor]);
 
   const bare = !!row?.primary;
   const removed = !row && discovery && Object.hasOwn(seen, route.id) ? seen[route.id] : undefined;
@@ -95,16 +96,18 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
   const query = route.app.query['q'] ?? '';
   const groups = row ? own.nav : null;
   const switchRows = rows.map((r) => ({ id: r.id, title: r.app.title }));
+  // The href of a page of the open app (D5): bare on the primary row where the host serves it.
+  const hrefOfPage = (page: string) => pageHref(row?.id ?? route.id, page, host ?? undefined);
   const top = ({ menu, actions }: { menu: ReactNode; actions: ReactNode }) => (
     <TopBar
       title={row?.app.title ?? null}
       home={row ? (bare ? '/' : `/${row.id}`) : first ? `/${first.id}` : '/'}
       sections={
         <SectionLinks
-          base={bare ? '' : `/${route.id}`}
+          href={hrefOfPage}
           links={row ? own.pages : []}
           active={activeTab(own.pages, route.page)}
-          onOpen={(path) => navigate(bare ? `/${path}` : `/${route.id}/${path}`)}
+          onOpen={(path) => navigate(hrefOfPage(path))}
         />
       }
       actions={actions}
@@ -125,7 +128,7 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
           row &&
           groups && (
             <NavList
-              id={bare ? '' : row.id}
+              href={hrefOfPage}
               groups={groups}
               page={route.page}
               query={query}

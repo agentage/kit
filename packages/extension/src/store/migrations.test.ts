@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { sqliteMigrations } from '../database/sqlite-migrate.js';
 import { recordedLog } from '../test-support/http.js';
 import { tempPackage } from '../test-support/packages.js';
 import { JOB_RUNS_SQL } from './kit-migrations.js';
-import { migrate, sqlFiles } from './migrations.js';
+import { migrate, sqlFiles, storeMigrations } from './migrations.js';
 import { createTestStore, type TestStore } from './test-store.js';
 
 const TICKS = 'create table ticks (id int generated always as identity primary key, job text);';
@@ -163,6 +164,23 @@ describe('sqlFiles', () => {
     await expect(sqlFiles(`${dir}/migrations`)).rejects.toThrow(
       /not NNN-name\.sql: 003-Upper\.sql, 2-bad\.sql|not NNN-name\.sql: 2-bad\.sql, 003-Upper\.sql/
     );
+  });
+
+  it('skips only the sqlite directory in the store reader', async () => {
+    const dir = await tempPackage({
+      'migrations/001-ok.sql': '',
+      'migrations/sqlite/lite/001-x.sql': 'create table x (id int);',
+    });
+    expect(await storeMigrations(dir)).toEqual(['001-ok.sql']);
+    expect((await sqliteMigrations(dir, 'lite')).map((m) => m.name)).toEqual(['001-x.sql']);
+    await expect(sqlFiles(`${dir}/migrations`)).rejects.toThrow(/not NNN-name\.sql: sqlite/);
+  });
+
+  it('refuses a file named sqlite and a directory of another name', async () => {
+    const file = await tempPackage({ 'migrations/sqlite': '' });
+    await expect(storeMigrations(file)).rejects.toThrow(/not NNN-name\.sql: sqlite/);
+    const other = await tempPackage({ 'migrations/sqlit/lite/001-x.sql': '' });
+    await expect(storeMigrations(other)).rejects.toThrow(/not NNN-name\.sql: sqlit/);
   });
 
   it('is empty for a missing folder and throws any other read error', async () => {

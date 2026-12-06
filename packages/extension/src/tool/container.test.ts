@@ -129,6 +129,7 @@ describe('container context', () => {
     const files = {
       'package-lock.json': json(LOCK),
       'migrations/001-echoes.sql': 'create table echoes (id int);',
+      'migrations/sqlite/lite/001-x.sql': 'create table x (id int);',
       'seeds/001.sql': 'insert into echoes values (1);',
     };
     const dir = await packageDir(STORE_MANIFEST, files);
@@ -140,6 +141,7 @@ describe('container context', () => {
       'package.json',
     ]);
     expect((await readdir(join(root, 'app', 'dist'))).sort()).toEqual(['api', 'lib']);
+    expect(await readdir(join(root, 'app', 'migrations', 'sqlite', 'lite'))).toEqual(['001-x.sql']);
     expect(await readdir(join(root, 'deps'))).toEqual(
       expect.arrayContaining(['package-lock.json'])
     );

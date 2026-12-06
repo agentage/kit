@@ -1,3 +1,4 @@
+import { type Dirent } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { messageOf, type Log } from '../log/log.js';
@@ -15,18 +16,26 @@ export interface MigrateResult {
 }
 
 // Filename order; anything else in the folder is refused, so a typo never silently skips a file.
-export const sqlFiles = async (dir: string): Promise<string[]> => {
-  let names: string[];
+// `reserved` is a sub-folder that belongs to another reader: only a directory of that name is skipped.
+export const sqlFiles = async (dir: string, reserved?: string): Promise<string[]> => {
+  let entries: Dirent[];
   try {
-    names = await readdir(dir);
+    entries = await readdir(dir, { withFileTypes: true });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw err;
   }
+  const names = entries
+    .filter((entry) => !(reserved !== undefined && entry.name === reserved && entry.isDirectory()))
+    .map((entry) => entry.name);
   const bad = names.filter((name) => !SQL_FILE.test(name));
   if (bad.length > 0) throw new Error(`${dir}: not NNN-name.sql: ${bad.join(', ')}`);
   return names.sort();
 };
+
+// The postgres store files of a package: migrations/ holds migrations/sqlite/<name>/ of ctx.db() too.
+export const storeMigrations = (dir: string): Promise<string[]> =>
+  sqlFiles(join(dir, 'migrations'), 'sqlite');
 
 const LEDGER = `create table if not exists _migrations (
   name text primary key,
@@ -68,7 +77,7 @@ const applySql = async (store: Store, sql: string, name: string): Promise<void> 
 
 const applyAll = async (store: Store, dir: string, prefix: string, done: Set<string>) => {
   let count = 0;
-  for (const file of await sqlFiles(dir)) {
+  for (const file of await sqlFiles(dir, prefix === '' ? 'sqlite' : undefined)) {
     const name = `${prefix}${file}`;
     if (done.has(name)) continue;
     await applySql(store, await readFile(join(dir, file), 'utf8'), name);
@@ -94,7 +103,7 @@ export const migrate = async (store: Store, dir: string, log: Log): Promise<Migr
   if (empty) await store.query(`insert into _migrations (name) values ('${SEEDS_OWED}')`);
   const owed = empty || done.has(SEEDS_OWED);
   await applyKit(store, done);
-  const migrations = (await sqlFiles(join(dir, 'migrations'))).length;
+  const migrations = (await storeMigrations(dir)).length;
   const applied = await applyAll(store, join(dir, 'migrations'), '', done);
   const seeds = owed ? await seedOnce(store, dir, done) : 0;
   const seedsBefore = [...done].filter((name) => name.startsWith(SEED)).length;

@@ -53,6 +53,14 @@ describe('store', () => {
     expect(options).toEqual({ quiet: true, timeoutMs: TIMEOUTS.start });
   });
 
+  it('passes the flat files only when migrations/sqlite/<name>/ holds a SQLite database', async () => {
+    const docker = fakeDocker();
+    const files = { ...MIGRATIONS, 'migrations/sqlite/lite/001-x.sql': 'create table x (id int);' };
+    const { report } = await storeOf(files, { run: docker.run });
+    expect(report.conforms).toBe(true);
+    expect(docker.calls[1]?.args.slice(14)).toEqual(['sh', '001-a.sql', '002-b.sql']);
+  });
+
   it('names the failing file and line as psql reports them', async () => {
     const stderr = 'psql:/tmp/m/002-b.sql:3: ERROR:  relation "missing" does not exist\n';
     const { report } = await storeOf(MIGRATIONS, { run: fakeDocker(0, 3, stderr).run });

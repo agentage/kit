@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Region } from '@agentage/app';
 import type { Discovery, Session } from '@agentage/shell-core';
 import { fakeHost } from '@agentage/shell-core/test-support';
 import { act } from 'react';
@@ -27,14 +28,26 @@ const flush = () => act(async () => new Promise((done) => setTimeout(done, 0)));
 const start = async (path: string, d: Discovery) => {
   history.replaceState(null, '', path);
   const host = fakeHost(structuredClone(d), SESSION);
-  host.modules.set('/app/a/app-1.js', () => <h1>App A</h1>);
+  host.modules.set('/app/a/app-1.js', () => (
+    <div>
+      <h1>App A</h1>
+      <Region name="lead">
+        <span>lead text</span>
+      </Region>
+      <Region name="aside">
+        <p>aside text</p>
+      </Region>
+    </div>
+  ));
   host.modules.set('/app/b/app-1.js', () => <h1>App B</h1>);
   const div = document.body.appendChild(document.createElement('div'));
   root = createRoot(div);
   await act(async () => root?.render(<ShellApp deps={host.deps} />));
   await flush();
   await flush();
+  return host;
 };
+const region = (name: string) => document.querySelector(`[data-region="${name}"]`);
 const main = () => document.querySelector('[data-region="main"]')?.textContent;
 
 afterEach(() => {
@@ -60,6 +73,31 @@ describe('the redirect from /', () => {
   it('stays at / when the host has no app row', async () => {
     await start('/', doc());
     expect(location.pathname).toBe('/');
-    expect(main()).toBe('');
+    expect(main()).toContain('No extensions');
+  });
+});
+
+describe('page states', () => {
+  it('an unknown app id is Not found', async () => {
+    await start('/nope', doc('a'));
+    expect(document.querySelector('[data-page="not-found"]')).not.toBeNull();
+  });
+
+  it('removes: the open page of a removed app says so', async () => {
+    const host = await start('/b', doc('a', 'b'));
+    host.state.doc = doc('a');
+    await act(async () => host.emit('extensions', { op: 'remove', id: 'b' }));
+    await flush();
+    expect(document.querySelector('[data-page="removed"]')?.textContent).toContain('b was removed');
+  });
+});
+
+describe('regions', () => {
+  it('wires every region node; aside and lead hold what the app gave', async () => {
+    await start('/a', doc('a'));
+    for (const name of ['lead', 'aside', 'notices', 'bottom'])
+      expect(region(name), name).not.toBeNull();
+    expect(region('aside')?.textContent).toBe('aside text');
+    expect(region('lead')?.textContent).toBe('lead text');
   });
 });

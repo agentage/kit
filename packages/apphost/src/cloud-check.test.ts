@@ -148,7 +148,7 @@ describe('each refusal of --check is one line', () => {
   it('a shell package the program does not carry', async () => {
     const dir = await hostWith((doc) => ({ ...doc, shell: { package: '@agentage/other' } }));
     expect((await check(dir)).lines).toEqual([
-      'shell: installation.json names @agentage/other, the program carries @agentage/shell-dashboard',
+      'shell: installation.json names @agentage/other, the program carries @agentage/shell-dashboard, @agentage/shell-docs',
     ]);
   });
 

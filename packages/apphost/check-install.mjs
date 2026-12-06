@@ -42,15 +42,16 @@ export const installProblems = (root) => {
     p.endsWith('node_modules/@agentage/extension')
   );
   const kits = new Set(kitPaths.filter(existsSync).map((p) => realpathSync(p)));
-  const SHELL = '@agentage/shell-dashboard';
-  const needsShell = SHELL in (json(join(packages, 'apphost/package.json')).dependencies ?? {});
-  const page = join(root, 'node_modules', SHELL, 'dist/index.html');
+  const deps = json(join(packages, 'apphost/package.json')).dependencies ?? {};
+  const noPage = ['@agentage/shell-dashboard', '@agentage/shell-docs'].filter(
+    (shell) => shell in deps && !existsSync(join(root, 'node_modules', shell, 'dist/index.html'))
+  );
   return [
     ...fromNpm.map((p) => `${p}: not a workspace link`),
     ...(kits.size === 1
       ? []
       : [`${kits.size} copies of @agentage/extension, not 1: ${[...kits].join(' ')}`]),
-    ...(!needsShell || existsSync(page) ? [] : ['no shell page (dist/index.html)']),
+    ...noPage.map((shell) => `${shell}: no shell page (dist/index.html)`),
     ...(existsSync(join(root, 'node_modules/.bin/agentage-apphost-cloud'))
       ? []
       : ['no agentage-apphost-cloud bin']),

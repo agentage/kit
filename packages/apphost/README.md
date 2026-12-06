@@ -21,6 +21,8 @@ const daemon = await createDaemon({ configDir, version, startedBy: 'cli' });
 
 Since 0.9.0 the host has the router exchange behind `AGENTAGE_EXCHANGE_ALL` and the data service wiring, and `ctx.db()` follows the data service rules. It needs `@agentage/extension` ~0.26.0.
 
+Since 0.10.0 a cloud host carries two shells, `@agentage/shell-dashboard` (default) and `@agentage/shell-docs`, and `shell.package` in `installation.json` selects one; any other name is refused with the carried names. The daemon serves the dashboard shell.
+
 Since 0.8.5 the host holds shared values and a database broker, and it needs `@agentage/extension` ~0.25.7.
 
 Since 0.8.4 the daemon child receives `AGENTAGE_CORE_URL` from the host environment.

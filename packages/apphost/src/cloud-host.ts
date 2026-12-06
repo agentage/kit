@@ -8,7 +8,7 @@ import { createCloudDiscovery, type DiscoveryOptions } from './cloud-discovery.j
 import { cloudEnvOf, programOf } from './cloud-env.js';
 import { readCloudFiles } from './cloud-files.js';
 import { createCloudSession } from './cloud-session.js';
-import { shellPackageDir } from './shell-package.js';
+import { carriedShellDir } from './shell-package.js';
 import { entriesOf, startRuns } from './cloud-run.js';
 import { HEARTBEAT_MS, shellEvents } from './shell-events.js';
 
@@ -47,7 +47,7 @@ export interface CloudHostOptions {
   fetcher?: typeof fetch;
   discovery?: Pick<DiscoveryOptions, 'readMs' | 'everyMs'>;
   drainMs?: number;
-  // The shell package folder (a test names one); unset, @agentage/shell-dashboard.
+  // The shell package folder (a test names one); unset, the carried shell installation.json names.
   shellDir?: string;
 }
 
@@ -56,7 +56,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   const env = cloudEnvOf(environment);
   const log = o.log ?? cloudLog(env.build.version);
   if (env.issuer === null) log.warn(signInOff(environment['AGENTAGE_ISSUER']));
-  const shellDir = o.shellDir ?? shellPackageDir();
+  const shellDir = o.shellDir ?? carriedShellDir;
   const read = await readCloudFiles(env.installationFile, env.upstreamsFile, env.own, shellDir);
   const { files, shell } = read;
   const entries = entriesOf(files);

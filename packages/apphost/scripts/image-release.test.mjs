@@ -52,6 +52,23 @@ describe('imageRecord', () => {
     });
   });
 
+  it('records the docs shell when apphost carries it, and refuses a range for it', () => {
+    const both = {
+      ...apphost,
+      dependencies: { ...apphost.dependencies, '@agentage/shell-docs': '0.1.0' },
+    };
+    expect(imageRecord({ apphost: both, kit, commit: A, digest: D1 }).shells).toEqual([
+      { package: '@agentage/shell-docs', version: '0.1.0' },
+    ]);
+    const ranged = {
+      ...both,
+      dependencies: { ...both.dependencies, '@agentage/shell-docs': '^0.1.0' },
+    };
+    expect(() => imageRecord({ apphost: ranged, kit, commit: A, digest: D1 })).toThrow(
+      /shell-docs/
+    );
+  });
+
   it('refuses a shell range, a missing shell, a short commit and a bad digest', () => {
     const ranged = { ...apphost, dependencies: { '@agentage/shell-dashboard': '^0.3.1' } };
     expect(() => imageRecord({ apphost: ranged, kit, commit: A, digest: D1 })).toThrow(/exact/);

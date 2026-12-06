@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 export const imageOf = (pkg) => `ghcr.io/agentage/platform/${pkg}`;
 export const assetOf = (pkg) => `agentage-${pkg}.json`;
 const SHELL = '@agentage/shell-dashboard';
+// Carried beside the dashboard shell; recorded when apphost depends on it.
+const ALSO = ['@agentage/shell-docs'];
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -21,6 +23,10 @@ export const imageRecord = ({ apphost, kit, commit, digest }) => {
   need(SEMVER.test(apphost.version ?? ''), `${pkg} version ${apphost.version} is not semver`);
   if (pkg === 'apphost')
     need(SEMVER.test(shell ?? ''), `${SHELL} ${shell} is not an exact version in apphost`);
+  const also = ALSO.filter((name) => name in (apphost.dependencies ?? {}));
+  if (pkg === 'apphost')
+    for (const name of also)
+      need(SEMVER.test(apphost.dependencies[name]), `${name} is not an exact version in apphost`);
   need(SEMVER.test(kit.version ?? ''), `kit version ${kit.version} is not semver`);
   need(COMMIT.test(commit ?? ''), `commit ${commit} is not 40 hex`);
   need(DIGEST.test(digest ?? ''), `digest ${digest} is not sha256:<64 hex>`);
@@ -30,6 +36,10 @@ export const imageRecord = ({ apphost, kit, commit, digest }) => {
     commit,
     image: `${imageOf(pkg)}:${apphost.version}@${digest}`,
     ...(pkg === 'apphost' && { shell: { package: SHELL, version: shell } }),
+    ...(pkg === 'apphost' &&
+      also.length > 0 && {
+        shells: also.map((name) => ({ package: name, version: apphost.dependencies[name] })),
+      }),
     kit: kit.version,
   };
 };

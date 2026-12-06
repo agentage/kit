@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { json, tempDir, tempPackage } from '../../extension/src/test-support/packages.js';
-import { SHELL_PACKAGE, shellPackageDir } from './shell-package.js';
+import { checkHost } from './cloud-check.js';
+import { PROGRAM_VERSION } from './program-version.js';
+import { carriedShellDir, SHELL_PACKAGE, shellPackageDir } from './shell-package.js';
 import { readShell } from './shell-routes.js';
 import { startHarness } from './test-support/daemon-harness.js';
 
@@ -45,5 +47,27 @@ describe('the daemon serves the same package by default', () => {
       await h.daemon.stop();
       vi.restoreAllMocks();
     }
+  });
+});
+
+describe('a cloud host names one of the carried shells', () => {
+  it('resolves @agentage/shell-docs to its own folder; another name gets the default', async () => {
+    const docs = carriedShellDir('@agentage/shell-docs');
+    expect((await readShell(docs as string)).package).toBe('@agentage/shell-docs');
+    expect(carriedShellDir('@agentage/shell-other')).toBe(shellPackageDir());
+  });
+
+  it('checkHost serves the named shell, and refuses a name the program does not carry', async () => {
+    const rows = { host: 'docs', program: { version: PROGRAM_VERSION }, extensions: [] };
+    const check = (pkg: string) =>
+      checkHost({
+        installation: json({ ...rows, shell: { package: pkg } }),
+        upstreams: '[]',
+        shellDir: carriedShellDir,
+      });
+    expect((await check('@agentage/shell-docs')).shell?.package).toBe('@agentage/shell-docs');
+    expect((await check('@agentage/shell-other')).refusals[0]).toContain(
+      'the program carries @agentage/shell-dashboard, @agentage/shell-docs'
+    );
   });
 });

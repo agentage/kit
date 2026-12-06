@@ -84,7 +84,7 @@ describe('the build check', () => {
     expect(problems).toContain(
       `${join(root, 'node_modules/@agentage/logs')}: not a workspace link`
     );
-    expect(problems).toContain('no shell page (dist/index.html)');
+    expect(problems).toContain('@agentage/shell-dashboard: no shell page (dist/index.html)');
     expect(problems).toContain('no agentage-apphost-cloud bin');
   });
 });

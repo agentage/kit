@@ -107,7 +107,7 @@ describe('the shell key decides (J.4.5 rows 1 and 7)', () => {
   it('a key that names another package is refused; a key with no package installed too', async () => {
     const other = { host: 'site', program, extensions: [], shell: { package: '@agentage/other' } };
     expect((await servedShell(other, await shellPackage())).refusals).toEqual([
-      `shell: installation.json names @agentage/other, the program carries ${SHELL_PACKAGE}`,
+      `shell: installation.json names @agentage/other, the program carries ${SHELL_PACKAGE}, @agentage/shell-docs`,
     ]);
     const named = { host: 'site', program, extensions: [], shell: KEY };
     expect((await servedShell(named, undefined)).refusals).toEqual([

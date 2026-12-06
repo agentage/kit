@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 
-// The one shell package the program carries and serves on both kinds (J.4.5 row 1).
+// The default shell: served by the local daemon and by any cloud host that names it (J.4.5 row 1).
 export const SHELL_PACKAGE = '@agentage/shell-dashboard';
 
 // The shells a cloud host may name in installation.json; the daemon serves the first.

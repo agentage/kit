@@ -67,7 +67,7 @@ describe('a cloud host names one of the carried shells', () => {
       });
     expect((await check('@agentage/shell-docs')).shell?.package).toBe('@agentage/shell-docs');
     expect((await check('@agentage/shell-other')).refusals[0]).toContain(
-      'the program carries @agentage/shell-dashboard'
+      'the program carries @agentage/shell-dashboard, @agentage/shell-docs'
     );
   });
 });

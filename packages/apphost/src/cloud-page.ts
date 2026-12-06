@@ -1,5 +1,6 @@
 import { type CloudDiscovery } from './cloud-discovery.js';
 import { type CloudInstallation } from './cloud-installation.js';
+import { CARRIED_SHELLS } from './shell-package.js';
 import { type PageRule, readShell, type Shell } from './shell-routes.js';
 
 export interface Served {
@@ -33,7 +34,9 @@ export const servedShell = async (
     };
   const shell = await readShell(dir);
   if (shell.package !== name)
-    refusals.push(`shell: installation.json names ${name}, the program carries ${shell.package}`);
+    refusals.push(
+      `shell: installation.json names ${name}, the program carries ${CARRIED_SHELLS.join(', ')}`
+    );
   return refusals.length ? { refusals } : { shell, refusals };
 };
 

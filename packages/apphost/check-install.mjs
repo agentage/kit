@@ -51,7 +51,7 @@ export const installProblems = (root) => {
     ...(kits.size === 1
       ? []
       : [`${kits.size} copies of @agentage/extension, not 1: ${[...kits].join(' ')}`]),
-    ...noPage.map(() => 'no shell page (dist/index.html)'),
+    ...noPage.map((shell) => `${shell}: no shell page (dist/index.html)`),
     ...(existsSync(join(root, 'node_modules/.bin/agentage-apphost-cloud'))
       ? []
       : ['no agentage-apphost-cloud bin']),

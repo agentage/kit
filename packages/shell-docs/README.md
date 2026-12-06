@@ -28,6 +28,8 @@ Since 0.2.0 the shell has the top bar, the navbar, the drawer and the narrow lay
 
 Since 0.3.0 the shell reads the `primary` field of the host document: the row that it names is open at `/`, and its links use the bare form.
 
+Since 0.3.1 the route that the shell gives the app keeps its identity between renders: an app that sets the nav in an effect on the shell no longer restarts it on every render of the shell.
+
 ## The primary extension of the host
 
 A host with a shell names one primary extension. That extension overrides the default place of an

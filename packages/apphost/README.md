@@ -25,6 +25,8 @@ Since 0.10.0 a cloud host carries two shells, `@agentage/shell-dashboard` (defau
 
 Since 0.11.0 a cloud host with a shell can also name one primary extension, `primary` in `installation.json`: the shell shows its app at `/` and `/<page>`, and its api part answers the files at `/` with the path kept, so the root routes of that api part (`ctx.rootRoute` in the kit) serve them. A host with no primary routes as before; the daemon reads no primary. [docs/apphost.md](https://github.com/agentage/kit/blob/master/docs/apphost.md) has the rules.
 
+Since 0.11.1 the carried docs shell is `@agentage/shell-docs` 0.3.1: the route that it gives the app keeps its identity between renders, so the app of a primary host no longer restarts its effect on the shell and does not hit the maximum update depth at `/` and `/<page>`.
+
 Since 0.8.5 the host holds shared values and a database broker, and it needs `@agentage/extension` ~0.25.7.
 
 Since 0.8.4 the daemon child receives `AGENTAGE_CORE_URL` from the host environment.

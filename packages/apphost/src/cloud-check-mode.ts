@@ -1,7 +1,7 @@
 import { basename, join, resolve } from 'node:path';
 import { checkHost } from './cloud-check.js';
 import { textOf } from './cloud-files.js';
-import { shellPackageDir } from './shell-package.js';
+import { carriedShellDir } from './shell-package.js';
 
 const say = (line: string) => void process.stdout.write(`${line}\n`);
 
@@ -16,7 +16,7 @@ export const runCheck = async (
     const installation = await textOf(join(folder, 'installation.json'));
     const upstreams = await textOf(join(folder, 'upstreams.json'));
     const input = { installation, upstreams, folder: basename(folder) };
-    const { refusals } = await checkHost({ ...input, shellDir: shellPackageDir() });
+    const { refusals } = await checkHost({ ...input, shellDir: carriedShellDir });
     refusals.forEach((line) => write(line));
     return refusals.length ? 1 : 0;
   } catch (err) {

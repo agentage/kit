@@ -77,7 +77,7 @@ A name that is not on npm yet has no trusted publisher, and `release.yml` has no
 and its stage both fail. When npm answers 404 for the name, the run holds it with "new package
 name: first publish needs the owner". The owner gives the name a trusted publisher; the pipeline
 then publishes the real version (done this way for `@agentage/apphost` and
-`@agentage/shell-dashboard`, 2026-11-19):
+`@agentage/shell-dashboard`, 2026-11-19; `@agentage/shell-docs` needs the same one-time bootstrap before its first release, and the release run publishes it before `@agentage/apphost`, which depends on it by an exact version):
 
 1. Publish a placeholder by hand: a two-file package (`package.json` and `README.md`) at version
    `0.0.0-bootstrap.0`, `npm publish --access public --tag bootstrap`. On a first publish npm also

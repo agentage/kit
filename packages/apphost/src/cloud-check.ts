@@ -17,7 +17,8 @@ export interface HostCheck {
   upstreams: string | undefined;
   // --check names the folder (host equals it); the start has a fixed mount.
   folder?: string;
-  shellDir: string | undefined;
+  // A folder, or the folder of the shell that installation.json names.
+  shellDir: string | undefined | ((name: string) => string | undefined);
 }
 
 export interface Checked {
@@ -86,7 +87,12 @@ export const checkHost = async (input: HostCheck): Promise<Checked> => {
   const refusals = [...checked.refusals, ...listed.refusals];
   const installation = 'installation' in checked ? checked.installation : undefined;
   if (!installation) return { refusals };
-  const served = await servedShell(installation, input.shellDir);
+  const { shellDir } = input;
+  const named = installation.shell?.package ?? '';
+  const served = await servedShell(
+    installation,
+    typeof shellDir === 'function' ? shellDir(named) : shellDir
+  );
   refusals.push(...programRefusals(installation), ...served.refusals);
   // The combine last: a file the rules refuse would give the same refusal twice.
   if (!refusals.length) refusals.push(...combineRefusals(installation, served.shell));

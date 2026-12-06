@@ -62,6 +62,15 @@ describe('a cloud host with a shell key serves the shell package (J.4.5 row 1)',
     expect(doc.shell).toEqual(SERVED);
   });
 
+  it('a signed-out visitor gets the shell page at a public app id and nothing of a private one', async () => {
+    const call = await start();
+    const opts = { headers: { ...HTML } };
+    expect(opts.headers).not.toHaveProperty('authorization');
+    const open = await call('/echo/guide/start?q=x', opts);
+    expect([open.status, open.body]).toEqual([200, '<!doctype html><title>shell</title>']);
+    expect((await call('/inner', opts)).status).toBe(404);
+  });
+
   it.each([
     ['an id with no app', '/inner/home', HTML, 404],
     ['an unknown id', '/nosuch', HTML, 404],

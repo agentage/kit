@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { checkHost, type CloudFiles } from './cloud-check.js';
+import { checkHost, type CloudFiles, type HostCheck } from './cloud-check.js';
 import { PROGRAM_VERSION } from './program-version.js';
 import { type Shell } from './shell-routes.js';
 
@@ -35,7 +35,7 @@ export const readCloudFiles = async (
   installationFile: string,
   upstreamsFile: string,
   own: string,
-  shellDir: string | undefined
+  shellDir: HostCheck['shellDir']
 ): Promise<StartFiles> => {
   const installation = await textOf(installationFile);
   const upstreams = await textOf(upstreamsFile);

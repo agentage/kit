@@ -19,7 +19,7 @@ The bin `agentage-apphost-cloud` runs a cloud app host. It reads `installation.j
 ```
 
 - `program.version` must be the version of this program, or the start is refused.
-- `shell` names a package only. The program serves the shell version it carries and reports that version in the host document.
+- `shell` names a package only: `@agentage/shell-dashboard` (the default, also for the local daemon) or `@agentage/shell-docs`. The program carries both, serves the shell version it carries and reports that version in the host document. A name the program does not carry is refused with the carried names. A host with a shell and an app row with `expose.app: "public"` serves the shell page at `/{id}/*` to a signed-out visitor.
 - `source` and `enabled` are for a machine only. A row needs a `version`.
 - The ids `router` and `host`, an id that ends in `-pages` and a shell package as a row are refused. Only one row serves pages.
 

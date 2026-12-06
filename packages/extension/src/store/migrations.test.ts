@@ -106,6 +106,16 @@ describe('migrate', () => {
     });
   });
 
+  it('runs the flat files and skips a migrations/sqlite folder beside them', async () => {
+    const dir = await tempPackage({
+      'migrations/001-ticks.sql': TICKS,
+      'migrations/sqlite/lite/001-x.sql': 'create table x (id int);',
+    });
+    const s = store;
+    expect(await migrate(s, dir, recordedLog().log)).toMatchObject({ migrations: 1, applied: 1 });
+    expect(await names(s)).toEqual(['001-ticks.sql']);
+  });
+
   it('names a failing file, rolls it back and leaves it unrecorded', async () => {
     const dir = await tempPackage({
       'migrations/001-ticks.sql': TICKS,

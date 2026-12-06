@@ -33,6 +33,7 @@ const packageOf = () =>
     'package.json': json(PKG),
     'migrations/sqlite/lite/002-index.sql': SQL('idx'),
     'migrations/sqlite/lite/001-entries.sql': SQL('entries'),
+    'migrations/sqlite/plain/001-rows.sql': SQL('rows'),
     'migrations/sqlite/shared/001-x.sql': SQL('x'),
     'migrations/sqlite/tree/001-x.sql': SQL('y'),
     'migrations/sqlite/both/001-x.sql': SQL('z'),
@@ -97,20 +98,26 @@ describe('migrateTargetOf: the data names of a migrate job', () => {
 });
 
 describe('postSqliteMigrations: the files of the own SQLite databases to the data service', () => {
-  it('one post for each own SQLite database, the whole set in name order, with the migrate key', async () => {
+  it('one post for each own SQLite database, in the order of the manifest, the whole set in name order', async () => {
     const { log, lines } = recordedLog();
     const dir = await packageOf();
-    expect(await postSqliteMigrations(PKG, dir, target(), log)).toEqual(['lite']);
+    expect(await postSqliteMigrations(PKG, dir, target(), log)).toEqual(['lite', 'plain']);
+    const headers = { 'content-type': 'application/json', 'x-agentage-service': KEY };
     expect(sent).toEqual([
       {
         url: `${URL}/v1/migrate/lite`,
-        headers: { 'content-type': 'application/json', 'x-agentage-service': KEY },
+        headers,
         body: {
           files: [
             { name: '001-entries.sql', sql: SQL('entries') },
             { name: '002-index.sql', sql: SQL('idx') },
           ],
         },
+      },
+      {
+        url: `${URL}/v1/migrate/plain`,
+        headers,
+        body: { files: [{ name: '001-rows.sql', sql: SQL('rows') }] },
       },
     ]);
     expect(lines).toMatchObject([
@@ -119,6 +126,12 @@ describe('postSqliteMigrations: the files of the own SQLite databases to the dat
         msg: 'sqlite migrations stored in the data service',
         database: 'lite',
         files: 2,
+      },
+      {
+        level: 'info',
+        msg: 'sqlite migrations stored in the data service',
+        database: 'plain',
+        files: 1,
       },
     ]);
   });
@@ -150,6 +163,29 @@ describe('postSqliteMigrations: the files of the own SQLite databases to the dat
       'database lite: POST /v1/migrate/lite answered 401 UNAUTHORIZED: Needs a migrate key'
     );
     expect(String(wrongKey?.message)).not.toContain(KEY);
+  });
+
+  it('the first database stored, a refusal of the second stops the job there', async () => {
+    const dir = await packageOf();
+    let post = 0;
+    reply = () =>
+      ++post === 1
+        ? Response.json({ success: true, data: {} })
+        : Response.json(
+            {
+              success: false,
+              error: {
+                code: 'MIGRATION_CHANGED',
+                message: '001-rows.sql was stored with other content or is gone',
+              },
+            },
+            { status: 409 }
+          );
+    const err = await errorOf(postSqliteMigrations(PKG, dir, target(), recordedLog().log));
+    expect(err?.message).toBe(
+      'database plain: POST /v1/migrate/plain answered 409 MIGRATION_CHANGED: 001-rows.sql was stored with other content or is gone'
+    );
+    expect(sent.map((s) => s.url)).toEqual([`${URL}/v1/migrate/lite`, `${URL}/v1/migrate/plain`]);
   });
 
   it('a service that cannot be reached, or one with no answer in time, is named and stops the job', async () => {

@@ -56,8 +56,9 @@ export const migrateHost = async (
   const log = createLog({ extension: pkg.agentage.id, part: 'migrate', version: pkg.version });
   const data = await migrateTargetOf(env);
   const file = env[STORE_URL_FILE_ENV];
-  // With no store file, the data names alone make the job.
-  if (!file && !data) throw new Error(`migrate needs ${STORE_URL_FILE_ENV}`);
+  // The data names alone make the job of a package with no postgres store; a postgres store needs its file.
+  if (!file && (storeOf(pkg) === 'postgres' || !data))
+    throw new Error(`migrate needs ${STORE_URL_FILE_ENV}`);
   const line: Record<string, unknown> = {};
   if (file && storeOf(pkg) === 'postgres') {
     const url = await readStoreUrl(file, 'postgres');

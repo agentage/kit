@@ -56,6 +56,18 @@ describe('migrateHost', () => {
     await expect(migrateHost({ AGENTAGE_EXTENSION_DIR: dir })).rejects.toThrow(
       'migrate needs AGENTAGE_STORE_URL_FILE'
     );
+    // The data names alone do not make the job of a package with a postgres store: nothing is posted.
+    const posts: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => (posts.push(String(url)), Response.json({})));
+    const file = join(await tempPackage({ key: `${'cd'.repeat(32)}\n` }), 'key');
+    await expect(
+      migrateHost({
+        AGENTAGE_EXTENSION_DIR: dir,
+        AGENTAGE_DATA_URL: 'http://data-test_data:8080',
+        AGENTAGE_DATA_MIGRATE_KEY_FILE: file,
+      })
+    ).rejects.toThrow('migrate needs AGENTAGE_STORE_URL_FILE');
+    expect(posts).toEqual([]);
     const ch = await pkgWith({ api: true, store: 'clickhouse' });
     const env = { AGENTAGE_EXTENSION_DIR: ch, AGENTAGE_STORE_URL_FILE: '/nowhere' };
     expect(await migrateHost(env)).toBeUndefined();

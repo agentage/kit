@@ -9,6 +9,16 @@ const pool = vi.hoisted(() => ({
   opened: [] as unknown[],
 }));
 
+// A package with no postgres store: with the data names alone, the post is its whole migrate job.
+const NO_STORE = {
+  ...SPEC_MANIFEST,
+  agentage: {
+    ...SPEC_MANIFEST.agentage,
+    parts: { pages: true, ui: true, api: true, mcp: true, worker: true, cli: true },
+    databases: { lite: { type: 'sqlite' } },
+  },
+};
+
 // The entry builds a pg pool from env; here that pool is an in-process store, booted in a hook.
 vi.mock('./store.js', () => ({
   MIGRATE_TIMEOUTS: { connectMs: 10_000, statementMs: 300_000 },
@@ -102,10 +112,7 @@ describe('the migrate entry', () => {
     vi.stubEnv('AGENTAGE_DATA_MIGRATE_KEY_FILE', key);
     await run(
       await tempPackage({
-        'package.json': json({
-          ...SPEC_MANIFEST,
-          agentage: { ...SPEC_MANIFEST.agentage, databases: { lite: { type: 'sqlite' } } },
-        }),
+        'package.json': json(NO_STORE),
         'migrations/sqlite/lite/001-entries.sql': SQL,
       })
     );
@@ -118,6 +125,34 @@ describe('the migrate entry', () => {
         body: { files: [{ name: '001-entries.sql', sql: SQL }] },
       },
     ]);
+  });
+
+  it('with the data names and no store file: a package with a postgres store stops the job before any post', async () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const posts: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => (posts.push(String(url)), Response.json({})));
+    vi.stubEnv('AGENTAGE_DATA_URL', 'http://data-test_data:8080');
+    vi.stubEnv(
+      'AGENTAGE_DATA_MIGRATE_KEY_FILE',
+      join(await tempPackage({ key: 'cd'.repeat(32) }), 'key')
+    );
+    await run(
+      await tempPackage({
+        'package.json': json({
+          ...SPEC_MANIFEST,
+          agentage: { ...SPEC_MANIFEST.agentage, databases: { lite: { type: 'sqlite' } } },
+        }),
+        'migrations/sqlite/lite/001-entries.sql':
+          'create table entries (id integer primary key);\n',
+      })
+    );
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(posts).toEqual([]);
+    expect(pool.opened).toEqual([]);
+    expect(stdout).toEqual([]);
+    expect(JSON.parse(stderr.join(''))).toMatchObject({
+      msg: 'Error: migrate needs AGENTAGE_STORE_URL_FILE',
+    });
   });
 
   it('with the store file and the data names: one line holds the store result and `sqlite`', async () => {

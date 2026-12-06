@@ -137,6 +137,12 @@ In the manifest a key stays bare (`echo.prefix`). Everywhere else it is qualifie
 `databases` also run where the host env has `AGENTAGE_DATA_URL`: `localOnlyRefusal(pkg, env)`
 returns a `LocalOnlyError` for the rest (`LOCAL_ONLY`).
 
+`_extension-ci.yml` follows this rule: only an extension with `uses` skips the docker gate; one with
+`databases` and no `uses` keeps it. `_extension-release.yml` has no such rule: it releases every folder
+that `.github/release-hold` does not hold. `up --docker` starts no data service, so the gate runs what
+needs no database and the data path is checked on the gate host. A caller that bumps its pin must add a
+`min-executed` floor for each extension with databases and no `uses`, or its CI turns red.
+
 ### Read shared values
 
 Every server part ctx and every command ctx has the same five members:

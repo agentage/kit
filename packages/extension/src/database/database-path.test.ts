@@ -34,14 +34,23 @@ describe('databaseFile', () => {
     expect(databaseFile({ ...p, user: 'u_a', global: true })).toContain(join(p.dataDir, '_global'));
   });
 
-  it.each(['a/b', '..', 'a..b', '.hidden', '', 'memory', '_global', 'x y', 'a\\b'])(
-    'refuses the user %j',
-    async (user) => {
-      expect(() =>
-        databaseFile({ ...{ dataDir: '/d', ownerId: 'memory', name: 'n' }, user })
-      ).toThrow('safe folder name');
-    }
-  );
+  it.each([
+    'a/b',
+    '..',
+    'a..b',
+    '.hidden',
+    '',
+    'memory',
+    '_global',
+    'x y',
+    'a\\b',
+    'a@b.c',
+    'u'.repeat(65),
+  ])('refuses the user %j', async (user) => {
+    expect(() =>
+      databaseFile({ ...{ dataDir: '/d', ownerId: 'memory', name: 'n' }, user })
+    ).toThrow('safe folder name');
+  });
 
   it('refuses a bad owner or name', () => {
     const p = { dataDir: '/d', ownerId: 'memory', name: 'notes' };
@@ -66,11 +75,13 @@ describe('moveLegacyDatabase', () => {
     expect(lines).toHaveLength(1);
   });
 
-  it('an existing new file wins and the old file stays', async () => {
+  it('an existing new file wins, the old file stays and a line says so', async () => {
     const p = await placeOf();
     await put(legacyDatabaseFile(p), 'old');
     await put(databaseFile(p), 'new');
-    await moveLegacyDatabase(p, () => undefined);
+    const lines: string[] = [];
+    await moveLegacyDatabase(p, (line) => lines.push(line));
+    expect(lines).toEqual([expect.stringContaining('old database file kept')]);
     expect(await readFile(databaseFile(p), 'utf8')).toBe('new');
     expect(await readFile(legacyDatabaseFile(p), 'utf8')).toBe('old');
   });

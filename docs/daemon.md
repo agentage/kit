@@ -264,7 +264,7 @@ started before the folder of its owner was known starts once more after the othe
 **Databases.** A sealed child sends each `ctx.db()` call over its fork IPC channel (advanced
 serialization, so a BLOB and a bigint cross as they are). The daemon knows the child by the
 channel, never by a field of the message. It takes the database and its mode from the
-manifests at that child's start: an own database is `own`, a `uses` entry matched against the
+manifests at that child's start: an own database is `own` (its handle opens as `write`, as in the cloud), a `uses` entry matched against the
 owner's `share` is `read` or `write`; any other name is `UNDECLARED`. Each open database of a
 child runs in its own process (`openDatabase`), so a slow query never blocks the daemon. A
 call past `dbMs` answers `TIMEOUT` and that process gets `SIGKILL` (a worker thread cannot be
@@ -277,11 +277,26 @@ call of every child with `NO_AUTHORIZER`, because without it a child could `ATTA
 through the daemon's handle. The file of a database is
 `data/<user>/<owner>/sqlite/<name>/db.sqlite`, where `<user>` is the daemon's user (`AGENTAGE_USER_SUB`),
 or `_local` when no one is signed in. A `global` database is in `data/_global/<owner>/...`. A user name that is
-not a safe folder name (letters, digits, `_ . @ = -`, no `..`, not an extension id) is refused. The files are outside
+not a safe folder name (the data service's rule: a letter or digit, then letters, digits, `_ -`, 64 at most; and not an extension id) is refused. The files are outside
 `data/{id}/`, so a sealed child can read and write only its own `data/{id}/` and never a database file. At the first open the daemon moves
 an old `data/<owner>/sqlite/<name>.db` (with `-wal` and `-shm`) to the new place by rename, logs one line, and never
-overwrites a new file: a failed move fails the open and leaves the old file. A shared database opens in the owner's
+overwrites a new file (when both exist, both stay, the new one is used, and each open logs a warn line): a failed move fails the open and leaves the old file. A shared database opens in the owner's
 folder under the same user. `extension remove --purge` deletes `data/{id}/` and the owner's folder of the current user (not `_global`).
+
+`ctx.db()` on the daemon and in the cloud (proof: `packages/data/src/client-contract-local.test.ts`):
+
+| Item                                            | Daemon                                     | Cloud (data service)                   |
+| ----------------------------------------------- | ------------------------------------------ | -------------------------------------- |
+| Call, handle, `mode`, values (BLOB, bigint)     | same                                       | same                                   |
+| Schema and pragmas at run time                  | `NOT_ALLOWED`: only migrations change it   | same                                   |
+| `ATTACH`, a value over 16 MiB, caps, SQL errors | same codes                                 | same codes                             |
+| File size                                       | 1 GiB, then `QUOTA`                        | 1 GiB by default, then `QUOTA`         |
+| Path                                            | `data/<user>/<owner>/sqlite/<name>/`       | `/data/<user>/<owner>/sqlite/<name>/`  |
+| User                                            | the signed-in user, or `_local`            | the token's `sub`; none is `NO_CALLER` |
+| A read token                                    | none: the user reads and writes            | a `read` handle                        |
+| Type `postgres`                                 | `UNAVAILABLE` (no owned-table rule yet)    | owned-table rule                       |
+| Type `git`                                      | `UNAVAILABLE` (the child has `data/{id}/`) | a bare repo for each user              |
+| Shared and global databases                     | served                                     | not served yet: `UNDECLARED`           |
 
 **Estate.** A cloud or estate app host serves no `databases` (unless its env has `AGENTAGE_DATA_URL`, the
 data service) and no non-empty `uses`: `assertEstateServes(pkg, env)` and `estateRefusals(pkgs, env)` in

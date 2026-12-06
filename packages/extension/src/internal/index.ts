@@ -60,6 +60,7 @@ export {
 } from '../database/open-database.js';
 export { MIGRATION_MAX_BYTES, migrationsIn } from '../database/sqlite-migrate.js';
 export { ownerDatabaseDir } from '../database/database-path.js';
+export { DAEMON_FILE_BYTES, daemonOpenInput, type DaemonTarget } from '../database/daemon-open.js';
 export { type DatabaseHandle } from '../database/sqlite-database.js';
 export {
   DB_MESSAGE,
@@ -115,6 +116,7 @@ export {
   type SqlValue,
 } from '../database/value-encoding.js';
 export { cloudDatabases, SERVICE_HEADER } from '../host/data-databases.js';
+export { parentDatabases } from '../host/ipc-databases.js';
 export { sqlError } from '../shared/sql-error.js';
 export { usedOwners, UsesError } from '../tool/types/uses-check.js';
 export { type Database, type DatabaseMode, type DatabaseProvider } from '../shared/shared.types.js';

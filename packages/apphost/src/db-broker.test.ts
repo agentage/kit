@@ -2,7 +2,13 @@ import { EventEmitter } from 'node:events';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { inlineExecutor, REQUEST_CAPS, type ExecutorOf } from '@agentage/extension/internal';
+import {
+  DAEMON_FILE_BYTES,
+  inlineExecutor,
+  type OpenDatabaseInput,
+  REQUEST_CAPS,
+  type ExecutorOf,
+} from '@agentage/extension/internal';
 import { tempDir } from '../../extension/src/test-support/packages.js';
 import { createBroker, type BrokerChannel, type BrokerTargets } from './db-broker.js';
 
@@ -71,6 +77,30 @@ describe('the database broker file place', () => {
     expect(
       await readdir(join(configDir, 'data', '_global', 'keeper', 'sqlite', 'notes'))
     ).toContain('db.sqlite');
+    await broker.close();
+  });
+});
+
+describe('the database broker, as the data service', () => {
+  it('opens an own database as write with the file cap: schema only by migrations', async () => {
+    const seen: OpenDatabaseInput[] = [];
+    const broker = await brokerOf((input) => (seen.push(input), inlineExecutor(input)));
+    const c = channelOf();
+    broker.attach('keeper', await targetsOf(), c.channel);
+    expect(await c.ask('notes', 'run', 'CREATE TABLE x (a)')).toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+    expect(await c.ask('notes', 'run', 'INSERT INTO notes VALUES (1)')).toMatchObject({ ok: true });
+    expect(seen[0]).toMatchObject({ mode: 'write', maxBytes: DAEMON_FILE_BYTES });
+    await broker.close();
+  });
+
+  it('refuses a database of a local type other than sqlite', async () => {
+    const broker = await brokerOf();
+    const c = channelOf();
+    const { notes } = await targetsOf();
+    broker.attach('keeper', { pg: { ...notes!, type: 'postgres' } }, c.channel);
+    expect(await c.ask('pg', 'all', 'SELECT 1')).toMatchObject({ code: 'UNAVAILABLE' });
     await broker.close();
   });
 });

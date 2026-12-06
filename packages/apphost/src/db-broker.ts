@@ -4,7 +4,8 @@ import {
   type DbOutcome,
   DbRequestSchema,
   type DbRequest,
-  type DatabaseMode,
+  daemonOpenInput,
+  type DaemonTarget,
   type Executor,
   type ExecutorOf,
   hasAuthorizer,
@@ -30,15 +31,7 @@ const overCap = (req: DbRequest, who: Who): DbOutcome | undefined => {
   return undefined;
 };
 
-// What one child may open, by the name its ctx.db() takes: fixed by the manifests at its launch.
-export interface BrokerTarget {
-  owner: string;
-  name: string;
-  mode: DatabaseMode;
-  ownerDir: string;
-  // A global database lives in the _global folder, not in the user's.
-  global?: boolean;
-}
+export type BrokerTarget = DaemonTarget;
 
 export type BrokerTargets = Record<string, BrokerTarget>;
 
@@ -106,12 +99,9 @@ interface State {
 const executorFor = (s: State, who: Who, target: BrokerTarget, key: string): Executor => {
   const found = s.open.get(key);
   if (found) return found.executor;
-  const dataDir = join(s.o.configDir, 'data');
-  const { owner, name, mode, ownerDir, global } = target;
-  const user = s.o.user();
-  const place = { dataDir, ownerId: owner, ownerDir, name, mode, global };
-  const executor = s.o.executor(user === undefined ? place : { ...place, user });
-  s.open.set(key, { owner, session: who.session, executor });
+  const input = daemonOpenInput(join(s.o.configDir, 'data'), target, s.o.user());
+  const executor = s.o.executor(input);
+  s.open.set(key, { owner: target.owner, session: who.session, executor });
   return executor;
 };
 
@@ -139,6 +129,8 @@ const outcomeFor = async (s: State, who: Who, targets: BrokerTargets, req: DbReq
   const target = Object.hasOwn(targets, req.name) ? targets[req.name] : undefined;
   if (!target)
     return no('UNDECLARED', `database ${req.name}: ${who.id} declares no such database or use`);
+  if (target.type !== undefined && target.type !== 'sqlite')
+    return no('UNAVAILABLE', `database ${req.name}: the daemon serves only "sqlite" for now`);
   if (s.gone.has(target.owner))
     return no('UNAVAILABLE', `database ${req.name}: ${target.owner} is not installed`);
   const key = `${who.session}\u0000${req.name}`;

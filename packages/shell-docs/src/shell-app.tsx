@@ -20,6 +20,8 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { DocsFrame } from './frame/docs-frame.js';
 import { Account } from './frame/account.js';
+import { AppSwitcher } from './frame/app-switcher.js';
+import { NavList } from './frame/nav-list.js';
 import { SectionLinks } from './frame/section-links.js';
 import { TopBar } from './frame/top-bar.js';
 import { Toasts } from './notices/toasts.js';
@@ -77,6 +79,9 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
   else if (route.id) page = <NotFound path={location.pathname} />;
   else page = rows.length ? null : <NoExtensions />;
 
+  const query = route.app.query['q'] ?? '';
+  const groups = row ? own.nav : null;
+  const switchRows = rows.map((r) => ({ id: r.id, title: r.app.title }));
   const top = ({ actions }: { actions: ReactNode }) => (
     <TopBar
       title={row?.app.title ?? null}
@@ -90,14 +95,33 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
         />
       }
       actions={actions}
-      query={route.app.query['q'] ?? ''}
+      query={query}
       account={<Account {...accountOf(session, deps, reloadSession)} />}
       onQuery={setQuery}
     />
   );
   return (
     <Toasts notices={notices}>
-      <DocsFrame top={top} regionRef={regions.ref}>
+      <DocsFrame
+        top={top}
+        switcher={
+          <AppSwitcher rows={switchRows} current={route.id} onOpen={(id) => navigate(`/${id}`)} />
+        }
+        list={
+          row &&
+          groups && (
+            <NavList
+              id={row.id}
+              groups={groups}
+              page={route.page}
+              query={query}
+              onNavigate={navigate}
+            />
+          )
+        }
+        navEmpty={rows.length < 2 && !groups?.length}
+        regionRef={regions.ref}
+      >
         {page}
       </DocsFrame>
     </Toasts>

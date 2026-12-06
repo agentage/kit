@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { json, SPEC_MANIFEST, tempPackage } from '../test-support/packages.js';
 import { createTestStore, type TestStore } from './test-store.js';
@@ -36,6 +37,8 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   await pool.store?.close();
 });
 
@@ -80,5 +83,63 @@ describe('the migrate entry', () => {
       part: 'migrate',
       msg: expect.stringMatching(/^Error: invalid agentage manifest in package\.json: version: /),
     });
+  });
+
+  it('with the data names and no store file: the files go to the data service, and no store is opened', async () => {
+    const KEY = 'cd'.repeat(32);
+    const SQL = 'create table entries (id integer primary key, label text);\n';
+    const key = join(await tempPackage({ key: `${KEY}\n` }), 'key');
+    const posts: { url: string; headers: Record<string, string>; body: unknown }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      posts.push({
+        url,
+        headers: init.headers as Record<string, string>,
+        body: JSON.parse(String(init.body)),
+      });
+      return Response.json({ success: true, data: { stored: ['001-entries.sql'] } });
+    });
+    vi.stubEnv('AGENTAGE_DATA_URL', 'http://data-test_data:8080');
+    vi.stubEnv('AGENTAGE_DATA_MIGRATE_KEY_FILE', key);
+    await run(
+      await tempPackage({
+        'package.json': json({
+          ...SPEC_MANIFEST,
+          agentage: { ...SPEC_MANIFEST.agentage, databases: { lite: { type: 'sqlite' } } },
+        }),
+        'migrations/sqlite/lite/001-entries.sql': SQL,
+      })
+    );
+    expect(pool.opened).toEqual([]);
+    expect(stdout).toEqual(['{"sqlite":["lite"]}\n']);
+    expect(posts).toEqual([
+      {
+        url: 'http://data-test_data:8080/v1/migrate/lite',
+        headers: { 'content-type': 'application/json', 'x-agentage-service': KEY },
+        body: { files: [{ name: '001-entries.sql', sql: SQL }] },
+      },
+    ]);
+  });
+
+  it('with the store file and the data names: one line holds the store result and `sqlite`', async () => {
+    const KEY = 'cd'.repeat(32);
+    const SQL = 'create table entries (id integer primary key, label text);\n';
+    vi.stubGlobal('fetch', async () => Response.json({ success: true, data: {} }));
+    vi.stubEnv('AGENTAGE_STORE_URL_FILE', '/nowhere');
+    vi.stubEnv('AGENTAGE_DATA_URL', 'http://data-test_data:8080');
+    vi.stubEnv('AGENTAGE_DATA_MIGRATE_KEY_FILE', join(await tempPackage({ key: KEY }), 'key'));
+    await run(
+      await tempPackage({
+        'package.json': json({
+          ...SPEC_MANIFEST,
+          agentage: { ...SPEC_MANIFEST.agentage, databases: { lite: { type: 'sqlite' } } },
+        }),
+        'migrations/001-ticks.sql': 'create table ticks (id int);',
+        'migrations/sqlite/lite/001-entries.sql': SQL,
+      })
+    );
+    expect(pool.ended).toBe(1);
+    expect(stdout).toEqual([
+      '{"migrations":1,"applied":1,"seeds":0,"seedsBefore":0,"sqlite":["lite"]}\n',
+    ]);
   });
 });

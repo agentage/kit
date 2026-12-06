@@ -116,6 +116,12 @@ export {
   type SqlValue,
 } from '../database/value-encoding.js';
 export { cloudDatabases, SERVICE_HEADER } from '../host/data-databases.js';
+export {
+  MIGRATE_KEY_ENV,
+  migrateTargetOf,
+  type MigrateTarget,
+  postSqliteMigrations,
+} from '../host/data-migrate.js';
 export { parentDatabases } from '../host/ipc-databases.js';
 export { sqlError } from '../shared/sql-error.js';
 export { usedOwners, UsesError } from '../tool/types/uses-check.js';

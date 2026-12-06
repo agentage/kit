@@ -318,3 +318,46 @@ describe('the navbar', () => {
     expect(main()).toContain('App B');
   });
 });
+
+describe('the drawer', () => {
+  const docs = () => document.querySelector('.docs');
+  const menu = () => document.querySelector('[aria-label="Open the navigation"]');
+
+  it('opens with the menu button and a page change closes it', async () => {
+    await start('/a', doc('a'));
+    expect(docs()?.classList.contains('nav-open')).toBe(false);
+    await clickEl(menu());
+    expect(docs()?.classList.contains('nav-open')).toBe(true);
+    await clickEl(rowOf('Getting started'));
+    expect(location.pathname).toBe('/a/guide/start');
+    expect(docs()?.classList.contains('nav-open')).toBe(false);
+  });
+
+  it('stays closed when the user comes back to the page it was opened on', async () => {
+    await start('/a', doc('a'));
+    await clickEl(menu());
+    await clickEl(rowOf('Getting started'));
+    await act(async () => history.replaceState(null, '', '/a'));
+    await act(async () => window.dispatchEvent(new PopStateEvent('popstate')));
+    expect(docs()?.classList.contains('nav-open')).toBe(false);
+  });
+
+  it('a second press on the menu button closes it', async () => {
+    await start('/a', doc('a'));
+    await clickEl(menu());
+    await clickEl(document.querySelector('[aria-label="Close the navigation"][aria-expanded]'));
+    expect(docs()?.classList.contains('nav-open')).toBe(false);
+  });
+
+  it('the scrim and Escape close it', async () => {
+    await start('/a', doc('a'));
+    await clickEl(menu());
+    await clickEl(document.querySelector('.docs-scrim'));
+    expect(docs()?.classList.contains('nav-open')).toBe(false);
+    await clickEl(menu());
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(docs()?.classList.contains('nav-open')).toBe(false);
+  });
+});

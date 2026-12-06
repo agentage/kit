@@ -82,7 +82,7 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
   const query = route.app.query['q'] ?? '';
   const groups = row ? own.nav : null;
   const switchRows = rows.map((r) => ({ id: r.id, title: r.app.title }));
-  const top = ({ actions }: { actions: ReactNode }) => (
+  const top = ({ menu, actions }: { menu: ReactNode; actions: ReactNode }) => (
     <TopBar
       title={row?.app.title ?? null}
       home={row ? `/${row.id}` : first ? `/${first.id}` : '/'}
@@ -95,6 +95,7 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
         />
       }
       actions={actions}
+      menu={menu}
       query={query}
       account={<Account {...accountOf(session, deps, reloadSession)} />}
       onQuery={setQuery}
@@ -120,6 +121,7 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
           )
         }
         navEmpty={rows.length < 2 && !groups?.length}
+        pageKey={`${route.id}/${route.page}`}
         regionRef={regions.ref}
       >
         {page}

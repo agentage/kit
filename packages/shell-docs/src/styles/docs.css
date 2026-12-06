@@ -129,6 +129,8 @@ body {
   display: flex;
   align-items: center;
   width: 208px;
+  /* The first item of the right group: it sits at the right edge with or without section links. */
+  margin-left: auto;
 }
 .docs-search .i {
   position: absolute;
@@ -162,14 +164,23 @@ body {
   padding: 0 var(--docs-gutter);
 }
 /* The navbar: a sticky column; Sidebar brings h-screen and a width, so both are set here. */
+/* The column draws the border over the whole body height; the navbar inside it sticks and scrolls. */
+.docs-navcol {
+  flex: 0 0 256px;
+  align-self: stretch;
+  min-width: 0;
+  border-right: 1px solid var(--color-border);
+}
+.docs-navcol:has(> .docs-nav.empty:not(:has([data-region='side']:not(:empty)))) {
+  display: none;
+}
 .docs-nav {
   position: sticky;
   top: var(--head-h);
   box-sizing: border-box;
   min-width: 0;
-  flex: 0 0 256px;
   height: calc(100dvh - var(--head-h));
-  border-right: 1px solid var(--color-border);
+  overflow-y: auto;
   background: transparent;
   padding: 8px 8px 24px 0;
 }
@@ -181,9 +192,6 @@ body {
 .docs-nav [data-slot='nav-row'][aria-expanded]:not([aria-selected='true']):hover {
   /* Only the active item is filled; a group header keeps the hover text color alone. */
   background: transparent;
-}
-.docs-nav.empty:not(:has([data-region='side']:not(:empty))) {
-  display: none;
 }
 .docs-col {
   flex: 1 1 0;
@@ -281,6 +289,9 @@ body {
   }
   .docs-menu {
     display: inline-flex;
+  }
+  .docs-navcol {
+    display: contents;
   }
   .docs-nav {
     display: none;

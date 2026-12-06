@@ -26,6 +26,8 @@ dark theme. The page carries its own Content-Security-Policy, as the dashboard s
 
 Since 0.2.0 the shell has the top bar, the navbar, the drawer and the narrow layout (0.1.0 was the bare frame).
 
+Since 0.3.0 the shell reads the `primary` field of the host document: the row that it names is open at `/`, and its links use the bare form.
+
 ## The primary extension of the host
 
 A host with a shell names one primary extension. That extension overrides the default place of an

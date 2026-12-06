@@ -4,7 +4,7 @@ import type { Discovery, Session } from '@agentage/shell-core';
 import { fakeHost } from '@agentage/shell-core/test-support';
 import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ShellApp } from './shell-app.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -140,6 +140,55 @@ const withProbe = { '/app/a/app-1.js': Probe };
 const primaryDoc = (primary: string, ...ids: string[]): Discovery => ({
   ...doc(...ids),
   primary,
+});
+
+// The route the shell gives the app must keep its identity while the raw route and the host stand:
+// a new object on every shell render restarts every effect of the app that reads the shell, and
+// the setNav of the app renders the shell again: a maximum update loop (a crash in the browser).
+describe('the identity of the route the app reads', () => {
+  let navRuns = 0;
+  const NavApp = () => {
+    const shell = useAppShell();
+    useEffect(() => {
+      navRuns += 1;
+      shell.setNav(GROUPS);
+      return () => shell.setNav(null);
+    }, [shell]);
+    return <h1>Nav app</h1>;
+  };
+  const apps = { '/app/docs/app-1.js': NavApp };
+
+  const run = async (path: string, d: Discovery) => {
+    navRuns = 0;
+    const errors: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      errors.push(args.map(String).join(' '));
+    });
+    try {
+      await start(path, d, SIGNED_IN, apps);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(navRuns).toBe(1);
+    expect(document.querySelector('[data-error-card]')).toBeNull();
+    expect(document.querySelector('[data-app="docs"]')).not.toBeNull();
+    expect(document.querySelector('[data-app="docs"]')?.textContent).toContain('Nav app');
+    expect(navRows()).toContain('Guides');
+    expect(navRows()).toContain('Reference');
+    expect(errors.join('\n')).not.toContain('Maximum update depth');
+  };
+
+  it('/connect on a primary host runs the nav effect once and stays mounted', async () => {
+    await run('/connect', primaryDoc('docs', 'docs'));
+  });
+
+  it('/ on a primary host runs the nav effect once and stays mounted', async () => {
+    await run('/', primaryDoc('docs', 'docs'));
+  });
+
+  it('/docs/connect without a primary row runs the nav effect once and stays mounted', async () => {
+    await run('/docs/connect', doc('docs'));
+  });
 });
 
 describe('the primary row (D5)', () => {

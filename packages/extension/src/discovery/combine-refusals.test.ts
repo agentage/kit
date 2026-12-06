@@ -102,3 +102,55 @@ describe('combineHost takes the state the caller knows', () => {
     expect(entry(out, 'probe')?.state).toBe('disabled');
   });
 });
+
+describe('combineHost checks the primary', () => {
+  it('the primary goes to the document when its row has a public app part', async () => {
+    const { probe, installation } = await setup();
+    const out = combineHost({
+      kind: 'cloud',
+      installation: { ...installation, primary: 'probe' },
+      answers: [at('probe', probe)],
+    });
+    expect(out.document.primary).toBe('probe');
+    expect(entry(out, 'probe')?.expose.app).toBe('public');
+  });
+
+  it('throws when the primary names no row of the installation', async () => {
+    const { installation } = await setup();
+    const bad = { ...installation, primary: 'nope' };
+    expect(() => combineHost({ kind: 'cloud', installation: bad, answers: [] })).toThrow(/primary/);
+  });
+
+  it('throws when the row of the primary has no public app part', async () => {
+    const { installation } = await setup();
+    for (const id of ['fixture', 'relay']) {
+      const bad = { ...installation, primary: id };
+      expect(() => combineHost({ kind: 'cloud', installation: bad, answers: [] })).toThrow(
+        /primary/
+      );
+    }
+  });
+
+  it('a document of a host with no primary has no primary line', async () => {
+    const { installation } = await setup();
+    const out = combineHost({ kind: 'cloud', installation, answers: [] });
+    expect(out.document).not.toHaveProperty('primary');
+  });
+});
+
+describe('combineHost refuses a disabled primary row', () => {
+  it('a row the installation disables cannot be the primary; a down row may be it', async () => {
+    const { installation } = await setup();
+    const rows = installation.extensions.map((r) =>
+      r.id === 'probe' ? { ...r, enabled: false } : r
+    );
+    const bad = { ...installation, primary: 'probe', extensions: rows };
+    expect(() => combineHost({ kind: 'cloud', installation: bad, answers: [] })).toThrow(/primary/);
+    const down = combineHost({
+      kind: 'cloud',
+      installation: { ...installation, primary: 'probe' },
+      answers: [],
+    });
+    expect(down.document.primary).toBe('probe');
+  });
+});

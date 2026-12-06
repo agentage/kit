@@ -1,5 +1,6 @@
 import { type FilesRegistrar } from '../api/files-registry.js';
 import { createRouteRegistry, type RouteEntry, type RouteRegistrar } from '../api/routes.js';
+import { type RootRouteEntry, type RootRouteRegistrar } from '../api/root-routes.js';
 import { type WellKnownRegistrar } from '../api/well-known.js';
 import type { HealthCheck } from '../health/health.js';
 import { type Log } from '../log/log.js';
@@ -53,6 +54,8 @@ export interface TestContext extends PartContext {
   readonly route: RouteRegistrar;
   readonly routes: RouteEntry[];
   readonly wellKnown: WellKnownRegistrar;
+  readonly rootRoute: RootRouteRegistrar;
+  readonly rootRoutes: RootRouteEntry[];
   readonly files: FilesRegistrar;
   readonly jobs: ScheduledJob[];
   readonly spans: SpanRecord[];

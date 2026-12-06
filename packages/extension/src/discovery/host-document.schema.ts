@@ -51,6 +51,24 @@ const ShellSchema = z.strictObject({ package: PackageNameSchema, version: Versio
 // The app host program that serves this document (a cloud host); the daemon leaves it out.
 export const ProgramSchema = z.strictObject({ version: VersionSchema, commit: CommitSchema });
 
+// The primary extension owns the host root: the shell shows its app at / and /<page>, and its api
+// part answers the files at /. The row must exist, its app part must be public (the page shows
+// it) and it must not be disabled; down, failed and starting may come back.
+export const PRIMARY_RULE = {
+  message: 'names a row of this host that is not disabled and whose app part is public',
+  path: ['primary'],
+};
+
+const primaryFits = ({
+  primary,
+  extensions,
+}: {
+  primary?: string;
+  extensions: { id: string; expose: { app?: unknown }; state: string }[];
+}): boolean =>
+  primary === undefined ||
+  extensions.some((e) => e.id === primary && e.expose.app === 'public' && e.state !== 'disabled');
+
 const uniqueIds = ({ extensions }: { extensions: { id: string }[] }) =>
   new Set(extensions.map((e) => e.id)).size === extensions.length;
 
@@ -64,9 +82,11 @@ export const HostDocumentSchema = z
     kind: z.enum(HOST_KINDS),
     program: ProgramSchema.optional(),
     shell: ShellSchema.optional(),
+    primary: ExtensionIdSchema.optional(),
     extensions: z.array(ExtensionEntrySchema),
   })
-  .refine(uniqueIds, { message: 'one entry for each id', path: ['extensions'] });
+  .refine(uniqueIds, { message: 'one entry for each id', path: ['extensions'] })
+  .refine(primaryFits, PRIMARY_RULE);
 
 export type HostDocument = z.infer<typeof HostDocumentSchema>;
 export type HostEntry = HostDocument['extensions'][number];

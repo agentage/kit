@@ -45,6 +45,12 @@ ctx.route('get', '/export', { summary: 'Export', produces: 'application/zip' }, 
 ctx.route('get', '/sync', { summary: 'Sync', bare: true, etag: true, output }, () =>
   reply(body, { etag: '"v1"' })
 );
+// A root route: one exact path at / of the container, GET and HEAD only, no envelope.
+// A first segment the kit owns (api, mcp, app, shell, host, health, files, connector,
+// .well-known) is refused; a host with a primary extension forwards these paths here.
+ctx.rootRoute('/llms.txt', { summary: 'LLM index', produces: 'text/plain' }, () =>
+  download(llmsText)
+);
 // src/worker/index.ts: five-field cron, never twice at once, every run saved with its log
 export function create({ schedule, store, log }: WorkerContext) {
   schedule(
@@ -65,6 +71,20 @@ export const create = (ctx: PagesContext): PagesSite => ({ '/': versionPage(ctx)
 ```
 
 `tokenIdOf(caller)` returns the token id (jti) of a verified bearer caller, in a tool handler and in a route handler alike, and `undefined` for a caller with none (null, a token with no jti, a test caller). It never returns the token, and the id cannot be set from outside the kit.
+
+A root route answers an exact path at `/` of the container, GET and HEAD only, with the body as it is:
+
+- The path is exact and literal: lowercase letters, digits, `.`, `-`, `_` and `~` in each
+  segment, no `{param}`, no pattern character (Express reads `:name` and `*` as one). A POST on
+  it is a 404.
+- A first segment the kit owns (`api`, `mcp`, `app`, `ui`, `shell`, `host`, `health`, `files`,
+  `connector`, `git`, `.well-known`) is refused. So is a path registered twice.
+- The route declares its media type in `produces` and answers `download(...)`, like a route
+  that declares `produces`. A text answer carries `; charset=utf-8`. Root routes stay out of
+  `openapi.json` and take no token: they are documents a host forwards with no credential.
+- The host of a primary extension (an app host change) will forward the file paths at `/` to
+  the api part of the primary row with the path kept; no host does it yet. An undeclared path
+  there is a 404 envelope. A site of many slugs registers one literal path per slug.
 
 The pages part maps each path to a page:
 

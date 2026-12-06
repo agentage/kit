@@ -1,6 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+
+const hasJq = spawnSync('jq', ['--version']).status === 0;
+if (!hasJq) console.warn('jq is missing: the extension CI matrix tests are skipped');
 
 const workflow = readFileSync(
   new URL('../.github/workflows/_extension-ci.yml', import.meta.url),
@@ -15,7 +18,7 @@ const row = (agentage) =>
     }).toString()
   );
 
-describe('the extension CI matrix row', () => {
+describe.skipIf(!hasJq)('the extension CI matrix row', () => {
   it('finds the filter in the workflow', () => {
     expect(filter).toContain('localOnly');
   });

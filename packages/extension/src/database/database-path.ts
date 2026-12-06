@@ -19,15 +19,16 @@ export interface DatabasePlace {
   global?: boolean;
 }
 
-const SAFE_USER = /^[A-Za-z0-9_][A-Za-z0-9_.@=-]{0,127}$/;
+// The data service's rule for a user folder: a sub that passes here passes there.
+const SAFE_USER = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 const badName = (why: string) => new SharedError('BAD_NAME', why);
 
 // A user that looks like an extension id would land in that extension's own data folder.
 const userFolder = ({ user = LOCAL_USER, global }: DatabasePlace): string => {
   if (global) return GLOBAL_USER;
-  const clash = ExtensionIdSchema.safeParse(user).success || user === GLOBAL_USER;
-  if (!SAFE_USER.test(user) || user.includes('..') || clash)
+  const clash = ExtensionIdSchema.safeParse(user).success;
+  if (user !== LOCAL_USER && (!SAFE_USER.test(user) || clash))
     throw badName(`database user ${JSON.stringify(user)} is not a safe folder name`);
   return user;
 };
@@ -72,14 +73,16 @@ const moveAll = async (from: string, to: string) => {
   }
 };
 
-// Moves an old file to its new place once; a new file that exists always wins.
+// Moves an old file to its new place once; when both exist, both are kept and the new one is used.
 export const moveLegacyDatabase = async (
   p: DatabasePlace,
   log: (line: string) => void = (line) => void process.stderr.write(`${line}\n`)
 ): Promise<void> => {
   const file = databaseFile(p);
   const old = legacyDatabaseFile(p);
-  if (existsSync(file) || !existsSync(old)) return;
+  if (!existsSync(old)) return;
+  if (existsSync(file))
+    return log(JSON.stringify({ level: 'warn', msg: 'old database file kept', old, used: file }));
   try {
     await mkdir(dirname(file), { recursive: true, mode: 0o700 });
     await moveAll(old, file);

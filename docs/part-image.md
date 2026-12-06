@@ -93,11 +93,14 @@ error, a `run` or `batch` never; no answer in 60 s is `TIMEOUT`. The error codes
 local handle, so the same code and tests run on both hosts.
 
 Migrations of a cloud SQLite database reach the service through `POST /v1/migrate/<name>`: the
-migrate key of the extension and `{ files: [{ name, sql }] }`, the whole set. The service runs the
-set on an empty database first, then keeps the files; a user's file runs the pending ones at its next
-open. A stored file is final (same content is kept, a change or removal is `409`). Caps: 1 MiB a
-file, 500 files, 4 MiB in all. A migration that fails on a user's file fails that open and cannot be
-replaced: ship a new, higher-numbered file. No command removes a stored migration yet.
+migrate key of the extension and `{ files: [{ name, sql }] }`, the whole set. The migrate job of the
+image posts them ([below](#the-migrate-job-contract-for-the-estate)): with `AGENTAGE_DATA_URL` and
+`AGENTAGE_DATA_MIGRATE_KEY_FILE` set, it posts the files of `migrations/sqlite/<name>/` of each own
+SQLite database. Until then a user's file has no table of the package, and a call is `BAD_SQL`. The
+service runs the set on an empty database first, then keeps the files; a user's file runs the pending
+ones at its next open. A stored file is final (same content is kept, a change or removal is `409`).
+Caps: 1 MiB a file, 500 files, 4 MiB in all. A migration that fails on a user's file fails that open
+and cannot be replaced: ship a new, higher-numbered file. No command removes a stored migration yet.
 
 A setting value that is exactly `{core}` becomes `AGENTAGE_CORE_URL`; a value that starts with `{core}/` becomes that address plus the rest of the path (a trailing slash of the address is dropped). Nothing else is a placeholder. It is resolved once, where `AGENTAGE_SETTINGS` is read, before the value is checked against its declared type. With `AGENTAGE_CORE_URL` unset or empty the start stops with `setting <key>: {core} needs AGENTAGE_CORE_URL, which is not set`. Only declared settings are resolved. `{core}` needs the app host to know its core address (`AGENTAGE_CORE_URL`, passed on to a child of the daemon and to the parts of `up` when the tool has it); the installation rows of cloud app hosts are the intended use. The installation key `core` is optional and not read.
 
@@ -162,14 +165,14 @@ storeUrlFile })`) opens the store of the estate:
 
 The same image runs the migrations as a one-shot job, before the service update:
 
-|         |                                                                                                                                                                                                                 |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Command | `node node_modules/@agentage/extension/dist/host/main.js migrate` (the image's `WORKDIR` is the package)                                                                                                        |
-| Env     | `AGENTAGE_STORE_URL_FILE` (the service's own file); `AGENTAGE_EXTENSION_DIR` only when the package is elsewhere                                                                                                 |
-| Exit 0  | the kit and package migrations, then the seeds once, are applied; stdout is one JSON line `{"migrations":n,"applied":n,"seeds":n,"seedsBefore":n}`. A package with no postgres store exits 0 with nothing to do |
-| Exit 1  | no variable, a bad file, a store that cannot be reached, or a failing migration (named in the JSON log on stderr). The URL is never printed                                                                     |
-| Limits  | 10 s to connect, 5 min a statement; no retry inside the job                                                                                                                                                     |
-| Run     | a Swarm `replicated-job` with one replica, then the service update; a rerun applies nothing new                                                                                                                 |
+|         |                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Command | `node node_modules/@agentage/extension/dist/host/main.js migrate` (the image's `WORKDIR` is the package)                                                                                                                                                                                                                                                                                                                         |
+| Env     | `AGENTAGE_STORE_URL_FILE` (the service's own file); `AGENTAGE_EXTENSION_DIR` only when the package is elsewhere. For a cloud SQLite database: `AGENTAGE_DATA_URL` and `AGENTAGE_DATA_MIGRATE_KEY_FILE` (the migrate key file of the service), together, with or without the store file                                                                                                                                           |
+| Exit 0  | the kit and package migrations, then the seeds once, are applied; stdout is one JSON line `{"migrations":n,"applied":n,"seeds":n,"seedsBefore":n}`. A package with no postgres store exits 0 with nothing to do. With the data names, the line also holds `sqlite`, the names of the databases whose files the data service keeps: `{"sqlite":["lite"]}` when the job has no store to migrate (a package with no postgres store) |
+| Exit 1  | no variable, a bad file, a store that cannot be reached, or a failing migration (named in the JSON log on stderr); a package with a postgres store and no `AGENTAGE_STORE_URL_FILE`, with the data names or without; one data name alone, or a data service that refuses the files (a changed file is `409`). The URL and the keys are never printed                                                                             |
+| Limits  | 10 s to connect, 5 min a statement; no retry inside the job                                                                                                                                                                                                                                                                                                                                                                      |
+| Run     | a Swarm `replicated-job` with one replica, then the service update; a rerun applies nothing new                                                                                                                                                                                                                                                                                                                                  |
 
 The serving container does not migrate: until the job ran, `checks["store:migrations"]` is
 `unavailable` (503) and a warn line names the pending files. Once the ledger holds every file of

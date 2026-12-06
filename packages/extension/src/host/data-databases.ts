@@ -149,16 +149,17 @@ export const dataDatabases = (pkg: ExtensionPackage, target: DataTarget): Databa
       : facade(call, name);
 };
 
-const keyIn = async (file: string): Promise<string> => {
+// The service key of a file the name of which every error says; the value is never in a message.
+export const dataKeyIn = async (file: string, name: string = DATA_ENV.keyFile): Promise<string> => {
   const text = await readFile(file, 'utf8').catch(() => {
-    throw new Error(`${DATA_ENV.keyFile}: the key file cannot be read`);
+    throw new Error(`${name}: the key file cannot be read`);
   });
   if (!/^[0-9a-f]{32,256}$/.test(text.trim()))
-    throw new Error(`${DATA_ENV.keyFile}: the key is not 32 to 256 hex`);
+    throw new Error(`${name}: the key is not 32 to 256 hex`);
   return text.trim();
 };
 
-const urlOf = (url: string): string => {
+export const dataUrlOf = (url: string): string => {
   if (!/^https?:\/\/[^/]/.test(url)) throw new Error(`${DATA_ENV.url}: not an http(s) URL`);
   return url.replace(/\/+$/, '');
 };
@@ -170,7 +171,7 @@ export const cloudDatabases = async (env: Env): Promise<DatabaseProvider | undef
   if (!url || !file)
     throw new Error(`${DATA_ENV.url} and ${DATA_ENV.keyFile} are set together or not at all`);
   const pkg = await readManifest(env['AGENTAGE_EXTENSION_DIR'] || process.cwd());
-  return dataDatabases(pkg, { url: urlOf(url), key: await keyIn(file) });
+  return dataDatabases(pkg, { url: dataUrlOf(url), key: await dataKeyIn(file) });
 };
 
 // HTTP when the data env is set, else IPC in a child of the daemon, else none (ctx.db() says why).

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hostedPackage } from '../test-support/hosted-fixture.js';
 import { recordedLog } from '../test-support/http.js';
 import { json, tempPackage } from '../test-support/packages.js';
@@ -38,6 +40,7 @@ describe('pendingMigrations and migrationsCheck', () => {
 });
 
 describe('migrateHost', () => {
+  afterEach(() => vi.unstubAllGlobals());
   const pkgWith = async (parts: Record<string, unknown>) =>
     tempPackage({
       'package.json': json({
@@ -53,6 +56,18 @@ describe('migrateHost', () => {
     await expect(migrateHost({ AGENTAGE_EXTENSION_DIR: dir })).rejects.toThrow(
       'migrate needs AGENTAGE_STORE_URL_FILE'
     );
+    // The data names alone do not make the job of a package with a postgres store: nothing is posted.
+    const posts: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => (posts.push(String(url)), Response.json({})));
+    const file = join(await tempPackage({ key: `${'cd'.repeat(32)}\n` }), 'key');
+    await expect(
+      migrateHost({
+        AGENTAGE_EXTENSION_DIR: dir,
+        AGENTAGE_DATA_URL: 'http://data-test_data:8080',
+        AGENTAGE_DATA_MIGRATE_KEY_FILE: file,
+      })
+    ).rejects.toThrow('migrate needs AGENTAGE_STORE_URL_FILE');
+    expect(posts).toEqual([]);
     const ch = await pkgWith({ api: true, store: 'clickhouse' });
     const env = { AGENTAGE_EXTENSION_DIR: ch, AGENTAGE_STORE_URL_FILE: '/nowhere' };
     expect(await migrateHost(env)).toBeUndefined();
@@ -65,4 +80,64 @@ describe('migrateHost', () => {
     expect(err.message).toMatch(/store-url: holds no postgres:\/\/ URL/);
     expect(err.message).not.toContain(SECRET);
   });
+
+  it('with the data names: the files of the own SQLite databases go to the data service', async () => {
+    const KEY = 'cd'.repeat(32);
+    const SQL = 'create table entries (id integer primary key);\n';
+    const file = join(await tempPackage({ key: `${KEY}\n` }), 'key');
+    const posts: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      async (url: string) => (posts.push(String(url)), Response.json({ success: true, data: {} }))
+    );
+    const dir = await dataPackage();
+    await joinMigrations(dir, SQL);
+    const env = {
+      AGENTAGE_EXTENSION_DIR: dir,
+      AGENTAGE_DATA_URL: 'http://data-test_data:8080',
+      AGENTAGE_DATA_MIGRATE_KEY_FILE: file,
+    };
+    const lines: string[] = [];
+    // No store file and no postgres store: the post is the whole job, and the return stays undefined.
+    expect(await migrateHost(env, (line) => void lines.push(line))).toBeUndefined();
+    expect(lines).toEqual(['{"sqlite":["lite"]}\n']);
+    expect(posts).toEqual(['http://data-test_data:8080/v1/migrate/lite']);
+    // A store file of a package with no postgres store changes nothing: the info line, then the post.
+    lines.length = 0;
+    await migrateHost(
+      { ...env, AGENTAGE_STORE_URL_FILE: '/nowhere' },
+      (line) => void lines.push(line)
+    );
+    expect(lines).toEqual(['{"sqlite":["lite"]}\n']);
+  });
+
+  it('one data name alone stops the job before anything is posted', async () => {
+    const posts: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => (posts.push(String(url)), Response.json({})));
+    const dir = await dataPackage();
+    await joinMigrations(dir, 'create table entries (id integer primary key);\n');
+    await expect(
+      migrateHost({ AGENTAGE_EXTENSION_DIR: dir, AGENTAGE_DATA_URL: 'http://data-test_data:8080' })
+    ).rejects.toThrow(
+      'AGENTAGE_DATA_URL and AGENTAGE_DATA_MIGRATE_KEY_FILE are set together or not at all'
+    );
+    expect(posts).toEqual([]);
+  });
 });
+
+// A package with an api part and one own SQLite database.
+const dataPackage = () =>
+  tempPackage({
+    'package.json': json({
+      name: 'x',
+      version: '1.0.0',
+      engines: { agentage: '^0.26' },
+      agentage: { id: 'x', parts: { api: true }, databases: { lite: { type: 'sqlite' } } },
+    }),
+  });
+
+// A file of the package for its own SQLite database.
+const joinMigrations = async (dir: string, sql: string) => {
+  await mkdir(join(dir, 'migrations', 'sqlite', 'lite'), { recursive: true });
+  await writeFile(join(dir, 'migrations', 'sqlite', 'lite', '001-entries.sql'), sql);
+};

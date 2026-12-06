@@ -8,6 +8,7 @@ import { migrate, storeMigrations, type MigrateResult } from '../store/migration
 import { createStore, MIGRATE_TIMEOUTS } from '../store/store.js';
 import { readStoreUrl, STORE_URL_FILE_ENV } from '../store/store-url.js';
 import { type Store } from '../store/store.types.js';
+import { migrateTargetOf, postSqliteMigrations } from './data-migrate.js';
 
 const UNDEFINED_TABLE = '42P01';
 
@@ -44,7 +45,8 @@ export const migrationsCheck = (
   };
 };
 
-// `main.js migrate`: the one container as a one-shot job; the URL is never printed.
+// `main.js migrate`: the one container as a one-shot job; the URL is never printed. With the data names, the files of
+// the own SQLite databases go to the data service, and the line holds their names as `sqlite`.
 export const migrateHost = async (
   env: Env,
   write = (line: string) => void process.stdout.write(line)
@@ -52,16 +54,23 @@ export const migrateHost = async (
   const dir = env['AGENTAGE_EXTENSION_DIR'] || process.cwd();
   const pkg = await readManifest(dir);
   const log = createLog({ extension: pkg.agentage.id, part: 'migrate', version: pkg.version });
+  const data = await migrateTargetOf(env);
   const file = env[STORE_URL_FILE_ENV];
-  if (!file) throw new Error(`migrate needs ${STORE_URL_FILE_ENV}`);
-  if (storeOf(pkg) !== 'postgres') return void log.info('no postgres store: nothing to migrate');
-  const url = await readStoreUrl(file, 'postgres');
-  const store = createStore({ AGENTAGE_STORE_URL: url }, log, MIGRATE_TIMEOUTS);
-  try {
-    const result = await migrate(store, dir, log);
-    write(`${JSON.stringify(result)}\n`);
-    return result;
-  } finally {
-    await store.end();
-  }
+  // The data names alone make the job of a package with no postgres store; a postgres store needs its file.
+  if (!file && (storeOf(pkg) === 'postgres' || !data))
+    throw new Error(`migrate needs ${STORE_URL_FILE_ENV}`);
+  const line: Record<string, unknown> = {};
+  if (file && storeOf(pkg) === 'postgres') {
+    const url = await readStoreUrl(file, 'postgres');
+    const store = createStore({ AGENTAGE_STORE_URL: url }, log, MIGRATE_TIMEOUTS);
+    try {
+      Object.assign(line, await migrate(store, dir, log));
+    } finally {
+      await store.end();
+    }
+  } else if (file) log.info('no postgres store: nothing to migrate');
+  if (data) line['sqlite'] = await postSqliteMigrations(pkg, dir, data, log);
+  if (!Object.keys(line).length) return undefined;
+  write(`${JSON.stringify(line)}\n`);
+  return 'migrations' in line ? (line as unknown as MigrateResult) : undefined;
 };

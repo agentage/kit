@@ -20,6 +20,10 @@ describe('the estate refusal (D125.3)', () => {
       settings: { 'shared.x': { type: 'string', default: '' } },
     });
     expect(() => assertEstateServes(shared)).not.toThrow();
+    const dbOnly = withAgentage({ databases: { notes: {} } });
+    const env = { AGENTAGE_DATA_URL: 'http://data-x_data:8080' };
+    expect(() => assertEstateServes(dbOnly, env)).not.toThrow();
+    expect(estateRefusals([dbOnly], env)).toEqual([]);
     expect(estateRefusals([shared, local])).toEqual([
       expect.stringMatching(
         /^installation\.json extensions probe: probe declares databases and uses/

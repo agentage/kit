@@ -283,7 +283,7 @@ an old `data/<owner>/sqlite/<name>.db` (with `-wal` and `-shm`) to the new place
 overwrites a new file: a failed move fails the open and leaves the old file. A shared database opens in the owner's
 folder under the same user. `extension remove --purge` deletes `data/{id}/` and the owner's folder of the current user (not `_global`).
 
-**Estate.** A cloud or estate app host serves no `databases` and no non-empty `uses`:
-`assertEstateServes(pkg)` and `estateRefusals(pkgs)` in `packages/apphost/src/estate-refusal.ts`
-refuse them with `LOCAL_ONLY`. The cloud program reads no manifest today, so no route calls them
+**Estate.** A cloud or estate app host serves no `databases` (unless its env has `AGENTAGE_DATA_URL`, the
+data service) and no non-empty `uses`: `assertEstateServes(pkg, env)` and `estateRefusals(pkgs, env)` in
+`packages/apphost/src/estate-refusal.ts` refuse them with `LOCAL_ONLY`. The cloud program reads no manifest today, so no route calls them
 yet.

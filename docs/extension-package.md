@@ -133,8 +133,9 @@ shares and uses. A record without these keys is still valid. Discovery does not 
 
 In the manifest a key stays bare (`echo.prefix`). Everywhere else it is qualified as
 `<owner>.<key>`, split on the first dot (`parseQualifiedKey`, `qualify`). The ids `shared` and
-`config` are reserved. `databases` and a non-empty `uses` run on a local host only:
-`localOnlyRefusal(pkg)` returns a `LocalOnlyError` for them (`LOCAL_ONLY`).
+`config` are reserved. `databases` and a non-empty `uses` run on a local host only, except that
+`databases` also run where the host env has `AGENTAGE_DATA_URL`: `localOnlyRefusal(pkg, env)`
+returns a `LocalOnlyError` for the rest (`LOCAL_ONLY`).
 
 ### Read shared values
 

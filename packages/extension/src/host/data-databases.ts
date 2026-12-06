@@ -15,10 +15,11 @@ import {
   type SqlParams,
   type SqlStep,
 } from '../shared/shared.types.js';
+import { DATA_ENV } from './data-env.js';
 import { gitDatabase } from './data-git.js';
 import { daemonDatabases } from './ipc-databases.js';
 
-export const DATA_ENV = { url: 'AGENTAGE_DATA_URL', keyFile: 'AGENTAGE_DATA_KEY_FILE' } as const;
+export { DATA_ENV };
 export const SERVICE_HEADER = 'x-agentage-service';
 // Above the service's 30 s SQLite call: the service answers first.
 export const DATA_WAIT_MS = 60_000;
@@ -172,6 +173,6 @@ export const cloudDatabases = async (env: Env): Promise<DatabaseProvider | undef
   return dataDatabases(pkg, { url: urlOf(url), key: await keyIn(file) });
 };
 
-// IPC in a child of the daemon, else HTTP when the data env is set.
+// HTTP when the data env is set, else IPC in a child of the daemon, else none (ctx.db() says why).
 export const hostDatabases = async (env: Env): Promise<DatabaseProvider | undefined> =>
-  (await daemonDatabases(env)) ?? cloudDatabases(env);
+  (await cloudDatabases(env)) ?? daemonDatabases(env);

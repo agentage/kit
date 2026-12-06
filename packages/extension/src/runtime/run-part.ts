@@ -17,6 +17,7 @@ import { readManifest } from '../manifest/read-manifest.js';
 import { type PartAppBase } from '../server/app.js';
 import { serve, type ServeOptions } from '../server/serve.js';
 import { MCP_PATH, mcpPathOf } from '../mcp/mcp-app.js';
+import { cloudDatabases } from '../host/data-databases.js';
 import { hostEnvOf } from '../host/host-env.js';
 import { hostStoreChecks, type HostStore } from '../host/host-url-store.js';
 import { openStore } from '../host/open-store.js';
@@ -26,6 +27,7 @@ import {
   sharedSettingsFromEnv,
   sharedValuesOf,
 } from '../shared/child-shared.js';
+import { type DatabaseProvider } from '../shared/shared.types.js';
 import { type SharedValues } from '../shared/shared-members.js';
 import { type Store } from '../store/store.types.js';
 import { buildInfoFromEnv, portFromEnv, type Env } from './build-info.js';
@@ -81,7 +83,8 @@ const contextFor = (
   start: Start,
   part: ServerPartKind,
   store: Store | undefined,
-  checks: Record<string, HealthCheck>
+  checks: Record<string, HealthCheck>,
+  databases: DatabaseProvider | undefined
 ) =>
   createContext({
     pkg: start.pkg,
@@ -91,6 +94,7 @@ const contextFor = (
     log: start.log,
     settings: settingsFromEnv(start.pkg, start.env, start.log),
     store,
+    databases,
     secrets: start.secrets,
     shared: start.shared,
     platform: platformOf(start.env),
@@ -101,12 +105,13 @@ const contextFor = (
 const lazyContext = (
   start: Start,
   store: Store | undefined,
-  checks: Record<string, HealthCheck>
+  checks: Record<string, HealthCheck>,
+  databases: DatabaseProvider | undefined
 ): (() => PartContext) => {
   let ctx: PartContext | undefined;
   return () => {
     if (start.part === 'ui') throw new Error('the ui part gets no ctx');
-    return (ctx ??= contextFor(start, start.part, store, checks));
+    return (ctx ??= contextFor(start, start.part, store, checks, databases));
   };
 };
 
@@ -132,6 +137,10 @@ const baseFor = async (start: Start, store: HostStore | undefined, openapi: Open
   };
 };
 
+// The ui part never asks for a ctx, so a half-set data env must not stop it.
+const databasesFor = (start: Start) =>
+  start.part === 'ui' ? undefined : cloudDatabases(start.env);
+
 const inputFor = async (options: RunPartOptions, start: Start): Promise<RunnerInput> => {
   const store = await storeFor(start, options.dir);
   const openapi = await readOpenapi(options.dir);
@@ -140,7 +149,7 @@ const inputFor = async (options: RunPartOptions, start: Start): Promise<RunnerIn
     dir: options.dir,
     pkg: start.pkg,
     env: start.env,
-    ctx: lazyContext(start, store, base.checks),
+    ctx: lazyContext(start, store, base.checks, await databasesFor(start)),
     base,
     openapi,
     importModule: options.importModule,

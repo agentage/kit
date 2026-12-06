@@ -2,9 +2,12 @@ import { type ExtensionPackage, fail, localOnlyRefusal } from '@agentage/extensi
 
 export const LOCAL_ONLY = 'LOCAL_ONLY';
 
-// D125.3: a cloud or estate app host refuses databases and a non-empty uses, by name.
-export const assertEstateServes = (pkg: ExtensionPackage): void => {
-  const refusal = localOnlyRefusal(pkg);
+// D125.3: a cloud or estate app host refuses databases (unless its env has the data service) and a non-empty uses, by name.
+export const assertEstateServes = (
+  pkg: ExtensionPackage,
+  env: Record<string, string | undefined> = {}
+): void => {
+  const refusal = localOnlyRefusal(pkg, env);
   if (refusal)
     throw fail('VALIDATION_ERROR', refusal.message, {
       code: LOCAL_ONLY,
@@ -13,8 +16,11 @@ export const assertEstateServes = (pkg: ExtensionPackage): void => {
 };
 
 // The same check over many packages, one line each, as the cloud checks say a refusal.
-export const estateRefusals = (pkgs: ExtensionPackage[]): string[] =>
+export const estateRefusals = (
+  pkgs: ExtensionPackage[],
+  env: Record<string, string | undefined> = {}
+): string[] =>
   pkgs.flatMap((pkg) => {
-    const refusal = localOnlyRefusal(pkg);
+    const refusal = localOnlyRefusal(pkg, env);
     return refusal ? [`installation.json extensions ${refusal.id}: ${refusal.message}`] : [];
   });

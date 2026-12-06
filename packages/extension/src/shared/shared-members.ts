@@ -104,7 +104,10 @@ const dbOf =
       throw new SharedError('UNDECLARED', `database ${name}: add it to agentage.${entry}`);
     }
     if (!input.databases)
-      throw new SharedError('UNAVAILABLE', `database ${name}: this host serves no database`);
+      throw new SharedError(
+        'UNAVAILABLE',
+        `database ${name}: this host serves no database: no daemon channel and no data service (AGENTAGE_DATA_URL)`
+      );
     return input.databases(name);
   };
 

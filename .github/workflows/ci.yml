@@ -266,7 +266,9 @@ jobs:
               cp "$tgz" .kit/ && tarballs+=("./.kit/$(basename "$tgz")")
             fi
           done
-          npm install --no-audit --no-fund "${tarballs[@]}"
+          # The candidate pins one exact components peer; the probe follows it.
+          peer=$(node -p "require('$GITHUB_WORKSPACE/packages/extension/package.json').peerDependencies['@agentage/components']")
+          npm install --no-audit --no-fund "${tarballs[@]}" "@agentage/components@$peer"
           # The smoke proves the runtime, not probe's pin: a kit minor bump must not wait on a probe release.
           pin="^$(jq -r .version node_modules/@agentage/extension/package.json | cut -d. -f1,2)"
           was=$(jq -r .engines.agentage package.json)
@@ -454,7 +456,9 @@ jobs:
               tarballs+=("$tgz")
             fi
           done
-          npm install --no-audit --no-fund "${tarballs[@]}"
+          # The candidate pins one exact components peer; the probe follows it.
+          peer=$(node -p "require('$GITHUB_WORKSPACE/platform/packages/extension/package.json').peerDependencies['@agentage/components']")
+          npm install --no-audit --no-fund "${tarballs[@]}" "@agentage/components@$peer"
           # Permanent: the probe's own range refuses every new kit minor; the gate proves the candidate runs the probe.
           npm pkg set engines.agentage=">=0.6"
           grep -E "\"@agentage/(extension|widget)\": \"file:" package.json
@@ -472,7 +476,8 @@ jobs:
         run: |
           npm ci
           # The gate validates the discovery document and the record with the kit under test.
-          npm install --no-save "$PROBE_DIR"/agentage-extension-*.tgz
+          peer=$(node -p "require('$GITHUB_WORKSPACE/platform/packages/extension/package.json').peerDependencies['@agentage/components']")
+          npm install --no-save "$PROBE_DIR"/agentage-extension-*.tgz "@agentage/components@$peer"
           # The version alone cannot tell the candidate from npm (both can be 0.13.0): the source can.
           resolved=$(jq -r '.packages["node_modules/@agentage/extension"].resolved' node_modules/.package-lock.json)
           echo "e2e validates with @agentage/extension $(jq -r .version node_modules/@agentage/extension/package.json) from $resolved"
@@ -561,7 +566,9 @@ jobs:
           set -euo pipefail
           npm ci --no-audit --no-fund
           if [ "$CANDIDATE" = true ]; then
-            npm install --no-audit --no-fund ./.kit/agentage-*.tgz
+            # The candidate pins one exact components peer; the template follows it.
+            peer=$(node -p "require('$GITHUB_WORKSPACE/packages/extension/package.json').peerDependencies['@agentage/components']")
+            npm install --no-audit --no-fund ./.kit/agentage-*.tgz "@agentage/components@$peer"
             npm pkg set engines.agentage=">=0.6"
             # The cli bundles the released kit and its rules: verify checks with the candidate's own.
             npm pkg set scripts.check="node $GITHUB_WORKSPACE/scripts/check-candidate.mjs"
@@ -623,7 +630,9 @@ jobs:
           set -euo pipefail
           npm ci --no-audit --no-fund
           if [ "$CANDIDATE" = true ]; then
-            npm install --no-audit --no-fund ./.kit/agentage-*.tgz
+            # The candidate pins one exact components peer; the template follows it.
+            peer=$(node -p "require('$GITHUB_WORKSPACE/packages/extension/package.json').peerDependencies['@agentage/components']")
+            npm install --no-audit --no-fund ./.kit/agentage-*.tgz "@agentage/components@$peer"
             npm pkg set engines.agentage=">=0.6"
           fi
           npx playwright install chromium
@@ -645,7 +654,10 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --no-audit --no-fund
-          if [ "$CANDIDATE" = true ]; then npm install --no-save ../template/.kit/agentage-extension-*.tgz; fi
+          if [ "$CANDIDATE" = true ]; then
+            peer=$(node -p "require('$GITHUB_WORKSPACE/packages/extension/package.json').peerDependencies['@agentage/components']")
+            npm install --no-save ../template/.kit/agentage-extension-*.tgz "@agentage/components@$peer"
+          fi
           npx playwright install chromium
 
       # The lockfile cli as in a created repo; on the candidate, the kit's own tool (the cli bundles the released kit).

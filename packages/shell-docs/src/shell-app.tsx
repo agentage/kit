@@ -55,7 +55,11 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
     () => discovery && { ids: discovery.extensions.map((e) => e.id), primary: discovery.primary },
     [discovery]
   );
-  const route = viewOf(useRoute(), host ?? undefined);
+  // The identity of the route stays while the raw route and the host stand: a new object on every
+  // render would restart every effect of the app that reads the shell (a maximum update loop on a
+  // host with a primary row).
+  const raw = useRoute();
+  const route = useMemo(() => viewOf(raw, host ?? undefined), [raw, host]);
   const rows = appRows(discovery);
   const row = rows.find((r) => r.id === route.id);
   const own = useAppBars(bars, row?.id ?? '');

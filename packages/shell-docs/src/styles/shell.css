@@ -5,4 +5,8 @@
 /* Global hljs classes for app code blocks: once per page, here, since an app sheet holds no rules. */
 @import '@agentage/components/styles/syntax.css' layer(components);
 @import './docs.css' layer(components);
+/* The narrow layout sits outside every layer: the navbar carries utilities (.flex,
+   .h-screen, .w-full) of the library and of app sheets, and Tailwind v4 puts utilities
+   in the last layer, where no components rule can beat them. See narrow.css. */
+@import './narrow.css';
 @source '../';

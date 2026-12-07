@@ -102,3 +102,179 @@ describe('the frame styles', () => {
     expect(rule('.docs-nav')).toContain('overflow-y:auto');
   });
 });
+
+// The narrow layout is the cascade around the Sidebar component of the library: it carries
+// .flex, .h-screen and .w-full, an app sheet can carry them too, and Tailwind v4 puts the
+// utilities in the last layer, so the drawer rules can only win outside every layer. This
+// reads the layers, the media queries and the specificity from the built sheet and resolves
+// which declaration wins for the navbar element at 800 px (a regression here kept the navbar
+// on under 1024 px and squeezed the article to width 0).
+describe('the narrow layout wins the cascade at 800 px', () => {
+  interface Rule {
+    selector: string;
+    body: string;
+    layer: string | null;
+    media: string | null;
+    order: number;
+  }
+
+  // A small reader for the minified sheet: it walks the text, tracks the open layer and
+  // media contexts, and records every style rule with its layer, media and source order.
+  const parse = (css: string): { rules: Rule[]; layers: string[] } => {
+    const rules: Rule[] = [];
+    const layers: string[] = [];
+    const stack: { layer: string | null; media: string | null }[] = [];
+    const top = (k: 'layer' | 'media'): string | null =>
+      [...stack].reverse().find((c) => c[k] !== null)?.[k] ?? null;
+    let sel = '';
+    let rule: { selector: string; body: string; depth: number } | null = null;
+    let order = 0;
+    for (let i = 0; i < css.length; i++) {
+      const c = css[i]!;
+      if (c === '"' || c === "'") {
+        const q = c;
+        for (i++; i < css.length && css[i] !== q; i++) if (css[i] === '\\') i++;
+        continue;
+      }
+      if (rule) {
+        if (c === '{') rule.depth++;
+        if (c === '}') {
+          rule.depth--;
+          if (rule.depth === 0) {
+            rules.push({
+              selector: rule.selector,
+              body: rule.body,
+              layer: top('layer'),
+              media: top('media'),
+              order: order++,
+            });
+            rule = null;
+            sel = '';
+            continue;
+          }
+        }
+        rule.body += c;
+        continue;
+      }
+      if (c === '{') {
+        const head = sel.trim();
+        sel = '';
+        if (head.startsWith('@layer')) {
+          const name = head.slice('@layer'.length).trim();
+          if (!layers.includes(name)) layers.push(name);
+          stack.push({ layer: name, media: top('media') });
+        } else if (head.startsWith('@media')) {
+          stack.push({ layer: top('layer'), media: head.slice('@media'.length).trim() });
+        } else if (head.startsWith('@')) {
+          stack.push({ layer: top('layer'), media: top('media') });
+        } else {
+          rule = { selector: head, body: '', depth: 1 };
+        }
+        continue;
+      }
+      if (c === '}') {
+        stack.pop();
+        continue;
+      }
+      if (c === ';') sel = '';
+      else sel += c;
+    }
+    return { rules, layers };
+  };
+
+  const sheet = () =>
+    parse(readFileSync(join(out, 'shell.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''));
+
+  // The navbar of the frame: the classes the Sidebar carries, under the .docs root (which
+  // holds nav-open while the drawer is open). Two levels is the whole ancestor chain.
+  const NAV = ['docs-nav', 'flex', 'h-screen', 'flex-col', 'border-r', 'w-full'];
+  const matches = (selector: string, open: boolean): boolean =>
+    selector.split(',').some((alt) => matchOne(alt, open));
+
+  const matchOne = (selector: string, open: boolean): boolean => {
+    const compounds = selector.split(/[\s>]+/).filter(Boolean);
+    if (compounds.length > 2) return false;
+    // Distance 0 from the navbar is the navbar itself, distance 1 the .docs root.
+    const els = [NAV, open ? ['docs', 'nav-open'] : ['docs']];
+    return compounds.every((compound, i) => {
+      const el = els[compounds.length - 1 - i];
+      if (!el) return false;
+      const clean = compound.replace(/:has\([^()]*\)/g, '');
+      for (const m of clean.matchAll(/:not\(([^()]*)\)/g))
+        if ((m[1] ?? '').split('.').some((c) => c && el.includes(c))) return false;
+      return clean
+        .replace(/:not\([^()]*\)/g, '')
+        .split('.')
+        .every((c) => !c || el.includes(c));
+    });
+  };
+
+  const specificity = (selector: string, open: boolean): number =>
+    Math.max(
+      ...selector
+        .split(',')
+        .map((alt) =>
+          matchOne(alt, open)
+            ? (alt.match(/\./g) ?? []).length + (alt.match(/:not\(/g) ?? []).length
+            : 0
+        )
+    );
+
+  // The cascade for normal declarations: outside every layer first, then the later layer,
+  // then specificity, then source order. A layer never beats a later layer or the unlayered.
+  const winner = (rules: Rule[], layers: string[], prop: string, open: boolean): string | null => {
+    const candidates = rules.filter(
+      (r) =>
+        (r.media === null || r.media.includes('(max-width:1023px)')) &&
+        matches(r.selector, open) &&
+        new RegExp(`(?:^|;)${prop}:`).exec(r.body)
+    );
+    candidates.sort(
+      (a, b) =>
+        (a.layer === null ? 0 : 1) - (b.layer === null ? 0 : 1) ||
+        (b.layer === null ? 0 : layers.indexOf(b.layer)) -
+          (a.layer === null ? 0 : layers.indexOf(a.layer)) ||
+        specificity(b.selector, open) - specificity(a.selector, open) ||
+        b.order - a.order
+    );
+    return candidates[0]
+      ? (new RegExp(`(?:^|;)${prop}:([^;]+)`).exec(candidates[0].body)?.[1] ?? null)
+      : null;
+  };
+
+  it('the utilities of the navbar lose to the drawer rules, with the drawer closed and open', () => {
+    const { rules, layers } = sheet();
+    // The premise: the utilities layer is the last one and carries the Sidebar classes,
+    // so no rule inside a layer can beat them for the navbar element.
+    expect(layers.indexOf('utilities')).toBeGreaterThan(layers.indexOf('components'));
+    for (const [selector, prop, value] of [
+      ['.flex', 'display', 'flex'],
+      ['.h-screen', 'height', '100vh'],
+      ['.w-full', 'width', '100%'],
+    ]) {
+      const r = rules.find((x) => x.layer === 'utilities' && x.selector === selector);
+      expect(r?.body, selector).toContain(`${prop}:${value}`);
+    }
+    // The hiding rule sits outside every layer, so .flex cannot keep the navbar on.
+    expect(winner(rules, layers, 'display', false), 'display closed').toBe('none');
+    expect(
+      rules.filter((r) => matches(r.selector, false) && r.body.includes('display:none'))
+    ).toEqual([expect.objectContaining({ layer: null })]);
+    // Open: the drawer box under the top bar, above the scrim, its width over .w-full.
+    expect(winner(rules, layers, 'position', true), 'position open').toBe('fixed');
+    expect(winner(rules, layers, 'left', true), 'left open').toBe('0');
+    expect(winner(rules, layers, 'top', true), 'top open').toBe('var(--head-h)');
+    expect(winner(rules, layers, 'bottom', true), 'bottom open').toBe('0');
+    expect(winner(rules, layers, 'height', true), 'height open').toBe('auto');
+    expect(winner(rules, layers, 'width', true), 'width open').toBe('min(320px,86vw)');
+    expect(winner(rules, layers, 'z-index', true), 'z-index open').toBe('40');
+    // The drawer keeps its own scroll from the wide navbar rule, and the wide layout keeps
+    // its sticky column in the components layer (no change at 1024 px and more).
+    expect(
+      rules.find((r) => r.selector === '.docs-nav' && r.layer === 'components')?.body
+    ).toContain('overflow-y:auto');
+    expect(
+      rules.find((r) => r.selector === '.docs-nav' && r.layer === 'components')?.body
+    ).toContain('position:sticky');
+  });
+});

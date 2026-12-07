@@ -30,6 +30,8 @@ Since 0.3.0 the shell reads the `primary` field of the host document: the row th
 
 Since 0.3.1 the route that the shell gives the app keeps its identity between renders: an app that sets the nav in an effect on the shell no longer restarts it on every render of the shell.
 
+Since 0.3.2 the drawer works again below 1024 px: the narrow layout block sits outside the cascade layers, so the `flex`, `h-screen` and `w-full` utilities that the navbar component carries (and that an app sheet can carry too) no longer keep the full width column on the page and stretch the drawer.
+
 ## The primary extension of the host
 
 A host with a shell names one primary extension. That extension overrides the default place of an

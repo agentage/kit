@@ -14,6 +14,7 @@ import {
   namedRepos,
 } from './git-repo.js';
 import { type OpsIo } from './ops-commands.js';
+import { backSync } from './ops-split-git-back.js';
 import { gitIn, realDir } from './ops-tree.js';
 import { SEGMENT } from './sqlite-path.js';
 
@@ -23,12 +24,13 @@ import { SEGMENT } from './sqlite-path.js';
 // database `state`. <u> is the token sub, as in the data folder.
 const VAULTS = 'vaults';
 const STATE = 'state';
-const OLD = /^refs\/(?:vaults\/([^/]+)\/([^/]+)\/(heads|conflicts)\/(.+)|users\/([^/]+)\/state)$/;
+export const OLD =
+  /^refs\/(?:vaults\/([^/]+)\/([^/]+)\/(heads|conflicts)\/(.+)|users\/([^/]+)\/state)$/;
 // The value of each ref as a copy leaves a repo, in the repo itself. The guard of the copy reads it: a ref
 // moves or goes only when the last copy wrote its value. An export and a snapshot hold refs and objects only,
 // so a repo that comes back from one has no file.
 const LEDGER = 'split-git.json';
-const [LISTED, SHORT] = [50, 12];
+export const [LISTED, SHORT] = [50, 12];
 
 type Kind = 'heads' | 'conflicts' | 'state';
 type Move = { from: string; to: string; sha: string; kind: Kind };
@@ -47,7 +49,13 @@ export type Plan = {
   over: string[];
   refused: { ref: string; why: string }[];
 };
-export type SplitFlags = { from?: string; ext?: string; 'dry-run'?: boolean; copy?: boolean };
+export type SplitFlags = {
+  from?: string;
+  ext?: string;
+  'dry-run'?: boolean;
+  copy?: boolean;
+  'back-sync'?: boolean;
+};
 type Refs = Map<string, string>;
 
 // One read holds at most 256 MiB of ref lines: a shared repo of all users goes over the 1 MiB default.
@@ -84,6 +92,23 @@ const aimOf = (plan: Plan) =>
   new Map(plan.targets.map((t) => [t.repo, new Map(t.moves.map((m) => [m.to, m.sha]))] as const));
 const same = (a: Refs, b: ReadonlyMap<string, string>) =>
   a.size === b.size && [...a].every(([ref, sha]) => b.get(ref) === sha);
+
+// The rule of the kit on one old ref of a vault: why it is refused, or undefined. The copy and the back-sync
+// (ops-split-git-back.ts) read the same rule, so each one writes what the other one admits.
+export const vaultWhy = (
+  ref: string,
+  user: string,
+  vault: string,
+  to: string,
+  name: string
+): string | undefined =>
+  !SEGMENT.test(user)
+    ? `user ${user} is not a user id of the data folder`
+    : !SEGMENT.test(vault)
+      ? `vault ${vault} is not a repo name of the kit`
+      : to.length > MAX_REF || !REF.test(to) || /\.\.|\.lock$|\.$/.test(name)
+        ? `${ref} is not a ref name of the kit`
+        : undefined;
 
 // The old refs as the plan: what goes to which repo, and what the kit refuses or holds over its limits.
 export const planOf = (dataDir: string, ext: string, lines: string[]): Plan => {
@@ -131,13 +156,7 @@ export const planOf = (dataDir: string, ext: string, lines: string[]): Plan => {
     }
     const [user, vault, kind, name] = parts.slice(1) as [string, string, Kind, string];
     const to = `refs/${kind}/${name}`;
-    const why = !SEGMENT.test(user)
-      ? `user ${user} is not a user id of the data folder`
-      : !SEGMENT.test(vault)
-        ? `vault ${vault} is not a repo name of the kit`
-        : to.length > MAX_REF || !REF.test(to) || /\.\.|\.lock$|\.$/.test(name)
-          ? `${ref} is not a ref name of the kit`
-          : undefined;
+    const why = vaultWhy(ref, user, vault, to, name);
     if (why) {
       plan.refused.push({ ref, why });
       continue;
@@ -196,7 +215,7 @@ const report = (plan: Plan, more: Record<string, unknown> = {}) =>
   )}\n`;
 
 // The repos of the split that are on the data folder: the repo of `state` and each named repo of `vaults`.
-const splitRepos = async (dataDir: string, ext: string): Promise<string[]> => {
+export const splitRepos = async (dataDir: string, ext: string): Promise<string[]> => {
   const root = resolve(dataDir);
   const tops = (await readdir(root, { withFileTypes: true }).catch(() => []))
     .filter((e) => e.isDirectory() && SEGMENT.test(e.name))
@@ -239,8 +258,8 @@ const isLedger = (value: unknown): value is Record<string, string> =>
 
 // The ledger of a repo: what the last copy wrote, or nothing for a repo that no copy made. Only a missing file
 // is no ledger. A file that is not a list of ref values, a folder in its place, or a file that cannot be read
-// is refused with the name of the repo, before any write.
-const ledgerOf = async (repo: string): Promise<Record<string, string>> => {
+// is refused with the name of the repo, before any write. The back-sync reads it too (ops-split-git-back.ts).
+export const ledgerOf = async (repo: string): Promise<Record<string, string>> => {
   const notLedger = () => new Error(`refused: ${repo}: ${LEDGER} is not a ledger`);
   const text = await readFile(join(repo, LEDGER), 'utf8').catch((err: unknown) => {
     if ((err as { code?: unknown } | null)?.code === 'ENOENT') return undefined;
@@ -351,8 +370,11 @@ const guard = async (
 };
 
 export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): Promise<number> => {
-  const modes = [flags['dry-run'] ? 'dry-run' : '', flags.copy ? 'copy' : ''].filter(Boolean);
-  if (modes.length !== 1) throw new Error('refused: give one of --dry-run or --copy');
+  // One of --copy and --back-sync; --dry-run is allowed with either, and alone it is the dry run of the copy.
+  if (!flags['dry-run'] && !flags.copy && !flags['back-sync'])
+    throw new Error('refused: give one of --dry-run, --copy or --back-sync');
+  if (flags.copy && flags['back-sync'])
+    throw new Error('refused: give --copy or --back-sync, not both');
   if (!flags.from) throw new Error('refused: --from <the bare repo of the old store> is needed');
   if (!flags.ext) throw new Error('refused: --ext <the id of the extension> is needed');
   const [from, ext, root] = [resolve(flags.from), flags.ext, resolve(dataDir)];
@@ -370,8 +392,11 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
   if (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
     throw new Error('refused: the old repo is inside the data folder');
   if (!existsSync(join(from, 'HEAD'))) throw new Error(`refused: ${from} is not a bare repo`);
-  const plan = planOf(dataDir, ext, await refs(from, io));
-  if (modes[0] === 'dry-run') {
+  const lines = await refs(from, io);
+  // The way back of the cut: the refs of the repos of the split go into the old repo (ops-split-git-back.ts).
+  if (flags['back-sync']) return backSync(dataDir, ext, from, lines, Boolean(flags['dry-run']), io);
+  const plan = planOf(dataDir, ext, lines);
+  if (flags['dry-run']) {
     io.stdout.write(report(plan));
     return plan.refused.length || plan.over.length ? 1 : 0;
   }

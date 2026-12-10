@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import {
   databaseTypeOf,
   type DbCall,
@@ -15,6 +16,11 @@ import type { PgTarget } from './postgres/pools.js';
 // owned-table rule of the kit (pg-rule.ts): its column owner holds the sub. Each call runs as the admin login of
 // the service, the login of the admin door: that login passes the policy.
 const HOST = { kind: 'cloud' } as const;
+// A page is PAGE rows at most. It starts at one row and doubles while a page stays under PAGE_BYTES. A page over
+// the reply cap of a call (16 MiB, db-run.ts) is read again in two, down to one row.
+const PAGE = 100;
+const PAGE_BYTES = 4 * 1024 * 1024;
+const FILE_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
 // The tables of public, a child of a foreign key before its parent, so a delete never meets a key with no cascade.
 // The depth of a table is the longest chain of keys from it up to a table that references none. A key of a table
@@ -48,10 +54,15 @@ export type UserRows = {
   // One statement by table, each its own transaction: a table that fails stops here, and the tables before it stay
   // removed.
   remove(sub: string): Promise<Count[]>;
+  // The rows of the user as JSON lines: `<dir>/<ext>/postgres/<database>/<table>.jsonl`, one row by line. The
+  // folder `<ext>/postgres` is written from new.
+  copy(sub: string, dir: string): Promise<Count[]>;
   end(): Promise<void>;
 };
 
-type Base = { target: PgTarget; place: string };
+type Base = { target: PgTarget; ext: string; place: string };
+type Row = { oid: string; tid: string; row: string };
+const tooLarge = (err: unknown) => (err as { code?: unknown } | null)?.code === 'TOO_LARGE';
 
 const tablesOf = async (postgres: PgDatabases, t: PgTarget, sub: string): Promise<string[]> =>
   ((await postgres.adminCall(t, sub, TABLES)) as { name: string }[]).map((r) => r['name']);
@@ -72,6 +83,71 @@ const userRows = (postgres: PgDatabases, bases: Base[]): UserRows => ({
       }
     return counts;
   },
+  async copy(sub, dir) {
+    const counts: Count[] = [];
+    for (const { target, ext, place } of bases) {
+      // An export unpacked back into the folder is not mixed with this one.
+      await rm(join(dir, ext, 'postgres'), { recursive: true, force: true });
+      for (const table of await tablesOf(postgres, target, sub)) {
+        if (!FILE_NAME.test(table))
+          throw new Error(
+            `refused: table ${table} of ${place} is not a file name; export it by hand`
+          );
+        const out = join(dir, ext, 'postgres', target.database, `${table}.jsonl`);
+        // The pages go by a cursor (the table and the place of the row), not by an offset: a row that
+        // moves between two pages makes no duplicate and no skip. A partitioned table reads each partition.
+        const statement = (after: string[] | undefined, size: number): DbCall => ({
+          op: 'all',
+          // The JSON text comes from postgres itself, a column by column: a bigint keeps its digits.
+          sql: `select x.tableoid::text as oid, x.ctid::text as tid, row_to_json(x)::text as row
+            from public.${ident(table)} x where x.owner = $1${
+              after ? ' and (x.tableoid, x.ctid) > ($2::oid, $3::tid)' : ''
+            }
+            order by x.tableoid, x.ctid limit ${size}`,
+          params: after ? [sub, ...after] : [sub],
+        });
+        // One page. A page over the reply cap of a call is read again from the same cursor in two, down to one
+        // row: then the command stops, as no caller can read that row through the service.
+        const read = async (after: string[] | undefined, size: number) => {
+          for (let n = size; ; n = Math.max(1, n >> 1)) {
+            try {
+              const got = (await postgres.adminCall(target, sub, statement(after, n))) as Row[];
+              return { got, size: n };
+            } catch (err) {
+              if (!tooLarge(err)) throw err;
+              if (n === 1)
+                throw new Error(
+                  `refused: one row of ${place}/${table} is over the reply cap of a call; export it by hand`
+                );
+            }
+          }
+        };
+        let [rows, made] = [0, false];
+        // `top` is the largest size that passed a page of this table.
+        for (let after: string[] | undefined, size = 1, top = PAGE; ;) {
+          const page = await read(after, size);
+          const { got } = page;
+          if (!got.length) break;
+          const text = got.map((r) => `${r['row']}\n`).join('');
+          if (!made)
+            void (await mkdir(dirname(out), { recursive: true, mode: 0o700 }), (made = true));
+          // The file is written from new: a file of a run before is not added to.
+          await (rows
+            ? appendFile(out, text, { mode: 0o600 })
+            : writeFile(out, text, { mode: 0o600 }));
+          rows += got.length;
+          const last = got.at(-1);
+          if (got.length < page.size || !last) break;
+          after = [last['oid'], last['tid']];
+          if (page.size < size) top = page.size;
+          const bytes = got.reduce((n, r) => n + r['row'].length, 0);
+          size = bytes < PAGE_BYTES ? Math.min(size * 2, top) : Math.min(size, top);
+        }
+        if (rows) counts.push({ place, table, rows });
+      }
+    }
+    return counts;
+  },
   end: postgres.end,
 });
 
@@ -79,6 +155,7 @@ const userRows = (postgres: PgDatabases, bases: Base[]): UserRows => ({
 const NO_ROWS: UserRows = {
   places: [],
   remove: async () => [],
+  copy: async () => [],
   end: async () => undefined,
 };
 
@@ -99,6 +176,7 @@ export const rowsOf = async (env: Env, log: Log): Promise<UserRows | undefined> 
     if (names.length > 1) throw new Error(`refused: service ${service} has two postgres databases`);
     return names.map((database) => ({
       target: { service, database },
+      ext: svc.ext,
       place: `${svc.ext}/${database}`,
     }));
   });

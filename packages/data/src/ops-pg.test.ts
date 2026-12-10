@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
@@ -87,7 +87,127 @@ describe.runIf(live)('the postgres rows of one user for the operator commands', 
     }
   });
 
-  it('remove goes through a partitioned parent: the rows of each partition go, with one count', async () => {
+  it('copy: one file of JSON lines by table, with the rows of that user only', async () => {
+    await filled();
+    // A bigint keeps its digits in the JSON text of postgres.
+    await fx.sql('alter table notes add column if not exists n bigint');
+    await fx.sql("update notes set n = 9007199254740993 where body = 'a2'");
+    const env = container();
+    const rows = await rowsOf(env, dataLog('0.1.0'));
+    try {
+      expect(await rows?.copy('user-a', join(env.dir, 'out'))).toEqual([
+        { place: 'notes/pg', table: 'notes', rows: 2 },
+      ]);
+      const lines = readFileSync(
+        join(env.dir, 'out', 'notes', 'postgres', 'pg', 'notes.jsonl'),
+        'utf8'
+      );
+      // A column by column, and a bigint with its digits.
+      expect(lines).toMatch(
+        /^\{"id":\d+,"body":"a1","owner":"user-a","n":null\}\n\{"id":\d+,"body":"a2","owner":"user-a","n":9007199254740993\}\n$/
+      );
+      expect(await rows?.copy('nobody', join(env.dir, 'none'))).toEqual([]);
+      expect(existsSync(join(env.dir, 'none'))).toBe(false);
+    } finally {
+      await rows?.end();
+    }
+  });
+
+  it('copy writes each file from new: a file of a run before is not added to, and a table with no row leaves none', async () => {
+    // An export unpacked back into the folder: its two old files.
+    const out = join(mkdtempSync(join(tmpdir(), 'ops-pg-old-')), 'user-a');
+    const old = join(out, 'notes', 'postgres', 'pg');
+    mkdirSync(old, { recursive: true });
+    writeFileSync(join(old, 'notes.jsonl'), '{"old":1}\n');
+    writeFileSync(join(old, 'gone.jsonl'), '{"old":2}\n');
+    const rows = await rowsOf(container(), dataLog('0.1.0'));
+    try {
+      expect(await rows?.copy('user-a', out)).toEqual([
+        { place: 'notes/pg', table: 'notes', rows: 2 },
+      ]);
+      expect(readFileSync(join(old, 'notes.jsonl'), 'utf8').trimEnd().split('\n')).toHaveLength(2);
+      expect(existsSync(join(old, 'gone.jsonl'))).toBe(false);
+    } finally {
+      await rows?.end();
+    }
+  });
+
+  it('copy cuts a page of big rows: a user whose rows are too big for one page is exported all the same', async () => {
+    // A fresh table, so its rows are in the order of their insert: seven small rows, then eight of 2.1 MiB. The
+    // page of 8 is over the reply cap of a call (16 MiB), so it is read again in two pages of 4.
+    await made('bigs', ['create table bigs (id serial primary key, body text)']);
+    await fx.sql(
+      `insert into bigs (owner, body) select 'user-f', case when g <= 7 then 'f' || g else repeat('x', 2202009) end
+       from generate_series(1, 15) g`
+    );
+    const env = container();
+    const rows = await rowsOf(env, dataLog('0.1.0'));
+    try {
+      expect(await rows?.copy('user-f', join(env.dir, 'out'))).toEqual([
+        { place: 'notes/pg', table: 'bigs', rows: 15 },
+      ]);
+      const read = readFileSync(
+        join(env.dir, 'out', 'notes', 'postgres', 'pg', 'bigs.jsonl'),
+        'utf8'
+      );
+      const got = read
+        .trimEnd()
+        .split('\n')
+        .map((l) => JSON.parse(l) as { id: number; body: string });
+      expect(got.map((r) => r.id)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+      expect(got.slice(0, 7).map((r) => r.body)).toEqual([
+        'f1',
+        'f2',
+        'f3',
+        'f4',
+        'f5',
+        'f6',
+        'f7',
+      ]);
+      expect(got.slice(7).map((r) => r.body.length)).toEqual(Array<number>(8).fill(2202009));
+    } finally {
+      await rows?.end();
+    }
+  });
+
+  it('copy refuses a table whose name is not a file name, and names it', async () => {
+    // With the rule of the kit: without it the catalog check of the service refuses the database first.
+    await made('odd.name', ['create table "odd.name" (id serial primary key, body text)']);
+    const env = container();
+    const rows = await rowsOf(env, dataLog('0.1.0'));
+    try {
+      // The tables before it in the order are copied; the command stops at this one.
+      await expect(rows?.copy('user-a', join(env.dir, 'out'))).rejects.toThrow(
+        'refused: table odd.name of notes/pg is not a file name; export it by hand'
+      );
+    } finally {
+      await rows?.end();
+      await fx.sql('drop table "odd.name"');
+    }
+  });
+
+  it('copy reads in pages: a user with more rows than one page gets each of them once', async () => {
+    await fx.sql(
+      "insert into notes (owner, body) select 'user-c', 'c' || g from generate_series(1, 205) g"
+    );
+    const env = container();
+    const rows = await rowsOf(env, dataLog('0.1.0'));
+    try {
+      expect(await rows?.copy('user-c', join(env.dir, 'out'))).toEqual([
+        { place: 'notes/pg', table: 'notes', rows: 205 },
+      ]);
+      const file = join(env.dir, 'out', 'notes', 'postgres', 'pg', 'notes.jsonl');
+      const bodies = readFileSync(file, 'utf8')
+        .trimEnd()
+        .split('\n')
+        .map((l) => (JSON.parse(l) as { body: string }).body);
+      expect(new Set(bodies).size).toBe(205);
+    } finally {
+      await rows?.end();
+    }
+  });
+
+  it('copy goes through a partitioned table: each row of each partition is in the file once', async () => {
     // The table of an extension with the rule of the kit, as its migration makes it (check.test.ts).
     const admin = `${fx.owner}__x`;
     const owner = new pg.Client(fx.ownerUrl);
@@ -104,10 +224,32 @@ describe.runIf(live)('the postgres rows of one user for the operator commands', 
     } finally {
       await owner.end();
     }
-    // Half of the rows in each partition.
+    // More rows than two pages, half in each partition.
     await fx.sql(
       "insert into parts (owner, k, body) select 'user-d', g % 4, 'd' || g from generate_series(1, 240) g"
     );
+    const env = container();
+    const rows = await rowsOf(env, dataLog('0.1.0'));
+    try {
+      expect(await rows?.copy('user-d', join(env.dir, 'out'))).toEqual([
+        { place: 'notes/pg', table: 'parts', rows: 240 },
+      ]);
+      const found = readFileSync(
+        join(env.dir, 'out', 'notes', 'postgres', 'pg', 'parts.jsonl'),
+        'utf8'
+      );
+      const ids = found
+        .trimEnd()
+        .split('\n')
+        .map((l) => (JSON.parse(l) as { id: number }).id);
+      expect(ids).toHaveLength(240);
+      expect(new Set(ids).size).toBe(240);
+    } finally {
+      await rows?.end();
+    }
+  });
+
+  it('remove goes through a partitioned parent: the rows of each partition go, with one count', async () => {
     const rows = await rowsOf(container(), dataLog('0.1.0'));
     try {
       expect(await rows?.remove('user-d')).toEqual([
@@ -161,7 +303,11 @@ describe.runIf(live)('the postgres rows of one user for the operator commands', 
     const lite = { ...PG_DATA_FILE.services.notes, databases: { lite: {} } };
     // A data.json with no postgres database: the commands reach no database and say nothing of postgres.
     const none = await rowsOf(container({ services: { notes: lite } }), quiet);
-    expect([none?.places, await none?.remove('user-a')]).toEqual([[], []]);
+    expect([
+      none?.places,
+      await none?.remove('user-a'),
+      await none?.copy('user-a', '/nowhere'),
+    ]).toEqual([[], [], []]);
     await none?.end();
     const two = {
       ...PG_DATA_FILE.services.notes,

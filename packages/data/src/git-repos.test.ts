@@ -127,6 +127,36 @@ describe('the named repos of a git database', () => {
     expect(await head(join(homeOf('user-s'), DEFAULT_REPO))).toBe(await head(work));
   });
 
+  it('a push that the lock refuses gives its process slot back', async () => {
+    const slots = createGitSlots(1, 1);
+    const one = await sqlServer({ git: { slots } });
+    const token = await as('user-u');
+    const headers = { 'x-agentage-service': KEYS.notes.service, authorization: token };
+    const path = '/v1/git/files/repo.git/info/refs?service=git-receive-pack';
+    const free = slots.lock(gitHome(one.dataDir, { sub: 'user-u', ext: 'notes', name: 'files' }));
+    for (let i = 0; i < 3; i++) {
+      const busy = await one.server.fetch(path, { headers });
+      const code = ((await busy.json()) as { error: { code: string; message: string } }).error;
+      expect([busy.status, code.code, code.message]).toEqual([
+        429,
+        'BUSY',
+        'another push to this database runs',
+      ]);
+    }
+    free();
+    // A leaked slot would make each later git call BUSY: 1 git process at once.
+    const work = await workTree(1);
+    const push = await git(work, [
+      ...auth(token),
+      'push',
+      '-q',
+      `${one.server.url}/v1/git/files/repo.git`,
+      'main',
+    ]);
+    expect([push.code, push.err]).toEqual([0, '']);
+    await one.close();
+  });
+
   it('one writer by database: the start of a push to another repo of it is BUSY', async () => {
     const slots = createGitSlots(4, 1);
     const one = await sqlServer({ git: { slots } });

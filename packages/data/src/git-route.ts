@@ -172,7 +172,12 @@ const answer =
     const call = { req, res, start, repo, home, service, deps, log: deps.log };
     await holdSlot(res, async () => {
       const free = deps.slots.take(ext);
-      return run(call).finally(free);
+      try {
+        return await run(call);
+      } finally {
+        // The lock of a push refuses before a promise exists: the slot goes all the same.
+        free();
+      }
     });
   };
 

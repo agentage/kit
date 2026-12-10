@@ -39,7 +39,7 @@ A database whose cloud type in `data.json` is `git` is a folder of bare repos fo
 | `POST /v1/git/:name/repo.git/git-upload-pack`                   | read or write | the fetch answer, streamed                                 |
 | `POST /v1/git/:name/repo.git/git-receive-pack`                  | write         | the push answer, streamed                                  |
 
-The repo of the table is `repo.git`, in the folder of the database. Each route has a second form for a named repo of the same database: `/v1/git/:name/:repo/repo.git/...`. That repo is at `<dataDir>/<user>/<ext>/git/<name>/<repo>/repo.git`. One named repo is one set of data of the user, as one vault. A repo name is a plain folder name: a letter or digit first, then letters, digits, `_` or `-`, 64 at most. Any other name is `BAD_NAME`, and no record is written.
+The four git routes above serve `repo.git`, in the folder of the database. Each route has a second form for a named repo of the same database: `/v1/git/:name/:repo/repo.git/...`. That repo is at `<dataDir>/<user>/<ext>/git/<name>/<repo>/repo.git`. One named repo is one set of data of the user, as one vault. A repo name is a plain folder name: a letter or digit first, then letters, digits, `_` or `-`, 64 at most. Any other name is `BAD_NAME`, and no record is written.
 
 The service key and the user token are the same two headers as on the SQL route. The admin door (Doors) takes both services. Only smart HTTP is served: any other path or `service` is refused. Protocol v2 is used for a fetch only when the `Git-Protocol` header is exactly `version=2`.
 

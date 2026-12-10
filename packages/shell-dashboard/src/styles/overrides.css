@@ -14,7 +14,7 @@
   gap: var(--row-gap);
   font-size: var(--text-row);
   border-radius: var(--row-r);
-  cursor: default;
+  cursor: pointer;
 }
 
 /* the note body: row text size, headings scaled from it */
@@ -130,7 +130,7 @@
   gap: var(--row-gap);
   font-size: var(--text-row);
   border-radius: var(--row-r);
-  cursor: default;
+  cursor: pointer;
 }
 .cmdk [data-slot='command-group'][hidden] {
   display: none;
@@ -140,4 +140,24 @@
 .sfield input {
   height: var(--row-h);
   font-size: var(--text-row);
+}
+
+/* Owner 2026-12-11: every clickable control shows the pointer cursor. */
+:is(
+  button,
+  a[href],
+  summary,
+  select,
+  [role='button'],
+  [role='tab'],
+  [role='option'],
+  [role='switch'],
+  [role='checkbox'],
+  [role='menuitem'],
+  [role='menuitemradio'],
+  [role='menuitemcheckbox'],
+  input[type='checkbox'],
+  label:has(input[type='checkbox'])
+):not(:disabled, [aria-disabled='true'], [data-disabled]) {
+  cursor: pointer;
 }

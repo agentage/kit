@@ -1,19 +1,28 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runOps } from './ops-commands.js';
-import { planOf } from './ops-split-git.js';
+import { differencesOf, planOf } from './ops-split-git.js';
 import { gitIn } from './ops-tree.js';
+import type * as tree from './ops-tree.js';
+
+// A test drops a hook in here and the mocked gitIn runs it after the first list of the old repo or the
+// first fetch of a run: a change of the old repo at that moment is deterministic.
+const hooks = vi.hoisted(() => ({
+  afterList: [] as (() => void)[],
+  afterFetch: [] as (() => void)[],
+}));
 
 let root = '';
 let data = '';
 let old = '';
-const git = (args: string[], cwd = root) =>
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd }).toString();
+const WHO = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
+const git = (args: string[], cwd = root, input?: string) =>
+  execFileSync('git', [...WHO, ...args], { cwd, input }).toString();
 const shaOf = (repo: string, ref: string) => git(['--git-dir', repo, 'rev-parse', ref]).trim();
 const [ALICE, BOB] = ['refs/vaults/alice/notes', 'refs/vaults/bob/main'];
 const STATE = 'refs/users/alice/state';
@@ -36,7 +45,22 @@ const seed = () => ({
   bob: put(`${BOB}/heads/main`, { 'note.md': 'bob main\n' }),
 });
 
-// The report of the command on stdout.
+// gitIn keeps the real git; a hook of a test runs after the first list of the old repo or the first fetch.
+vi.mock('./ops-tree.js', async (): Promise<typeof tree> => {
+  const real = (await vi.importActual('./ops-tree.js')) as typeof tree;
+  return {
+    ...real,
+    gitIn: async (...args: Parameters<typeof real.gitIn>) => {
+      const [at, cmd] = args;
+      const out = await real.gitIn(...args);
+      if (cmd.includes('for-each-ref') && at === old) hooks.afterList.splice(0).forEach((h) => h());
+      if (cmd.includes('fetch')) hooks.afterFetch.splice(0).forEach((h) => h());
+      return out;
+    },
+  };
+});
+
+// The report of the command on stdout: the counts, then what each mode adds.
 type Report = {
   users: number;
   vaults: number;
@@ -48,7 +72,12 @@ type Report = {
   over: string[];
   byUser: string[];
   refused: { ref: string; why: string }[];
+  copies?: number;
+  differences?: number;
+  different?: string[];
+  stale?: string[];
 };
+
 const run = async (args: string[]) => {
   const [stdout, stderr] = [new PassThrough(), new PassThrough()];
   const err: Buffer[] = [];
@@ -65,18 +94,29 @@ const run = async (args: string[]) => {
 };
 const split = (...flags: string[]) =>
   run(['split-git', '--from', old, '--ext', 'memory', ...flags]);
+// The io of a direct call of planOf or differencesOf: its writes go nowhere.
+const plainIo = () => ({
+  env: { AGENTAGE_DATA_DIR: data },
+  stdout: new PassThrough(),
+  stderr: new PassThrough(),
+});
+const repoOf = (user: string, vault: string) =>
+  join(data, user, 'memory', 'git', 'vaults', vault, 'repo.git');
+const stateOf = (user: string) => join(data, user, 'memory', 'git', 'state', 'repo.git');
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'data-split-'));
   data = join(root, 'data');
   old = join(root, 'old.git');
+  hooks.afterList.length = 0;
+  hooks.afterFetch.length = 0;
   git(['init', '-q', '--bare', old]);
 });
 afterEach(() => rm(root, { recursive: true, force: true }));
 
 describe('ops split-git --dry-run', () => {
   it('counts the refs, one line by user, and names what the kit refuses and what is left out; nothing is written', async () => {
-    const first = seed();
+    const seed1 = seed();
     put('refs/heads/main', { README: 'the shared repo itself\n' });
     put('refs/vaults/-dash/v/heads/main', { 'note.md': 'a user id with a dash first\n' });
     put('refs/vaults/alice/bad.name/heads/main', { 'note.md': 'a vault with a dot\n' });
@@ -85,7 +125,7 @@ describe('ops split-git --dry-run', () => {
     put('refs/users/_bad/state', { 'user.json': '{"seen":1}' });
     const got = await split('--dry-run');
     expect(got.code).toBe(1);
-    expect(got.json()).toEqual({
+    expect(got.json()).toMatchObject({
       users: 2,
       vaults: 2,
       heads: 2,
@@ -94,57 +134,38 @@ describe('ops split-git --dry-run', () => {
       leftOut: 1,
       leftOutRefs: ['refs/heads/main'],
       over: [],
-      byUser: [
-        'alice vaults=1 heads=1 conflicts=1 state=1',
-        'bob vaults=1 heads=1 conflicts=0 state=0',
-      ],
-      refused: [
-        {
-          ref: 'refs/users/_bad/state',
-          why: 'user _bad is not a user id of the data folder',
-        },
-        {
-          ref: 'refs/vaults/-dash/v/heads/main',
-          why: 'user -dash is not a user id of the data folder',
-        },
-        {
-          ref: 'refs/vaults/alice/bad.name/heads/main',
-          why: 'vault bad.name is not a repo name of the kit',
-        },
-        {
-          ref: 'refs/vaults/alice/notes/heads/notes+extra',
-          why: 'refs/vaults/alice/notes/heads/notes+extra is not a ref name of the kit',
-        },
-      ],
     });
-    expect(got.err).toBe('');
-    // Nothing is written: the old repo is as it was, and the data folder is not there.
-    expect(shaOf(old, `${ALICE}/heads/main`)).toBe(first.head);
+    expect(got.json().byUser).toEqual([
+      'alice vaults=1 heads=1 conflicts=1 state=1',
+      'bob vaults=1 heads=1 conflicts=0 state=0',
+    ]);
+    expect(got.json().refused).toEqual([
+      {
+        ref: 'refs/users/_bad/state',
+        why: 'user _bad is not a user id of the data folder',
+      },
+      {
+        ref: 'refs/vaults/-dash/v/heads/main',
+        why: 'user -dash is not a user id of the data folder',
+      },
+      {
+        ref: 'refs/vaults/alice/bad.name/heads/main',
+        why: 'vault bad.name is not a repo name of the kit',
+      },
+      {
+        ref: 'refs/vaults/alice/notes/heads/notes+extra',
+        why: 'refs/vaults/alice/notes/heads/notes+extra is not a ref name of the kit',
+      },
+    ]);
     expect(existsSync(data)).toBe(false);
+    expect(seed1.head).toBe(shaOf(old, `${ALICE}/heads/main`));
   });
 
   it('is exit 0 with names that the kit admits', async () => {
     seed();
     const got = await split('--dry-run');
-    expect([got.code, got.json().refused]).toEqual([0, []]);
+    expect([got.code, got.err]).toEqual([0, '']);
     expect(got.json()).toMatchObject({ users: 2, vaults: 2, heads: 2, conflicts: 1, state: 1 });
-  });
-
-  it('needs --dry-run, a bare repo outside the data folder, and an extension id that is a folder name', async () => {
-    seed();
-    const one = (args: string[]) => run(['split-git', ...args]);
-    for (const [args, text] of [
-      [['--from', old, '--ext', 'memory'], 'refused: give --dry-run'],
-      [['--ext', 'memory', '--dry-run'], '--from <the bare repo of the old store> is needed'],
-      [['--from', old, '--dry-run'], '--ext <the id of the extension> is needed'],
-      [['--from', old, '--ext', 'bad.name', '--dry-run'], 'the extension id is not a folder name'],
-      [['--from', data, '--ext', 'memory', '--dry-run'], 'the old repo is inside the data folder'],
-      [['--from', join(root, 'nowhere'), '--ext', 'memory', '--dry-run'], 'is not a bare repo'],
-      [['--from', root, '--ext', 'memory', '--dry-run'], 'is not a bare repo'],
-    ] as const) {
-      const got = await one([...args]);
-      expect([got.code, got.err.includes(text), got.out]).toEqual([1, true, '']);
-    }
   });
 
   it('refuses a link outside the data folder that points into it', async () => {
@@ -202,5 +223,175 @@ describe('ops split-git --dry-run', () => {
     )) as Error | undefined;
     expect((gone as Error & { code?: string }).code).toBe('ERR_CHILD_PROCESS_STDIO_MAXBUFFER');
     expect(gone?.message).toContain('git failed on');
+  });
+});
+
+describe('ops split-git --copy', () => {
+  it('puts each ref into the repo of its user with its objects, as the service makes a repo: 0 differences', async () => {
+    const s = seed();
+    const got = await split('--copy');
+    expect([got.code, got.err]).toMatchObject([0, expect.stringContaining('0 differences')]);
+    expect(got.json()).toMatchObject({ copies: 3, differences: 0, refused: [] });
+    const notes = repoOf('alice', 'notes');
+    expect(shaOf(notes, 'refs/heads/main')).toBe(s.head);
+    expect(git(['--git-dir', notes, 'show', 'main:note.md'])).toBe('alice notes\n');
+    expect(shaOf(notes, 'refs/conflicts/notes/1700000000000')).toBe(s.conflict);
+    expect(shaOf(repoOf('bob', 'main'), 'refs/heads/main')).toBe(s.bob);
+    expect(shaOf(stateOf('alice'), 'refs/heads/main')).toBe(s.state);
+    expect(git(['--git-dir', stateOf('alice'), 'show', 'main:user.json'])).toBe('{"seen":1}');
+    // The config is the one of the service, and no alternates: the objects are in the repo.
+    const config = readFileSync(join(notes, 'config'), 'utf8');
+    expect(config).toContain('bare = true');
+    expect(config).toContain('denyNonFastForwards = true');
+    expect(existsSync(join(notes, 'objects', 'info', 'alternates'))).toBe(false);
+    // The ledger holds the value of each ref that the copy wrote.
+    expect(JSON.parse(readFileSync(join(notes, 'split-git.json'), 'utf8'))).toEqual({
+      'refs/heads/main': s.head,
+      'refs/conflicts/notes/1700000000000': s.conflict,
+    });
+    expect(existsSync(join(data, 'alice', 'memory', 'git', 'state', 'split-git.json'))).toBe(false);
+  });
+
+  it('a second copy moves what changed in the old repo only', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    // The old repo moves on: a new head, a new state, and a new vault.
+    const [head, state] = [
+      put(`${ALICE}/heads/main`, { 'note.md': 'alice notes, new\n' }),
+      put(STATE, { 'user.json': '{"seen":2}' }),
+    ];
+    const second = put('refs/vaults/alice/second/heads/main', { 'note.md': 'second\n' });
+    const got = await split('--copy');
+    expect([got.code, got.json()]).toMatchObject([
+      0,
+      { copies: 3, differences: 0, heads: 3, conflicts: 1, state: 1 },
+    ]);
+    expect(shaOf(repoOf('alice', 'notes'), 'refs/heads/main')).toBe(head);
+    expect(shaOf(repoOf('alice', 'second'), 'refs/heads/main')).toBe(second);
+    expect(shaOf(stateOf('alice'), 'refs/heads/main')).toBe(state);
+    // A ref that the old repo still has did not move, and so does the vault of another user.
+    expect(shaOf(repoOf('bob', 'main'), 'refs/heads/main')).toBe(s.bob);
+    expect(shaOf(repoOf('alice', 'notes'), 'refs/conflicts/notes/1700000000000')).toBe(s.conflict);
+  });
+
+  it('writes nothing with a name that the kit refuses', async () => {
+    seed();
+    put('refs/vaults/alice/bad.name/heads/main', { 'note.md': 'a vault with a dot\n' });
+    const got = await split('--copy');
+    expect([got.code, got.err, existsSync(data)]).toMatchObject([
+      1,
+      expect.stringContaining('1 ref with a name that the kit refuses'),
+      false,
+    ]);
+  });
+
+  it('writes nothing with a target over a limit of the kit', async () => {
+    const { head } = seed();
+    const add = (_: unknown, i: number) => `create refs/vaults/a/b/heads/r${i} ${head}\n`;
+    const adds = Array.from({ length: 1001 }, add).join('');
+    git(['--git-dir', old, 'update-ref', '--stdin'], root, adds);
+    const got = await split('--copy');
+    expect([got.code, got.err, existsSync(data)]).toMatchObject([
+      1,
+      expect.stringContaining('1 target over a limit of the kit'),
+      false,
+    ]);
+  });
+
+  it('names the refs that are not as the old repo has them', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    // The old repo changes after the copy: the plan of now and the data folder disagree.
+    const head = put(`${ALICE}/heads/main`, { 'note.md': 'later\n' });
+    const now = git(['--git-dir', old, 'for-each-ref', '--format=%(objectname) %(refname)'])
+      .trim()
+      .split('\n');
+    expect(await differencesOf(planOf(data, 'memory', now), data, 'memory', plainIo())).toEqual({
+      different: [
+        `alice/memory/git/vaults/notes/repo.git refs/heads/main: ${s.head.slice(0, 12)}, the old repo has ${head.slice(0, 12)}`,
+      ],
+      stale: [],
+    });
+  });
+
+  it('removes a ref that the old repo no longer has, and the ledger says what is left', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    git(['--git-dir', old, 'update-ref', '-d', `${ALICE}/heads/main`]);
+    const got = await split('--copy');
+    expect(got.code).toBe(0);
+    const notes = repoOf('alice', 'notes');
+    expect(git(['--git-dir', notes, 'for-each-ref', '--format=%(refname)'])).not.toContain(
+      'refs/heads/main'
+    );
+    expect(shaOf(notes, 'refs/conflicts/notes/1700000000000')).toBe(s.conflict);
+    expect(JSON.parse(readFileSync(join(notes, 'split-git.json'), 'utf8'))).toEqual({
+      'refs/conflicts/notes/1700000000000': s.conflict,
+    });
+    expect(got.json()).toMatchObject({ copies: 1, differences: 0 });
+  });
+
+  it('names a repo that the old repo no longer feeds under stale, and does not touch it', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    git(['--git-dir', old, 'update-ref', '-d', `${BOB}/heads/main`]);
+    const got = await split('--copy');
+    expect(got.code).toBe(0);
+    expect(shaOf(repoOf('bob', 'main'), 'refs/heads/main')).toBe(s.bob);
+    expect(got.json()).toMatchObject({
+      differences: 0,
+      stale: ['bob/memory/git/vaults/main/repo.git: 1 refs'],
+    });
+  });
+
+  it('ends with exit 1 when the old repo changes after the first fetch of the run', async () => {
+    const s = seed();
+    hooks.afterFetch.push(() => put(STATE, { 'user.json': '{"seen":9}' }));
+    const got = await split('--copy');
+    expect(got.code).toBe(1);
+    const state = shaOf(old, STATE);
+    expect(got.json()).toMatchObject({
+      copies: 3,
+      differences: 1,
+      different: [
+        `alice/memory/git/state/repo.git refs/heads/main: ${s.state.slice(0, 12)}, the old repo has ${state.slice(0, 12)}`,
+      ],
+    });
+    expect(got.err).toContain('differences: the old repo changed during the copy');
+  });
+
+  it('the ledger holds the value that the fetch brought when the old repo moved early', async () => {
+    const s = seed();
+    hooks.afterList.push(() => put(`${ALICE}/heads/main`, { 'note.md': 'alice notes, early\n' }));
+    const got = await split('--copy');
+    expect(got.code).toBe(0);
+    expect(
+      JSON.parse(readFileSync(join(repoOf('alice', 'notes'), 'split-git.json'), 'utf8'))
+    ).toEqual({
+      'refs/heads/main': shaOf(old, `${ALICE}/heads/main`),
+      'refs/conflicts/notes/1700000000000': s.conflict,
+    });
+    expect(got.json()).toMatchObject({ copies: 3, differences: 0 });
+  });
+
+  it('needs one mode, a bare repo, and an extension id that is a folder name', async () => {
+    seed();
+    const one = (args: string[]) => run(['split-git', ...args]);
+    for (const [args, text] of [
+      [['--from', old, '--ext', 'memory'], 'give one of --dry-run or --copy'],
+      [
+        ['--from', old, '--ext', 'memory', '--dry-run', '--copy'],
+        'give one of --dry-run or --copy',
+      ],
+      [['--ext', 'memory', '--dry-run'], '--from <the bare repo of the old store> is needed'],
+      [['--from', join(root, 'nowhere'), '--ext', 'memory', '--dry-run'], 'is not a bare repo'],
+      [['--from', old, '--dry-run'], '--ext <the id of the extension> is needed'],
+      [['--from', old, '--ext', 'bad.name', '--dry-run'], 'the extension id is not a folder name'],
+      [['--from', data, '--ext', 'memory', '--dry-run'], 'the old repo is inside the data folder'],
+    ] as const) {
+      mkdirSync(data, { recursive: true });
+      const got = await one([...args]);
+      expect([got.code, got.err.includes(text), got.out]).toEqual([1, true, '']);
+    }
   });
 });

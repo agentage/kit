@@ -22,7 +22,7 @@ const PG_LINE =
 const KEPT_LINE = 'postgres: the rows of this user are kept (--files-only)\n';
 const USAGE =
   'usage: ops export-user <user> | delete-user <user> --yes [--files-only] | snapshot (archives go to stdout)\n' +
-  '       | split-git --from <bare repo> --ext <id> --dry-run\n';
+  '       | split-git --from <bare repo> --ext <id> (--dry-run | --copy)\n';
 
 // The log of a command is JSON lines on stderr: stdout is the archive.
 const opsLog = (env: Env) =>
@@ -184,7 +184,7 @@ const dispatch = (command: string | undefined, user: string, flags: Flags, io: O
 
 // The options of split-git are read for every command, so they are refused for the others before anything
 // runs, with the text of an unknown option, as parseArgs reports one.
-const ONLY_SPLIT_GIT = ['dry-run', 'from', 'ext'] as const;
+const ONLY_SPLIT_GIT = ['dry-run', 'copy', 'from', 'ext'] as const;
 
 const refuseOptionsOfSplitGit = (command: string | undefined, flags: Flags): void => {
   if (command === 'split-git') return;
@@ -203,6 +203,7 @@ export const runOps = async (argv: string[], io: OpsIo): Promise<number> => {
       yes: { type: 'boolean' },
       'files-only': { type: 'boolean' },
       'dry-run': { type: 'boolean' },
+      copy: { type: 'boolean' },
       from: { type: 'string' },
       ext: { type: 'string' },
     } as const;

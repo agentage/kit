@@ -1,19 +1,32 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { realpath } from 'node:fs/promises';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { mkdir, readdir, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { MAX_REF, REF } from './git-body.js';
-import { DEFAULT_REPO, gitHome, MAX_REFS, MAX_REPOS, namedRepo } from './git-repo.js';
+import {
+  configText,
+  DEFAULT_REPO,
+  gitHome,
+  MAX_REFS,
+  MAX_REPOS,
+  namedRepo,
+  namedRepos,
+} from './git-repo.js';
 import { type OpsIo } from './ops-commands.js';
 import { gitIn } from './ops-tree.js';
 import { SEGMENT } from './sqlite-path.js';
 
-// ops split-git --dry-run (spec section 12.2): the data of memory from one shared bare repo into a repo of each
-// user. The old repo comes from a bind. Its refs/vaults/<u>/<v>/heads/* and .../conflicts/* go to the named repo
-// <v> of the git database `vaults` of the user. Its refs/users/<u>/state goes to refs/heads/main of the repo of
-// the git database `state`. <u> is the token sub, as in the data folder.
+// ops split-git (spec section 12.2): the data of memory from one shared bare repo into a repo of each user. The
+// old repo comes from a bind. Its refs/vaults/<u>/<v>/heads/* and .../conflicts/* go to the named repo <v> of the
+// git database `vaults` of the user. Its refs/users/<u>/state goes to refs/heads/main of the repo of the git
+// database `state`. <u> is the token sub, as in the data folder.
 const VAULTS = 'vaults';
 const STATE = 'state';
 const OLD = /^refs\/(?:vaults\/([^/]+)\/([^/]+)\/(heads|conflicts)\/(.+)|users\/([^/]+)\/state)$/;
+// The value of each ref as a copy leaves a repo, in the repo itself. An export and a snapshot hold refs and
+// objects only, so a repo that comes back from one has no file.
+const LEDGER = 'split-git.json';
+const [LISTED, SHORT] = [50, 12];
 
 type Kind = 'heads' | 'conflicts' | 'state';
 type Move = { from: string; to: string; sha: string; kind: Kind };
@@ -32,7 +45,8 @@ export type Plan = {
   over: string[];
   refused: { ref: string; why: string }[];
 };
-export type SplitFlags = { from?: string; ext?: string; 'dry-run'?: boolean };
+export type SplitFlags = { from?: string; ext?: string; 'dry-run'?: boolean; copy?: boolean };
+type Refs = Map<string, string>;
 
 // One read holds at most 256 MiB of ref lines: a shared repo of all users goes over the 1 MiB default.
 const LIST_BYTES = 256 * 1024 * 1024;
@@ -54,6 +68,19 @@ const refs = async (repo: string, io: OpsIo): Promise<string[]> => {
   }
   return out.split('\n').filter(Boolean);
 };
+
+// The refs of the kit that a repo holds now, ref to sha.
+const nowOf = async (repo: string, io: OpsIo): Promise<Refs> =>
+  new Map(
+    (await refs(repo, io))
+      .filter((l) => /^([0-9a-f]+) refs\/(heads|conflicts)\//.test(l))
+      .map((l) => l.split(' ') as [string, string])
+      .map(([sha, ref]) => [ref, sha])
+  );
+const aimOf = (plan: Plan) =>
+  new Map(plan.targets.map((t) => [t.repo, new Map(t.moves.map((m) => [m.to, m.sha]))] as const));
+const same = (a: Refs, b: ReadonlyMap<string, string>) =>
+  a.size === b.size && [...a].every(([ref, sha]) => b.get(ref) === sha);
 
 // The old refs as the plan: what goes to which repo, and what the kit refuses or holds over its limits.
 export const planOf = (dataDir: string, ext: string, lines: string[]): Plan => {
@@ -133,7 +160,7 @@ export const planOf = (dataDir: string, ext: string, lines: string[]): Plan => {
   return plan;
 };
 
-// One line by user for the report.
+// One line by user for the report of a dry run.
 const byUser = (plan: Plan): string[] => {
   const users = new Map<
     string,
@@ -151,12 +178,13 @@ const byUser = (plan: Plan): string[] => {
   );
 };
 
-const report = (plan: Plan) =>
+const report = (plan: Plan, more: Record<string, unknown> = {}) =>
   `${JSON.stringify(
     {
       ...plan.counts,
       leftOutRefs: plan.leftOutRefs,
       over: plan.over,
+      ...more,
       byUser: byUser(plan),
       refused: plan.refused,
     },
@@ -164,8 +192,77 @@ const report = (plan: Plan) =>
     1
   )}\n`;
 
+// The repos of the split that are on the data folder: the repo of `state` and each named repo of `vaults`.
+const splitRepos = async (dataDir: string, ext: string): Promise<string[]> => {
+  const root = resolve(dataDir);
+  const tops = (await readdir(root, { withFileTypes: true }).catch(() => []))
+    .filter((e) => e.isDirectory() && SEGMENT.test(e.name))
+    .map((e) => e.name)
+    .sort();
+  const found: string[] = [];
+  for (const user of tops) {
+    const git = join(root, user, ext, 'git');
+    if (existsSync(join(git, STATE, DEFAULT_REPO))) found.push(join(git, STATE, DEFAULT_REPO));
+    for (const vault of await namedRepos(join(git, VAULTS)))
+      found.push(join(git, VAULTS, vault, DEFAULT_REPO));
+  }
+  return found;
+};
+
+// A bare repo with the config of the service (ensureRepo), made beside and renamed in.
+const makeRepo = async (repo: string) => {
+  if (existsSync(repo)) return;
+  const temp = `${repo}.new-${randomBytes(6).toString('hex')}`;
+  await mkdir(dirname(repo), { recursive: true, mode: 0o700 });
+  try {
+    await gitIn(repo, ['init', '--quiet', '--bare', '--template=', '--initial-branch=main', temp]);
+    await writeFile(join(temp, 'config'), configText(), { mode: 0o600 });
+    await rename(temp, repo);
+  } catch (error) {
+    await rm(temp, { recursive: true, force: true });
+    // The folder of a named repo goes when nothing is in it, so it does not count as a repo.
+    await rmdir(dirname(repo)).catch(() => undefined);
+    throw error;
+  }
+};
+
+// The refspec of one kind of moves: the old prefix onto the prefix of the kit, or the one ref of the state.
+const specOf = (t: Target, kind: Kind) =>
+  t.vault === undefined
+    ? `+refs/users/${t.user}/state:refs/heads/main`
+    : `+refs/vaults/${t.user}/${t.vault}/${kind}/*:refs/${kind}/*`;
+
+// What is not as the plan wants: a ref of a repo of the plan with another value, one missing or one extra.
+// A repo of the split that the plan no longer names is stale, not a difference: the copy does not touch it.
+export const differencesOf = async (
+  plan: Plan,
+  dataDir: string,
+  ext: string,
+  io: OpsIo
+): Promise<{ different: string[]; stale: string[] }> => {
+  const aim = aimOf(plan);
+  const at = relative.bind(null, resolve(dataDir));
+  const different: string[] = [];
+  const stale: string[] = [];
+  for (const repo of new Set([...aim.keys(), ...(await splitRepos(dataDir, ext))])) {
+    const now = existsSync(repo) ? await nowOf(repo, io) : new Map<string, string>();
+    const want = aim.get(repo);
+    if (want === undefined) {
+      if (now.size) stale.push(`${at(repo)}: ${now.size} refs`);
+      continue;
+    }
+    for (const ref of new Set([...want.keys(), ...now.keys()]))
+      if (want.get(ref) !== now.get(ref))
+        different.push(
+          `${at(repo)} ${ref}: ${now.get(ref)?.slice(0, SHORT) ?? 'none'}, the old repo has ${want.get(ref)?.slice(0, SHORT) ?? 'no such ref'}`
+        );
+  }
+  return { different: different.sort(), stale: stale.sort() };
+};
+
 export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): Promise<number> => {
-  if (!flags['dry-run']) throw new Error('refused: give --dry-run');
+  const modes = [flags['dry-run'] ? 'dry-run' : '', flags.copy ? 'copy' : ''].filter(Boolean);
+  if (modes.length !== 1) throw new Error('refused: give one of --dry-run or --copy');
   if (!flags.from) throw new Error('refused: --from <the bare repo of the old store> is needed');
   if (!flags.ext) throw new Error('refused: --ext <the id of the extension> is needed');
   const [from, ext, root] = [resolve(flags.from), flags.ext, resolve(dataDir)];
@@ -181,6 +278,68 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
     throw new Error('refused: the old repo is inside the data folder');
   if (!existsSync(join(from, 'HEAD'))) throw new Error(`refused: ${from} is not a bare repo`);
   const plan = planOf(dataDir, ext, await refs(from, io));
-  io.stdout.write(report(plan));
-  return plan.refused.length || plan.over.length ? 1 : 0;
+  if (modes[0] === 'dry-run') {
+    io.stdout.write(report(plan));
+    return plan.refused.length || plan.over.length ? 1 : 0;
+  }
+  // Nothing is written with a refused name or a target over a limit of the kit: the dry run is the report of
+  // what the operator settles first. The service takes no push to a repo over its limit of refs.
+  const settled = (n: number, what: string) =>
+    `refused: ${n} ${what}${n === 1 ? '' : 's'}: run --dry-run`;
+  if (plan.refused.length)
+    throw new Error(settled(plan.refused.length, 'ref with a name that the kit refuses'));
+  if (plan.over.length)
+    throw new Error(settled(plan.over.length, 'target over a limit of the kit'));
+  const aim = aimOf(plan);
+  const at = (path: string) => relative(resolve(dataDir), path);
+  let copies = 0;
+  for (const t of plan.targets) {
+    const want = aim.get(t.repo)!;
+    // A repo that is as the old repo has it now needs no git call.
+    if (existsSync(t.repo) && same(await nowOf(t.repo, io), want)) continue;
+    await makeRepo(t.repo);
+    const specs = [...new Set(t.moves.map((m) => specOf(t, m.kind)))];
+    await gitIn(t.repo, [
+      '-C',
+      t.repo,
+      'fetch',
+      '--quiet',
+      '--no-tags',
+      // The service never makes a FETCH_HEAD file, and the copy does not make one either.
+      '--no-write-fetch-head',
+      `file://${from}`,
+      ...specs,
+    ]);
+    // A ref that the old repo no longer has goes.
+    for (const ref of (await nowOf(t.repo, io)).keys())
+      if (!want.has(ref)) await gitIn(t.repo, ['-C', t.repo, 'update-ref', '-d', ref]);
+    // The ledger holds what the repo holds now: the fetch can bring a value that is newer than the plan.
+    const held = await nowOf(t.repo, io);
+    await writeFile(join(t.repo, LEDGER), `${JSON.stringify(Object.fromEntries(held))}\n`, {
+      mode: 0o600,
+    });
+    copies++;
+    io.stderr.write(`copied ${at(t.repo)}: ${want.size} refs\n`);
+  }
+  // The old repo may have changed while the copy ran. A second read tells: after the cut, a run ends with 0.
+  const { different, stale } = await differencesOf(
+    planOf(dataDir, ext, await refs(from, io)),
+    dataDir,
+    ext,
+    io
+  );
+  io.stdout.write(
+    report(plan, {
+      copies,
+      differences: different.length,
+      different: different.slice(0, LISTED),
+      stale: stale.slice(0, LISTED),
+    })
+  );
+  io.stderr.write(
+    different.length
+      ? `${different.length} differences: the old repo changed during the copy, or a write failed; run again\n`
+      : `copied ${copies} repos: 0 differences\n`
+  );
+  return different.length ? 1 : 0;
 };

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runOps } from './ops-commands.js';
@@ -37,6 +37,24 @@ const put = (ref: string, files: Record<string, string>): string => {
   git(['commit', '-q', '-m', ref], work);
   git(['push', '-q', old, `HEAD:${ref}`], work);
   return shaOf(old, ref);
+};
+
+// The extension writes after the cut: one commit on top of the value the repo of the split holds, pushed into
+// it, since the config of the service admits a fast-forward only. A ref the repo does not hold yet, a new
+// branch or the head of a hand-made vault, gets a parentless commit.
+const move = (repo: string, ref: string, files: Record<string, string>): string => {
+  const work = join(root, 'ext', `${basename(dirname(repo))}-${ref.replaceAll('/', '_')}`);
+  mkdirSync(work, { recursive: true });
+  git(['init', '-q', '-b', 'main', work]);
+  if (git(['--git-dir', repo, 'for-each-ref', '--format=%(objectname)', ref]).trim()) {
+    git(['fetch', '-q', repo, ref], work);
+    git(['checkout', '-q', '-B', 'main', 'FETCH_HEAD'], work);
+  }
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(work, name), text);
+  git(['add', '.'], work);
+  git(['commit', '-q', '-m', ref], work);
+  git(['push', '-q', repo, `HEAD:${ref}`], work);
+  return shaOf(repo, ref);
 };
 const seed = () => ({
   head: put(`${ALICE}/heads/main`, { 'note.md': 'alice notes\n' }),
@@ -77,6 +95,11 @@ type Report = {
   different?: string[];
   stale?: string[];
   removed?: number;
+  same?: number;
+  pushed?: number;
+  kept?: number;
+  keptRefs?: string[];
+  dryRun?: boolean;
 };
 
 const run = async (args: string[]) => {
@@ -645,11 +668,7 @@ describe('ops split-git --copy', () => {
     seed();
     const one = (args: string[]) => run(['split-git', ...args]);
     for (const [args, text] of [
-      [['--from', old, '--ext', 'memory'], 'give one of --dry-run or --copy'],
-      [
-        ['--from', old, '--ext', 'memory', '--dry-run', '--copy'],
-        'give one of --dry-run or --copy',
-      ],
+      [['--from', old, '--ext', 'memory'], 'give one of --dry-run, --copy or --back-sync'],
       [['--ext', 'memory', '--dry-run'], '--from <the bare repo of the old store> is needed'],
       [['--from', join(root, 'nowhere'), '--ext', 'memory', '--dry-run'], 'is not a bare repo'],
       [['--from', old, '--dry-run'], '--ext <the id of the extension> is needed'],
@@ -679,5 +698,138 @@ describe('ops split-git --copy', () => {
       const got = await one([...args]);
       expect([got.code, got.err.includes(text), got.out]).toEqual([1, true, '']);
     }
+  });
+});
+
+describe('ops split-git --back-sync', () => {
+  it('after a copy and a cut: the dry run pushes nothing, the run brings each new ref back, and a second run pushes none', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    // After the cut the extension writes to the new repos, and a hand makes a vault with no ledger.
+    const [state2, head2] = [
+      move(stateOf('alice'), 'refs/heads/main', { 'user.json': '{"seen":2}' }),
+      move(repoOf('alice', 'notes'), 'refs/heads/main', { 'note.md': 'alice notes, new\n' }),
+    ];
+    const extra = move(repoOf('alice', 'notes'), 'refs/heads/extra', { 'note.md': 'extra\n' });
+    mkdirSync(join(data, 'carol', 'memory', 'git', 'vaults', 'x'), { recursive: true });
+    git(['init', '-q', '--bare', repoOf('carol', 'x')]);
+    const hand = move(repoOf('carol', 'x'), 'refs/heads/main', { 'note.md': 'carol\n' });
+    const ledger = readFileSync(join(repoOf('alice', 'notes'), 'split-git.json'), 'utf8');
+    const before = git(['--git-dir', old, 'for-each-ref']);
+    const dry = await split('--back-sync', '--dry-run');
+    expect(dry.code).toBe(0);
+    expect(dry.json()).toMatchObject({
+      users: 3,
+      vaults: 3,
+      heads: 4,
+      conflicts: 1,
+      state: 1,
+      same: 2,
+      pushed: 4,
+      kept: 0,
+      leftOut: 0,
+      dryRun: true,
+      refused: [],
+    });
+    expect(dry.err).toBe(
+      'back-sync (dry run): 4 refs to push, 2 the same, 0 kept in the old repo\n'
+    );
+    expect(git(['--git-dir', old, 'for-each-ref'])).toBe(before);
+    const got = await split('--back-sync');
+    expect(got.code).toBe(0);
+    expect(shaOf(old, `${ALICE}/heads/main`)).toBe(head2);
+    expect(shaOf(old, `${ALICE}/heads/extra`)).toBe(extra);
+    expect(shaOf(old, `${ALICE}/conflicts/notes/1700000000000`)).toBe(s.conflict);
+    expect(shaOf(old, STATE)).toBe(state2);
+    expect(shaOf(old, `${BOB}/heads/main`)).toBe(s.bob);
+    expect(shaOf(old, 'refs/vaults/carol/x/heads/main')).toBe(hand);
+    expect(got.json()).toMatchObject({ pushed: 4, same: 2, kept: 0, dryRun: false });
+    expect(got.err).toContain(
+      `pushed ${join('alice', 'memory', 'git', 'vaults', 'notes', 'repo.git')}: 2 refs to the old repo`
+    );
+    expect(got.err.endsWith('back-sync: 4 refs pushed, 2 the same, 0 kept in the old repo\n')).toBe(
+      true
+    );
+    // The repos of the split are as they were: the back-sync reads them and writes the old repo only.
+    expect(shaOf(repoOf('alice', 'notes'), 'refs/heads/main')).toBe(head2);
+    expect(readFileSync(join(repoOf('alice', 'notes'), 'split-git.json'), 'utf8')).toBe(ledger);
+    const again = await split('--back-sync');
+    expect(again.code).toBe(0);
+    expect(again.json()).toMatchObject({ pushed: 0, same: 6, kept: 0, dryRun: false });
+    expect(again.err.includes('refs to the old repo')).toBe(false);
+  });
+
+  it('refuses a move when the old repo moved after the copy: the cut is not done, and nothing is pushed', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    // The old repo moves: the cut is not done.
+    const later = put(`${ALICE}/heads/main`, { 'note.md': 'the old repo moved on\n' });
+    const why =
+      `${ALICE}/heads/main holds ${later.slice(0, 12)} in the old repo, and the last copy did not ` +
+      `write that value to ${join('alice', 'memory', 'git', 'vaults', 'notes', 'repo.git')}: the cut is not done, or another hand wrote there`;
+    const dry = await split('--back-sync', '--dry-run');
+    expect(dry.code).toBe(1);
+    expect(dry.json().refused).toEqual([{ ref: `${ALICE}/heads/main`, why }]);
+    const got = await split('--back-sync');
+    expect(got.code).toBe(1);
+    expect(got.err).toContain(`refused: ${why}`);
+    expect(got.out).toBe('');
+    expect(shaOf(old, `${ALICE}/heads/main`)).toBe(later);
+    expect(shaOf(repoOf('alice', 'notes'), 'refs/heads/main')).toBe(s.head);
+  });
+
+  it('an old ref whose branch went after the cut is kept, is named under keptRefs, and stays in the old repo', async () => {
+    seed();
+    const gone = put(`${ALICE}/heads/gone`, { 'note.md': 'a branch that goes\n' });
+    expect((await split('--copy')).code).toBe(0);
+    // The branch goes in the new repo after the cut; the old repo still has it.
+    git(['--git-dir', repoOf('alice', 'notes'), 'update-ref', '-d', 'refs/heads/gone']);
+    const got = await split('--back-sync');
+    expect(got.code).toBe(0);
+    expect(got.json()).toMatchObject({
+      kept: 1,
+      keptRefs: [`${ALICE}/heads/gone`],
+      pushed: 0,
+      same: 4,
+    });
+    expect(shaOf(old, `${ALICE}/heads/gone`)).toBe(gone);
+    expect(got.err.endsWith('back-sync: 0 refs pushed, 4 the same, 1 kept in the old repo\n')).toBe(
+      true
+    );
+  });
+
+  it('a ref of a repo of the split with no place in the old layout is left out and is not pushed', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    // A second branch in the state repo, as a hand would leave there.
+    move(stateOf('alice'), 'refs/heads/other', { 'user.json': '{"seen":9}' });
+    const got = await split('--back-sync');
+    expect(got.code).toBe(0);
+    expect(got.json()).toMatchObject({
+      leftOut: 1,
+      leftOutRefs: ['refs/heads/other'],
+      pushed: 0,
+      same: 4,
+    });
+    expect(git(['--git-dir', old, 'for-each-ref', '--format=%(refname)'])).not.toContain(
+      'refs/heads/other'
+    );
+  });
+
+  it('gives one mode, runs with --dry-run, and no mode or both modes is refused with its text', async () => {
+    seed();
+    const both = await split('--copy', '--back-sync');
+    expect([
+      both.code,
+      both.out,
+      both.err.includes('refused: give --copy or --back-sync, not both'),
+    ]).toEqual([1, '', true]);
+    const none = await split();
+    expect([
+      none.code,
+      none.out,
+      none.err.includes('refused: give one of --dry-run, --copy or --back-sync'),
+    ]).toEqual([1, '', true]);
+    expect((await split('--back-sync', '--dry-run')).code).toBe(0);
   });
 });

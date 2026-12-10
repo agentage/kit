@@ -40,13 +40,17 @@ const GIT_ENV = {
 };
 const GIT_CONFIG = ['-c', 'core.hooksPath=/dev/null', '-c', 'protocol.file.allow=always'];
 
-export const gitRun = async (repo: string, args: string[]) => {
-  await checkRepo(repo, false);
-  return new Promise<string>((done, failed) =>
+// Git with the hooks off and the file protocol on, on a repo that may have alternates: a repo that is read.
+export const gitIn = (at: string, args: string[]) =>
+  new Promise<string>((done, failed) =>
     execFile('git', [...GIT_CONFIG, ...args], { env: GIT_ENV }, (err, out, text) =>
-      err ? failed(new Error(`git failed on ${repo}: ${text.trim()}`)) : done(out)
+      err ? failed(new Error(`git failed on ${at}: ${text.trim()}`)) : done(out)
     )
   );
+
+export const gitRun = async (repo: string, args: string[]) => {
+  await checkRepo(repo, false);
+  return gitIn(repo, args);
 };
 
 // Over the pack protocol (--no-local), so a push meanwhile gives refs that each have their objects.

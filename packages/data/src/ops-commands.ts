@@ -7,18 +7,20 @@ import { createLog } from '@agentage/extension/internal';
 import { type Env } from './config.js';
 import { rowsOf } from './ops-pg.js';
 import { askOps } from './ops-socket.js';
+import { splitGit, type SplitFlags } from './ops-split-git.js';
 import { snapshotTo } from './ops-snapshot.js';
 import { leaves, realDir, stageTree, tarTo, treeBytes, userDir } from './ops-tree.js';
 
 export type OpsIo = { env: Env; stdout: Writable; stderr: Writable };
-type Flags = { yes?: boolean; 'files-only'?: boolean };
+type Flags = { yes?: boolean; 'files-only'?: boolean } & SplitFlags;
 
 // The rows of postgres are reached only in the container of the data service (ops-pg.ts).
 const PG_LINE =
   'postgres: the rows of this user are NOT covered here; run the command in the container of the data service (docker exec) to get them\n';
 const KEPT_LINE = 'postgres: the rows of this user are kept (--files-only)\n';
 const USAGE =
-  'usage: ops export-user <user> | delete-user <user> --yes [--files-only] | snapshot (archives go to stdout)\n';
+  'usage: ops export-user <user> | delete-user <user> --yes [--files-only] | snapshot (archives go to stdout)\n' +
+  '       | split-git --from <bare repo> --ext <id> --dry-run\n';
 
 // The log of a command is JSON lines on stderr: stdout is the archive.
 const opsLog = (env: Env) =>
@@ -149,19 +151,25 @@ const dispatch = (command: string | undefined, user: string, flags: Flags, io: O
   if (command === 'export-user') return exportUser(dataDir, user, io);
   if (command === 'delete-user') return deleteUser(dataDir, user, flags, io);
   if (command === 'snapshot') return snapshot(dataDir, io);
+  if (command === 'split-git') return splitGit(dataDir, flags, io);
   throw new Error(`refused: unknown command ${command ?? '(none)'}`);
 };
 
 // The operator commands (spec 3.2): run in the image, never an HTTP route; exit 0 only when done.
 export const runOps = async (argv: string[], io: OpsIo): Promise<number> => {
   try {
-    const options = { yes: { type: 'boolean' }, 'files-only': { type: 'boolean' } } as const;
+    const options = {
+      yes: { type: 'boolean' },
+      'files-only': { type: 'boolean' },
+      'dry-run': { type: 'boolean' },
+      from: { type: 'string' },
+      ext: { type: 'string' },
+    } as const;
     const read = parseArgs({ args: argv, options, allowPositionals: true });
     const [command, user = ''] = read.positionals;
-    if (read.positionals.length > (command === 'snapshot' ? 1 : 2))
+    if (read.positionals.length > (command === 'snapshot' || command === 'split-git' ? 1 : 2))
       throw new Error(`refused: unexpected argument ${read.positionals.at(-1)}`);
-    await dispatch(command, user, read.values, io);
-    return 0;
+    return (await dispatch(command, user, read.values, io)) ?? 0;
   } catch (err) {
     io.stderr.write(`${err instanceof Error ? err.message : String(err)}\n${USAGE}`);
     return 1;

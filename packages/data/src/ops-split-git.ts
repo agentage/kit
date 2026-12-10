@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { type Dirent, existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ExtensionIdSchema } from '@agentage/extension/internal';
@@ -222,16 +222,30 @@ const report = (plan: Plan, more: Record<string, unknown> = {}) =>
     1
   )}\n`;
 
+// The entries of a folder that the listing of the split goes through. The folder is a real folder or is not
+// there, and no entry with the name of a user or of a repo is a link. A link in the place of the folder of a user,
+// or of the folder of a named repo, hid the repos under it from the listing: the back-sync pushed nothing of them
+// and said nothing. The copy refuses the same link on the way to each repo of its plan.
+const through = async (dir: string): Promise<Dirent[]> => {
+  if (!(await realDir(dir))) return [];
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries)
+    if (entry.isSymbolicLink() && SEGMENT.test(entry.name))
+      throw new Error(`refused: ${join(dir, entry.name)} is a symbolic link`);
+  return entries;
+};
+
 // The repos of the split that are on the data folder: the repo of `state` and each named repo of `vaults`.
 export const splitRepos = async (dataDir: string, ext: string): Promise<string[]> => {
   const root = resolve(dataDir);
-  const tops = (await readdir(root, { withFileTypes: true }).catch(() => []))
+  const tops = (await through(root))
     .filter((e) => e.isDirectory() && SEGMENT.test(e.name))
     .map((e) => e.name)
     .sort();
   const found: string[] = [];
   for (const user of tops) {
     const git = join(root, user, ext, 'git');
+    for (const dir of [join(root, user, ext), git, join(git, VAULTS)]) await through(dir);
     if (existsSync(join(git, STATE, DEFAULT_REPO))) found.push(join(git, STATE, DEFAULT_REPO));
     for (const vault of await namedRepos(join(git, VAULTS)))
       found.push(join(git, VAULTS, vault, DEFAULT_REPO));

@@ -943,6 +943,38 @@ describe('ops split-git --back-sync', () => {
     // The refusal came before the first push: no call of git pushes.
     expect(hooks.calls.filter((cmd) => cmd.includes('push'))).toEqual([]);
   });
+
+  it('refuses a link in the place of the folder of a named repo: that repo is not left out in silence', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    // The vault folder of alice is a link to a folder outside the data folder. The listing took a real folder
+    // there, so the back-sync pushed nothing of that repo and said nothing.
+    const elsewhere = join(root, 'elsewhere');
+    mkdirSync(elsewhere);
+    const vault = join(data, 'alice', 'memory', 'git', 'vaults', 'notes');
+    rmSync(vault, { recursive: true, force: true });
+    symlinkSync(elsewhere, vault);
+    const dry = await split('--back-sync', '--dry-run');
+    expect([dry.code, dry.out]).toEqual([1, '']);
+    expect(dry.err).toContain(`refused: ${vault} is a symbolic link`);
+    const got = await split('--back-sync');
+    expect([got.code, got.out]).toEqual([1, '']);
+    expect(got.err).toContain(`refused: ${vault} is a symbolic link`);
+    expect(hooks.calls.filter((cmd) => cmd.includes('push'))).toEqual([]);
+  });
+
+  it('refuses a link in the place of the folder of a user, as the copy does', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    const elsewhere = join(root, 'elsewhere');
+    mkdirSync(elsewhere);
+    rmSync(join(data, 'bob'), { recursive: true, force: true });
+    symlinkSync(elsewhere, join(data, 'bob'));
+    const got = await split('--back-sync');
+    expect([got.code, got.out]).toEqual([1, '']);
+    expect(got.err).toContain(`refused: ${join(data, 'bob')} is a symbolic link`);
+    expect(hooks.calls.filter((cmd) => cmd.includes('push'))).toEqual([]);
+  });
 });
 
 describe('ops split-git and the owner of a repo', () => {

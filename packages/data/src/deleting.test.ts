@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDeleting } from './deleting.js';
 import { type PoolInput } from './pool-slots.js';
 import { as, seed, SQLITE_TESTS, sqlOn, sqlServer } from './test-support/sql-server.js';
+import { until } from './test-support/until.js';
 
 const PUT = { op: 'run', sql: 'INSERT INTO t (body) VALUES (?)', params: ['mine'] };
 const ALL = { op: 'all', sql: 'SELECT body FROM t' };
@@ -96,17 +97,19 @@ describe.runIf(SQLITE_TESTS)('a user that the operator deletes, in the data serv
       op: 'get',
       sql: 'WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 2000000) SELECT count(*) AS n FROM c',
     };
+    // A user with no handle yet: its first handle is there once the call passed the guard of the route. No clock.
+    seed(s.dataDir, 'user-3');
     const order: string[] = [];
-    const call = sql()(await as('user-2'), 'lite', slow).then((got) => (order.push('call'), got));
-    await new Promise((done) => setTimeout(done, 150));
-    expect(s.pool.held(handlesOf('user-2'))).toBe(1);
-    const closing = s.deleting.close('user-2').then(() => void order.push('close'));
+    const call = sql()(await as('user-3'), 'lite', slow).then((got) => (order.push('call'), got));
+    await until(() => s.pool.held(handlesOf('user-3')) === 1);
+    const closing = s.deleting.close('user-3').then(() => void order.push('close'));
     const [got] = await Promise.all([call, closing]);
-    expect([order, got.status, s.pool.held(handlesOf('user-2'))]).toEqual([
+    // The handle goes when the query ends, before its answer reaches this test: so the close can end first.
+    expect([order.slice().sort(), got.status, s.pool.held(handlesOf('user-3'))]).toEqual([
       ['call', 'close'],
       200,
       0,
     ]);
-    s.deleting.release('user-2');
+    s.deleting.release('user-3');
   });
 });

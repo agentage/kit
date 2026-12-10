@@ -3,7 +3,9 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { testDatabases } from '../context/test-databases.js';
+import { childEnv } from '../host/child-env.js';
 import { tempDir, tempPackage, removeTempPackages } from '../test-support/packages.js';
+import { GIT_FOLDERS_ENV, gitFoldersIn } from './git-database.js';
 import { localDatabases } from './local-databases.js';
 import { openDatabase } from './open-database.js';
 
@@ -79,5 +81,34 @@ describe('a local git database', () => {
       await test.close();
       await removeTempPackages();
     }
+  });
+});
+
+const SPEC = {
+  id: 'memory',
+  dir: '/pkg',
+  dataDir: '/data/memory',
+  settings: {},
+  secrets: {},
+  origin: 'http://127.0.0.1',
+};
+
+describe('the git folders of a child in its env', () => {
+  it('go in as one value by name, and come back as they went', () => {
+    expect(childEnv(SPEC, '/run/secrets')).not.toHaveProperty(GIT_FOLDERS_ENV);
+    const env = childEnv(
+      { ...SPEC, gitFolders: { vaults: '/data/u/memory/git/vaults' } },
+      '/run/secrets'
+    );
+    expect(gitFoldersIn(env)).toEqual({ vaults: '/data/u/memory/git/vaults' });
+  });
+
+  it('read as none when the value is absent or damaged', () => {
+    expect(gitFoldersIn({})).toEqual({});
+    expect(gitFoldersIn({ [GIT_FOLDERS_ENV]: '{' })).toEqual({});
+    expect(gitFoldersIn({ [GIT_FOLDERS_ENV]: '["a"]' })).toEqual({});
+    expect(gitFoldersIn({ [GIT_FOLDERS_ENV]: JSON.stringify({ a: 1, b: '/x' }) })).toEqual({
+      b: '/x',
+    });
   });
 });

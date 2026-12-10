@@ -2,10 +2,30 @@
 // remote over smart HTTP; here the package runs git in the folder itself, as a package with a git store does.
 import { mkdirSync } from 'node:fs';
 import { SharedError } from '../shared/shared-error.js';
-import { type DatabaseMode, type GitFolder } from '../shared/shared.types.js';
+import { type Database, type DatabaseMode, type GitFolder } from '../shared/shared.types.js';
 import { gitAccessOf } from '../store/git-env.js';
 import { type DatabasePlace, gitDir } from './database-path.js';
 import { type DatabaseHandle } from './sqlite-database.js';
+
+// The env contract of a child of the daemon: the host names the folder of each git database by the name
+// ctx.db() takes (child-env.ts); the child reads it (ipc-databases.ts).
+export const GIT_FOLDERS_ENV = 'AGENTAGE_GIT_FOLDERS';
+
+export const gitFoldersIn = (
+  env: Readonly<Record<string, string | undefined>>
+): Record<string, string> => {
+  try {
+    const read = JSON.parse(env[GIT_FOLDERS_ENV] ?? '{}') as unknown;
+    if (!read || typeof read !== 'object' || Array.isArray(read)) return {};
+    return Object.fromEntries(
+      Object.entries(read).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string'
+      )
+    );
+  } catch {
+    return {};
+  }
+};
 
 export interface GitInput extends DatabasePlace {
   mode: DatabaseMode;
@@ -24,20 +44,18 @@ export const gitFolderOf = (input: GitInput): GitFolder => {
   return gitAccessOf(dir);
 };
 
-export const openGitDatabase = async (input: GitInput): Promise<DatabaseHandle> => {
-  const git = gitFolderOf(input);
-  // The handle has no SQL: the package runs git in the folder with that env.
+// The handle has no SQL: the package runs git in the folder with that env.
+const refusing = (name: string, git: GitFolder): Database => {
   const noSql = () =>
-    Promise.reject(
-      new SharedError('NOT_ALLOWED', `database ${input.name}: git has no SQL, use git`)
-    );
-  return {
-    mode: input.mode,
-    all: noSql,
-    get: noSql,
-    run: noSql,
-    batch: noSql,
-    git,
-    close: () => undefined,
-  };
+    Promise.reject(new SharedError('NOT_ALLOWED', `database ${name}: git has no SQL, use git`));
+  return { mode: 'own', all: noSql, get: noSql, run: noSql, batch: noSql, git };
 };
+
+export const openGitDatabase = async (input: GitInput): Promise<DatabaseHandle> => ({
+  ...refusing(input.name, gitFolderOf(input)),
+  close: () => undefined,
+});
+
+// The handle of a folder that exists: the daemon made it and named it in the env of a sealed child.
+export const localGitDatabase = (dir: string, name: string): Database =>
+  refusing(name, gitAccessOf(dir));

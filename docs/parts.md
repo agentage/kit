@@ -184,8 +184,10 @@ writable (`checks.store`, `checks["store:git"]`).
 - `createTestContext()`: the manifest defaults in `ctx.settings` (from `./package.json` of the same id, or the `manifest` option; your `settings` win), a recording log, `ctx.spans`, jobs you run with `runJob`, tools.
   `{ store: true }` gives a throwaway in-process postgres with the package's migrations and seeds.
   `{ args }` gives a command context that records its output. `{ shared }` gives qualified
-  setting and secret values. `ctx.db(name)` opens a throwaway SQLite file with the own migrations.
-  Inside the extension package the keys are checked against its manifest.
+  setting and secret values. `ctx.db(name)` opens an own database with its declared engine and the
+  own migrations. A sqlite database is a throwaway file. A postgres database runs on PGlite, and
+  takes about 400 MiB of memory. A git database is a folder. A used database is a throwaway SQLite
+  file. Inside the extension package the keys are checked against its manifest.
 - `startTestServer({ create })` tests an api part. `startTestMcp({ create })` tests an mcp part.
 - `startTestServer` runs no token check by default. A handler that reads the caller gets the test
   caller of the context: `sub` `usr_test` with the one scope `{id}:read`. Pass `scopes` to run the

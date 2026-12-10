@@ -1,14 +1,19 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, parse, sep } from 'node:path';
-import { type ExtensionPackage, hasStore } from '@agentage/extension/internal';
+import { databaseTypeOf, type ExtensionPackage, hasStore } from '@agentage/extension/internal';
 import { assertReach, real } from './seal-reach.js';
 
 // partial: on, with the child-process grant of a git store (PD2): git itself runs outside the seal.
 export type Seal = 'on' | 'off' | 'partial';
 
-// G6 (PD2): a git store spawns git for each operation; no other package gets a child process.
-export const spawnsGit = (pkg: ExtensionPackage): boolean => hasStore(pkg, 'git');
+// G6 (PD2): a git store spawns git for each operation; a local git database is the same work in its folder;
+// no other package gets a child process.
+export const spawnsGit = (pkg: ExtensionPackage): boolean =>
+  hasStore(pkg, 'git') ||
+  Object.values(pkg.agentage.databases ?? {}).some(
+    (entry) => databaseTypeOf(entry, 'local') === 'git'
+  );
 
 export const sealOfEntry = (seal: Seal, pkg: ExtensionPackage | undefined): Seal =>
   seal === 'on' && pkg && spawnsGit(pkg) ? 'partial' : seal;
@@ -105,13 +110,16 @@ interface SealAt {
   runDir: string;
   dataDir: string;
   childProcess?: boolean;
+  // The folders of the git databases of the child: it runs git in them.
+  gitFolders?: string[];
 }
 
-// C2: read kit, tree, run/{id}, data/{id}; write the last two; no worker, addon, WASI, sqlite; a child process for git only.
+// C2: read kit, tree, run/{id}, data/{id} and the git folders; write the last ones; no worker, addon, WASI,
+// sqlite; a child process for git only.
 export const sealFlags = (at: SealAt): string[] => {
   const { id, main, dir, configDir, runDir, dataDir } = at;
   const both = (paths: string[]) => [...new Set(paths.flatMap((path) => [path, real(path)]))];
-  const writes = both([runDir, dataDir]);
+  const writes = both([runDir, dataDir, ...(at.gitFolders ?? [])]);
   const kit = both([...kitReadDirs(main), treeOf(dir)]);
   assertReach(kit, writes, configDir, id);
   const reads = [...new Set([...kit, ...writes])];

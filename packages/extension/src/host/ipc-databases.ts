@@ -2,6 +2,7 @@ import { readManifest } from '../manifest/read-manifest.js';
 import { type Env } from '../runtime/build-info.js';
 import { databaseModes } from '../shared/declared.js';
 import { DB_MESSAGE, replyOf, type DbOp, type DbReply } from '../database/broker-protocol.js';
+import { gitFoldersIn, localGitDatabase } from '../database/git-database.js';
 import { SharedError } from '../shared/shared-error.js';
 import {
   type Database,
@@ -102,9 +103,25 @@ export const parentDatabases = (
     facade(call, name, Object.hasOwn(modes, name) ? (modes[name] ?? 'read') : 'read');
 };
 
-// The provider of a child of the daemon; none without an IPC channel (the one container).
+// The provider of a child of the daemon. A git database is the folder the daemon named: the child runs git
+// there itself, and its SQL methods refuse. Every other name goes through the channel.
+export const childDatabases = (
+  channel: ParentChannel,
+  modes: Readonly<Record<string, DatabaseMode>>,
+  git: Readonly<Record<string, string>>
+): DatabaseProvider => {
+  const sql = parentDatabases(channel, modes);
+  return (name) => {
+    // The daemon names own git databases only: a handle of that folder is own, and nothing else.
+    const folder = Object.hasOwn(git, name) && modes[name] === 'own' ? git[name] : undefined;
+    if (!folder) return sql(name);
+    return localGitDatabase(folder, name);
+  };
+};
+
+// None without an IPC channel (the one container).
 export const daemonDatabases = async (env: Env): Promise<DatabaseProvider | undefined> => {
   if (!process.send) return undefined;
   const pkg = await readManifest(env['AGENTAGE_EXTENSION_DIR'] || process.cwd());
-  return parentDatabases(process as ParentChannel, databaseModes(pkg.agentage));
+  return childDatabases(process as ParentChannel, databaseModes(pkg.agentage), gitFoldersIn(env));
 };

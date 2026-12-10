@@ -112,7 +112,17 @@ const execArgvOf = async (node: string, main: string, spec: LaunchSpec, run: Run
   const configDir = configDirOf(spec.dataDir);
   const { id, dir, dataDir } = spec;
   const childProcess = spawnsGit(await readManifest(dir));
-  return sealFlags({ id, main, dir, configDir, runDir: run.runDir, dataDir, childProcess });
+  const gitFolders = Object.values(spec.gitFolders ?? {});
+  return sealFlags({
+    id,
+    main,
+    dir,
+    configDir,
+    runDir: run.runDir,
+    dataDir,
+    childProcess,
+    gitFolders,
+  });
 };
 
 // The listed env of the daemon, then the child's own: TMPDIR in run/{id}, the test clock when not 1.

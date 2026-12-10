@@ -52,15 +52,33 @@ describe('localDatabases', () => {
     );
   });
 
-  it('refuses a local type other than sqlite', () => {
-    const targets = { state: { ...TARGETS.state, type: 'postgres' as const } };
+  it('refuses a local git database for now', () => {
+    const targets = { state: { ...TARGETS.state, type: 'git' as const } };
     const dbs = localDatabases({ dataDir: '/d', owners: { sync: '/p' }, targets });
     expect(() => dbs.provider('state')).toThrow(
       expect.objectContaining({
         code: 'UNAVAILABLE',
-        message: 'database state: the type is "postgres": this host supports only "sqlite" for now',
+        message:
+          'database state: the type is "git": this host serves "sqlite" and "postgres" for now',
       })
     );
+  });
+
+  it('names the type postgres in the open input, and no type for sqlite', async () => {
+    const open = vi.fn(async () => handle());
+    const targets = { state: { ...TARGETS.state, type: 'postgres' as const } };
+    const dbs = localDatabases({ dataDir: '/d', owners: { sync: '/p' }, targets, open });
+    void dbs.provider('state').mode;
+    expect(open).not.toHaveBeenCalled();
+    await dbs.provider('state').all('select 1');
+    expect(open).toHaveBeenCalledWith({
+      dataDir: '/d',
+      ownerId: 'sync',
+      ownerDir: '/p',
+      name: 'state',
+      mode: 'own',
+      type: 'postgres',
+    });
   });
 
   it('closes nothing after a failed open', async () => {

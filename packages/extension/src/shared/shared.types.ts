@@ -31,12 +31,20 @@ export interface GitFolder {
   readonly env: Readonly<Record<string, string>>;
 }
 
+// The admin door of the data service: the same database, with a record for each call, for one other user.
+export interface AdminDoor {
+  user: string;
+}
+
 export interface Database {
   readonly mode: DatabaseMode;
   // Only on a cloud git database, whose SQL methods throw NOT_ALLOWED.
   readonly remote?: GitRemote;
   // Only on a local git database, whose SQL methods throw NOT_ALLOWED too.
   readonly git?: GitFolder;
+  // Through the admin door of the cloud data service: the token has the admin scope of the extension, and
+  // each call leaves a record with the reason. A host with no data service throws LOCAL_ADMIN.
+  admin(reason: string, door: AdminDoor): Database;
   all<Row = Record<string, unknown>>(sql: string, params?: SqlParams): Promise<Row[]>;
   get<Row = Record<string, unknown>>(sql: string, params?: SqlParams): Promise<Row | undefined>;
   run(sql: string, params?: SqlParams): Promise<{ changes: number; lastInsertRowid: number }>;

@@ -2,6 +2,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type AuditRecord } from './audit.js';
 import { cloudDatabases, runAsCaller } from '@agentage/extension/internal';
 import { KEYS } from './test-support/fixture.js';
 import { pgServer } from './test-support/pg-server.js';
@@ -19,12 +20,14 @@ const live = livePg(2);
 let up: Awaited<ReturnType<typeof pgServer>>;
 let provider: NonNullable<Awaited<ReturnType<typeof cloudDatabases>>>;
 const bearers: Record<string, string> = {};
+// Each admin call of the client leaves one record here (doors.ts).
+const records: AuditRecord[] = [];
 const asUser = <T>(sub: string, fn: () => Promise<T>) =>
   runAsCaller({ sub, scopes: ['notes:write'] }, fn, bearers[sub]);
 
 beforeAll(async () => {
   if (!live) return;
-  up = await pgServer();
+  up = await pgServer({ admin: 'x', audit: { write: async (r) => void records.push(r) } });
   for (const sub of ['user-a', 'user-b']) bearers[sub] = await as(sub);
   const dir = await mkdtemp(join(tmpdir(), 'contract-pg-'));
   await writeFile(join(dir, 'package.json'), JSON.stringify(MANIFEST));
@@ -63,5 +66,19 @@ describe.runIf(live)('the ctx.db() cloud client on postgres', () => {
     expect(await mine('user-a')).toEqual([{ body: 'a1' }]);
     expect(await mine('user-b')).toEqual([{ body: 'b1' }]);
     await expect(db.all('select 1')).rejects.toMatchObject({ code: 'NO_CALLER' });
+  });
+
+  it('admin(reason, { user }) runs as the admin login: the rows of the named user, and a record', async () => {
+    const boss = await as('admin-1', 'admin');
+    const asAdmin = <T>(fn: () => Promise<T>) =>
+      runAsCaller({ sub: 'admin-1', scopes: ['notes:admin'] }, fn, boss);
+    const door = provider('pg').admin('ticket 1', { user: 'user-b' });
+    const of = 'select body from notes where owner = $1 order by id';
+    expect(await asAdmin(() => door.all(of, ['user-b']))).toEqual([{ body: 'b1' }]);
+    expect(await asAdmin(() => door.all(of, ['user-a']))).toEqual([{ body: 'a1' }]);
+    expect(records.map((r) => [r.type, r.adminSub, r.targetUser, r.reason, r.op])).toEqual([
+      ['postgres', 'admin-1', 'user-b', 'ticket 1', 'all'],
+      ['postgres', 'admin-1', 'user-b', 'ticket 1', 'all'],
+    ]);
   });
 });

@@ -200,6 +200,15 @@ SQLite's own message and never holds a parameter value.
 | `NO_CALLER`      | cloud only: a call with no user request in scope                                                 |
 | `UNAUTHORIZED`   | cloud only: the data service refused the service key or the user token                           |
 | `FORBIDDEN`      | cloud only: the token has the wrong extension or verb                                            |
+| `LOCAL_ADMIN`    | `admin()` on a host with no data service: the cli, a test, a child of the daemon                 |
+
+`ctx.db(name).admin(reason, { user })` is the same database through the admin door of the data service.
+The request needs a token with the `admin` scope of the extension. The data service writes a record for
+each call: which admin, for which user, and why. The reason has 1 to 200 printable ASCII characters. The
+user is one other user, by its id. On `sqlite` the call opens the database of that user. On `postgres` the
+call runs as the admin login of the extension. That login reaches every row, so the SQL must name the
+user. On `git` the data service answers `FORBIDDEN` until the door opens there. A host with no data
+service throws `LOCAL_ADMIN`.
 
 A host resolves the values with `resolveShared(own, owners, buckets)` from
 `@agentage/extension/tool`. The buckets map an owner (an extension id or `shared`) to its values.

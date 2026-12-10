@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 import { cappedRows, dbError } from './db-run.js';
+import { noAdmin } from './database-path.js';
 import { batchStep, plainStatement } from './sql-text.js';
 import {
   type Database,
@@ -65,6 +66,7 @@ const guard = <T>(fn: () => T): Promise<T> => {
 // The async Database over one sync handle, the same shape a host serves over IPC.
 export const databaseOf = (db: DatabaseSync, mode: DatabaseMode): DatabaseHandle => ({
   mode,
+  admin: noAdmin(),
   all: <Row>(sql: string, params?: SqlParams) =>
     guard(() => ALL(prepared(db, sql), params) as Row[]),
   get: <Row>(sql: string, params?: SqlParams) =>

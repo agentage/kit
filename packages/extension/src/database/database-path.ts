@@ -52,6 +52,14 @@ const engineDir = (p: DatabasePlace, engine: 'postgres' | 'git'): string =>
 export const postgresDir = (p: DatabasePlace): string => engineDir(p, 'postgres');
 export const gitDir = (p: DatabasePlace): string => engineDir(p, 'git');
 
+// The admin door needs the data service of the cloud: every handle of a local host throws this.
+export const noAdmin = (name?: string) => (): never => {
+  throw new SharedError(
+    'LOCAL_ADMIN',
+    `${name ? `database ${name}` : 'this database'}: the admin door needs the data service of the cloud`
+  );
+};
+
 // The owner's folder of one user: purge deletes it.
 export const ownerDatabaseDir = (p: Omit<DatabasePlace, 'name'>): string =>
   dirname(dirname(dirname(databaseFile({ ...p, name: 'x' }))));

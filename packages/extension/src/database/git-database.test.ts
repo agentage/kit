@@ -21,6 +21,9 @@ describe('a local git database', () => {
       expect(db.mode).toBe('own');
       expect(db.remote).toBeUndefined();
       expect(db.git?.cwd).toBe(dir);
+      expect(() => db.admin('ticket 1', { user: 'u_2' })).toThrow(
+        expect.objectContaining({ code: 'LOCAL_ADMIN' })
+      );
       expect(db.git?.env).toMatchObject({
         HOME: dir,
         GIT_CONFIG_NOSYSTEM: '1',

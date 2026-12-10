@@ -15,7 +15,8 @@ export type SharedErrorCode =
   | 'QUOTA'
   | 'NO_CALLER'
   | 'UNAUTHORIZED'
-  | 'FORBIDDEN';
+  | 'FORBIDDEN'
+  | 'LOCAL_ADMIN';
 
 export class SharedError extends Error {
   override readonly name = 'SharedError';

@@ -8,6 +8,7 @@ import {
   runAsCaller,
   SharedError,
 } from '@agentage/extension/internal';
+import { type AuditRecord } from './audit.js';
 import { KEYS } from './test-support/fixture.js';
 import { as, seed, SQLITE_TESTS, sqlServer } from './test-support/sql-server.js';
 
@@ -27,6 +28,8 @@ let up: Awaited<ReturnType<typeof sqlServer>>;
 let provider: NonNullable<Awaited<ReturnType<typeof cloudDatabases>>>;
 let env: Record<string, string>;
 const bearers: Record<string, string> = {};
+// Each admin call of the client leaves one record here (doors.ts).
+const records: AuditRecord[] = [];
 
 const providerFor = async (key: string) => {
   const file = join(env['AGENTAGE_EXTENSION_DIR'] ?? '', `key-${key.slice(0, 4)}`);
@@ -46,7 +49,7 @@ const refused = (work: Promise<unknown>) =>
 
 beforeAll(async () => {
   if (!SQLITE_TESTS) return;
-  up = await sqlServer();
+  up = await sqlServer({ audit: { write: async (r) => void records.push(r) } });
   for (const sub of [A, B]) seed(up.dataDir, sub);
   for (const sub of [A, B]) bearers[sub] = await as(sub);
   const dir = await mkdtemp(join(tmpdir(), 'contract-'));
@@ -70,6 +73,28 @@ describe.runIf(SQLITE_TESTS)('the ctx.db() cloud client against the real data se
     expect(await mine(A)).toEqual([{ body: 'a1' }]);
     expect(await mine(B)).toEqual([{ body: 'b1' }, { body: 'b2' }]);
     expect(await asUser(A, () => lite().get('SELECT body FROM t WHERE id = 9'))).toBeUndefined();
+  });
+
+  it('admin(reason, { user }) goes through the admin door: a record, then the database of that user', async () => {
+    const boss = await as('admin-1', 'admin');
+    const asAdmin = <T>(fn: () => Promise<T>) =>
+      runAsCaller({ sub: 'admin-1', scopes: ['notes:admin'] }, fn, boss);
+    const door = lite().admin('ticket 1', { user: B });
+    expect(
+      await asAdmin(() => door.run('INSERT INTO t (body) VALUES (?)', ['by admin']))
+    ).toMatchObject({
+      changes: 1,
+    });
+    const rows = await asAdmin(() => door.all('SELECT body FROM t ORDER BY id'));
+    expect(rows.at(-1)).toEqual({ body: 'by admin' });
+    expect(
+      await refused(asAdmin(() => lite().admin('t', { user: 'admin-1' }).all('SELECT 1')))
+    ).toBe('FORBIDDEN');
+    expect(await refused(asUser(A, () => door.all('SELECT 1')))).toBe('FORBIDDEN');
+    expect(records.map((r) => [r.type, r.adminSub, r.targetUser, r.reason, r.op])).toEqual([
+      ['sqlite', 'admin-1', B, 'ticket 1', 'run'],
+      ['sqlite', 'admin-1', B, 'ticket 1', 'all'],
+    ]);
   });
 
   it('every value kind round trips; SQLite gives integers back as numbers', async () => {

@@ -33,6 +33,10 @@ describe('ctx.db() of a sealed child', () => {
     }));
     const db = parentDatabases(d.channel, { notes: 'own', 'keeper.notes': 'read' })('notes');
     expect(db.mode).toBe('own');
+    // The admin door needs the data service: a child of the daemon has none.
+    expect(() => db.admin('t', { user: 'u' })).toThrow(
+      expect.objectContaining({ code: 'LOCAL_ADMIN' })
+    );
     expect(await db.all('SELECT 1')).toEqual([{ n: 1 }]);
     expect(await db.run('UPDATE t SET x = 1')).toEqual({ changes: 2, lastInsertRowid: 3 });
     await db.batch([{ sql: 'DELETE FROM t' }]);

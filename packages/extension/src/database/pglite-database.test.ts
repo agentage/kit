@@ -38,6 +38,9 @@ describe('the handle of a local postgres database', () => {
     const [data, pkg] = await place({ 'migrations/postgres/state/001-notes.sql': NOTES });
     const db = await open(at(data, pkg, 'User-A'));
     expect(db.mode).toBe('write');
+    expect(() => db.admin('ticket 1', { user: 'u_2' })).toThrow(
+      expect.objectContaining({ code: 'LOCAL_ADMIN' })
+    );
     expect(await db.run("insert into notes (body) values ('a1')")).toEqual({
       changes: 1,
       lastInsertRowid: 0,

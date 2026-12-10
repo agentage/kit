@@ -247,3 +247,49 @@ describe('hostDatabases: the explicit order', () => {
     );
   });
 });
+
+describe('ctx.db(name).admin(reason, { user }) in the cloud', () => {
+  it('puts the reason and the user on each call; the handle without them sends neither', async () => {
+    const db = ctxOf().db('notes');
+    const door = db.admin('ticket 1', { user: 'u_2' });
+    reply = () => ok([]);
+    expect(door.mode).toBe('own');
+    await as('a', () => door.all('SELECT'));
+    expect(sent[0]?.headers).toMatchObject({
+      'x-agentage-admin-reason': 'ticket 1',
+      'x-agentage-admin-user': 'u_2',
+    });
+    await as('a', () => db.get('SELECT'));
+    expect(sent[1]?.headers).not.toHaveProperty('x-agentage-admin-reason');
+    expect(sent[1]?.headers).not.toHaveProperty('x-agentage-admin-user');
+    // The git remote of an admin handle carries them too.
+    const remote = ctxOf().db('tree').admin('ticket 2', { user: 'u_2' }).remote;
+    expect(await as('a', () => Promise.resolve(remote?.headers()))).toMatchObject({
+      'x-agentage-admin-reason': 'ticket 2',
+      'x-agentage-admin-user': 'u_2',
+    });
+  });
+
+  it('refuses a reason or a user that the service refuses: INVALID, and no request', async () => {
+    const db = ctxOf().db('notes');
+    for (const [reason, user] of [
+      ['ticket \u2014 1', 'u_2'],
+      ['', 'u_2'],
+      ['x'.repeat(201), 'u_2'],
+      ['ticket 1', 'bad user'],
+      ['ticket 1', '../etc'],
+    ] as const)
+      expect(() => db.admin(reason, { user })).toThrow(
+        expect.objectContaining({ code: 'INVALID' })
+      );
+    expect(sent).toEqual([]);
+  });
+
+  it('a token with no admin scope gets the answer of the service: FORBIDDEN', async () => {
+    reply = () => refuse(fail('FORBIDDEN', 'admin needs a token with the admin scope'));
+    const refusal = await refusalOf(
+      as('a', () => ctxOf().db('notes').admin('ticket 1', { user: 'u_2' }).all('SELECT'))
+    );
+    expect(refusal).toMatchObject({ code: 'FORBIDDEN' });
+  });
+});

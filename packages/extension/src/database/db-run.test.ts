@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { SharedError } from '../shared/shared-error.js';
 import { type Database } from '../shared/shared.types.js';
+import { noAdmin } from './database-path.js';
 import { cappedRows, outcomeOf, runCall, sizeOf } from './db-run.js';
 
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ i, text: 'x'.repeat(10) }));
 
 const fake = (all: unknown[]): Database => ({
   mode: 'own',
+  admin: noAdmin(),
   all: async <Row>() => all as Row[],
   get: async <Row>() => all[0] as Row,
   run: async () => ({ changes: 1, lastInsertRowid: 1 }),

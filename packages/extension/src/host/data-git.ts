@@ -1,3 +1,4 @@
+import { noAdmin } from '../database/database-path.js';
 import { SharedError } from '../shared/shared-error.js';
 import { type Database } from '../shared/shared.types.js';
 
@@ -5,7 +6,8 @@ import { type Database } from '../shared/shared.types.js';
 export const gitDatabase = (
   base: string,
   name: string,
-  headers: () => Record<string, string>
+  headers: () => Record<string, string>,
+  admin: Database['admin'] = noAdmin(name)
 ): Database => {
   const noSql = () =>
     Promise.reject(new SharedError('NOT_ALLOWED', `database ${name}: git has no SQL, use remote`));
@@ -16,6 +18,7 @@ export const gitDatabase = (
     get: noSql,
     run: noSql,
     batch: noSql,
+    admin,
     remote: { url, headers },
   };
 };

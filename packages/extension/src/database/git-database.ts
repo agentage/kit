@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { SharedError } from '../shared/shared-error.js';
 import { type Database, type DatabaseMode, type GitFolder } from '../shared/shared.types.js';
 import { gitAccessOf } from '../store/git-env.js';
-import { type DatabasePlace, gitDir } from './database-path.js';
+import { type DatabasePlace, gitDir, noAdmin } from './database-path.js';
 import { type DatabaseHandle } from './sqlite-database.js';
 
 // The env contract of a child of the daemon: the host names the folder of each git database by the name
@@ -48,7 +48,15 @@ export const gitFolderOf = (input: GitInput): GitFolder => {
 const refusing = (name: string, git: GitFolder): Database => {
   const noSql = () =>
     Promise.reject(new SharedError('NOT_ALLOWED', `database ${name}: git has no SQL, use git`));
-  return { mode: 'own', all: noSql, get: noSql, run: noSql, batch: noSql, git };
+  return {
+    mode: 'own',
+    admin: noAdmin(name),
+    all: noSql,
+    get: noSql,
+    run: noSql,
+    batch: noSql,
+    git,
+  };
 };
 
 export const openGitDatabase = async (input: GitInput): Promise<DatabaseHandle> => ({

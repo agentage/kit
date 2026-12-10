@@ -7,6 +7,7 @@ import {
   type GitFolder,
   type SqlParams,
 } from '../shared/shared.types.js';
+import { noAdmin } from './database-path.js';
 import { gitFolderOf } from './git-database.js';
 import { openDatabase, type OpenDatabaseInput } from './open-database.js';
 import { type DatabaseHandle } from './sqlite-database.js';
@@ -35,6 +36,7 @@ export const lazyDatabase = (
   git?: GitFolder
 ): Database => ({
   mode,
+  admin: noAdmin(),
   ...(git && { git }),
   all: async <Row>(sql: string, params?: SqlParams) => (await handle()).all<Row>(sql, params),
   get: async <Row>(sql: string, params?: SqlParams) => (await handle()).get<Row>(sql, params),

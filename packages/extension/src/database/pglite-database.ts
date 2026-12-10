@@ -2,7 +2,7 @@
 // opens it. One connection serves the calls one at a time; openPrepared makes the database and the session.
 import { SharedError } from '../shared/shared-error.js';
 import { type SqlParams, type SqlStep } from '../shared/shared.types.js';
-import { LOCAL_USER } from './database-path.js';
+import { LOCAL_USER, noAdmin } from './database-path.js';
 import { cappedRows, type DbCall } from './db-run.js';
 import { PARSERS, TEXT } from './pg-parsers.js';
 import { CALLER_SETTING } from './pg-rule.js';
@@ -99,6 +99,7 @@ const handleOf = (prepared: Prepared, parsers: Parsers, input: PgliteInput): Pgl
   const closed = new Promise<void>((resolve) => (end = resolve));
   return {
     mode: input.mode,
+    admin: noAdmin(input.name),
     all: <Row = Record<string, unknown>>(sql: string, params?: SqlParams) =>
       alone({ op: 'all', sql, params }) as Promise<Row[]>,
     get: async <Row = Record<string, unknown>>(sql: string, params?: SqlParams) =>

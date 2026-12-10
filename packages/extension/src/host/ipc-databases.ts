@@ -2,6 +2,7 @@ import { readManifest } from '../manifest/read-manifest.js';
 import { type Env } from '../runtime/build-info.js';
 import { databaseModes } from '../shared/declared.js';
 import { DB_MESSAGE, replyOf, type DbOp, type DbReply } from '../database/broker-protocol.js';
+import { noAdmin } from '../database/database-path.js';
 import { gitFoldersIn, localGitDatabase } from '../database/git-database.js';
 import { SharedError } from '../shared/shared-error.js';
 import {
@@ -68,6 +69,7 @@ type Call = ReturnType<typeof callerOf>;
 
 const facade = (call: Call, name: string, mode: DatabaseMode): Database => ({
   mode,
+  admin: noAdmin(name),
   all: async <Row>(sql: string, params?: SqlParams) =>
     (await call(name, 'all', { sql, params })) as Row[],
   get: async <Row>(sql: string, params?: SqlParams) =>

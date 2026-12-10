@@ -105,12 +105,43 @@ const answerOf = async (name: string, res: Response): Promise<unknown> => {
   throw fault(codeOf(code), name, why);
 };
 
-const callOf = (t: DataTarget) => async (name: string, op: DbOp, body: WireBody) => {
-  const headers = { 'content-type': 'application/json', ...identityOf(t.key, name) };
-  const text = checkedText(name, { op, ...body });
-  const res = await reach(t, name, op, { method: 'POST', headers, body: text, redirect: 'error' });
-  return answerOf(name, res);
+// The admin door of the data service (its doors.ts): a reason for the record, and the one user it is for.
+type WireDoor = { reason: string; user: string };
+// The rules of the service, checked here too: fetch refuses a header value with a character outside
+// Latin-1, and that would look like a service that cannot be reached.
+const REASON = /^[\x20-\x7e]{1,200}$/;
+const USER_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const doorOf = (name: string, reason: string, user: string): WireDoor => {
+  if (!REASON.test(reason))
+    throw fault('INVALID', name, 'admin needs a reason of 1 to 200 printable ASCII characters');
+  if (!USER_ID.test(user))
+    throw fault(
+      'INVALID',
+      name,
+      'admin needs one user id: a letter or a digit, then letters, digits, _ or -'
+    );
+  return { reason, user };
 };
+const ADMIN = { reason: 'x-agentage-admin-reason', user: 'x-agentage-admin-user' };
+const doorHeaders = (door?: WireDoor): Record<string, string> =>
+  door ? { [ADMIN.reason]: door.reason, [ADMIN.user]: door.user } : {};
+
+const callOf =
+  (t: DataTarget, door?: WireDoor) => async (name: string, op: DbOp, body: WireBody) => {
+    const headers = {
+      'content-type': 'application/json',
+      ...identityOf(t.key, name),
+      ...doorHeaders(door),
+    };
+    const text = checkedText(name, { op, ...body });
+    const res = await reach(t, name, op, {
+      method: 'POST',
+      headers,
+      body: text,
+      redirect: 'error',
+    });
+    return answerOf(name, res);
+  };
 
 type Call = ReturnType<typeof callOf>;
 type Ran = Awaited<ReturnType<Database['run']>>;
@@ -118,8 +149,9 @@ type Ran = Awaited<ReturnType<Database['run']>>;
 const ranOf = (answer: unknown): Ran =>
   ({ lastInsertRowid: 0, ...(answer as Partial<Ran>) }) as Ran;
 
-const facade = (call: Call, name: string): Database => ({
+const facade = (call: Call, name: string, admin: Database['admin']): Database => ({
   mode: 'own',
+  admin,
   all: async <Row>(sql: string, params?: SqlParams) =>
     (await call(name, 'all', { sql, ...paramsOf(params) })) as Row[],
   get: async <Row>(sql: string, params?: SqlParams) =>
@@ -141,12 +173,15 @@ const ownType = (pkg: ExtensionPackage, name: string) => {
 
 // ctx.db() of a cloud part: each call goes to the data service of its app host over HTTP.
 export const dataDatabases = (pkg: ExtensionPackage, target: DataTarget): DatabaseProvider => {
-  const call = callOf(target);
-  const headers = (name: string) => () => identityOf(target.key, name);
-  return (name) =>
-    ownType(pkg, name) === 'git'
-      ? gitDatabase(target.url, name, headers(name))
-      : facade(call, name);
+  // admin() is the same database with the door headers on each call, or on the git remote of the caller.
+  const handle = (name: string, door?: WireDoor): Database => {
+    const admin: Database['admin'] = (reason, { user }) => handle(name, doorOf(name, reason, user));
+    const headers = () => ({ ...identityOf(target.key, name), ...doorHeaders(door) });
+    return ownType(pkg, name) === 'git'
+      ? gitDatabase(target.url, name, headers, admin)
+      : facade(callOf(target, door), name, admin);
+  };
+  return (name) => handle(name);
 };
 
 // The service key of a file the name of which every error says; the value is never in a message.

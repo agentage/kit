@@ -41,6 +41,13 @@ const opened = async (input: OpenDatabaseInput) => {
 };
 
 describe('openDatabase own', () => {
+  it('answers LOCAL_ADMIN on the admin door: a local host has no data service', async () => {
+    const db = await opened({ ...(await at()), mode: 'own' });
+    expect(() => db.admin('ticket 1', { user: 'u_2' })).toThrow(
+      expect.objectContaining({ code: 'LOCAL_ADMIN' })
+    );
+  });
+
   it('makes the file, applies the migrations and counts them in user_version', async () => {
     const where = await at();
     const db = await opened({ ...where, mode: 'own' });

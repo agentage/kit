@@ -2,11 +2,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { tempDir, removeTempPackages } from '../test-support/packages.js';
+import { noAdmin } from './database-path.js';
 import { localDatabases } from './local-databases.js';
 import { type DatabaseHandle } from './sqlite-database.js';
 
 const handle = (): DatabaseHandle => ({
   mode: 'own',
+  admin: noAdmin(),
   all: vi.fn(async () => [{ a: 1 }]) as DatabaseHandle['all'],
   get: vi.fn(async () => undefined),
   run: vi.fn(async () => ({ changes: 0, lastInsertRowid: 0 })),
@@ -72,6 +74,9 @@ describe('localDatabases', () => {
     };
     try {
       const dbs = localDatabases({ dataDir, owners: { memory: '/p' }, targets, open });
+      expect(() => dbs.provider('state').admin('t', { user: 'u' })).toThrow(
+        expect.objectContaining({ code: 'LOCAL_ADMIN' })
+      );
       expect(dbs.provider('state').git?.cwd).toBe(
         join(dataDir, '_local', 'memory', 'git', 'state')
       );

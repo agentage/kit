@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PARSERS, TEXT } from './pg-parsers.js';
-import { leadingText, runStatement, transactionControl } from './pg-statement.js';
+import { leadingText, pgErrorOf, runStatement, transactionControl } from './pg-statement.js';
+import { SharedError } from '../shared/shared-error.js';
 
 const SELECT = 'select 1';
 const gateSees = (text: string) => leadingText(text) === SELECT;
@@ -134,5 +135,37 @@ describe('the value parsers', () => {
     // Each driver keeps its own bytea; every other type is its text.
     expect(PARSERS[17]).toBeUndefined();
     expect(PARSERS[1082] ?? TEXT('2026-12-10')).toBe('2026-12-10');
+  });
+});
+
+describe('pgErrorOf', () => {
+  it('keeps the code of a refusal, names TIMEOUT, and gives the rest BAD_SQL', () => {
+    expect(
+      pgErrorOf({ code: '25006', message: 'cannot execute UPDATE in a read-only transaction' })
+    ).toMatchObject({ code: 'READ_ONLY' });
+    expect(
+      pgErrorOf({ code: '42501', message: 'permission denied for table notes' })
+    ).toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+    expect(
+      pgErrorOf({ code: '57014', message: 'canceling statement due to statement timeout' })
+    ).toMatchObject({ code: 'TIMEOUT' });
+    expect(pgErrorOf(new Error('Connection terminated due to connection timeout'))).toMatchObject({
+      code: 'TIMEOUT',
+    });
+    expect(pgErrorOf({ code: '42P01', message: 'relation "nope" does not exist' })).toEqual(
+      new SharedError('BAD_SQL', 'relation "nope" does not exist')
+    );
+    expect(pgErrorOf(new Error('boom')).message).toBe('boom');
+  });
+
+  it('passes a SharedError through, and cuts a message to 1 KiB', () => {
+    const kept = new SharedError('UNAVAILABLE', 'kept');
+    expect(pgErrorOf(kept)).toBe(kept);
+    expect(pgErrorOf({ code: '22P02', message: 'x'.repeat(5000) })).toMatchObject({
+      code: 'BAD_SQL',
+      message: 'x'.repeat(1024),
+    });
   });
 });

@@ -45,7 +45,7 @@ The seven rules:
 
 ### The `data` rule
 
-The rule reads `migrations/*.sql` (postgres) and `migrations/sqlite/<name>/*.sql` (SQLite) as text.
+The rule reads `migrations/*.sql` and `migrations/postgres/<name>/*.sql` (postgres), and `migrations/sqlite/<name>/*.sql` (SQLite), as text.
 A small tokenizer skips comments and string literals and reads inside dollar-quoted bodies, so a
 `DO` block or a function cannot hide a statement. It needs no database. The runtime checks of the
 data service are the boundary; these rules are an early warning, and a clean result is no proof.

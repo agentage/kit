@@ -207,6 +207,20 @@ describe('ops export-user', () => {
       'note of alice\n'
     );
   });
+
+  it('snapshot: a user folder that goes after the listing of the data folder is left out', async () => {
+    // The listing of the data folder comes in a fixed order, then the folder of bob goes before the walk
+    // opens it. The snapshot ends with exit 0, and bob is not in the archive.
+    vanish = (dir) => {
+      if (dir === data) rmSync(join(data, 'bob'), { recursive: true, force: true });
+    };
+    const got = await run(['snapshot']);
+    expect(got.code).toBe(0);
+    const names = execFileSync('tar', ['-tf', got.archive]).toString();
+    expect(names).toContain('alice/notes/sqlite/lite/db.sqlite');
+    expect(names).toContain('_global/notes/sqlite/lite/db.sqlite');
+    expect(names).not.toContain('bob');
+  });
 });
 
 describe('ops delete-user', () => {

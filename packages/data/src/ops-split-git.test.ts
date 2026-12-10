@@ -316,6 +316,11 @@ describe('ops split-git --copy', () => {
     expect(existsSync(stateOf('alice'))).toBe(true);
     expect(again.err.includes('removed ')).toBe(false);
     expect(again.json()).toMatchObject({ removed: 0, differences: 0 });
+    // The state comes back in the old repo: the copy writes it with no refusal. The ledger of the state repo
+    // says what the copy left, and that is no ref.
+    const back = put(STATE, { 'user.json': '{"seen":3}' });
+    const fourth = await split('--copy');
+    expect([fourth.code, shaOf(stateOf('alice'), 'refs/heads/main')]).toEqual([0, back]);
   });
 
   it('refuses a copy whose plan names no repo that is on the data folder', async () => {
@@ -339,6 +344,19 @@ describe('ops split-git --copy', () => {
     // Nothing went: the repos of the split are as the first copy left them.
     expect(shaOf(repoOf('bob', 'main'), 'refs/heads/main')).toBe(s.bob);
     expect(shaOf(stateOf('alice'), 'refs/heads/main')).toBe(s.state);
+  });
+
+  it('counts one repo in the singular in the refusal of a plan that names no repo here', async () => {
+    put(`${BOB}/heads/main`, { 'note.md': 'bob main\n' });
+    expect((await split('--copy')).code).toBe(0);
+    // One repo of the split holds a ledger. The old repo lost its ref and holds one of another user.
+    git(['--git-dir', old, 'update-ref', '-d', `${BOB}/heads/main`]);
+    put('refs/vaults/carol/notes/heads/main', { 'note.md': 'carol\n' });
+    const got = await split('--copy');
+    expect([got.code, got.err]).toMatchObject([
+      1,
+      expect.stringContaining('and 1 repo of the split holds a ledger'),
+    ]);
   });
 
   it('keeps the folder of a named repo that no copy made, and refuses before the first write', async () => {
@@ -424,6 +442,16 @@ describe('ops split-git --copy', () => {
         ),
       ]);
     }
+    // A folder in the place of the file is not a missing ledger.
+    rmSync(file);
+    mkdirSync(file);
+    const folder = await split('--copy');
+    expect([folder.code, folder.err]).toMatchObject([
+      1,
+      expect.stringContaining(
+        `refused: ${repoOf('alice', 'notes')}: split-git.json is not a ledger`
+      ),
+    ]);
   });
 
   it('looks again right before the removal of a repo: a ref written in between refuses the run', async () => {

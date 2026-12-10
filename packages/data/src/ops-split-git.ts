@@ -235,18 +235,23 @@ const isLedger = (value: unknown): value is Record<string, string> =>
   !Array.isArray(value) &&
   Object.values(value).every((sha) => typeof sha === 'string' && SHA.test(sha));
 
-// The ledger of a repo: what the last copy wrote, or nothing for a repo that no copy made. A file that a
-// stop during a write can leave behind is refused with the name of the repo, before any write.
+// The ledger of a repo: what the last copy wrote, or nothing for a repo that no copy made. Only a missing file
+// is no ledger. A file that a stop during a write can leave behind, a folder in its place, or a file that
+// cannot be read is refused with the name of the repo, before any write.
 const ledgerOf = async (repo: string): Promise<Record<string, string>> => {
-  const text = await readFile(join(repo, LEDGER), 'utf8').catch(() => undefined);
+  const notLedger = () => new Error(`refused: ${repo}: ${LEDGER} is not a ledger`);
+  const text = await readFile(join(repo, LEDGER), 'utf8').catch((err: unknown) => {
+    if ((err as { code?: unknown } | null)?.code === 'ENOENT') return undefined;
+    throw notLedger();
+  });
   if (text === undefined) return {};
   let read: unknown;
   try {
     read = JSON.parse(text);
   } catch {
-    throw new Error(`refused: ${repo}: ${LEDGER} is not a ledger`);
+    throw notLedger();
   }
-  if (!isLedger(read)) throw new Error(`refused: ${repo}: ${LEDGER} is not a ledger`);
+  if (!isLedger(read)) throw notLedger();
   return read;
 };
 
@@ -378,9 +383,10 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
   // anything goes.
   const held = await splitRepos(dataDir, ext);
   const withLedger = held.filter((repo) => existsSync(join(repo, LEDGER)));
+  const one = withLedger.length === 1;
   if (withLedger.length && !plan.targets.some((t) => existsSync(t.repo)))
     throw new Error(
-      `refused: the old repo feeds no repo that is on the data folder, and ${withLedger.length} repos of the split hold a ledger`
+      `refused: the old repo feeds no repo that is on the data folder, and ${withLedger.length} repo${one ? '' : 's'} of the split hold${one ? 's' : ''} a ledger`
     );
   const aim = aimOf(plan);
   const at = (path: string) => relative(resolve(dataDir), path);
@@ -447,6 +453,9 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
       refsGone++;
     }
     if (folderGone) await rm(dirname(repo), { recursive: true, force: true });
+    // A repo that keeps its folder gets an empty ledger: the file says what the copy left, so its refs can
+    // come back from the old repo with no refusal.
+    if (!folderGone && refsGone) await writeLedger(repo, none);
     if (refsGone || folderGone) {
       removed++;
       io.stderr.write(`removed ${at(repo)}: ${refsGone} refs\n`);

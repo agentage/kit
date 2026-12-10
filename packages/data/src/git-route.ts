@@ -18,6 +18,8 @@ import {
   ensureRepo,
   gitHome,
   listedRepos,
+  MAX_REFS,
+  MAX_REPOS,
   namedRepo,
   namedRepos,
   refCount,
@@ -47,7 +49,7 @@ export type GitDeps = {
 type Service = 'git-upload-pack' | 'git-receive-pack';
 // home is the folder of the git database: the quota and the one writer are counted there, over its repos.
 type Call = GitCall & { req: Request; service: Service; deps: GitDeps; home: string };
-const [MAX_REFS, MAX_REPOS, MAX_HEAD] = [1000, 1000, 1024 * 1024];
+const MAX_HEAD = 1024 * 1024;
 const pkt = (text: string) => (text.length + 4).toString(16).padStart(4, '0') + text;
 
 // The service from the path or from ?service= of info/refs; dumb HTTP is not served.

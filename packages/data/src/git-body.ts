@@ -28,9 +28,11 @@ export type Command = { old: string; next: string; ref: string };
 const ZERO = '0'.repeat(40);
 const FLUSH = Buffer.from('0000');
 const COMMAND = /^([0-9a-f]{40}) ([0-9a-f]{40}) (refs\/[^\0\n]+)(?:\0[^\n]*)?\n?$/;
-// The refs memory needs (spec 3.4): branches and conflicts, plain names.
-const REF = /^refs\/(heads|conflicts)\/[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/;
-const [MAX_REF, MAX_COMMANDS] = [200, 1000];
+// The refs memory needs (spec 3.4): branches and conflicts, plain names. ops split-git checks the old refs with it.
+export const REF =
+  /^refs\/(heads|conflicts)\/[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/;
+// A ref of a push is a plain name of at most 200 characters; 1000 updates fit one push.
+export const [MAX_REF, MAX_COMMANDS] = [200, 1000];
 
 const commandOf = (line: string): Command => {
   const [, old = '', next = '', ref = ''] = COMMAND.exec(line) ?? [];

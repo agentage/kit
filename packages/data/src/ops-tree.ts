@@ -40,13 +40,22 @@ const GIT_ENV = {
 };
 const GIT_CONFIG = ['-c', 'core.hooksPath=/dev/null', '-c', 'protocol.file.allow=always'];
 
+// Git with the hooks off and the file protocol on, on a repo that may have alternates: a repo that is read.
+// maxBuffer lifts the cap of the read in bytes; stderr gets the text of git as it is.
+export const gitIn = (at: string, args: string[], maxBuffer?: number, stderr?: Writable) =>
+  new Promise<string>((done, failed) =>
+    execFile('git', [...GIT_CONFIG, ...args], { env: GIT_ENV, maxBuffer }, (err, out, text) => {
+      if (stderr && text) stderr.write(text);
+      if (!err) return done(out);
+      const gone = new Error(`git failed on ${at}: ${text.trim()}`) as Error & { code?: string };
+      if (typeof err.code === 'string') gone.code = err.code;
+      failed(gone);
+    })
+  );
+
 export const gitRun = async (repo: string, args: string[]) => {
   await checkRepo(repo, false);
-  return new Promise<string>((done, failed) =>
-    execFile('git', [...GIT_CONFIG, ...args], { env: GIT_ENV }, (err, out, text) =>
-      err ? failed(new Error(`git failed on ${repo}: ${text.trim()}`)) : done(out)
-    )
-  );
+  return gitIn(repo, args);
 };
 
 // Over the pack protocol (--no-local), so a push meanwhile gives refs that each have their objects.

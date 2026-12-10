@@ -29,7 +29,7 @@ const listed = async (repo: string, io: OpsIo): Promise<Refs> =>
     (
       await gitIn(
         repo,
-        [...SAFE(repo), '-C', repo, 'for-each-ref', '--format=%(objectname) %(refname)'],
+        [...(await SAFE(repo)), '-C', repo, 'for-each-ref', '--format=%(objectname) %(refname)'],
         undefined,
         io.stderr
       )
@@ -158,7 +158,7 @@ export const backSync = async (
     for (const p of pushes) {
       try {
         await gitIn(p.repo, [
-          ...SAFE(p.repo),
+          ...(await SAFE(p.repo)),
           '-C',
           p.repo,
           'push',

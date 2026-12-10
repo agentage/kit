@@ -112,9 +112,9 @@ Commands in the image, run by the estate operator on the stores node as `docker 
 - A ref is refused when its user is not a user id of the data folder. It is refused when its vault is not a repo name of the kit. It is refused when its name is not a ref name of the kit, or over 200 characters. The report names each refused ref with its reason.
 - The list of refs is read in one command of at most 256 MiB of lines. A repo over that ends with a refusal, and nothing is written.
 - `--copy` puts each ref of the report into the repo of its user. It makes each repo as the service makes one. Then it fetches the refs and their objects from the old repo over the file protocol.
-- `--copy` writes nothing with a refused name. The dry run is the report of what the operator settles first.
+- `--copy` writes nothing with a refused name, and nothing with a target over a limit of the kit. The dry run is the report of what the operator settles first.
 - `--copy` replaces the value of a ref of a repo of the plan. It removes a ref that the old repo no longer has. It is for the time before the cut only. After the cut it can put an old ref in the place of one that the extension wrote, and it can remove such a ref.
 - A second read of the old repo ends the copy. The report counts the repos that the copy wrote and the differences. The exit is 0 with 0 differences. The exit is 1 when the old repo changed during the copy: run it again.
 - A repo of the data folder that the old repo no longer feeds is named under `stale`, with the count of its refs. The copy does not touch it.
 - A repo that is as the old repo has it now gets no git call. So a second copy takes the delta only.
-- Each repo holds the value of its refs after the copy in `split-git.json`. An export and a snapshot hold refs and objects only, so a repo that comes back from a snapshot has no ledger. A copy after that refuses the repo.
+- Each repo that the copy writes holds the value of its refs after the copy in `split-git.json`. An export and a snapshot hold refs and objects only, so a repo that comes back from a snapshot has no ledger.

@@ -23,9 +23,8 @@ import { SEGMENT } from './sqlite-path.js';
 const VAULTS = 'vaults';
 const STATE = 'state';
 const OLD = /^refs\/(?:vaults\/([^/]+)\/([^/]+)\/(heads|conflicts)\/(.+)|users\/([^/]+)\/state)$/;
-// The value of each ref after a copy, in the repo itself: a later copy reads it to know what the last copy
-// wrote, and the check of the guard reads it too. An export and a snapshot hold refs and objects only, so a
-// repo that comes back from one has no file.
+// The value of each ref as a copy leaves a repo, in the repo itself. An export and a snapshot hold refs and
+// objects only, so a repo that comes back from one has no file.
 const LEDGER = 'split-git.json';
 const [LISTED, SHORT] = [50, 12];
 
@@ -283,11 +282,14 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
     io.stdout.write(report(plan));
     return plan.refused.length || plan.over.length ? 1 : 0;
   }
-  // Nothing is written with a refused name: the dry run is the report of what the operator settles first.
+  // Nothing is written with a refused name or a target over a limit of the kit: the dry run is the report of
+  // what the operator settles first. The service takes no push to a repo over its limit of refs.
+  const settled = (n: number, what: string) =>
+    `refused: ${n} ${what}${n === 1 ? '' : 's'}: run --dry-run`;
   if (plan.refused.length)
-    throw new Error(
-      `refused: ${plan.refused.length} ref${plan.refused.length === 1 ? '' : 's'} with a name that the kit refuses: run --dry-run`
-    );
+    throw new Error(settled(plan.refused.length, 'ref with a name that the kit refuses'));
+  if (plan.over.length)
+    throw new Error(settled(plan.over.length, 'target over a limit of the kit'));
   const aim = aimOf(plan);
   const at = (path: string) => relative(resolve(dataDir), path);
   let copies = 0;

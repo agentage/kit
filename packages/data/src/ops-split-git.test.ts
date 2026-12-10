@@ -20,8 +20,9 @@ const hooks = vi.hoisted(() => ({
 let root = '';
 let data = '';
 let old = '';
-const git = (args: string[], cwd = root) =>
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd }).toString();
+const WHO = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
+const git = (args: string[], cwd = root, input?: string) =>
+  execFileSync('git', [...WHO, ...args], { cwd, input }).toString();
 const shaOf = (repo: string, ref: string) => git(['--git-dir', repo, 'rev-parse', ref]).trim();
 const [ALICE, BOB] = ['refs/vaults/alice/notes', 'refs/vaults/bob/main'];
 const STATE = 'refs/users/alice/state';
@@ -282,30 +283,30 @@ describe('ops split-git --copy', () => {
       expect.stringContaining('1 ref with a name that the kit refuses'),
       false,
     ]);
-    void got;
+  });
+
+  it('writes nothing with a target over a limit of the kit', async () => {
+    const { head } = seed();
+    const add = (_: unknown, i: number) => `create refs/vaults/a/b/heads/r${i} ${head}\n`;
+    const adds = Array.from({ length: 1001 }, add).join('');
+    git(['--git-dir', old, 'update-ref', '--stdin'], root, adds);
+    const got = await split('--copy');
+    expect([got.code, got.err, existsSync(data)]).toMatchObject([
+      1,
+      expect.stringContaining('1 target over a limit of the kit'),
+      false,
+    ]);
   });
 
   it('names the refs that are not as the old repo has them', async () => {
     const s = seed();
     expect((await split('--copy')).code).toBe(0);
-    // The old repo changes after the copy: the plan of before and the data folder disagree.
-    const lines = git(['--git-dir', old, 'for-each-ref', '--format=%(objectname) %(refname)'])
+    // The old repo changes after the copy: the plan of now and the data folder disagree.
+    const head = put(`${ALICE}/heads/main`, { 'note.md': 'later\n' });
+    const now = git(['--git-dir', old, 'for-each-ref', '--format=%(objectname) %(refname)'])
       .trim()
       .split('\n');
-    const plan = planOf(data, 'memory', lines);
-    const head = put(`${ALICE}/heads/main`, { 'note.md': 'later\n' });
-    expect(await differencesOf(plan, data, 'memory', plainIo())).toEqual({
-      different: [],
-      stale: [],
-    });
-    const after = planOf(
-      data,
-      'memory',
-      git(['--git-dir', old, 'for-each-ref', '--format=%(objectname) %(refname)'])
-        .trim()
-        .split('\n')
-    );
-    expect(await differencesOf(after, data, 'memory', plainIo())).toEqual({
+    expect(await differencesOf(planOf(data, 'memory', now), data, 'memory', plainIo())).toEqual({
       different: [
         `alice/memory/git/vaults/notes/repo.git refs/heads/main: ${s.head.slice(0, 12)}, the old repo has ${head.slice(0, 12)}`,
       ],

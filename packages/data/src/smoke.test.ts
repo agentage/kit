@@ -1,6 +1,7 @@
 // The built entry as the image runs it: dist/main.js with only files and env, then SIGTERM.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SERVICE_HEADER } from './keys.js';
@@ -24,13 +25,22 @@ const callerOf = async (url: string) => {
 describe('the built data service', () => {
   it('starts from dist, checks key then token, stops on SIGTERM with 0; a bad key exits 1', async () => {
     const { dir, env } = fixtureDir();
+    const socket = String(env['AGENTAGE_DATA_OPS_SOCKET']);
     const child = spawn(process.execPath, [MAIN], { env: { ...env, PORT: String(PORT) } });
     const exited = once(child, 'exit');
     const { error } = (await callerOf(`http://127.0.0.1:${PORT}`)) ?? {};
     expect(error).toMatchObject({ message: 'Needs Bearer aga_<exchange token>' });
+    // The ops socket is there while the service runs, and its file goes with the stop.
+    expect(existsSync(socket)).toBe(true);
     child.kill('SIGTERM');
     expect((await exited)[0]).toBe(0);
+    expect(existsSync(socket)).toBe(false);
     const bad = spawn(process.execPath, [MAIN], { env: { ...env, AGENTAGE_DATA_KEYS_DIR: dir } });
     expect((await once(bad, 'exit'))[0]).toBe(1);
+    // A socket path that is not absolute is a bad setting: the start refuses before the port opens.
+    const relative = spawn(process.execPath, [MAIN], {
+      env: { ...env, AGENTAGE_DATA_OPS_SOCKET: 'ops.sock' },
+    });
+    expect((await once(relative, 'exit'))[0]).toBe(1);
   });
 });

@@ -43,6 +43,8 @@ export const fixtureDir = (file: unknown = DATA_FILE, keys = KEYS) => {
     AGENTAGE_DATA_FILE: join(dir, 'data.json'),
     AGENTAGE_DATA_DIR: join(dir, 'data'),
     AGENTAGE_DATA_KEYS_DIR: service,
+    // The ops socket of this service only: test files run side by side, and the built entry listens on it.
+    AGENTAGE_DATA_OPS_SOCKET: join(dir, 'ops.sock'),
     ...TOKEN_ENV,
   };
   return { dir, env: { ...env, AGENTAGE_DATA_MIGRATE_KEYS_DIR: migrate } };

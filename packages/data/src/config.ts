@@ -25,6 +25,8 @@ const EnvSchema = z.object({
   AGENTAGE_DATA_MIGRATE_KEYS_DIR: PathSchema.default('/run/secrets/migrate'),
   // The postgres logins (pg-logins.ts): owner/<service>, app/<service> and guard in it.
   AGENTAGE_DATA_SECRETS_DIR: PathSchema.default('/run/secrets'),
+  // The socket of the operator commands to this process (ops-socket.ts): a file in the container.
+  AGENTAGE_DATA_OPS_SOCKET: PathSchema.default('/tmp/agentage-data-ops.sock'),
   // The postgres migrate route: on. Each file ends with the catalog check, so a file that breaks the rule
   // rolls back. `off` refuses the route.
   AGENTAGE_DATA_PG_MIGRATE: z.enum(['on', 'off']).default('on'),
@@ -104,6 +106,7 @@ export const configFromEnv = (env: Env) => {
     keysDir,
     migrateKeysDir,
     secretsDir: read.data.AGENTAGE_DATA_SECRETS_DIR,
+    opsSocket: read.data.AGENTAGE_DATA_OPS_SOCKET,
   };
   const git = {
     processes: read.data.AGENTAGE_DATA_GIT_PROCESSES,

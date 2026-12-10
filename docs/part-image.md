@@ -126,9 +126,11 @@ A setting value that is exactly `{core}` becomes `AGENTAGE_CORE_URL`; a value th
 
 The one container (`build --container`) sets `AGENTAGE_HOST_BIND=all`, `PORT=8080` and
 `AGENTAGE_DRAIN_MS=8000`. With a postgres or git store it also sets `AGENTAGE_DATA_DIR=/data/store` on
-the volume `/data`; a git store also installs `git`. So it needs the token values, or
-`-e AGENTAGE_HOST_AUTH=off` for a local run.
-`/health` answers on loopback only: use `docker exec` or the `HEALTHCHECK` state.
+the volume `/data`; a git store also installs `git` and `git-daemon`. So it needs the token values,
+or `-e AGENTAGE_HOST_AUTH=off` for a local run. The build arguments `COMMIT_SHA` and `BUILD_TIME`
+become environment variables of the image.
+`/health` answers on loopback only: use `docker exec` or the `HEALTHCHECK` state. The check runs
+every 10 seconds and passes on 200 or 503, after a start period of 15 seconds.
 
 ```bash
 docker run -p 8080:8080 -e AGENTAGE_HOST_AUTH=off -v probe-data:/data ghcr.io/agentage/probe:0.7.0

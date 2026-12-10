@@ -4,10 +4,11 @@ The local app host, `createDaemon` from `@agentage/apphost` (the app host progra
 
 `localOnly(port)` from `@agentage/extension/host` is the guard of the daemon, as Express middleware.
 A request needs the Host `127.0.0.1` or `localhost` at that port (`[::1]` is refused: nothing
-listens there), no other Origin, and no cross-site `Sec-Fetch-Site`, or it throws a 403
-`FORBIDDEN` for the error handler. With no port given, it compares against the port of the socket
-the request came in on. `hostExtension(dir, { localOnly: true })` mounts it before every route, at
-the port of the socket. A client checks support with `capabilities` from `/tool` or `/host`:
+listens there), no other Origin, and no `Sec-Fetch-Site` of `cross-site` or `same-site`, or it
+throws a 403 `FORBIDDEN` for the error handler. With no port given, it compares against the port of
+the socket the request came in on. `hostExtension(dir, { localOnly: true })` mounts it before
+every route, at the port of the socket. A client checks support with `capabilities` from `/tool`
+or `/host`:
 `container` (`build --container`), `localOnly`, `installDisabled` (`POST /host/extensions` takes
 `enabled: false`), `updateInstallation` and `withFileLock` (the exports below).
 
@@ -196,9 +197,11 @@ child is off. This is accepted for first-party extensions only (memory). A symli
 path is granted as given and as its real path. A kit checkout grants its package and its workspace
 root, never a folder above the user's home.
 
-A read grant that is the config folder, holds it, or is inside it (other than a cli tree in
-`extensions/trees`) refuses the start: `seal: the folder <path> would expose the agentage config
-folder`. A grant with a `*` refuses the start too, because Node reads it as a wildcard.
+A read grant that is the config folder, holds it, or is inside it refuses the start. Two trees of
+the cli are left out: a tree in `extensions/trees`, and the tree of the package in
+`extensions/packages/trees/<id>@<version>`. The error is `seal: the folder <path> would expose the
+agentage config folder`. A grant with a `*` refuses the start too, because Node reads it as a
+wildcard.
 
 The secrets the package declares go to `run/{id}/secrets` (0600 files, 0700 folder). A shared
 or used secret is the file `<owner>.<name>` there, only for a `shared.<name>` the package declares

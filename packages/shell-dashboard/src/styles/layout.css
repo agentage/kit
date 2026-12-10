@@ -143,6 +143,10 @@ textarea,
   flex: none;
   min-width: 0;
 }
+/* The left Search field: a little air before the action rows. */
+.mid > .row.field {
+  margin-bottom: 6px;
+}
 .field:hover {
   background: var(--window-bg);
 }

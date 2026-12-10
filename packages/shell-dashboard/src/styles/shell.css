@@ -5,6 +5,8 @@
 /* Global hljs classes for app code blocks: once per page, here, since an app sheet holds no rules. */
 @import '@agentage/components/styles/syntax.css' layer(components);
 @import './frame.css' layer(components);
+@import './layout.css' layer(components);
+@import './content.css' layer(components);
 @source '../';
 
 /* Shell additions to the prototype layer: the React root and components wrappers fill their slot. */

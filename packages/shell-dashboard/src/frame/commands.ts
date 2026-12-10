@@ -7,7 +7,10 @@ import type { FrameState } from './use-frame-state.js';
 const icon = (I: typeof Bell) => createElement(I, { className: 'i', 'aria-hidden': true });
 
 // Ctrl+K (K13): go to each app, then the frame's own toggles; a toggle shows only when it applies.
-export const frameCommands = (p: FrameProps, state: FrameState): Command[] => {
+export const frameCommands = (
+  p: FrameProps & { onInbox?: () => void },
+  state: FrameState
+): Command[] => {
   const go = p.rows.map((r) => ({
     id: `go-${r.id}`,
     label: `Go to ${r.title}`,

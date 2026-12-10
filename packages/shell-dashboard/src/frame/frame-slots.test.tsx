@@ -14,7 +14,8 @@ const mount = async (over: Partial<FrameProps> = {}) => {
     account: { label: 'Alex Doe', initials: 'AD' },
     version: '0.1.0',
     title: 'Memory',
-    aside: null,
+    asideKey: null,
+    onAside: () => undefined,
     regionRef: createRegionHost().ref,
     onNavigate: vi.fn(),
     children: <p>app</p>,
@@ -70,29 +71,21 @@ describe('Frame slots', () => {
     expect(lgrp.firstElementChild?.getAttribute('data-region')).toBe('lead');
   });
 
-  it('Escape closes the aside, but not while a menu is open', async () => {
-    const onClose = vi.fn();
-    const { el } = await mount({
-      aside: { title: 'Details', onClose },
-      pages: [{ title: 'Files', href: '/memory' }],
-    });
-    await click(el.querySelector('button.ttl'));
-    await press('Escape', {}, document.querySelector('[role="menu"]')!);
-    expect(onClose).not.toHaveBeenCalled();
-    await press('Escape');
-    expect(onClose).toHaveBeenCalledTimes(1);
+  it('closing the last tab of the right panel closes it and clears the aside key', async () => {
+    const { el, props } = await mount({ asideKey: 'details', onAside: vi.fn() });
+    expect(el.querySelector('.app')?.classList.contains('r-open')).toBe(true);
+    await click(el.querySelector('[aria-label="Close Details"]'));
+    expect(el.querySelector('.app')?.classList.contains('r-open')).toBe(false);
+    expect(props.onAside).toHaveBeenLastCalledWith(null);
   });
 
-  it('the account menu lists Settings, Tokens, Sign out only when the routes exist', async () => {
-    const { el } = await mount();
-    await click(el.querySelector('.acct'));
-    expect(menuItems()).toEqual(['Command list', 'Toggle sidebar']);
-    act(() => root?.unmount());
-    const links = { settings: '/account/settings', signOut: '/account/sign-out' };
+  it('the account popover lists Sign out only when the route exists', async () => {
+    const links = { signOut: '/account/sign-out' };
     const m = await mount({ account: { label: 'Alex Doe', initials: 'AD', links } });
-    await click(m.el.querySelector('.acct'));
-    expect(menuItems()).toEqual(['Command list', 'Toggle sidebar', 'Settings', 'Sign out']);
-    await click([...document.querySelectorAll('[role="menuitem"]')].at(-1));
+    await click(m.el.querySelector('nav .acct'));
+    const items = [...document.querySelectorAll('.apop [role="menuitem"]')];
+    expect(items.map((i) => i.textContent)).toContain('Sign out');
+    await click(items.at(-1));
     expect(m.props.onNavigate).toHaveBeenCalledWith('/account/sign-out');
   });
 
@@ -106,7 +99,7 @@ describe('Frame slots', () => {
 
   it('the command list adds Open inbox, Toggle bottom panel and Toggle details', async () => {
     const onDetails = vi.fn();
-    await mount({ onInbox: vi.fn(), onDetails, bottom: { title: 'Activity' } });
+    await mount({ onDetails, bottom: { title: 'Activity' } });
     await press('k', { ctrlKey: true });
     const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
     expect(options).toEqual([
@@ -118,17 +111,5 @@ describe('Frame slots', () => {
     ]);
     await click(document.querySelectorAll('[role="option"]')[4]);
     expect(onDetails).toHaveBeenCalled();
-  });
-
-  it('the hidden nav peeks while the pointer is on the show button', async () => {
-    localStorage.setItem('ag.navh', '1');
-    document.documentElement.classList.add('nh');
-    const { el } = await mount();
-    const nav = el.querySelector('nav.side')!;
-    const show = el.querySelector('#show')!;
-    await act(async () => {
-      show.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    });
-    expect(nav.classList.contains('peek')).toBe(true);
   });
 });

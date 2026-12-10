@@ -39,10 +39,10 @@ createRoot(document.getElementById('root')!).render(
     pages={PAGES}
     unread={3}
     bottom={{ title: 'Log tail', count: 2 }}
-    aside={params.has('aside') ? { title: 'Details', onClose: () => go('/fixture.html') } : null}
+    asideKey={params.has('aside') ? 'details' : null}
+    onAside={(k) => !k && go('/fixture.html')}
     regionRef={regions.ref}
     onNavigate={go}
-    onInbox={() => undefined}
     onDetails={() => undefined}
   >
     <div className="scroll" data-page="platform" />

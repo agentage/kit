@@ -1,0 +1,48 @@
+import { Badge } from '@agentage/components/badge';
+import { Switch } from '@agentage/components/switch';
+import { useState } from 'react';
+import type { NavRow } from '../frame/frame.types.js';
+
+export interface ExtensionItem {
+  id: string;
+  title: string;
+  version: string;
+  state?: NavRow['state'];
+}
+
+const VARIANT = { running: 'success', failed: 'destructive', stopped: 'secondary' } as const;
+
+// The installed list; the toggle is local to this page until the host has a start and stop call.
+export const ExtensionsSection = ({ items }: { items: ExtensionItem[] }) => {
+  const [off, setOff] = useState<Record<string, boolean>>({});
+  return (
+    <div className="sbody">
+      <div className="shead">
+        <h3>Extensions</h3>
+        <span className="muted">{items.length} installed</span>
+      </div>
+      <ul className="extlist">
+        {items.map((x) => {
+          const on = !off[x.id];
+          const state = on ? (x.state ?? 'running') : 'stopped';
+          return (
+            <li key={x.id}>
+              <div className="exttitle">
+                <b>{x.title}</b>
+                <span className="mono muted small">
+                  {x.id} {x.version}
+                </span>
+              </div>
+              <Badge variant={VARIANT[state]}>{state}</Badge>
+              <Switch
+                checked={on}
+                aria-label={`${on ? 'Stop' : 'Start'} ${x.title}`}
+                onCheckedChange={(v) => setOff((o) => ({ ...o, [x.id]: !v }))}
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};

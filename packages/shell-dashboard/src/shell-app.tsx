@@ -1,4 +1,4 @@
-import { createStateStore, type AsideKey } from '@agentage/app';
+import { createStateStore } from '@agentage/app';
 import {
   AppPage,
   createAppBars,
@@ -17,23 +17,16 @@ import {
   useHostFeeds,
   useNotices,
   useRoute,
-  type Route,
   type ShellDeps,
 } from '@agentage/shell-core';
 import { useEffect, useState } from 'react';
 import { Frame } from './frame/frame.js';
-import type { Account } from './frame/frame.types.js';
+import type { Account, ShellExtras } from './frame/frame.types.js';
 import { InboxBody, Toasts } from './notices/notice-list.js';
 import { navSectionView } from './route/nav-section.js';
 import { pageItems } from './route/page-items.js';
 import { appRows, navRowsOf, type AppExtension } from './route/nav-rows.js';
 import { NoExtensions, NotFound, Removed } from './route/pages.js';
-
-const ASIDE_TITLE: Record<AsideKey, string> = {
-  inspect: 'Inspect',
-  details: 'Details',
-  inbox: 'Inbox',
-};
 
 // The account extension's routes; with no `account` app the menu items stay hidden.
 const accountLinks = (rows: AppExtension[]): Account['links'] =>
@@ -41,13 +34,24 @@ const accountLinks = (rows: AppExtension[]): Account['links'] =>
     ? { settings: '/account/settings', tokens: '/account/tokens', signOut: '/account/sign-out' }
     : undefined;
 
-const toggleAside = (route: Route, key: AsideKey) => setAside(route.aside === key ? null : key);
-
 // The shell: discovery and session from the daemon, the route, the open app with its context.
-export const ShellApp = ({ deps, version }: { deps: ShellDeps; version: string }) => {
+export const ShellApp = ({
+  deps,
+  version,
+  extras,
+}: {
+  deps: ShellDeps;
+  version: string;
+  extras?: ShellExtras;
+}) => {
   const [regions] = useState(createRegionHost);
   const [store] = useState(createStateStore);
-  const [notices] = useState(() => createNotices());
+  // Seeded before the toast bridge subscribes: the inbox has them, no toast fires.
+  const [notices] = useState(() => {
+    const n = createNotices();
+    extras?.notices?.forEach(({ app, ...notice }) => n.push(app, notice));
+    return n;
+  });
   const [bars] = useState(createAppBars);
   const [shellFor] = useState(() => createPorts(notices, bars));
   const list = useNotices(notices);
@@ -97,7 +101,7 @@ export const ShellApp = ({ deps, version }: { deps: ShellDeps; version: string }
   return (
     <Toasts notices={notices}>
       <Frame
-        rows={navRowsOf(rows, route.id)}
+        rows={navRowsOf(rows, route.id, extras?.states)}
         account={{
           label,
           initials: initials(label),
@@ -113,15 +117,12 @@ export const ShellApp = ({ deps, version }: { deps: ShellDeps; version: string }
         section={row ? navSectionView(route.id, route.page, own.section) : null}
         bottom={row ? own.bottom : null}
         unread={unreadOf(list)}
-        aside={
-          route.aside
-            ? { title: ASIDE_TITLE[route.aside], key: route.aside, onClose: () => setAside(null) }
-            : null
-        }
+        asideKey={route.aside}
+        onAside={setAside}
+        extras={extras}
         regionRef={regions.ref}
         onNavigate={navigate}
-        onInbox={() => toggleAside(route, 'inbox')}
-        onDetails={row ? () => toggleAside(route, 'details') : undefined}
+        onDetails={row ? () => setAside('details') : undefined}
       >
         {page}
         {inboxOpen && <InboxBody regions={regions} notices={notices} />}

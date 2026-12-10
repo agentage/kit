@@ -89,7 +89,7 @@ export const Splitter = (spec: SplitterSpec) => {
 export const NAV_SPLIT = {
   cssVar: '--nav-full',
   storeKey: 'ag.nav',
-  fallback: 280,
+  fallback: 300,
   min: 232,
   max: () => 420,
   sign: 1,
@@ -99,11 +99,12 @@ export const NAV_SPLIT = {
 export const ASIDE_SPLIT = {
   cssVar: '--aside-w',
   storeKey: 'ag.aside',
-  fallback: 360,
-  min: 280,
-  max: () => 640,
+  fallback: 576,
+  // The desktop reserve takes 252px of the header: below 420 the tabs get no room.
+  min: 420,
+  max: () => Math.max(420, Math.round(window.innerWidth * 0.7)),
   sign: -1,
-  label: 'Resize aside',
+  label: 'Resize side panel',
 } as const satisfies SplitterSpec;
 
 export const SIDE_SPLIT = {

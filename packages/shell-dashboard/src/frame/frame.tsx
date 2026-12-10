@@ -1,121 +1,126 @@
-import type { RegionName } from '@agentage/app';
-import { ChevronUp, PanelLeft } from 'lucide-react';
+import type { AsideKey, RegionName } from '@agentage/app';
+import { ChevronUp } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
-import { Aside } from './aside.js';
+import { SettingsDialog } from '../settings/settings-dialog.js';
+import { CenterHeader } from './center-header.js';
 import { CommandList } from './command-list.js';
 import { frameCommands } from './commands.js';
 import type {
   Account,
-  AsideState,
   BottomState,
   NavRow,
   NavSectionView,
   PageItem,
+  ShellExtras,
 } from './frame.types.js';
+import { LeftPanel } from './left-panel.js';
 import { MobileHeader } from './mobile-header.js';
-import { Nav } from './nav.js';
-import { useLeadWatch } from './use-lead-watch.js';
+import { RightPanel, appTab } from './right-panel.js';
 import { SidePane } from './side-pane.js';
 import { BOTTOM_SPLIT, Splitter } from './splitter.js';
-import { TitleMenu } from './title-menu.js';
 import { useFrameState } from './use-frame-state.js';
-import { usePeek } from './use-peek.js';
+import { useLeadWatch } from './use-lead-watch.js';
+import { asideTab, useRightTabs } from './use-right-tabs.js';
 
 export interface FrameProps {
   rows: NavRow[];
   account: Account;
   version: string;
-  // The title in the actions bar (the open app's title).
+  // The title in the center header (the open app's title).
   title: string;
-  // The open app's pages: the title becomes a menu ("Overview ⌄").
+  // The open app's pages, in the title's "..." menu.
   pages?: PageItem[];
-  // The open app's titled nav list, below the app rows.
+  // The open app's titled nav list, below the Apps group.
   section?: NavSectionView | null;
-  aside: AsideState | null;
+  // The aside key of the URL; the right panel tabs follow it both ways.
+  asideKey: AsideKey | null;
+  onAside: (key: AsideKey | null) => void;
   unread?: number;
   // The bottom region shows only when an app fills it (S1.4.1); closed by default.
   bottom?: BottomState | null;
-  // The installed apps and versions, listed in the account menu.
+  // The installed apps and versions, listed in the account popover.
   apps?: { id: string; version: string }[];
+  extras?: ShellExtras;
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
   onNavigate: (href: string) => void;
-  onInbox?: () => void;
   // The open app has a details aside: the command list gets "Toggle details".
   onDetails?: () => void;
   children: ReactNode;
 }
 
-const navIcon = <PanelLeft className="i" aria-hidden="true" />;
-
-// Escape closes the aside last: after the command list, a menu (it prevents) and the drawer.
-const useAsideEscape = (aside: AsideState | null, busy: boolean) =>
-  useEffect(() => {
-    if (!aside || busy) return;
-    const onKey = (e: KeyboardEvent) => {
-      const inPopup = (e.target as Element | null)?.closest?.('[role="menu"], [role="dialog"]');
-      if (e.key === 'Escape' && !e.defaultPrevented && !inPopup) aside.onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [aside, busy]);
-
-// The frame of shell-samples/index.html (variant B): nav, main with actions, bottom, aside.
+// Three cards on the window: left (nav), center (the open app), right (tabs over the aside).
 export const Frame = (p: FrameProps) => {
   const state = useFrameState();
-  const peek = usePeek(state.navHidden);
-  const [wide, setWide] = useState(false);
+  const [settings, setSettings] = useState<string | null>(null);
   const group = useRef<HTMLDivElement>(null);
   useLeadWatch(group);
   useEffect(() => void (document.title = `${p.title} - agentage`), [p.title]);
-  const onInbox = p.onInbox ?? (() => undefined);
-  const commands = frameCommands(p, state);
-  useAsideEscape(p.aside, state.palette || state.drawer);
+  const tabs = useRightTabs({ aside: p.asideKey, setAside: p.onAside, initial: p.extras?.tabs });
+  const onInbox = () => tabs.add(asideTab('inbox'));
+  const fallback = asideTab(p.onDetails ? 'details' : 'inbox');
+  const toggleRight = () => tabs.toggle(fallback);
+  const commands = frameCommands(
+    { ...p, onInbox, onDetails: p.onDetails && (() => tabs.add(asideTab('details'))) },
+    state
+  );
+  const x = p.extras ?? {};
+  const apps = p.apps ?? [];
   return (
     <>
-      <div className={cn('app', p.aside && 'aside-open', p.aside && wide && 'aside-wide')}>
+      <div
+        className={cn(
+          'app',
+          tabs.open && 'r-open',
+          tabs.open && tabs.mode === 'solo' && 'r-solo',
+          tabs.open && tabs.mode === 'full' && 'r-full'
+        )}
+      >
         <MobileHeader
           account={p.account}
           version={p.version}
-          apps={p.apps ?? []}
+          apps={apps}
           unread={p.unread ?? 0}
           onMenu={state.toggleNav}
           onInbox={onInbox}
           onPalette={() => state.setPalette(true)}
           onNavigate={p.onNavigate}
         />
-        <Nav
+        <LeftPanel
           rows={p.rows}
           section={p.section ?? null}
-          account={p.account}
-          version={p.version}
-          apps={p.apps ?? []}
+          account={{
+            account: p.account,
+            version: p.version,
+            apps,
+            plan: x.plan,
+            userId: x.userId,
+            hostKind: x.hostKind,
+            onUsage: () => setSettings('usage'),
+            onTokens: () => setSettings('tokens'),
+            onNavigate: p.onNavigate,
+          }}
           unread={p.unread ?? 0}
           state={state}
-          peek={peek}
           regionRef={p.regionRef}
           onNavigate={p.onNavigate}
           onInbox={onInbox}
+          onSide={(r) => tabs.add(appTab(r))}
+          onSettings={(s) => setSettings(s ?? 'account')}
         />
-        <button
-          className="ib showbtn"
-          id="show"
-          aria-label="Show sidebar"
-          title="Show sidebar"
-          onClick={() => state.setNavHidden(false)}
-          {...peek.handlers}
-        >
-          {navIcon}
-        </button>
-        <div className="center">
-          <div className="abar" data-region="actions">
-            <div className="lgrp" ref={group}>
-              <div className="lead" data-region="lead" ref={p.regionRef('lead')} />
-              <TitleMenu title={p.title} pages={p.pages ?? []} onNavigate={p.onNavigate} />
-            </div>
-            <div className="agrp" ref={p.regionRef('actions')} />
-          </div>
-          {/* The bar spans side and main (frame.html), so a side pane that opens moves no bar. */}
+        <div className="center panel">
+          <CenterHeader
+            title={p.title}
+            pages={p.pages ?? []}
+            navHidden={state.navHidden}
+            rightOpen={tabs.open}
+            group={group}
+            regionRef={p.regionRef}
+            onShowNav={() => state.setNavHidden(false)}
+            onNavigate={p.onNavigate}
+            onToggleRight={toggleRight}
+            onHelp={() => state.setPalette(true)}
+          />
           <div className="split">
             <SidePane regionRef={p.regionRef} />
             <main data-region="main" aria-label={p.title}>
@@ -142,8 +147,9 @@ export const Frame = (p: FrameProps) => {
             <div className="logs" ref={p.regionRef('bottom')} />
           </section>
         </div>
-        <Aside aside={p.aside} regionRef={p.regionRef} onWide={setWide} />
+        <RightPanel tabs={tabs} rows={p.rows} regionRef={p.regionRef} panel={x.panel} />
       </div>
+      <div className="desk-reserve" aria-hidden="true" />
       <button
         className={cn('scrim', state.drawer && 'on')}
         aria-label="Close navigation"
@@ -151,6 +157,20 @@ export const Frame = (p: FrameProps) => {
         onClick={() => state.setDrawer(false)}
       />
       <CommandList open={state.palette} onOpenChange={state.setPalette} commands={commands} />
+      <SettingsDialog
+        section={settings}
+        onSection={setSettings}
+        name={p.account.label ?? 'Not signed in'}
+        userId={x.userId}
+        plan={x.plan}
+        usage={x.usage}
+        extensions={p.rows.map((r) => ({
+          id: r.id,
+          title: r.title,
+          version: apps.find((a) => a.id === r.id)?.version ?? '',
+          state: r.state,
+        }))}
+      />
     </>
   );
 };

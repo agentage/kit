@@ -13,8 +13,13 @@ export const appRows = (doc: Discovery | null): AppExtension[] =>
         (a.app.order ?? 1000) - (b.app.order ?? 1000) || a.app.title.localeCompare(b.app.title)
     );
 
-export const navRowsOf = (rows: AppExtension[], current: string): NavRow[] =>
+export const navRowsOf = (
+  rows: AppExtension[],
+  current: string,
+  states?: Record<string, { state: NonNullable<NavRow['state']>; at?: string }>
+): NavRow[] =>
   rows.map((x) => ({
+    ...states?.[x.id],
     id: x.id,
     title: x.app.title,
     href: `/${x.id}`,

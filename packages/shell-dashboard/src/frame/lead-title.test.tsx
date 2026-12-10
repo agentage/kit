@@ -19,7 +19,8 @@ const mount = async () => {
         account={{ label: 'Alex Doe', initials: 'AD' }}
         version="0.1.0"
         title="Memory"
-        aside={null}
+        asideKey={null}
+        onAside={() => undefined}
         regionRef={createRegionHost().ref}
         onNavigate={vi.fn()}
       >

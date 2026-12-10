@@ -21,7 +21,8 @@ const mount = async (over: Partial<FrameProps> = {}) => {
     account: { label: 'Alex Doe', initials: 'AD' },
     version: '0.1.0',
     title: 'Probe',
-    aside: null,
+    asideKey: null,
+    onAside: () => undefined,
     regionRef: regions.ref,
     onNavigate: vi.fn(),
     children: <p>app</p>,
@@ -147,10 +148,10 @@ describe('Frame', () => {
   });
 
   it('the aside splitter grows to the left; drag follows the pointer', async () => {
-    const onClose = vi.fn();
-    const { el } = await mount({ aside: { title: 'Details', onClose } });
-    expect(el.querySelector('.app')?.classList.contains('aside-open')).toBe(true);
-    const sep = el.querySelector<HTMLElement>('[aria-label="Resize aside"]')!;
+    const onAside = vi.fn();
+    const { el } = await mount({ asideKey: 'details', onAside });
+    expect(el.querySelector('.app')?.classList.contains('r-open')).toBe(true);
+    const sep = el.querySelector<HTMLElement>('[aria-label="Resize side panel"]')!;
     await press('ArrowLeft', { shiftKey: true }, sep);
     expect(sep.getAttribute('aria-valuenow')).toBe('424');
     await act(async () => {
@@ -160,14 +161,12 @@ describe('Frame', () => {
     });
     expect(sep.getAttribute('aria-valuenow')).toBe('444');
     expect(localStorage.getItem('ag.aside')).toBe('444');
+    await act(async () => el.querySelector<HTMLButtonElement>('[aria-label="Expand"]')?.click());
+    expect(el.querySelector('.app')?.classList.contains('r-full')).toBe(true);
     await act(async () =>
-      el.querySelector<HTMLButtonElement>('[aria-label="Expand aside"]')?.click()
+      el.querySelector<HTMLButtonElement>('[aria-label="Close panel"]')?.click()
     );
-    expect(el.querySelector('.app')?.classList.contains('aside-wide')).toBe(true);
-    await act(async () =>
-      el.querySelector<HTMLButtonElement>('[aria-label="Close aside"]')?.click()
-    );
-    expect(onClose).toHaveBeenCalled();
+    expect(onAside).toHaveBeenLastCalledWith(null);
   });
 
   it('the bottom region shows only with a title and opens with its header', async () => {

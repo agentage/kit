@@ -6,6 +6,9 @@ export interface NavRow {
   href: string;
   icon: ReactNode;
   current?: boolean;
+  // The extension state: `failed` shows a red dot; `at` is a relative time at the right.
+  state?: 'running' | 'stopped' | 'failed';
+  at?: string;
 }
 
 export interface Account {
@@ -47,7 +50,39 @@ export interface PageItem {
 // The open app's titled nav list: one row per item, below the app rows.
 export interface NavSectionView {
   title: string;
-  items: (PageItem & { icon: ReactNode })[];
+  items: (PageItem & { icon: ReactNode; meta?: string; depth?: number })[];
+}
+
+export type RightTabKind = 'details' | 'inspect' | 'inbox' | 'app';
+
+// One tab of the right panel: an aside key (the app's aside region) or an app panel.
+export interface RightTab {
+  id: string;
+  kind: RightTabKind;
+  title: string;
+  // The app id of an `app` tab.
+  app?: string;
+}
+
+// What the host gives beyond discovery and session; demo mode fills all of it.
+export interface ShellExtras {
+  plan?: string;
+  userId?: string;
+  hostKind?: 'local' | 'cloud';
+  states?: Record<string, { state: NonNullable<NavRow['state']>; at?: string }>;
+  notices?: { app: string; text: string; kind?: 'info' | 'ok' | 'error' }[];
+  tabs?: RightTab[];
+  // The body of an `app` tab; without it the tab shows a short placeholder.
+  panel?: (app: string) => ReactNode;
+  usage?: UsageData;
+}
+
+export interface UsageData {
+  percent: number;
+  resets: string;
+  // Calls per day, Monday first.
+  days: { day: string; calls: number }[];
+  byApp: { app: string; calls: number; tokens: string }[];
 }
 
 // The bottom slot bar: the title and count the app gives; the shell adds no content.

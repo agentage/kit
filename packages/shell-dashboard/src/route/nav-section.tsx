@@ -15,6 +15,8 @@ export const navSectionView = (
     title: section.title,
     items: links.map((l, i) => ({
       ...l,
+      meta: section.items[i]?.meta,
+      depth: section.items[i]?.depth,
       icon: <AppIcon name={section.items[i]?.icon} fallback="folder" />,
     })),
   };

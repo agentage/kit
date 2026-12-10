@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import pg from 'pg';
@@ -366,11 +367,76 @@ describe.runIf(live)('the postgres rows of one user for the operator commands', 
     }
   });
 
+  it('remove goes up a chain of three tables from its leaf: the walk takes each step, not its base alone', async () => {
+    // The parent sorts before its child by name at each step, and no key has a cascade: an order by name
+    // stops on a_root first.
+    await made('a_root', ['create table a_root (id serial primary key, body text)']);
+    await made('m_child', [
+      'create table m_child (id serial primary key, root int references a_root (id), body text)',
+    ]);
+    await made('z_leaf', [
+      'create table z_leaf (id serial primary key, child int references m_child (id), body text)',
+    ]);
+    await fx.sql("insert into a_root (owner, body) values ('user-w', 'w1'), ('user-b', 'b2')");
+    await fx.sql(
+      "insert into m_child (owner, root, body) select 'user-w', id, 'w' from a_root where owner = 'user-w'"
+    );
+    await fx.sql(
+      "insert into z_leaf (owner, child, body) select 'user-w', id, 'w' from m_child where owner = 'user-w'"
+    );
+    const rows = await rowsOf(container(), dataLog('0.1.0'));
+    try {
+      expect(await rows?.remove('user-w')).toEqual([
+        { place: 'notes/pg', table: 'z_leaf', rows: 1 },
+        { place: 'notes/pg', table: 'm_child', rows: 1 },
+        { place: 'notes/pg', table: 'a_root', rows: 1 },
+      ]);
+      for (const table of ['z_leaf', 'm_child']) expect(await count(table)).toEqual([{ n: 0 }]);
+      expect(await count("a_root where owner = 'user-b'")).toEqual([{ n: 1 }]);
+    } finally {
+      await rows?.end();
+      await fx.sql('drop table z_leaf, m_child, a_root');
+    }
+  });
+
+  it('two places: each service is read into its own folder, and a count names its place', async () => {
+    // A second service on the database of the first. The estate gives each service its own database; the
+    // loop over the places is the same.
+    const env = container({
+      services: {
+        notes: PG_DATA_FILE.services.notes,
+        other: { ext: 'other', databases: { pg: { type: 'postgres' } } },
+      },
+    });
+    for (const sub of ['owner', 'app', 'admin'])
+      await copyFile(
+        join(env.AGENTAGE_DATA_SECRETS_DIR, sub, 'notes'),
+        join(env.AGENTAGE_DATA_SECRETS_DIR, sub, 'other')
+      );
+    await fx.sql("insert into notes (owner, body) values ('user-t', 't1')");
+    const rows = await rowsOf(env, dataLog('0.1.0'));
+    try {
+      const one = { table: 'notes', rows: 1 };
+      expect(rows?.places).toEqual(['notes/pg', 'other/pg']);
+      expect(await rows?.copy('user-t', join(env.dir, 'out'))).toEqual([
+        { place: 'notes/pg', ...one },
+        { place: 'other/pg', ...one },
+      ]);
+      for (const ext of ['notes', 'other'])
+        expect(existsSync(join(env.dir, 'out', ext, 'postgres', 'pg', 'notes.jsonl'))).toBe(true);
+      // The row is gone after the first place: the second gives no count.
+      expect(await rows?.remove('user-t')).toEqual([{ place: 'notes/pg', ...one }]);
+    } finally {
+      await rows?.end();
+    }
+  });
+
   it('with no admin password mounted the rows cannot be reached: the command must stop', async () => {
+    await fx.sql("insert into notes (owner, body) values ('user-u', 'kept')");
     const rows = await rowsOf(container({ admin: false }), dataLog('0.1.0'));
     try {
-      await expect(rows?.remove('user-a')).rejects.toMatchObject({ code: 'UNAVAILABLE' });
-      expect((await all()).length).toBeGreaterThan(0);
+      await expect(rows?.remove('user-u')).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+      expect(await all()).toContainEqual({ owner: 'user-u', body: 'kept' });
     } finally {
       await rows?.end();
     }
@@ -391,6 +457,13 @@ describe.runIf(live)('the postgres rows of one user for the operator commands', 
       await none?.copy('user-a', '/nowhere'),
     ]).toEqual([[], [], []]);
     await none?.end();
+    // A global postgres database is left out: the service gives one place, not the refusal.
+    const globals = await rowsOf(
+      container({ services: { tasks: PG_DATA_FILE.services.tasks } }),
+      quiet
+    );
+    expect(globals?.places).toEqual(['tasks/pg2']);
+    await globals?.end();
     const two = {
       ...PG_DATA_FILE.services.notes,
       databases: { pg: { type: 'postgres' }, pg2: { type: 'postgres' } },

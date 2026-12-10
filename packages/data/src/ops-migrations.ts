@@ -47,12 +47,17 @@ const plainFile = async (path: string): Promise<boolean> => {
   return stat?.isFile() ?? false;
 };
 
-// The stored files: the plain files whose name is a name of a migration, in the order of the names.
-const storedIn = async (dir: string): Promise<string[]> =>
-  (await readdir(dir, { withFileTypes: true }))
-    .filter((e) => e.isFile() && MIGRATION_NAME.test(e.name))
-    .map((e) => e.name)
-    .sort();
+// The stored files, in the order of the names. A stray entry is refused: the reader of the service
+// refuses the whole folder while it is there, so each open of the database fails.
+const storedIn = async (dir: string, ext: string, name: string): Promise<string[]> => {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const stray = entries.find((e) => !(e.isFile() && MIGRATION_NAME.test(e.name)));
+  if (stray)
+    throw new Error(
+      `refused: ${stray.name} is not a stored migration file, and the service refuses the folder of ${ext} and ${name} while it is there`
+    );
+  return entries.map((e) => e.name).sort();
+};
 
 // PRAGMA user_version counts the files that ran in one database. The open is read only, and the close is
 // its own: an error of the read stops the command.
@@ -118,7 +123,7 @@ export const deleteMigration = async (
   if (!(await realDir(dir)))
     throw new Error(`refused: no stored migration of ${ext} for the database ${name}`);
   await assertPlainDir(dataDir, [ext, name]).catch(refused);
-  const stored = await storedIn(dir);
+  const stored = await storedIn(dir, ext, name);
   lastCheck(stored, file, ext, name);
   const at = stored.indexOf(file);
   const holders = await holdersOf(dataDir, ext, name);
@@ -142,10 +147,15 @@ export const deleteMigration = async (
   };
 
   // The second look, before `would remove` in the dry run and right before the removal: the file must
-  // still be the last one and no staging folder may be there.
+  // still be the last one, no staging folder may be there, and no holder may have appeared meanwhile.
   const secondLook = async (): Promise<void> => {
-    lastCheck(await storedIn(dir), file, ext, name);
+    lastCheck(await storedIn(dir, ext, name), file, ext, name);
     await noStaging(dir, ext);
+    const late = (await holdersOf(dataDir, ext, name)).find((h) => !holders.includes(h));
+    if (late)
+      throw new Error(
+        `refused: the database of ${late} was made during the run, and nothing was read of it; run the command again`
+      );
   };
 
   // The global database has no user to park: the service must be stopped for it, in the dry run too.
@@ -176,7 +186,7 @@ export const deleteMigration = async (
     await secondLook();
     await unlink(join(dir, file));
     // The folder of the database goes with its last file, when nothing else keeps it.
-    if (!(await storedIn(dir)).length)
+    if (!(await storedIn(dir, ext, name)).length)
       await rmdir(dir).catch((err: NodeJS.ErrnoException) => {
         if (err.code !== 'ENOTEMPTY') throw err;
       });

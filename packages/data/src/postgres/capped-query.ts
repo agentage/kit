@@ -7,8 +7,6 @@ import {
   sizeOf,
 } from '@agentage/extension/internal';
 
-// keep false: rows are counted and dropped (run, batch); true: kept; both stop at REPLY_CAPS.
-
 export const tooLarge = () =>
   new SharedError('TOO_LARGE', 'the reply is too large: ask for fewer rows');
 

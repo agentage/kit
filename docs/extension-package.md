@@ -162,7 +162,7 @@ setting with a default always has one. A host with no database throws `UNAVAILAB
 `agentage-extension types` types each key; without `src/agentage-env.d.ts` any string key compiles.
 
 A database is the SQLite file `<data>/<user>/<owner>/sqlite/<name>/db.sqlite` in WAL mode (a `global` database: `<data>/_global/<owner>/...`). On a machine `<user>` is the daemon's user, or `_local` when no one is signed in. The first open moves an old `<data>/<owner>/sqlite/<name>.db` there, with its `-wal` and `-shm` files, and never replaces a file that exists. Its migrations are
-`migrations/sqlite/<name>/NNN-name.sql` in the owner package (the postgres store reads only the flat `migrations/NNN-name.sql` and skips the `sqlite` folder), each in its own write transaction.
+`migrations/sqlite/<name>/NNN-name.sql` in the owner package (the postgres store reads only the flat `migrations/NNN-name.sql` and skips the `sqlite` and `postgres` folders), each in its own write transaction.
 `PRAGMA user_version` counts the applied files. Only an `own` handle migrates. A `read` handle is
 read-only (no pragma, no temp table, view or trigger), and a `write` handle changes data but
 never the schema. `run`, `all` and `get` refuse `BEGIN`, `COMMIT`, `END`, `ROLLBACK`, `SAVEPOINT`

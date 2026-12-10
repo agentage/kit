@@ -1,6 +1,6 @@
 import type pg from 'pg';
+import { SIGNALS, WRITERS } from '@agentage/extension/internal';
 import { GUARD_LOGIN, type PgRoles } from '../pg-logins.js';
-import { SIGNALS, WRITERS } from './lockdown.js';
 
 // The guard's copy of the owned-table rule (ownedTableSql): every served table must match it exactly.
 export const RULE_REF = 'rule_ref';

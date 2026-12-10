@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { type DbCall, type Log, SharedError } from '@agentage/extension/internal';
+import { pgErrorOf } from '@agentage/extension/internal';
 import { bind, openCall, type PgMode, stillBound } from './call.js';
 import { type PgQuery, runStatement, SUB } from '@agentage/extension/internal';
 import { tooLarge } from './capped-query.js';
@@ -28,24 +29,18 @@ export interface PgPoolsDeps {
 
 const CALL_MS = 12_000;
 
-// The message can echo a whole value (a cast of a 30 MB text): the reply cap is not reached by it.
-const MESSAGE_MAX = 1024;
 // A rejected password: the caller reads its logins again (a rotation needs no restart).
 export const LOGIN_CHANGED = 'the data login was changed';
 const OUTAGE = /^(08|57P0[1-3]$|53300$|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE)/;
-const BY_STATE: Record<string, SharedError['code']> = { 25006: 'READ_ONLY', 42501: 'NOT_ALLOWED' };
 
-// A refusal keeps its code; an outage is UNAVAILABLE; the message is postgres's own (no DETAIL or HINT), cut to 1 KiB, never the params.
+// A refusal keeps its code; an outage is UNAVAILABLE; the rest is the shared answer of a postgres error.
 export const pgError = (err: unknown): SharedError => {
   if (err instanceof SharedError) return err;
-  const { code, message } = (err ?? {}) as { code?: unknown; message?: unknown };
-  const text = (typeof message === 'string' ? message : String(err)).slice(0, MESSAGE_MAX);
+  const { code } = (err ?? {}) as { code?: unknown };
   if (code === '28P01') return new SharedError('UNAVAILABLE', LOGIN_CHANGED);
   if (typeof code === 'string' && OUTAGE.test(code))
     return new SharedError('UNAVAILABLE', 'The store is unavailable');
-  if (code === '57014' || /timeout|Connection terminated/i.test(text))
-    return new SharedError('TIMEOUT', text);
-  return new SharedError((typeof code === 'string' && BY_STATE[code]) || 'BAD_SQL', text);
+  return pgErrorOf(err);
 };
 
 // The app login can lift these (set_config): openCall's kill is the limit, these only a backstop.

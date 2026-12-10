@@ -1,4 +1,4 @@
-import { SharedError } from '../shared/shared-error.js';
+import { SharedError, type SharedErrorCode } from '../shared/shared-error.js';
 import { type DbCall } from './db-run.js';
 
 export type PgRow = Record<string, unknown>;
@@ -102,4 +102,19 @@ export const runStatement = async (query: PgQuery, call: DbCall): Promise<unknow
   const { rows, rowCount } = await run(query, { sql, params: call.params, keep, n: 0 });
   if (call.op === 'run') return { changes: rowCount ?? 0 };
   return call.op === 'get' ? (rows[0] ?? null) : rows;
+};
+
+// The message can echo a whole value (a cast of a 30 MB text): the reply cap is not reached by it.
+const MESSAGE_MAX = 1024;
+const BY_STATE: Record<string, SharedErrorCode> = { 25006: 'READ_ONLY', 42501: 'NOT_ALLOWED' };
+
+// A postgres error as one of the kit's: a refusal keeps its code, a statement that ended is TIMEOUT, the
+// rest is BAD_SQL. The message is postgres's own, cut to 1 KiB, never a parameter.
+export const pgErrorOf = (err: unknown): SharedError => {
+  if (err instanceof SharedError) return err;
+  const { code, message } = (err ?? {}) as { code?: unknown; message?: unknown };
+  const text = (typeof message === 'string' ? message : String(err)).slice(0, MESSAGE_MAX);
+  if (code === '57014' || /timeout|Connection terminated/i.test(text))
+    return new SharedError('TIMEOUT', text);
+  return new SharedError((typeof code === 'string' && BY_STATE[code]) || 'BAD_SQL', text);
 };

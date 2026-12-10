@@ -9,7 +9,8 @@ export const LOCAL_USER = '_local';
 export const GLOBAL_USER = '_global';
 
 export interface DatabasePlace {
-  // The machine's data folder: the file is <dataDir>/<user>/<ownerId>/sqlite/<name>/db.sqlite.
+  // The machine's data folder: the file is <dataDir>/<user>/<ownerId>/sqlite/<name>/db.sqlite
+  // (a local postgres database: the folder <dataDir>/<user>/<ownerId>/postgres/<name>).
   dataDir: string;
   ownerId: string;
   name: string;
@@ -43,6 +44,10 @@ export const databaseFile = (p: DatabasePlace): string => {
   if (relative(root, file).startsWith('..')) throw badName(`database ${p.name} leaves ${root}`);
   return file;
 };
+
+// The folder of a local postgres database: the same checks as databaseFile, on PGlite's data folder.
+export const postgresDir = (p: DatabasePlace): string =>
+  resolve(databaseFile(p), '..', '..', '..', 'postgres', p.name);
 
 // The owner's folder of one user: purge deletes it.
 export const ownerDatabaseDir = (p: Omit<DatabasePlace, 'name'>): string =>

@@ -8,6 +8,7 @@ import {
   legacyDatabaseFile,
   moveLegacyDatabase,
   type DatabasePlace,
+  postgresDir,
 } from './database-path.js';
 
 const placeOf = async (more: Partial<DatabasePlace> = {}): Promise<DatabasePlace> => ({
@@ -56,6 +57,13 @@ describe('databaseFile', () => {
     const p = { dataDir: '/d', ownerId: 'memory', name: 'notes' };
     expect(() => databaseFile({ ...p, ownerId: '../x' })).toThrow('extension id');
     expect(() => databaseFile({ ...p, name: '../x' })).toThrow('database name');
+  });
+
+  it('puts a local postgres database beside the sqlite file, with the same checks', () => {
+    const p = { dataDir: '/d', ownerId: 'memory', name: 'notes', user: 'u_a' };
+    expect(postgresDir(p)).toBe(join('/d', 'u_a', 'memory', 'postgres', 'notes'));
+    expect(() => postgresDir({ ...p, name: '../x' })).toThrow('database name');
+    expect(() => postgresDir({ ...p, user: 'bad user' })).toThrow('safe folder name');
   });
 });
 

@@ -92,6 +92,7 @@ export {
   type PgClient,
   type PgRoles,
   ownedTableSql,
+  ownedTableStatements,
   ownTables,
   SUB,
   type TableAt,
@@ -99,13 +100,22 @@ export {
 export {
   leadingText,
   type PgQuery,
+  pgErrorOf,
   type PgResult,
   type PgRow,
   runStatement,
   serverChecked,
   transactionControl,
 } from '../database/pg-statement.js';
-export { type MigrationFile, pendingOf, shaOf } from '../database/pg-ledger.js';
+export {
+  ledgerSql,
+  type MigrationFile,
+  MIGRATION_SETTING,
+  migrationRunSql,
+  pendingOf,
+  shaOf,
+} from '../database/pg-ledger.js';
+export { lockdownSql, SIGNALS, WRITERS } from '../database/pg-lockdown.js';
 export { PARSERS, TEXT } from '../database/pg-parsers.js';
 export {
   APP_ROLE,

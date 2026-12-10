@@ -16,8 +16,8 @@ export interface MigrateResult {
 }
 
 // Filename order; anything else in the folder is refused, so a typo never silently skips a file.
-// `reserved` is a sub-folder that belongs to another reader: only a directory of that name is skipped.
-export const sqlFiles = async (dir: string, reserved?: string): Promise<string[]> => {
+// `reserved` names sub-folders that belong to another reader: only a directory of such a name is skipped.
+export const sqlFiles = async (dir: string, reserved?: string[]): Promise<string[]> => {
   let entries: Dirent[];
   try {
     entries = await readdir(dir, { withFileTypes: true });
@@ -26,16 +26,19 @@ export const sqlFiles = async (dir: string, reserved?: string): Promise<string[]
     throw err;
   }
   const names = entries
-    .filter((entry) => !(reserved !== undefined && entry.name === reserved && entry.isDirectory()))
+    .filter((entry) => !(reserved?.includes(entry.name) && entry.isDirectory()))
     .map((entry) => entry.name);
   const bad = names.filter((name) => !SQL_FILE.test(name));
   if (bad.length > 0) throw new Error(`${dir}: not NNN-name.sql: ${bad.join(', ')}`);
   return names.sort();
 };
 
-// The postgres store files of a package: migrations/ holds migrations/sqlite/<name>/ of ctx.db() too.
+// The folders of the ctx.db() databases of a package in migrations/: another reader's, the host's store skips them.
+const DATABASES = ['sqlite', 'postgres'];
+
+// The postgres store files of a package: migrations/ holds migrations/<engine>/<name>/ of ctx.db() too.
 export const storeMigrations = (dir: string): Promise<string[]> =>
-  sqlFiles(join(dir, 'migrations'), 'sqlite');
+  sqlFiles(join(dir, 'migrations'), DATABASES);
 
 const LEDGER = `create table if not exists _migrations (
   name text primary key,
@@ -77,7 +80,7 @@ const applySql = async (store: Store, sql: string, name: string): Promise<void> 
 
 const applyAll = async (store: Store, dir: string, prefix: string, done: Set<string>) => {
   let count = 0;
-  for (const file of await sqlFiles(dir, prefix === '' ? 'sqlite' : undefined)) {
+  for (const file of await sqlFiles(dir, prefix === '' ? DATABASES : undefined)) {
     const name = `${prefix}${file}`;
     if (done.has(name)) continue;
     await applySql(store, await readFile(join(dir, file), 'utf8'), name);

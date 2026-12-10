@@ -1,6 +1,9 @@
 import pg from 'pg';
 import {
+  ledgerSql,
   type MigrationFile,
+  MIGRATION_SETTING,
+  migrationRunSql,
   ownTables,
   pendingOf,
   SharedError,
@@ -16,9 +19,6 @@ export type Migrated = { applied: string[]; version: string | null };
 
 // One file is one DO statement: both caps are armed before it runs, so a SET inside cannot lift them.
 export const MIGRATE_MS = 300_000;
-const SETTING = 'agentage.migration';
-// EXECUTE refuses COMMIT, ROLLBACK, SAVEPOINT and COPY from the client: the file cannot leave the transaction.
-const RUN = `do $m$ begin execute pg_catalog.current_setting('${SETTING}'); end $m$`;
 const SAME = `select ${BIND_SQL} = $1 and current_user = session_user as same`;
 const refused = (message: string) => new SharedError('BAD_SQL', message);
 
@@ -27,10 +27,10 @@ const applyOne = async (client: pg.Client, roles: PgRoles, { sql }: MigrationFil
   await client.query('begin');
   const bind = (await client.query<{ b: string }>(`select ${BIND_SQL} as b`)).rows[0]?.b;
   await client.query({
-    text: `select pg_catalog.set_config('${SETTING}', $1, true), pg_catalog.set_config('search_path', '"$user", public', true)`,
+    text: `select pg_catalog.set_config('${MIGRATION_SETTING}', $1, true), pg_catalog.set_config('search_path', '"$user", public', true)`,
     values: [sql],
   });
-  await client.query(RUN);
+  await client.query(migrationRunSql);
   // The file may lift the caps; the service's own statements run under the startup ones again.
   await client.query(
     'set local search_path = pg_catalog, pg_temp; reset statement_timeout; reset lock_timeout'
@@ -59,7 +59,6 @@ const named = (name: string, err: unknown) => {
 
 // Pinned at the start, so a role default of the owner (search_path) cannot change what the service runs.
 const PINNED = '-c search_path=pg_catalog,pg_temp';
-const LEDGER = 'insert into agentage.migrations (name, sha256) values ($1, $2)';
 
 const ownerClient = (url: string, ms: number) => {
   const options = `${PINNED} -c statement_timeout=${ms} -c transaction_timeout=${ms + 1000} -c lock_timeout=10s`;
@@ -76,7 +75,7 @@ const applyFile = async (login: PgLogin, guard: pg.Client, file: MigrationFile, 
     await owner.connect();
     await applyOne(owner, login.roles, file);
     await guard.query('begin');
-    await guard.query({ text: LEDGER, values: [file.name, shaOf(file.sql)] });
+    await guard.query({ text: ledgerSql, values: [file.name, shaOf(file.sql)] });
     await owner.query('commit');
     await guard.query('commit');
   } catch (err) {

@@ -226,12 +226,39 @@ const makeRepo = async (repo: string) => {
   }
 };
 
-// The ledger of a repo: what the last copy wrote, or nothing for a repo that no copy made.
-const ledgerOf = async (repo: string): Promise<Record<string, string>> =>
-  JSON.parse(await readFile(join(repo, LEDGER), 'utf8').catch(() => '{}')) as Record<
-    string,
-    string
-  >;
+// A ledger is an object of ref name to sha; anything else is not one.
+const isLedger = (value: unknown): value is Record<string, string> =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every((sha) => typeof sha === 'string');
+
+// The ledger of a repo: what the last copy wrote, or nothing for a repo that no copy made. A file that a
+// stop during a write can leave behind is refused with the name of the repo, before any write.
+const ledgerOf = async (repo: string): Promise<Record<string, string>> => {
+  const text = await readFile(join(repo, LEDGER), 'utf8').catch(() => undefined);
+  if (text === undefined) return {};
+  let read: unknown;
+  try {
+    read = JSON.parse(text);
+  } catch {
+    throw new Error(`refused: ${repo}: ${LEDGER} is not a ledger`);
+  }
+  if (!isLedger(read)) throw new Error(`refused: ${repo}: ${LEDGER} is not a ledger`);
+  return read;
+};
+
+// Whether the ledger is the wanted list, ref for ref and value for value.
+const ledgerHas = (ledger: Record<string, string>, want: Refs): boolean =>
+  Object.keys(ledger).length === want.size && [...want].every(([ref, sha]) => ledger[ref] === sha);
+
+// The ledger goes in through a temp file beside it and a rename, so a stop during the write leaves the old file.
+const writeLedger = async (repo: string, refs: Refs): Promise<void> => {
+  const file = join(repo, LEDGER);
+  const temp = `${file}.new-${randomBytes(6).toString('hex')}`;
+  await writeFile(temp, `${JSON.stringify(Object.fromEntries(refs))}\n`, { mode: 0o600 });
+  await rename(temp, file);
+};
 
 // The refspec of one kind of moves: the old prefix onto the prefix of the kit, or the one ref of the state.
 const specOf = (t: Target, kind: Kind) =>
@@ -240,7 +267,8 @@ const specOf = (t: Target, kind: Kind) =>
     : `+refs/vaults/${t.user}/${t.vault}/${kind}/*:refs/${kind}/*`;
 
 // What is not as the plan wants: a ref of a repo of the plan with another value, one missing or one extra.
-// A repo of the split that the plan no longer names is stale, not a difference: the copy does not touch it.
+// A repo of the split that the plan no longer names is stale, not a difference: the copy removes its refs,
+// and a named repo its folder.
 export const differencesOf = async (
   plan: Plan,
   dataDir: string,
@@ -265,6 +293,19 @@ export const differencesOf = async (
         );
   }
   return { different: different.sort(), stale: stale.sort() };
+};
+
+// The rule of the guard on one ref of one repo: a value is right when the old repo has it now, or when the
+// last copy wrote it. Anything else refuses, and nothing of that repo is written.
+const refuseUnwritten = (
+  repo: string,
+  ref: string,
+  sha: string,
+  at: (path: string) => string
+): never => {
+  throw new Error(
+    `refused: ${ref} of ${at(repo)} holds ${sha.slice(0, SHORT)}, which no copy of split-git wrote: the cut is done, or another hand wrote there`
+  );
 };
 
 export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): Promise<number> => {
@@ -297,6 +338,15 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
     throw new Error(settled(plan.refused.length, 'ref with a name that the kit refuses'));
   if (plan.over.length)
     throw new Error(settled(plan.over.length, 'target over a limit of the kit'));
+  // The copy removes each repo that the old repo no longer feeds. With an old repo that is empty or the wrong
+  // one that is every repo of the split: refuse it here, before the check and before anything goes.
+  if (!plan.targets.length) {
+    const kept = (await splitRepos(dataDir, ext)).filter((repo) => existsSync(join(repo, LEDGER)));
+    if (kept.length)
+      throw new Error(
+        `refused: the old repo feeds no repo, and ${kept.length} repos of the split hold a ledger`
+      );
+  }
   const aim = aimOf(plan);
   const at = (path: string) => relative(resolve(dataDir), path);
   // A ref that moves or goes may do so only when the last copy wrote its value. After the cut the extension
@@ -306,24 +356,23 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
     const ledger = await ledgerOf(repo);
     for (const [ref, sha] of await nowOf(repo, io))
       if (aim.get(repo)?.get(ref) !== sha && ledger[ref] !== sha)
-        throw new Error(
-          `refused: ${ref} of ${at(repo)} holds ${sha.slice(0, SHORT)}, which no copy of split-git wrote: the cut is done, or another hand wrote there`
-        );
+        refuseUnwritten(repo, ref, sha, at);
   }
   let copies = 0;
   for (const t of plan.targets) {
     const want = aim.get(t.repo)!;
-    // A repo that is as the old repo has it now needs no git call.
+    // A repo that is as the old repo has it now needs no git call. The ledger comes back when it is missing
+    // or holds something else: the copy can have died before it wrote the file.
     if (existsSync(t.repo) && same(await nowOf(t.repo, io), want)) {
-      // The copy can have died before it wrote the file, as after a restore from a snapshot: the ledger
-      // comes back, and the values are those of the old repo, which the repo has.
-      if (!existsSync(join(t.repo, LEDGER)))
-        await writeFile(join(t.repo, LEDGER), `${JSON.stringify(Object.fromEntries(want))}\n`, {
-          mode: 0o600,
-        });
+      if (!ledgerHas(await ledgerOf(t.repo), want)) await writeLedger(t.repo, want);
       continue;
     }
     await makeRepo(t.repo);
+    // The repo is read again right before its write: a ref that a service wrote after the first check is
+    // caught here, on the refs that this read holds.
+    const ledger = await ledgerOf(t.repo);
+    for (const [ref, sha] of await nowOf(t.repo, io))
+      if (want.get(ref) !== sha && ledger[ref] !== sha) refuseUnwritten(t.repo, ref, sha, at);
     const specs = [...new Set(t.moves.map((m) => specOf(t, m.kind)))];
     await gitIn(t.repo, [
       '-C',
@@ -336,28 +385,34 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
       `file://${from}`,
       ...specs,
     ]);
-    // A ref that the old repo no longer has goes.
+    // A ref that the old repo no longer has goes, among the refs that the read after the fetch holds.
     for (const ref of (await nowOf(t.repo, io)).keys())
       if (!want.has(ref)) await gitIn(t.repo, ['-C', t.repo, 'update-ref', '-d', ref]);
     // The ledger holds what the repo holds now: the fetch can bring a value that is newer than the plan.
-    const now = await nowOf(t.repo, io);
-    await writeFile(join(t.repo, LEDGER), `${JSON.stringify(Object.fromEntries(now))}\n`, {
-      mode: 0o600,
-    });
+    await writeLedger(t.repo, await nowOf(t.repo, io));
     copies++;
     io.stderr.write(`copied ${at(t.repo)}: ${want.size} refs\n`);
   }
   // A repo of the split that the old repo no longer feeds loses its refs, and a named repo its folder, as the
-  // drop route does. Each one that goes is named on stderr and counted in the report.
+  // drop route does. The rule of the guard holds for the refs that this read holds too. A repo is named and
+  // counted only when a ref or its folder went.
   let removed = 0;
   for (const repo of held) {
     if (aim.has(repo)) continue;
+    const ledger = await ledgerOf(repo);
     const now = await nowOf(repo, io);
-    for (const ref of now.keys()) await gitIn(repo, ['-C', repo, 'update-ref', '-d', ref]);
-    if (basename(dirname(dirname(repo))) === VAULTS)
-      await rm(dirname(repo), { recursive: true, force: true });
-    removed++;
-    io.stderr.write(`removed ${at(repo)}: ${now.size} refs\n`);
+    for (const [ref, sha] of now) if (ledger[ref] !== sha) refuseUnwritten(repo, ref, sha, at);
+    let refsGone = 0;
+    for (const ref of now.keys()) {
+      await gitIn(repo, ['-C', repo, 'update-ref', '-d', ref]);
+      refsGone++;
+    }
+    const folderGone = basename(dirname(dirname(repo))) === VAULTS;
+    if (folderGone) await rm(dirname(repo), { recursive: true, force: true });
+    if (refsGone || folderGone) {
+      removed++;
+      io.stderr.write(`removed ${at(repo)}: ${refsGone} refs\n`);
+    }
   }
   // The old repo may have changed while the copy ran. A second read tells: after the cut, a run ends with 0.
   const { different, stale } = await differencesOf(

@@ -310,6 +310,30 @@ describe('ops split-git --copy', () => {
       `removed ${join('alice', 'memory', 'git', 'state', 'repo.git')}: 1 refs`
     );
     expect(got.json()).toMatchObject({ removed: 1, differences: 0 });
+    // A third copy: the state repo holds no ref and keeps its folder, so nothing is counted or named.
+    const again = await split('--copy');
+    expect(again.code).toBe(0);
+    expect(existsSync(stateOf('alice'))).toBe(true);
+    expect(again.err.includes('removed ')).toBe(false);
+    expect(again.json()).toMatchObject({ removed: 0, differences: 0 });
+  });
+
+  it('refuses a copy whose old repo feeds no repo while repos with a ledger are there', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    // An old repo that lost each ref, as a wrong one or an emptied one would be.
+    for (const ref of git(['--git-dir', old, 'for-each-ref', '--format=%(refname)'])
+      .trim()
+      .split('\n'))
+      git(['--git-dir', old, 'update-ref', '-d', ref]);
+    const got = await split('--copy');
+    expect(got.code).toBe(1);
+    expect(got.err).toContain(
+      'refused: the old repo feeds no repo, and 3 repos of the split hold a ledger'
+    );
+    // Nothing went: the repos of the split are as the first copy left them.
+    expect(shaOf(repoOf('bob', 'main'), 'refs/heads/main')).toBe(s.bob);
+    expect(shaOf(stateOf('alice'), 'refs/heads/main')).toBe(s.state);
   });
 
   it('names the refusal: the cut is done, or another hand wrote there', async () => {
@@ -323,6 +347,43 @@ describe('ops split-git --copy', () => {
     expect(shaOf(stateOf('alice'), 'refs/heads/main')).toBe(s.state);
     expect(got.err).toContain(
       `refused: refs/heads/main of ${join('alice', 'memory', 'git', 'vaults', 'notes', 'repo.git')} holds ${s.conflict.slice(0, 12)}, which no copy of split-git wrote`
+    );
+  });
+
+  it('looks again right before the write of a repo: a ref written in between refuses the run', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    // The old repo moves, so the copy writes the state repo again: its fetch is the first fetch of the run.
+    put(STATE, { 'user.json': '{"seen":2}' });
+    // The extension writes a branch into the notes repo while the copy runs, after the check of the run.
+    hooks.afterFetch.push(() =>
+      git(['--git-dir', repoOf('alice', 'notes'), 'update-ref', 'refs/heads/extra', s.conflict])
+    );
+    const got = await split('--copy');
+    expect(got.code).toBe(1);
+    expect(got.err).toContain(
+      `refused: refs/heads/extra of ${join('alice', 'memory', 'git', 'vaults', 'notes', 'repo.git')} holds ${s.conflict.slice(0, 12)}, which no copy of split-git wrote`
+    );
+    // The ref that appeared stays, and nothing of the notes repo was written.
+    expect(shaOf(repoOf('alice', 'notes'), 'refs/heads/extra')).toBe(s.conflict);
+    expect(shaOf(repoOf('alice', 'notes'), 'refs/heads/main')).toBe(s.head);
+  });
+
+  it('refuses a ledger that is not a list of ref values, and names the repo', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    const file = join(repoOf('alice', 'notes'), 'split-git.json');
+    writeFileSync(file, '{"refs/heads/mai');
+    const cut = await split('--copy');
+    expect(cut.code).toBe(1);
+    expect(cut.err).toContain(
+      `refused: ${repoOf('alice', 'notes')}: split-git.json is not a ledger`
+    );
+    writeFileSync(file, 'null');
+    const gone = await split('--copy');
+    expect(gone.code).toBe(1);
+    expect(gone.err).toContain(
+      `refused: ${repoOf('alice', 'notes')}: split-git.json is not a ledger`
     );
   });
 
@@ -383,18 +444,22 @@ describe('ops split-git --copy', () => {
     expect(got.json()).toMatchObject({ copies: 1, differences: 0 });
   });
 
-  it('a skipped repo gets its ledger back when the copy died before it wrote the file', async () => {
+  it('a skipped repo gets its ledger back when it is gone or holds something else', async () => {
     const s = seed();
     expect((await split('--copy')).code).toBe(0);
-    rmSync(join(repoOf('alice', 'notes'), 'split-git.json'));
-    const got = await split('--copy');
-    expect(got.code).toBe(0);
-    expect(
-      JSON.parse(readFileSync(join(repoOf('alice', 'notes'), 'split-git.json'), 'utf8'))
-    ).toEqual({
+    const file = join(repoOf('alice', 'notes'), 'split-git.json');
+    const want = {
       'refs/heads/main': s.head,
       'refs/conflicts/notes/1700000000000': s.conflict,
-    });
+    };
+    rmSync(file);
+    expect((await split('--copy')).code).toBe(0);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(want);
+    // The copy can also die during the write: a ledger of another value is corrected on a skip too.
+    writeFileSync(file, `${JSON.stringify({ 'refs/heads/main': 'd'.repeat(40) })}\n`);
+    const got = await split('--copy');
+    expect(got.code).toBe(0);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(want);
     expect(got.json()).toMatchObject({ copies: 0, differences: 0, removed: 0 });
   });
 

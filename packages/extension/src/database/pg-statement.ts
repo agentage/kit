@@ -1,5 +1,10 @@
-import { type DbCall, SharedError } from '@agentage/extension/internal';
-import { type PgQuery, type PgResult } from './capped-query.js';
+import { SharedError } from '../shared/shared-error.js';
+import { type DbCall } from './db-run.js';
+
+export type PgRow = Record<string, unknown>;
+export type PgResult = { rows: PgRow[]; rowCount: number | null; command: string };
+// keep false: rows are counted and dropped (run, batch); true: kept; both stop at REPLY_CAPS.
+export type PgQuery = (text: string, params?: unknown[], keep?: boolean) => Promise<PgResult>;
 
 // Not a postgres identifier character after the word (ident_cont: letters, digits, _, $, high bytes).
 const WORD_END = String.raw`(?![A-Za-z0-9_$\u0080-\uffff])`;

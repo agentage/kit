@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { signCaller } from './caller.js';
-import { leadingText, runStatement, transactionControl } from './statement.js';
+import { leadingText, runStatement, transactionControl } from '@agentage/extension/internal';
 
 const [KEY, BIND] = [new Uint8Array(32).fill(7), '123-1733400000123456'];
 

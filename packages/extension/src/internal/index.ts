@@ -88,6 +88,26 @@ export {
   sizeOf,
 } from '../database/db-run.js';
 export {
+  CALLER_SETTING,
+  type PgClient,
+  type PgRoles,
+  ownedTableSql,
+  ownTables,
+  SUB,
+  type TableAt,
+} from '../database/pg-rule.js';
+export {
+  leadingText,
+  type PgQuery,
+  type PgResult,
+  type PgRow,
+  runStatement,
+  serverChecked,
+  transactionControl,
+} from '../database/pg-statement.js';
+export { type MigrationFile, pendingOf, shaOf } from '../database/pg-ledger.js';
+export { PARSERS, TEXT } from '../database/pg-parsers.js';
+export {
   APP_ROLE,
   type InTransaction,
   OWNER_SETTING,

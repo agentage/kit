@@ -18,7 +18,13 @@ const run = async (args: string[], env: Record<string, string> = {}) => {
   const err: Buffer[] = [];
   stdout.on('data', (c: Buffer) => chunks.push(c));
   stderr.on('data', (c: Buffer) => err.push(c));
-  const env2 = { AGENTAGE_DATA_DIR: data, PORT: '1', ...env };
+  // No service of these tests is on that socket: the default path is shared by every service of one machine.
+  const env2 = {
+    AGENTAGE_DATA_DIR: data,
+    PORT: '1',
+    AGENTAGE_DATA_OPS_SOCKET: join(root, 'ops.sock'),
+    ...env,
+  };
   const code = await runOps(args, { env: env2, stdout, stderr });
   return { code, err: Buffer.concat(err).toString(), tar: Buffer.concat(chunks) };
 };

@@ -2,7 +2,8 @@ import type pg from 'pg';
 import { SIGNALS, WRITERS } from '@agentage/extension/internal';
 import { GUARD_LOGIN, type PgRoles } from '../pg-logins.js';
 
-// The guard's copy of the owned-table rule (ownedTableSql): every served table must match it exactly.
+// The guard's copy of the owned-table rule (ownedTableSql): every served table must match it exactly. The
+// logins hold the grants of 8.1 only, and are plain roles.
 export const RULE_REF = 'rule_ref';
 // What the app and admin logins hold on each served table: exactly the DML set.
 const DML = '{SELECT,INSERT,UPDATE,DELETE}';
@@ -46,7 +47,25 @@ const TABLES = `select c.oid::pg_catalog.regclass || ' is not under the rule' fr
   union all select 'trigger ' || t.tgname || ' on ' || t.tgrelid::pg_catalog.regclass
     from pg_catalog.pg_trigger t join pg_catalog.pg_proc f on f.oid = t.tgfoid
     where not t.tgisinternal and t.tgrelid in (select oid from served)
-      and (f.proowner <> (select owner from ids) or f.prosecdef)`;
+      and (f.proowner <> (select owner from ids) or f.prosecdef)
+  union all select 'sequence ' || c.oid::pg_catalog.regclass || ' grants of ' || r
+    from pg_catalog.pg_class c
+    join pg_catalog.pg_namespace n on n.oid = c.relnamespace, logins
+    where c.relkind = 'S' and not (${SYSTEM}) and pg_catalog.has_schema_privilege(r, n.oid, 'USAGE')
+      and pg_catalog.has_sequence_privilege(r, c.oid, 'SELECT, UPDATE')`;
+
+// The logins of 8.1: plain roles, and members of no role. An attribute or a membership reaches past the rule.
+const LOGIN_ROLES = `select 'role ' || l.r || ' is superuser or bypasses RLS' from logins l
+    where exists (select from pg_catalog.pg_roles p where p.rolname = l.r
+      and (p.rolsuper or p.rolbypassrls))
+  union all select 'role ' || l.r || ' can create roles or databases, or replicate' from logins l
+    where exists (select from pg_catalog.pg_roles p where p.rolname = l.r
+      and (p.rolcreaterole or p.rolcreatedb or p.rolreplication))
+  union all select 'role ' || p.rolname || ' is a member of ' || g.rolname
+    from pg_catalog.pg_auth_members m
+    join pg_catalog.pg_roles p on p.oid = m.member
+    join pg_catalog.pg_roles g on g.oid = m.roleid
+    where p.rolname in (select r from logins)`;
 
 const OBJECTS = `select 'security definer ' || f.oid::pg_catalog.regprocedure from pg_catalog.pg_proc f
     join pg_catalog.pg_namespace n on n.oid = f.pronamespace
@@ -90,7 +109,8 @@ const ESTATE = `select 'database owner' where (select datdba from pg_catalog.pg_
     where pg_catalog.has_table_privilege(r, 'agentage.migrations', 'INSERT, UPDATE, DELETE, TRUNCATE')`;
 
 export const CHECK_SQL = `with ${ROLES}, ${SERVED}, ${SIG}
-  select w from (${ESTATE} union all ${TABLES} union all ${OBJECTS}) found(w) order by 1`;
+  select w from (${ESTATE} union all ${TABLES} union all ${OBJECTS} union all ${LOGIN_ROLES})
+    found(w) order by 1`;
 
 // The one check of the serve path (as the guard) and of each migration file (in its transaction).
 export const catalogFindings = async (client: pg.ClientBase, roles: PgRoles): Promise<string[]> => {

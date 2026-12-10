@@ -22,9 +22,11 @@
 | Setting                     | Default        | Holds                                                                                                                                       |
 | --------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AGENTAGE_DATA_SECRETS_DIR` | `/run/secrets` | `owner/<service>`: the owner URL of the service's database; `app/<service>`: the app login password; `guard`: the `agentage_guard` password |
-| `AGENTAGE_DATA_PG_MIGRATE`  | `off`          | `on` turns on `POST /v1/migrate/:name` for postgres databases; `off` refuses it                                                             |
+| `AGENTAGE_DATA_PG_MIGRATE`  | `on`           | `on` turns on `POST /v1/migrate/:name` for postgres databases; `off` refuses it                                                             |
 
 The app URL is the owner URL with the login `<owner>__a`; the control URL is the owner URL with `agentage_guard`. Both are read at the first call of a service, again every 5 minutes (5 seconds after a missing file), and again after a rejected password. A missing file is `UNAVAILABLE` for that service only. Five calls of one database run at a time; the sixth is `BUSY`. `/health` is `degraded` while a control connection is lost, and after a failed guard install or catalog check.
+
+The catalog check also refuses a login that is not a plain role. Such a login is superuser, bypasses RLS, can create roles or databases, replicates, or is a member of another role. A grant on a sequence to a login must be `USAGE` only.
 
 ## Git
 

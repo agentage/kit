@@ -98,6 +98,9 @@ describe.runIf(live)('the one catalog check', () => {
         'agentage.caller() calls',
       ],
       ['grant usage on language plpgsql to public', `plpgsql for ${app}`],
+      [`alter role ${app} bypassrls`, `role ${app} is superuser or bypasses RLS`],
+      [`grant ${owner} to ${app}`, `role ${app} is a member of ${owner}`],
+      [`create sequence sq; grant select on sq to ${app}`, `sequence public.sq grants of ${app}`],
     ];
     for (const [text, finding] of cases)
       expect([text, (await findingsAfter(text)).join('; ')]).toEqual([

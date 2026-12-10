@@ -304,6 +304,8 @@ describe.runIf(live)('the postgres rows of one user for the operator commands', 
       );
       expect(readdirSync(home)).toEqual(['notes.jsonl']);
       expect(readFileSync(join(home, 'notes.jsonl'), 'utf8')).toBe('{"old":1}\n');
+      // The folder of work went: only the old export is there.
+      expect(readdirSync(dirname(home))).toEqual(['pg']);
     } finally {
       await rows?.end();
       await fx.sql('drop table huge');

@@ -7,15 +7,19 @@ import { holdsRefs, repoBytes } from './git-repo.js';
 
 let root = '';
 let vanish: (() => void) | undefined;
-// The listing of a folder comes, then an entry goes before the walk reads it: what a drop does meanwhile.
+// The listing of a folder comes in a fixed order, then an entry goes before the walk reads it: what a drop
+// does meanwhile. A disk has no fixed order, so the walk must meet the entry that goes before the entry that
+// stays on each disk.
 vi.mock('node:fs/promises', async (load) => {
   const real = await load<typeof fsp>();
+  const nameOf = (entry: unknown): string =>
+    typeof entry === 'string' ? entry : (entry as { name: string }).name;
   return {
     ...real,
     readdir: async (...args: Parameters<typeof fsp.readdir>) => {
       const got = await real.readdir(...args);
       vanish?.();
-      return got;
+      return Array.isArray(got) ? [...got].sort((a, b) => (nameOf(a) < nameOf(b) ? -1 : 1)) : got;
     },
   };
 });
@@ -67,7 +71,9 @@ describe('holdsRefs', () => {
 
 describe('repoBytes', () => {
   it('counts each file, and an entry that is gone after its listing counts 0', async () => {
-    const files = { HEAD: 'ref: refs/heads/main\n', gone: '01234', kept: '0123456789' };
+    // The entries come by name: `gone` and `objects` before `zkept`. So the walk meets the entry that goes
+    // before the one that stays, on each disk.
+    const files = { HEAD: 'ref: refs/heads/main\n', gone: '01234', zkept: '0123456789' };
     expect(await repoBytes(bare(files))).toBe(21 + 5 + 10);
     // The listing of the repo folder comes, then a file goes before the walk reads it: what a drop does
     // meanwhile. The file after it is still counted.
@@ -76,7 +82,7 @@ describe('repoBytes', () => {
     expect(await repoBytes(second)).toBe(21 + 10);
     // The same with a sub-folder: the listing of the repo comes, then the folder goes before the walk opens
     // it. The file after it is still counted.
-    const third = bare({ HEAD: files.HEAD, 'objects/pack/x': '01234', kept: files.kept });
+    const third = bare({ HEAD: files.HEAD, 'objects/pack/x': '01234', zkept: files.zkept });
     vanish = () => rmSync(join(third, 'objects'), { recursive: true, force: true });
     expect(await repoBytes(third)).toBe(21 + 10);
     expect(await repoBytes(join(root, 'nowhere.git'))).toBe(0);

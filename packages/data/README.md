@@ -1,0 +1,13 @@
+# @agentage/data
+
+The data service of one app host, as an image. The package is private: it is never on npm. [docs/data-service.md](../../docs/data-service.md) has the routes, the limits, the settings and the commands of the operator.
+
+## Changes
+
+Since 0.2.0 the admin door is open for `postgres` and for `git`, as it was for `sqlite`. The migrate route of postgres is on, and `AGENTAGE_DATA_PG_MIGRATE=off` refuses it.
+
+Since 0.2.0 a git database holds named repos beside its default repo, and a snapshot holds a bundle of each one.
+
+Since 0.2.0 `ops export-user` and `ops delete-user` cover the postgres rows of a user. `ops delete-user` runs while the service runs: it asks the service on the ops socket to close the handles of the user.
+
+Since 0.2.0 the operator has `ops delete-migration` and `ops split-git`. `split-git` reads the refs of one shared repo, copies them into a repo of each user, and pushes them back.

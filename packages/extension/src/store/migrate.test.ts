@@ -117,12 +117,50 @@ describe('the migrate entry', () => {
       })
     );
     expect(pool.opened).toEqual([]);
-    expect(stdout).toEqual(['{"sqlite":["lite"]}\n']);
+    expect(stdout).toEqual(['{"postgres":[],"sqlite":["lite"]}\n']);
     expect(posts).toEqual([
       {
         url: 'http://data-test_data:8080/v1/migrate/lite',
         headers: { 'content-type': 'application/json', 'x-agentage-service': KEY },
         body: { files: [{ name: '001-entries.sql', sql: SQL }] },
+      },
+    ]);
+  });
+
+  it('with the data names and a postgres data database: its files go first, then the SQLite ones', async () => {
+    const key = join(await tempPackage({ key: `${'cd'.repeat(32)}\n` }), 'key');
+    const posts: { url: string; body: unknown }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      posts.push({ url, body: JSON.parse(String(init.body)) });
+      return Response.json({ success: true, data: { applied: ['001-tables.sql'] } });
+    });
+    vi.stubEnv('AGENTAGE_DATA_URL', 'http://data-test_data:8080');
+    vi.stubEnv('AGENTAGE_DATA_MIGRATE_KEY_FILE', key);
+    const PG = 'create table entries (id serial primary key, body text);\n';
+    const LITE = 'create table entries (id integer primary key, body text);\n';
+    await run(
+      await tempPackage({
+        'package.json': json({
+          ...NO_STORE,
+          agentage: {
+            ...NO_STORE.agentage,
+            databases: { lite: { type: 'sqlite' }, pg: { type: 'postgres' } },
+          },
+        }),
+        'migrations/sqlite/lite/001-entries.sql': LITE,
+        'migrations/postgres/pg/001-tables.sql': PG,
+      })
+    );
+    expect(pool.opened).toEqual([]);
+    expect(stdout).toEqual(['{"postgres":["pg"],"sqlite":["lite"]}\n']);
+    expect(posts).toEqual([
+      {
+        url: 'http://data-test_data:8080/v1/migrate/pg',
+        body: { files: [{ name: '001-tables.sql', sql: PG }] },
+      },
+      {
+        url: 'http://data-test_data:8080/v1/migrate/lite',
+        body: { files: [{ name: '001-entries.sql', sql: LITE }] },
       },
     ]);
   });
@@ -174,7 +212,7 @@ describe('the migrate entry', () => {
     );
     expect(pool.ended).toBe(1);
     expect(stdout).toEqual([
-      '{"migrations":1,"applied":1,"seeds":0,"seedsBefore":0,"sqlite":["lite"]}\n',
+      '{"migrations":1,"applied":1,"seeds":0,"seedsBefore":0,"postgres":[],"sqlite":["lite"]}\n',
     ]);
   });
 });

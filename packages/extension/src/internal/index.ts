@@ -151,8 +151,10 @@ export {
   MIGRATE_KEY_ENV,
   migrateTargetOf,
   type MigrateTarget,
+  postPostgresMigrations,
   postSqliteMigrations,
 } from '../host/data-migrate.js';
+export { migrateHost } from '../host/host-migrations.js';
 export { parentDatabases } from '../host/ipc-databases.js';
 export { sqlError } from '../shared/sql-error.js';
 export { usedOwners, UsesError } from '../tool/types/uses-check.js';

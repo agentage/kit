@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-import { migrateTargetOf, postSqliteMigrations } from '../host/data-migrate.js';
+import {
+  migrateTargetOf,
+  postPostgresMigrations,
+  postSqliteMigrations,
+} from '../host/data-migrate.js';
 import { createLog } from '../log/log.js';
 import { storeOf } from '../manifest/parts.js';
 import { readManifest } from '../manifest/read-manifest.js';
@@ -8,7 +12,8 @@ import { createStore, MIGRATE_TIMEOUTS } from './store.js';
 import { STORE_URL_FILE_ENV } from './store-url.js';
 
 // The api image's migrate job (`node dist/store/migrate.js`); lines before the manifest read 'unknown'.
-// The summary line holds the store result, and `sqlite`: the databases whose files the data service keeps.
+// The summary line holds the store result, `postgres`: the databases whose files the data service ran, and `sqlite`:
+// the databases whose files it keeps.
 let log = createLog({ extension: 'unknown', part: 'migrate' });
 try {
   const pkg = await readManifest(process.cwd());
@@ -24,7 +29,11 @@ try {
     Object.assign(line, await migrate(store, process.cwd(), log));
     await store.end();
   }
-  if (data) line['sqlite'] = await postSqliteMigrations(pkg, process.cwd(), data, log);
+  // Postgres goes first: the service runs each file at once, and a refusal there leaves nothing stored.
+  if (data) {
+    line['postgres'] = await postPostgresMigrations(pkg, process.cwd(), data, log);
+    line['sqlite'] = await postSqliteMigrations(pkg, process.cwd(), data, log);
+  }
   process.stdout.write(`${JSON.stringify(line)}\n`);
 } catch (err) {
   log.error(err);

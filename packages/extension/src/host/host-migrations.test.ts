@@ -100,7 +100,7 @@ describe('migrateHost', () => {
     const lines: string[] = [];
     // No store file and no postgres store: the post is the whole job, and the return stays undefined.
     expect(await migrateHost(env, (line) => void lines.push(line))).toBeUndefined();
-    expect(lines).toEqual(['{"sqlite":["lite"]}\n']);
+    expect(lines).toEqual(['{"postgres":[],"sqlite":["lite"]}\n']);
     expect(posts).toEqual(['http://data-test_data:8080/v1/migrate/lite']);
     // A store file of a package with no postgres store changes nothing: the info line, then the post.
     lines.length = 0;
@@ -108,7 +108,46 @@ describe('migrateHost', () => {
       { ...env, AGENTAGE_STORE_URL_FILE: '/nowhere' },
       (line) => void lines.push(line)
     );
-    expect(lines).toEqual(['{"sqlite":["lite"]}\n']);
+    expect(lines).toEqual(['{"postgres":[],"sqlite":["lite"]}\n']);
+  });
+
+  it('with the data names: the files of the own postgres databases go first, and the line names both', async () => {
+    const KEY = 'cd'.repeat(32);
+    const file = join(await tempPackage({ key: `${KEY}\n` }), 'key');
+    const posts: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      async (url: string) => (posts.push(String(url)), Response.json({ success: true, data: {} }))
+    );
+    const PG = 'create table entries (id serial primary key, body text);\n';
+    const dir = await tempPackage({
+      'package.json': json({
+        name: 'x',
+        version: '1.0.0',
+        engines: { agentage: '^0.27' },
+        agentage: {
+          id: 'x',
+          parts: { api: true },
+          databases: { pg: { type: 'postgres' }, lite: { type: 'sqlite' } },
+        },
+      }),
+      'migrations/postgres/pg/001-entries.sql': PG,
+      'migrations/sqlite/lite/001-entries.sql': 'create table entries (id integer primary key);\n',
+    });
+    const lines: string[] = [];
+    await migrateHost(
+      {
+        AGENTAGE_EXTENSION_DIR: dir,
+        AGENTAGE_DATA_URL: 'http://data-test_data:8080',
+        AGENTAGE_DATA_MIGRATE_KEY_FILE: file,
+      },
+      (line) => void lines.push(line)
+    );
+    expect(lines).toEqual(['{"postgres":["pg"],"sqlite":["lite"]}\n']);
+    expect(posts).toEqual([
+      'http://data-test_data:8080/v1/migrate/pg',
+      'http://data-test_data:8080/v1/migrate/lite',
+    ]);
   });
 
   it('one data name alone stops the job before anything is posted', async () => {

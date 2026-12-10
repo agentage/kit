@@ -132,12 +132,18 @@ export const checkRepo = async (repo: string, writer: boolean): Promise<void> =>
   );
 };
 
-// The bytes of every file in the repo, links not followed.
+// The bytes of every file in the repo, links not followed. The walk runs with no lock after a push, so an
+// entry that a drop removed meanwhile is skipped: the total is that of what is there.
+const gone = (err: unknown) => (err as { code?: unknown } | null)?.code === 'ENOENT';
 export const repoBytes = async (dir: string): Promise<number> => {
   let total = 0;
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    total += entry.isDirectory() ? await repoBytes(path) : (await lstat(path)).size;
+  try {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      total += entry.isDirectory() ? await repoBytes(path) : (await lstat(path)).size;
+    }
+  } catch (err) {
+    if (!gone(err)) throw err;
   }
   return total;
 };

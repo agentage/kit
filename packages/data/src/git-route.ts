@@ -190,7 +190,8 @@ const answer =
   };
 
 // GET /v1/git/:name: the named repos of the caller that hold a ref. DELETE /v1/git/:name/:repo: one goes,
-// with its folder. Neither starts git. An admin call writes its record first.
+// with its folder. Neither starts git. An admin call writes its record first. Both hold the slot of the
+// call until they are done, as the git routes do: a caller that leaves does not free a drop that runs on.
 const store =
   (deps: GitDeps): RequestHandler =>
   async (req: Request, res: Response) => {
@@ -200,11 +201,11 @@ const store =
     declaredGit(deps.file, key, name);
     if (door.kind === 'system') throw kit.fail('FORBIDDEN', 'git needs a token');
     const home = gitHome(deps.dataDir, { sub: door.sub, ext, name });
-    // A repo name that is not a plain folder name is refused with no record. So the repo of the database
-    // itself cannot go through the drop: its name has a dot.
-    const named = req.params['repo'];
-    const repo = named === undefined ? '' : namedRepo(home, String(named));
+    // The path of a repo is built for a drop only, and an empty name is refused there, with no record. So
+    // the repo of the database itself cannot go through the drop (its name has a dot), and no route makes a
+    // drop remove the folder of work.
     const drop = req.method === 'DELETE';
+    const repo = drop ? namedRepo(home, String(req.params['repo'] ?? '')) : '';
     await audited(deps, req, res, {
       database: name,
       type: 'git',
@@ -212,16 +213,18 @@ const store =
       route: `${req.method} ${req.baseUrl}${req.path}`,
     });
     deps.deleting.guard(door.sub);
-    if (!drop)
-      return void res.set('Cache-Control', 'no-store').json(kit.ok(await listedRepos(home)));
-    // One writer by database: a push into another repo of it holds the folder.
-    const unlock = deps.slots.lock(home);
-    try {
-      await rm(dirname(repo), { recursive: true, force: true });
-    } finally {
-      unlock();
-    }
-    res.status(204).end();
+    await holdSlot(res, async () => {
+      if (!drop)
+        return void res.set('Cache-Control', 'no-store').json(kit.ok(await listedRepos(home)));
+      // One writer by database: a push into another repo of it holds the folder.
+      const unlock = deps.slots.lock(home);
+      try {
+        await rm(dirname(repo), { recursive: true, force: true });
+      } finally {
+        unlock();
+      }
+      res.status(204).end();
+    });
   };
 
 // /v1/git/:name/repo.git/... is the repo of a git database; /v1/git/:name/:repo/repo.git/... is a named

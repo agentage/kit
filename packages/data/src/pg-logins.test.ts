@@ -61,13 +61,10 @@ describe('postgres logins', () => {
     expect(reads).toBe(4);
   });
 
-  it('the postgres migrate route is off unless set on: not mounted, nothing runs', async () => {
+  it('the postgres migrate route is on unless set off: then it is not mounted, nothing runs', async () => {
     const { env } = fixtureDir(PG_DATA_FILE);
-    const config = configFromEnv(env);
-    expect([
-      config.pgMigrate,
-      configFromEnv({ ...env, AGENTAGE_DATA_PG_MIGRATE: 'on' }).pgMigrate,
-    ]).toEqual([false, true]);
+    const config = configFromEnv({ ...env, AGENTAGE_DATA_PG_MIGRATE: 'off' });
+    expect([config.pgMigrate, configFromEnv(env).pgMigrate]).toEqual([false, true]);
     const file = parseDataFile(JSON.stringify(PG_DATA_FILE), 'data.json');
     const ran: unknown[] = [];
     const postgres = {

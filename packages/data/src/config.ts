@@ -25,8 +25,9 @@ const EnvSchema = z.object({
   AGENTAGE_DATA_MIGRATE_KEYS_DIR: PathSchema.default('/run/secrets/migrate'),
   // The postgres logins (pg-logins.ts): owner/<service>, app/<service> and guard in it.
   AGENTAGE_DATA_SECRETS_DIR: PathSchema.default('/run/secrets'),
-  // The postgres migrate route: off until the catalog check after each migration (spec K7b) exists.
-  AGENTAGE_DATA_PG_MIGRATE: z.enum(['on', 'off']).default('off'),
+  // The postgres migrate route: on. Each file ends with the catalog check, so a file that breaks the rule
+  // rolls back. `off` refuses the route.
+  AGENTAGE_DATA_PG_MIGRATE: z.enum(['on', 'off']).default('on'),
   AGENTAGE_ISSUER: z
     .url({ protocol: /^https$/ })
     .refine((v) => new URL(v).origin === v, 'an https origin with no path or trailing slash'),

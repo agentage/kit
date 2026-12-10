@@ -975,6 +975,22 @@ describe('ops split-git --back-sync', () => {
     expect(got.err).toContain(`refused: ${join(data, 'bob')} is a symbolic link`);
     expect(hooks.calls.filter((cmd) => cmd.includes('push'))).toEqual([]);
   });
+
+  it('refuses a repo of the split that is itself a link, by its check of each repo', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    // The state repo of bob is a link to the state repo of alice. The listing follows a link at repo.git and
+    // takes it for the repo of bob: only the check of each repo of the split refuses it.
+    const link = stateOf('bob');
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(stateOf('alice'), link);
+    for (const flags of [['--back-sync', '--dry-run'], ['--back-sync']]) {
+      const got = await split(...flags);
+      expect([got.code, got.out]).toEqual([1, '']);
+      expect(got.err).toContain(`refused: ${link} is a symbolic link`);
+    }
+    expect(hooks.calls.filter((cmd) => cmd.includes('push'))).toEqual([]);
+  });
 });
 
 describe('ops split-git and the owner of a repo', () => {

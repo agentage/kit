@@ -23,6 +23,12 @@ export interface SqlStep {
 export interface GitRemote {
   readonly url: string;
   headers(): Record<string, string>;
+  // A named repo of the same database (docs/data-service.md, Git): the smart HTTP URL of the repo `name`.
+  readonly repo?: (name: string) => string;
+  // The named repos of the caller that hold a ref, sorted.
+  repos?: () => Promise<string[]>;
+  // Removes one named repo with its folder. A repo that is not there is no error.
+  drop?: (name: string) => Promise<void>;
 }
 
 // A local git database: the folder of the repos, and the env to run git with (no hook, no config of the host).

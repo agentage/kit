@@ -36,7 +36,7 @@ const refuse = (failure: Failure, status = failure.status ?? 500) =>
   Response.json(errorEnvelope(failure, 'agcid-1'), { status });
 // A stub of the service: it records each call and answers `reply`; the real one is in packages/data.
 const stub: typeof fetch = async (url, init) => {
-  const body: unknown = JSON.parse(String(init?.body));
+  const body: unknown = init?.body === undefined ? undefined : JSON.parse(String(init.body));
   sent.push({ url: String(url), headers: init?.headers as Record<string, string>, body });
   return reply();
 };
@@ -115,6 +115,47 @@ describe('ctx.db() in the cloud: the data service over HTTP', () => {
     expect((await as('a', () => refusalOf(db.all('SELECT 1'))))?.code).toBe('NOT_ALLOWED');
     expect(JSON.stringify(db)).not.toContain(KEY);
     expect(sent).toEqual([]);
+  });
+
+  it('the named repos of a git database: the URL of one, the list, the drop, and a bad name', async () => {
+    const remote = ctxOf().db('tree').remote!;
+    expect(remote.repo?.('notes')).toBe('http://data.test/v1/git/tree/notes/repo.git');
+    // A path made only of dots is no name of a repo: refused before a request.
+    for (const bad of ['', '.', '..', 'a/b', 'a.b', '_a', 'x'.repeat(65)])
+      expect(() => remote.repo?.(bad)).toThrow(expect.objectContaining({ code: 'BAD_NAME' }));
+    expect((await refusalOf(remote.drop!('.')))?.code).toBe('BAD_NAME');
+    expect(sent).toEqual([]);
+    reply = () => ok(['notes', 'work']);
+    expect(await as('a', () => remote.repos!())).toEqual(['notes', 'work']);
+    reply = () => new Response(null, { status: 204 });
+    expect(await as('a', () => remote.drop!('work'))).toBeUndefined();
+    expect(sent).toEqual([
+      {
+        url: 'http://data.test/v1/git/tree',
+        headers: { 'x-agentage-service': KEY, authorization: `Bearer ${TOKENS.a}` },
+        body: undefined,
+      },
+      {
+        url: 'http://data.test/v1/git/tree/work',
+        headers: { 'x-agentage-service': KEY, authorization: `Bearer ${TOKENS.a}` },
+        body: undefined,
+      },
+    ]);
+  });
+
+  it('the list is tried once more on a connection error, the drop never; with no request both send nothing', async () => {
+    let calls = 0;
+    const down: typeof fetch = async () => (calls++, Promise.reject(new TypeError('fetch failed')));
+    const remote = ctxOf({ fetch: down }).db('tree').remote!;
+    expect((await as('a', () => refusalOf(remote.repos!())))?.code).toBe('UNAVAILABLE');
+    expect(calls).toBe(2);
+    expect((await as('a', () => refusalOf(remote.drop!('work'))))?.code).toBe('UNAVAILABLE');
+    expect(calls).toBe(3);
+    expect((await refusalOf(remote.repos!()))?.code).toBe('NO_CALLER');
+    expect((await refusalOf(remote.drop!('work')))?.code).toBe('NO_CALLER');
+    expect(calls).toBe(3);
+    // The members are there for a git database only.
+    expect(ctxOf().db('notes').remote).toBeUndefined();
   });
 
   it('maps each refusal of the service to the code the local handle throws', async () => {

@@ -170,8 +170,8 @@ and `RELEASE` with `NO_TRANSACTION` on every handle: `batch` is the one transact
 `DETACH`, `VACUUM INTO` and extension loading where Node has `setAuthorizer` (24.10 or later).
 Without it a `write` handle throws `NO_AUTHORIZER`. The methods are `all`, `get`, `run` and
 `batch` (one transaction), each async. In the cloud a database can also be `postgres` or `git`; a
-`git` handle has `remote` (`url`, `headers()`) in place of SQL, see
-[part-image.md](part-image.md#host-one-extension).
+`git` handle has `remote` (`url`, `headers()`, and for a named repo `repo(name)`, `repos()` and
+`drop(name)`) in place of SQL, see [part-image.md](part-image.md#host-one-extension).
 
 A database of the local type `postgres` is a folder `<data>/<user>/<owner>/postgres/<name>` on PGlite, on the cli, in a test and through the daemon. Its migrations are `migrations/postgres/<name>/NNN-name.sql`. In the cloud the migrate job posts the same folder to the data service ([part-image.md](part-image.md)). Each open runs the pending files, one transaction each, and keeps their hashes in `agentage.migrations`. Then every table of `public` is under the owned-table rule of the cloud. Each table has an `owner` column, and a call reads or writes only the rows of the current user. Parameters are `$1`, `$2`. `run` answers `{ changes, lastInsertRowid: 0 }`. Numbers and `bool` are values, bytea is bytes, and every other type is its postgres text, as with the data service. A call is one transaction of `SELECT`, `INSERT`, `UPDATE`, `DELETE` and `MERGE`, so DDL is `NOT_ALLOWED`. One process opens a folder at a time: a second process gets `BUSY` after `busyMs` (5 s). The host or the owner package must bring `@electric-sql/pglite`, or the open is `UNAVAILABLE`. An open database takes about 400 MiB of memory in its process.
 
@@ -208,7 +208,7 @@ each call: which admin, for which user, and why. The reason has 1 to 200 printab
 user is one other user, by its id. On `sqlite` the call opens the database of that user. On `postgres` the
 call runs as the admin login of the extension. That login reaches every row, so the SQL must name the
 user. On `git` the `remote` of the handle carries the door, so a clone or a push reaches the repo of
-that user, with a record for each request. A host with no data service throws `LOCAL_ADMIN`.
+that user, and `repos()` and `drop()` list and remove its named repos, with a record for each request. A host with no data service throws `LOCAL_ADMIN`.
 
 A host resolves the values with `resolveShared(own, owners, buckets)` from
 `@agentage/extension/tool`. The buckets map an owner (an extension id or `shared`) to its values.

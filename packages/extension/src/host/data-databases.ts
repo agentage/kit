@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { currentAgcid } from '../agcid/current.js';
 import { currentBearer } from '../auth/caller-scope.js';
 import { type DbOp } from '../database/broker-protocol.js';
+import { repoName } from '../database/database-path.js';
 import { REQUEST_CAPS } from '../database/db-run.js';
 import { decodeReply, encodeValue } from '../database/value-encoding.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
@@ -82,9 +83,8 @@ const identityOf = (key: string, name: string): Record<string, string> => {
 const isTimeout = (err: unknown) => err instanceof DOMException && err.name === 'TimeoutError';
 
 // A read is tried once more on a connection error; a write never (it may have run); a timeout never.
-const reach = async (t: DataTarget, name: string, op: DbOp, init: RequestInit) => {
+const reach = async (t: DataTarget, name: string, op: DbOp, url: string, init: RequestInit) => {
   const waitMs = t.waitMs ?? DATA_WAIT_MS;
-  const url = `${t.url}/v1/db/${encodeURIComponent(name)}/sql`;
   for (let tries = op === 'all' || op === 'get' ? 2 : 1; ;) {
     try {
       return await (t.fetch ?? fetch)(url, { ...init, signal: AbortSignal.timeout(waitMs) });
@@ -134,7 +134,7 @@ const callOf =
       ...doorHeaders(door),
     };
     const text = checkedText(name, { op, ...body });
-    const res = await reach(t, name, op, {
+    const res = await reach(t, name, op, `${t.url}/v1/db/${encodeURIComponent(name)}/sql`, {
       method: 'POST',
       headers,
       body: text,
@@ -142,6 +142,26 @@ const callOf =
     });
     return answerOf(name, res);
   };
+
+// The JSON routes of a git database (docs/data-service.md, Git): the list of its named repos, a read,
+// and the drop of one, a write. The same rule as above for a second try.
+const gitRequest = (t: DataTarget, name: string, door?: WireDoor) => {
+  const at = `${t.url}/v1/git/${encodeURIComponent(name)}`;
+  const call = async (route: string, op: 'get' | 'run', method: 'GET' | 'DELETE') => {
+    const res = await reach(t, name, op, `${at}${route}`, {
+      method,
+      headers: { ...identityOf(t.key, name), ...doorHeaders(door) },
+      redirect: 'error',
+    });
+    if (res.status === 204) return void (await res.text());
+    return answerOf(name, res);
+  };
+  return {
+    repos: async () => (await call('', 'get', 'GET')) as string[],
+    drop: async (repo: string) =>
+      void (await call(`/${encodeURIComponent(repoName(repo))}`, 'run', 'DELETE')),
+  };
+};
 
 type Call = ReturnType<typeof callOf>;
 type Ran = Awaited<ReturnType<Database['run']>>;
@@ -178,7 +198,7 @@ export const dataDatabases = (pkg: ExtensionPackage, target: DataTarget): Databa
     const admin: Database['admin'] = (reason, { user }) => handle(name, doorOf(name, reason, user));
     const headers = () => ({ ...identityOf(target.key, name), ...doorHeaders(door) });
     return ownType(pkg, name) === 'git'
-      ? gitDatabase(target.url, name, headers, admin)
+      ? gitDatabase(target.url, name, headers, admin, gitRequest(target, name, door))
       : facade(callOf(target, door), name, admin);
   };
   return (name) => handle(name);

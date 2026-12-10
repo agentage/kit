@@ -95,8 +95,13 @@ the user's one repo (`/v1/git/<name>/repo.git`), and `headers()`, the service ke
 the request in scope, read at each call (no request is `NO_CALLER`). Give them to a git client as
 `-c http.extraHeader=<name>: <value>`, or to `isomorphic-git` as `headers`. A first push makes the
 repo; a fetch before it is a 404. Its SQL methods throw `NOT_ALLOWED`. With no request in scope (a worker) a call throws `NO_CALLER` and sends nothing.
-The caps are checked before sending; a failed `all` or `get` is tried once more on a connection
-error, a `run` or `batch` never; no answer in 60 s is `TIMEOUT`. The error codes are those of the
+The named repos of the same database ([Git](data-service.md#git)) have three more members on `remote`.
+`repo(name)` is the smart HTTP URL of one named repo (`/v1/git/<name>/<repo>/repo.git`), for the same
+`headers()`. `repos()` gives the names of the caller's named repos that hold a ref. `drop(name)` removes
+one named repo. Both read the request in scope, as `headers()` does. A read verb lists; a drop needs the
+write verb, or the answer is `FORBIDDEN`. A name that breaks the rule of the service is `BAD_NAME`.
+The caps are checked before sending; a failed `all`, `get` or `repos()` is tried once more on a
+connection error, a `run`, `batch` or `drop()` never; no answer in 60 s is `TIMEOUT`. The error codes are those of the
 local handle, so the same code and tests run on both hosts.
 
 Migrations of a cloud SQLite database reach the service through `POST /v1/migrate/<name>`: the

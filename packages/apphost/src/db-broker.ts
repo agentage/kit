@@ -129,8 +129,8 @@ const outcomeFor = async (s: State, who: Who, targets: BrokerTargets, req: DbReq
   const target = Object.hasOwn(targets, req.name) ? targets[req.name] : undefined;
   if (!target)
     return no('UNDECLARED', `database ${req.name}: ${who.id} declares no such database or use`);
-  if (target.type !== undefined && target.type !== 'sqlite')
-    return no('UNAVAILABLE', `database ${req.name}: the daemon serves only "sqlite" for now`);
+  if (target.type === 'git')
+    return no('UNAVAILABLE', `database ${req.name}: the daemon serves no "git" database for now`);
   if (s.gone.has(target.owner))
     return no('UNAVAILABLE', `database ${req.name}: ${target.owner} is not installed`);
   const key = `${who.session}\u0000${req.name}`;

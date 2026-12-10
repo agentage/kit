@@ -23,6 +23,7 @@ import type * as tree from './ops-tree.js';
 const hooks = vi.hoisted(() => ({
   afterList: [] as (() => void)[],
   afterFetch: [] as (() => void)[],
+  beforePush: [] as (() => void)[],
   calls: [] as string[][],
 }));
 
@@ -80,6 +81,7 @@ vi.mock('./ops-tree.js', async (): Promise<typeof tree> => {
     gitIn: async (...args: Parameters<typeof real.gitIn>) => {
       const [at, cmd] = args;
       hooks.calls.push(cmd);
+      if (cmd.includes('push')) hooks.beforePush.splice(0).forEach((h) => h());
       const out = await real.gitIn(...args);
       if (cmd.includes('for-each-ref') && at === old) hooks.afterList.splice(0).forEach((h) => h());
       if (cmd.includes('fetch')) hooks.afterFetch.splice(0).forEach((h) => h());
@@ -144,6 +146,7 @@ beforeEach(async () => {
   old = join(root, 'old.git');
   hooks.afterList.length = 0;
   hooks.afterFetch.length = 0;
+  hooks.beforePush.length = 0;
   hooks.calls.length = 0;
   git(['init', '-q', '--bare', old]);
 });
@@ -259,7 +262,7 @@ describe('ops split-git --dry-run', () => {
     expect((gone as Error & { code?: string }).code).toBe('ERR_CHILD_PROCESS_STDIO_MAXBUFFER');
     expect(gone?.message).toContain('git failed on');
     await expect(refs(old, plainIo(), 16)).rejects.toThrow(
-      'refused: the old repo has more refs than one read holds'
+      `refused: ${old} has more refs than one read holds`
     );
   });
 });
@@ -872,6 +875,105 @@ describe('ops split-git --back-sync', () => {
       none.err.includes('refused: give one of --dry-run, --copy or --back-sync'),
     ]).toEqual([1, '', true]);
     expect((await split('--back-sync', '--dry-run')).code).toBe(0);
+  });
+
+  it('refuses a move of a repo without a ledger when the old repo holds another value: the repo proves nothing', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    // The file of the ledger is gone, as after an export and a snapshot.
+    rmSync(join(repoOf('alice', 'notes'), 'split-git.json'));
+    move(repoOf('alice', 'notes'), 'refs/heads/main', { 'note.md': 'new\n' });
+    const dry = await split('--back-sync', '--dry-run');
+    expect([dry.code, dry.json().pushed, dry.json().refused.map((r) => r.ref)]).toEqual([
+      1,
+      0,
+      [`${ALICE}/heads/main`],
+    ]);
+    const got = await split('--back-sync');
+    expect([got.code, got.json().pushed]).toEqual([1, 0]);
+    expect(shaOf(old, `${ALICE}/heads/main`)).toBe(s.head);
+  });
+
+  it('a write in the old repo after the read refuses the push: each move goes with a lease on the value read', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    move(repoOf('alice', 'notes'), 'refs/heads/main', { 'note.md': 'new\n' });
+    // A hand writes in the old repo between the read and the push.
+    const late: string[] = [];
+    hooks.beforePush.push(() =>
+      late.push(put(`${ALICE}/heads/main`, { 'note.md': 'after the read\n' }))
+    );
+    const got = await split('--back-sync');
+    expect([got.code, got.json().pushed, late.length]).toEqual([1, 0, 1]);
+    expect(shaOf(old, `${ALICE}/heads/main`)).toBe(late[0]);
+    expect(got.err).toContain('git failed on');
+  });
+
+  it('a ref that the old repo lacks has a lease on no value: a hand that makes it after the read refuses the push', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    // A new branch in a repo of the split, made after the copy: the old repo has no ref for it.
+    const made = move(repoOf('alice', 'notes'), 'refs/heads/late', {
+      'note.md': 'made in the split\n',
+    });
+    const late: string[] = [];
+    hooks.beforePush.push(() =>
+      late.push(put(`${ALICE}/heads/late`, { 'note.md': 'after the read\n' }))
+    );
+    const got = await split('--back-sync');
+    expect([got.code, got.json().pushed, late.length]).toEqual([1, 0, 1]);
+    // The old repo keeps the write that came late.
+    expect(shaOf(old, `${ALICE}/heads/late`)).toBe(late[0]);
+    expect(made).not.toBe(late[0]);
+    expect(got.err).toContain('git failed on');
+  });
+
+  it('refuses a link on the way to a repo of the split before the first push, as the copy does', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    // The git folder of alice is a link to the git folder of bob: the repos of bob are listed under
+    // the name of alice.
+    rmSync(join(data, 'alice', 'memory', 'git'), { recursive: true, force: true });
+    symlinkSync(join(data, 'bob', 'memory', 'git'), join(data, 'alice', 'memory', 'git'));
+    const got = await split('--back-sync');
+    expect([got.code, got.out]).toEqual([1, '']);
+    expect(got.err).toContain(
+      `refused: ${join(data, 'alice', 'memory', 'git')} is a symbolic link`
+    );
+    // The refusal came before the first push: no call of git pushes.
+    expect(hooks.calls.filter((cmd) => cmd.includes('push'))).toEqual([]);
+  });
+
+  it('refuses a link in the place of the folder of a named repo: that repo is not left out in silence', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    // The vault folder of alice is a link to a folder outside the data folder. The listing took a real folder
+    // there, so the back-sync pushed nothing of that repo and said nothing.
+    const elsewhere = join(root, 'elsewhere');
+    mkdirSync(elsewhere);
+    const vault = join(data, 'alice', 'memory', 'git', 'vaults', 'notes');
+    rmSync(vault, { recursive: true, force: true });
+    symlinkSync(elsewhere, vault);
+    const dry = await split('--back-sync', '--dry-run');
+    expect([dry.code, dry.out]).toEqual([1, '']);
+    expect(dry.err).toContain(`refused: ${vault} is a symbolic link`);
+    const got = await split('--back-sync');
+    expect([got.code, got.out]).toEqual([1, '']);
+    expect(got.err).toContain(`refused: ${vault} is a symbolic link`);
+    expect(hooks.calls.filter((cmd) => cmd.includes('push'))).toEqual([]);
+  });
+
+  it('refuses a link in the place of the folder of a user, as the copy does', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    const elsewhere = join(root, 'elsewhere');
+    mkdirSync(elsewhere);
+    rmSync(join(data, 'bob'), { recursive: true, force: true });
+    symlinkSync(elsewhere, join(data, 'bob'));
+    const got = await split('--back-sync');
+    expect([got.code, got.out]).toEqual([1, '']);
+    expect(got.err).toContain(`refused: ${join(data, 'bob')} is a symbolic link`);
+    expect(hooks.calls.filter((cmd) => cmd.includes('push'))).toEqual([]);
   });
 });
 

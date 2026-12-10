@@ -1,6 +1,16 @@
 import { relative, resolve, sep } from 'node:path';
 import { type OpsIo } from './ops-commands.js';
-import { ledgerOf, LISTED, OLD, SAFE, SHORT, splitRepos, vaultWhy } from './ops-split-git.js';
+import {
+  ledgerOf,
+  LISTED,
+  OLD,
+  refs,
+  refuseLinks,
+  SAFE,
+  SHORT,
+  splitRepos,
+  vaultWhy,
+} from './ops-split-git.js';
 import { gitIn } from './ops-tree.js';
 import { SEGMENT } from './sqlite-path.js';
 
@@ -10,7 +20,7 @@ import { SEGMENT } from './sqlite-path.js';
 
 type Kind = 'heads' | 'conflicts' | 'state';
 type Refs = Map<string, string>;
-type Push = { repo: string; specs: string[] };
+type Push = { repo: string; specs: string[]; leases: string[] };
 
 // The value of each ref of the old repo, from the lines of the one read.
 const oldRefs = (lines: string[]): Refs => {
@@ -22,22 +32,14 @@ const oldRefs = (lines: string[]): Refs => {
   return refs;
 };
 
-// All the refs of a repo of the split, ref to sha: a tag or another ref with no place in the old layout is
-// counted too, so nothing of the repo is missed.
+// All the refs of a repo of the split, ref to sha, read as the old repo is, with the cap of one read: a
+// tag or another ref with no place in the old layout is counted too, so nothing of the repo is missed.
 const listed = async (repo: string, io: OpsIo): Promise<Refs> =>
   new Map(
-    (
-      await gitIn(
-        repo,
-        [...(await SAFE(repo)), '-C', repo, 'for-each-ref', '--format=%(objectname) %(refname)'],
-        undefined,
-        io.stderr
-      )
-    )
-      .split('\n')
-      .filter(Boolean)
-      .map((l) => l.split(' ') as [string, string])
-      .map(([sha, ref]) => [ref, sha])
+    (await refs(repo, io)).map((line) => {
+      const [sha = '', ref = ''] = line.split(' ');
+      return [ref, sha] as const;
+    })
   );
 
 // The old ref of a new one, or undefined when the old layout has no place for it.
@@ -91,12 +93,17 @@ export const backSync = async (
   const leftOutRefs: string[] = [];
   const refused: { ref: string; why: string }[] = [];
   let [vaults, same, kept, leftOut] = [0, 0, 0, 0];
-  for (const repo of await splitRepos(dataDir, ext)) {
+  const repos = await splitRepos(dataDir, ext);
+  // No link on the way to a repo of the split, as for the copy: through a link the back-sync would read the
+  // repo of another user and push its refs under the name of this one. The check comes before the first push.
+  for (const repo of repos) await refuseLinks(root, repo);
+  for (const repo of repos) {
     const owner = ownerOf(root, repo);
     users.add(owner.user);
     if (owner.vault !== undefined) vaults++;
     const ledger = await ledgerOf(repo);
     const specs: string[] = [];
+    const leases: string[] = [];
     for (const [n, v] of await listed(repo, io)) {
       const m = oldRefOf(owner.user, owner.vault, n);
       if (!m) {
@@ -126,11 +133,13 @@ export const backSync = async (
           why: `${m.o} holds ${w.slice(0, SHORT)} in the old repo, and the last copy did not write that value to ${at(repo)}: the cut is not done, or another hand wrote there`,
         });
       } else {
-        // w is absent: the old repo gets a new ref. Or the ledger holds w: the old repo did not move since the copy.
-        specs.push(`+${v}:${m.o}`);
+        // w is absent: the old repo gets a new ref. Or the ledger holds w: the old repo did not move since
+        // the copy. The push goes with a lease on w, so a write in the old repo after this read refuses it.
+        leases.push(`--force-with-lease=${m.o}:${w ?? ''}`);
+        specs.push(`${v}:${m.o}`);
       }
     }
-    if (specs.length) pushes.push({ repo, specs });
+    if (specs.length) pushes.push({ repo, specs, leases });
   }
   // An old ref of the three forms that no new repo holds stays: the back-sync never removes a ref. One with a
   // refused name or user is not reported here; the dry run of the copy reports it.
@@ -165,6 +174,7 @@ export const backSync = async (
           '--quiet',
           '--atomic',
           `file://${from}`,
+          ...p.leases,
           ...p.specs,
         ]);
       } catch (err) {

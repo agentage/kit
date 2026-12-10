@@ -1,6 +1,6 @@
 import { relative, resolve, sep } from 'node:path';
 import { type OpsIo } from './ops-commands.js';
-import { ledgerOf, LISTED, OLD, SHORT, splitRepos, vaultWhy } from './ops-split-git.js';
+import { ledgerOf, LISTED, OLD, SAFE, SHORT, splitRepos, vaultWhy } from './ops-split-git.js';
 import { gitIn } from './ops-tree.js';
 import { SEGMENT } from './sqlite-path.js';
 
@@ -29,7 +29,7 @@ const listed = async (repo: string, io: OpsIo): Promise<Refs> =>
     (
       await gitIn(
         repo,
-        ['-C', repo, 'for-each-ref', '--format=%(objectname) %(refname)'],
+        [...SAFE(repo), '-C', repo, 'for-each-ref', '--format=%(objectname) %(refname)'],
         undefined,
         io.stderr
       )
@@ -158,6 +158,7 @@ export const backSync = async (
     for (const p of pushes) {
       try {
         await gitIn(p.repo, [
+          ...SAFE(p.repo),
           '-C',
           p.repo,
           'push',

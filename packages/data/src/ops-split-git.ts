@@ -61,6 +61,10 @@ type Refs = Map<string, string>;
 // One read holds at most 256 MiB of ref lines: a shared repo of all users goes over the 1 MiB default.
 const LIST_BYTES = 256 * 1024 * 1024;
 
+// Git refuses a repo of another user. The old repo is the bind of a store of another user, and a run as
+// root reads the repos of the data folder. Each command on a repo marks that repo as safe, and that one.
+export const SAFE = (repo: string) => ['-c', `safe.directory=${repo}`];
+
 // The refs of a repo now, "<sha> <ref>" by line; the warnings of git go to the operator. A test gives a
 // smaller cap in bytes.
 export const refs = async (repo: string, io: OpsIo, max = LIST_BYTES): Promise<string[]> => {
@@ -68,7 +72,7 @@ export const refs = async (repo: string, io: OpsIo, max = LIST_BYTES): Promise<s
   try {
     out = await gitIn(
       repo,
-      ['-C', repo, 'for-each-ref', '--format=%(objectname) %(refname)'],
+      [...SAFE(repo), '-C', repo, 'for-each-ref', '--format=%(objectname) %(refname)'],
       max,
       io.stderr
     );
@@ -451,6 +455,7 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
     await guard(t.repo, want, io, at);
     const specs = [...new Set(t.moves.map((m) => specOf(t, m.kind)))];
     await gitIn(t.repo, [
+      ...SAFE(t.repo),
       '-C',
       t.repo,
       'fetch',

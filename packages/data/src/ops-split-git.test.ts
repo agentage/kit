@@ -15,6 +15,7 @@ import type * as tree from './ops-tree.js';
 const hooks = vi.hoisted(() => ({
   afterList: [] as (() => void)[],
   afterFetch: [] as (() => void)[],
+  calls: [] as string[][],
 }));
 
 let root = '';
@@ -70,6 +71,7 @@ vi.mock('./ops-tree.js', async (): Promise<typeof tree> => {
     ...real,
     gitIn: async (...args: Parameters<typeof real.gitIn>) => {
       const [at, cmd] = args;
+      hooks.calls.push(cmd);
       const out = await real.gitIn(...args);
       if (cmd.includes('for-each-ref') && at === old) hooks.afterList.splice(0).forEach((h) => h());
       if (cmd.includes('fetch')) hooks.afterFetch.splice(0).forEach((h) => h());
@@ -134,6 +136,7 @@ beforeEach(async () => {
   old = join(root, 'old.git');
   hooks.afterList.length = 0;
   hooks.afterFetch.length = 0;
+  hooks.calls.length = 0;
   git(['init', '-q', '--bare', old]);
 });
 afterEach(() => rm(root, { recursive: true, force: true }));
@@ -861,5 +864,19 @@ describe('ops split-git --back-sync', () => {
       none.err.includes('refused: give one of --dry-run, --copy or --back-sync'),
     ]).toEqual([1, '', true]);
     expect((await split('--back-sync', '--dry-run')).code).toBe(0);
+  });
+});
+
+describe('ops split-git and the owner of a repo', () => {
+  it('marks each repo that it reads or writes as safe for git: git refuses a repo of another user without it', async () => {
+    seed();
+    expect((await split('--dry-run')).code).toBe(0);
+    expect((await split('--copy')).code).toBe(0);
+    move(repoOf('alice', 'notes'), 'refs/heads/main', { 'note.md': 'new\n' });
+    expect((await split('--back-sync')).code).toBe(0);
+    const on = hooks.calls.filter((cmd) => cmd.includes('-C'));
+    expect(on.length).toBeGreaterThan(0);
+    for (const cmd of on)
+      expect(cmd).toContain(`safe.directory=${cmd[cmd.indexOf('-C') + 1] ?? ''}`);
   });
 });

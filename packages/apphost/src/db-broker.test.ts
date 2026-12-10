@@ -101,12 +101,56 @@ describe('the database broker, as the data service', () => {
     await broker.close();
   });
 
-  it('refuses a database of a local type other than sqlite', async () => {
+  it('refuses a local git database for now', async () => {
     const broker = await brokerOf();
     const c = channelOf();
     const { notes } = await targetsOf();
-    broker.attach('keeper', { pg: { ...notes!, type: 'postgres' } }, c.channel);
-    expect(await c.ask('pg', 'all', 'SELECT 1')).toMatchObject({ code: 'UNAVAILABLE' });
+    broker.attach('keeper', { repo: { ...notes!, type: 'git' } }, c.channel);
+    expect(await c.ask('repo', 'all', 'SELECT 1')).toMatchObject({
+      code: 'UNAVAILABLE',
+      message: 'database repo: the daemon serves no "git" database for now',
+    });
+    await broker.close();
+  });
+
+  it('serves a local postgres database in the folder of the daemon user, under the rule', async () => {
+    const configDir = await tempDir('agentage-broker-');
+    const broker = createBroker({
+      configDir,
+      timeoutMs: 10_000,
+      executor: inlineExecutor,
+      authorizer: async () => true,
+      user: () => 'u_a',
+    });
+    const dir = await ownerDir();
+    await mkdir(join(dir, 'migrations', 'postgres', 'notes'), { recursive: true });
+    await writeFile(
+      join(dir, 'migrations', 'postgres', 'notes', '001-init.sql'),
+      'CREATE TABLE notes (b TEXT);'
+    );
+    const c = channelOf();
+    const pg = {
+      owner: 'keeper',
+      name: 'notes',
+      mode: 'own' as const,
+      ownerDir: dir,
+      type: 'postgres' as const,
+    };
+    broker.attach('keeper', { pg }, c.channel);
+    expect(await c.ask('pg', 'run', 'INSERT INTO notes (b) VALUES ($1)', ['x'])).toMatchObject({
+      ok: true,
+    });
+    expect(await c.ask('pg', 'all', 'SELECT owner, b FROM notes')).toMatchObject({
+      ok: true,
+      value: [{ owner: 'u_a', b: 'x' }],
+    });
+    expect(await c.ask('pg', 'run', 'CREATE TABLE evil (i INT)')).toMatchObject({
+      ok: false,
+      code: 'NOT_ALLOWED',
+    });
+    expect(await readdir(join(configDir, 'data', 'u_a', 'keeper', 'postgres', 'notes'))).toContain(
+      'PG_VERSION'
+    );
     await broker.close();
   });
 });

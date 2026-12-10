@@ -296,9 +296,11 @@ folder under the same user. `extension remove --purge` deletes `data/{id}/` and 
 | Path                                            | `data/<user>/<owner>/sqlite/<name>/`       | `/data/<user>/<owner>/sqlite/<name>/`  |
 | User                                            | the signed-in user, or `_local`            | the token's `sub`; none is `NO_CALLER` |
 | A read token                                    | none: the user reads and writes            | a `read` handle                        |
-| Type `postgres`                                 | `UNAVAILABLE` (no owned-table rule yet)    | owned-table rule                       |
+| Type `postgres`                                 | PGlite, under the same rule                | owned-table rule                       |
 | Type `git`                                      | `UNAVAILABLE` (the child has `data/{id}/`) | a bare repo for each user              |
 | Shared and global databases                     | served                                     | not served yet: `UNDECLARED`           |
+
+A local postgres database runs on PGlite in the database process, in `data/<user>/<owner>/postgres/<name>/`. One process opens its folder: when two children open the same database, the second open waits 5 s and then answers `BUSY`. An open database takes about 400 MiB of memory in its process.
 
 **Estate.** A cloud or estate app host serves no `databases` (unless its env has `AGENTAGE_DATA_URL`, the
 data service) and no non-empty `uses`: `assertEstateServes(pkg, env)` and `estateRefusals(pkgs, env)` in

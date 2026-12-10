@@ -30,5 +30,6 @@ export const daemonOpenInput = (
   mode: target.mode === 'own' ? 'write' : target.mode,
   maxBytes: DAEMON_FILE_BYTES,
   ...(target.global && { global: true }),
+  ...(target.type === 'postgres' && { type: target.type }),
   ...(user !== undefined && { user }),
 });

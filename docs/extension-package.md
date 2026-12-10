@@ -108,8 +108,8 @@ Sharing is declared in the manifest only, with no grants in the installation fil
   `"postgres"` or `"git"`, or an object with both keys `{ "local": "sqlite", "cloud": "postgres" }`
   to pick one for each host kind. `global: true` marks data with no user, one database for all
   users; the default, `false`, means the data belongs to users. `databaseTypeOf(entry, host)` and
-  `isGlobalDatabase(entry)` read these keys. The cli and a test open `sqlite`, `postgres` and `git`;
-  the daemon answers `UNAVAILABLE` to `git` for now.
+  `isGlobalDatabase(entry)` read these keys. The cli, a test and the daemon open `sqlite`, `postgres`
+  and `git`.
 
 ```json
 "databases": {

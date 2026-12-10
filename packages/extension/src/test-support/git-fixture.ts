@@ -25,6 +25,20 @@ const API = `export const create = (ctx) => (req, res) => {
     try { fs.readFileSync(url.searchParams.get('path')); return res.json({ success: true, data: { code: 'OK' } }); }
     catch (err) { return res.json({ success: true, data: { code: err.code ?? 'ERROR' } }); }
   }
+  // POST .../g: a bare repo in the folder of the git database, with the env of its handle.
+  if (req.method === 'POST' && url.pathname.endsWith('/g')) {
+    const db = ctx.db('vaults');
+    const access = db.git;
+    if (!access) return res.json({ success: true, data: { code: 'NO_GIT' } });
+    const who = { GIT_AUTHOR_NAME: 'k', GIT_AUTHOR_EMAIL: 'k@x', GIT_COMMITTER_NAME: 'k', GIT_COMMITTER_EMAIL: 'k@x' };
+    try {
+      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', 'main.git'], { cwd: access.cwd, env: { ...access.env, ...who }, encoding: 'utf8' });
+      const done = (sql) => res.json({ success: true, data: { cwd: access.cwd, remote: Boolean(db.remote), sql } });
+      return db.all('SELECT 1').then(() => done('OK'), (err) => done(err.code ?? 'ERROR'));
+    } catch (err) {
+      return res.json({ success: true, data: { code: err.code ?? 'ERROR' } });
+    }
+  }
   const who = { GIT_AUTHOR_NAME: 'k', GIT_AUTHOR_EMAIL: 'k@x', GIT_COMMITTER_NAME: 'k', GIT_COMMITTER_EMAIL: 'k@x' };
   const access = ctx.extension.store ? ctx.store.git : undefined;
   const env = { ...(access?.env ?? { PATH: process.env.PATH }), ...who };
@@ -45,6 +59,12 @@ const API = `export const create = (ctx) => (req, res) => {
   }
 };
 `;
+
+// The same code with a git database in place of the store: its child gets the folder of the user.
+export const GIT_DB_MANIFEST = {
+  ...GIT_MANIFEST,
+  agentage: { id: 'gitdb', parts: { api: true }, databases: { vaults: { type: 'git' } } },
+};
 
 export const gitPackage = (manifest: object = GIT_MANIFEST) =>
   tempPackage({ 'package.json': json(manifest), 'dist/api/index.js': API });

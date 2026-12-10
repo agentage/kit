@@ -297,10 +297,12 @@ folder under the same user. `extension remove --purge` deletes `data/{id}/` and 
 | User                                            | the signed-in user, or `_local`            | the token's `sub`; none is `NO_CALLER` |
 | A read token                                    | none: the user reads and writes            | a `read` handle                        |
 | Type `postgres`                                 | PGlite, under the same rule                | owned-table rule                       |
-| Type `git`                                      | `UNAVAILABLE` (the child has `data/{id}/`) | a bare repo for each user              |
+| Type `git`                                      | `a folder where the child itself runs git` | a bare repo for each user              |
 | Shared and global databases                     | served                                     | not served yet: `UNDECLARED`           |
 
 A local postgres database runs on PGlite in the database process, in `data/<user>/<owner>/postgres/<name>/`. One process opens its folder: when two children open the same database, the second open waits 5 s and then answers `BUSY`. An open database takes about 400 MiB of memory in its process.
+
+A local git database is the folder `data/<user>/<owner>/git/<name>/`. The daemon makes the folder and names it in the env of the child. The child gets the write grant on that folder and a child process. So it runs git itself, and its seal is `partial`, as for a git store. SQL on it is `NOT_ALLOWED`.
 
 **Estate.** A cloud or estate app host serves no `databases` (unless its env has `AGENTAGE_DATA_URL`, the
 data service) and no non-empty `uses`: `assertEstateServes(pkg, env)` and `estateRefusals(pkgs, env)` in

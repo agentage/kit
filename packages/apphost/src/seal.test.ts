@@ -3,7 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { tempDir } from '../../extension/src/test-support/packages.js';
 import { homedir } from 'node:os';
-import { GIT_MANIFEST, NO_GIT_MANIFEST } from '../../extension/src/test-support/git-fixture.js';
+import {
+  GIT_DB_MANIFEST,
+  GIT_MANIFEST,
+  NO_GIT_MANIFEST,
+} from '../../extension/src/test-support/git-fixture.js';
 import { type ExtensionPackage } from '@agentage/extension/internal';
 import {
   kitReadDirs,
@@ -12,6 +16,7 @@ import {
   sealOf,
   sealOfEntry,
   sealOffReason,
+  spawnsGit,
   treeOf,
 } from './seal.js';
 
@@ -111,6 +116,41 @@ describe('the flags of a sealed child (C2)', () => {
     const git = sealFlags({ ...at, configDir: CFG, childProcess: true });
     expect(git.filter((f) => !plain.includes(f))).toEqual(['--allow-child-process']);
     expect(git.filter((f) => /worker|addons|wasi/.test(f))).toEqual([]);
+  });
+
+  // A git database is the work of a git store in the folder of the user: the child runs git there itself.
+  it('a git database: the child-process grant, and its folder to read and to write', () => {
+    const GIT = `${CFG}/data/u_a/memory/git/vaults`;
+    const at = {
+      id: 'memory',
+      main: KIT,
+      dir: '/work/memory',
+      runDir: RUN,
+      dataDir: DATA,
+      configDir: CFG,
+    };
+    const flags = sealFlags({ ...at, childProcess: true, gitFolders: [GIT] });
+    expect(flags).toContain('--allow-child-process');
+    expect(flags).toContain(`--allow-fs-read=${GIT}`);
+    expect(flags).toContain(`--allow-fs-write=${GIT}`);
+    expect(flags.filter((f) => f.startsWith('--allow-fs-write'))).toHaveLength(3);
+    expect(flags.filter((f) => /worker|addons|wasi/.test(f))).toEqual([]);
+  });
+
+  it('spawnsGit: a git store or a local git database, and no other package', () => {
+    const of = (databases: object) =>
+      ({
+        ...NO_GIT_MANIFEST,
+        agentage: { ...NO_GIT_MANIFEST.agentage, databases },
+      }) as ExtensionPackage;
+    expect(spawnsGit(GIT_MANIFEST as ExtensionPackage)).toBe(true);
+    expect(spawnsGit(GIT_DB_MANIFEST as ExtensionPackage)).toBe(true);
+    expect(spawnsGit(of({ vaults: { type: 'git' } }))).toBe(true);
+    expect(spawnsGit(of({ vaults: { type: { local: 'git', cloud: 'git' } } }))).toBe(true);
+    expect(spawnsGit(of({ vaults: { type: { local: 'sqlite', cloud: 'git' } } }))).toBe(false);
+    expect(spawnsGit(of({ state: { type: 'postgres' } }))).toBe(false);
+    expect(spawnsGit(of({}))).toBe(false);
+    expect(sealOfEntry('on', GIT_DB_MANIFEST as ExtensionPackage)).toBe('partial');
   });
 
   it('/health per entry: a git store on a sealed Node is partial; off stays off', () => {

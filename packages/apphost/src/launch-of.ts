@@ -1,5 +1,6 @@
-import { readManifest } from '@agentage/extension/internal';
-import { type BrokerChannel } from './db-broker.js';
+import { join } from 'node:path';
+import { gitDir, readManifest } from '@agentage/extension/internal';
+import { type BrokerChannel, type BrokerTargets } from './db-broker.js';
 import { dataDirOf } from './daemon-files.js';
 import { type InstallEntry } from './installation.js';
 import { runInstaller } from './installer-call.js';
@@ -34,10 +35,35 @@ export const specOf = (
 ) => {
   const { sharedSettings, sharedSecrets, databases } = got.shared;
   const broker = deps.broker;
+  const dataDir = join(deps.configDir, 'data');
+  const user = deps.user.sub;
   return {
     ...{ id: entry.id, dir: got.dir, dataDir: dataDirOf(deps.configDir, entry.id), ...to.values },
     ...{ sharedSettings, sharedSecrets, origin: deps.origin(), storeOpenMs: deps.healthMs },
-    userSub: deps.user.sub,
+    userSub: user,
     ...(broker && { attach: (ch: BrokerChannel) => broker.attach(entry.id, databases, ch) }),
+    gitFolders: gitFoldersOf(dataDir, user, databases),
   };
 };
+
+// The folder of each own git database of the child: it runs git there itself, so the daemon names the place.
+// A used git database is the folder of another owner: none here, and the broker answers NOT_ALLOWED.
+export const gitFoldersOf = (
+  dataDir: string,
+  user: string | undefined,
+  targets: BrokerTargets
+): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(targets)
+      .filter(([name, t]) => t.type === 'git' && !name.includes('.'))
+      .map(([name, t]) => [
+        name,
+        gitDir({
+          dataDir,
+          ownerId: t.owner,
+          name: t.name,
+          ...(t.global && { global: true }),
+          ...(user !== undefined && { user }),
+        }),
+      ])
+  );

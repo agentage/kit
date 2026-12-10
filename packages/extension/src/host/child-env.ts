@@ -1,3 +1,4 @@
+import { GIT_FOLDERS_ENV } from '../database/git-database.js';
 import { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
 
 // The env contract of a child of an app host: written here, read by host-env.ts.
@@ -16,6 +17,8 @@ export interface LaunchSpec {
   storeOpenMs?: number;
   // The signed-in cli user: the caller of every request to this loopback child.
   userSub?: string;
+  // By the name ctx.db() takes: the folder of each git database of the child, which runs git there itself.
+  gitFolders?: Record<string, string>;
 }
 
 // What dist/host/main.js reads (docs/part-image.md), on a port the OS picks.
@@ -36,4 +39,5 @@ export const childEnv = (
   ...(runDir && { AGENTAGE_RUN_DIR: runDir }),
   ...(spec.storeOpenMs && { AGENTAGE_STORE_OPEN_MS: String(spec.storeOpenMs) }),
   ...(spec.userSub && { AGENTAGE_USER_SUB: spec.userSub }),
+  ...(spec.gitFolders && { [GIT_FOLDERS_ENV]: JSON.stringify(spec.gitFolders) }),
 });

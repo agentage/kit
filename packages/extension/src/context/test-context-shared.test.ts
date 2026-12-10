@@ -56,6 +56,27 @@ describe('createTestContext shared members', () => {
     expect(await used.all('select * from notes')).toEqual([]);
   });
 
+  it('opens an own postgres database on PGlite, with its migrations and the rule of the cloud', async () => {
+    const dir = await tempPackage({
+      'package.json': json({
+        ...API_MANIFEST,
+        agentage: { ...AGENTAGE, databases: { state: { type: 'postgres' } } },
+      }),
+      'migrations/postgres/state/001-hits.sql': 'create table hits (id serial primary key)',
+    });
+    vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    const ctx = createTestContext({});
+    closers.push(ctx.close);
+    await ctx.db('state').run('insert into hits default values');
+    expect(await ctx.db('state').get('select count(*)::int as n from hits')).toEqual({ n: 1 });
+    // The rule of the cloud: a row of another user is refused.
+    await expect(
+      ctx.db('state').run("insert into hits (owner) values ('other')")
+    ).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+  });
+
   it('gives a command ctx the same members', async () => {
     await inPackage();
     const ctx = createTestContext({ args: {}, settings: { level: 2 } });

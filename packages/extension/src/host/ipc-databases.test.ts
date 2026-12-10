@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { parentDatabases, type ParentChannel } from './ipc-databases.js';
+import { childDatabases, parentDatabases, type ParentChannel } from './ipc-databases.js';
 
 type Sent = { id: number; name: string; op: string; sql?: string };
 
@@ -64,5 +64,33 @@ describe('ctx.db() of a sealed child', () => {
     await expect(gone).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     const silent = parentDatabases(daemonOf(() => undefined).channel, {}, 10)('x');
     await expect(silent.all('SELECT 1')).rejects.toMatchObject({ code: 'TIMEOUT' });
+  });
+});
+
+describe('ctx.db() of a child with a git database', () => {
+  it('gives the folder the daemon named, and no call goes through the channel', async () => {
+    const d = daemonOf(() => ({ ok: true, value: [] }));
+    const provider = childDatabases(
+      d.channel,
+      { notes: 'own', vaults: 'own', 'other.files': 'read' },
+      { vaults: '/data/u/memory/git/vaults', 'other.files': '/data/u_o/other/git/files' }
+    );
+    const vaults = provider('vaults');
+    expect(vaults.mode).toBe('own');
+    expect(vaults.remote).toBeUndefined();
+    expect(vaults.git?.cwd).toBe('/data/u/memory/git/vaults');
+    expect(vaults.git?.env).toMatchObject({
+      HOME: '/data/u/memory/git/vaults',
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_TERMINAL_PROMPT: '0',
+    });
+    // A dump of the handle shows no env.
+    expect(JSON.stringify(vaults.git)).not.toContain('GIT_');
+    await expect(vaults.all('SELECT 1')).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(d.sent).toEqual([]);
+    // A database of another engine, or a used git one, still goes through the channel.
+    expect(await provider('notes').all('SELECT 1')).toEqual([]);
+    expect(await provider('other.files').all('SELECT 1')).toEqual([]);
+    expect(d.sent.map((m) => m.name)).toEqual(['notes', 'other.files']);
   });
 });

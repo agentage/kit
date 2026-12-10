@@ -18,6 +18,8 @@ interface RunSpec {
   dataDir: string;
   secrets: Record<string, string>;
   sharedSecrets?: Record<string, string>;
+  // The folder of each git database of the child, by name.
+  gitFolders?: Record<string, string>;
 }
 
 export interface RunFolders {
@@ -25,7 +27,7 @@ export interface RunFolders {
   secretsDir: string;
   tmpDir: string;
   // The first folder this launch made up to run/{id}, and data/{id}: a failed first start leaves none.
-  made: { run?: string; data: boolean };
+  made: { run?: string; data: boolean; git: [string, string][] };
 }
 
 // The supervisor's dataDir is <configDir>/data/{id}, so run/{id} sits beside data/ (C2).
@@ -53,12 +55,22 @@ const sharedFiles = (pkg: ExtensionPackage, spec: RunSpec): [string, string][] =
 // The folders first, so undoRun knows what this launch made; data/{id} before the fork (PGlite).
 export const makeRun = async (spec: RunSpec): Promise<RunFolders> => {
   const runDir = runDirOf(configDirOf(spec.dataDir), spec.id);
-  const made = { run: await mkdir(runDir, { recursive: true, mode: 0o700 }), data: false };
+  const made = {
+    run: await mkdir(runDir, { recursive: true, mode: 0o700 }),
+    data: false,
+    git: [] as [string, string][],
+  };
   const run = { runDir, secretsDir: join(runDir, 'secrets'), tmpDir: join(runDir, 'tmp'), made };
-  const data = await mkdir(spec.dataDir, { recursive: true }).catch(async (err: unknown) => {
+  const undo = async (err: unknown): Promise<never> => {
     await undoRun(run, spec.dataDir);
     throw err;
-  });
+  };
+  // A git folder with its parents: the child may write in it, not in what is above it.
+  for (const folder of Object.values(spec.gitFolders ?? {}).sort()) {
+    const first = await mkdir(folder, { recursive: true, mode: 0o700 }).catch(undo);
+    if (first !== undefined) made.git.push([first, folder]);
+  }
+  const data = await mkdir(spec.dataDir, { recursive: true }).catch(undo);
   made.data = data !== undefined;
   return run;
 };
@@ -86,4 +98,5 @@ export const undoRun = async ({ runDir, made }: RunFolders, dataDir: string): Pr
   if (made.run) await rm(runDir, { recursive: true, force: true });
   if (made.run) await emptyUpTo(dirname(runDir), made.run);
   if (made.data) await rmdir(dataDir).catch(() => undefined);
+  for (const [first, folder] of made.git.reverse()) await emptyUpTo(folder, first);
 };

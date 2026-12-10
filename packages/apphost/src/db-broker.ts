@@ -76,7 +76,14 @@ interface Open {
 
 const no = (
   code:
-    'NO_AUTHORIZER' | 'UNDECLARED' | 'UNAVAILABLE' | 'TIMEOUT' | 'BAD_SQL' | 'TOO_LARGE' | 'BUSY',
+    | 'NO_AUTHORIZER'
+    | 'UNDECLARED'
+    | 'UNAVAILABLE'
+    | 'TIMEOUT'
+    | 'BAD_SQL'
+    | 'TOO_LARGE'
+    | 'BUSY'
+    | 'NOT_ALLOWED',
   message: string
 ): DbOutcome => ({
   ok: false,
@@ -130,7 +137,7 @@ const outcomeFor = async (s: State, who: Who, targets: BrokerTargets, req: DbReq
   if (!target)
     return no('UNDECLARED', `database ${req.name}: ${who.id} declares no such database or use`);
   if (target.type === 'git')
-    return no('UNAVAILABLE', `database ${req.name}: the daemon serves no "git" database for now`);
+    return no('NOT_ALLOWED', `database ${req.name}: git has no SQL, use git`);
   if (s.gone.has(target.owner))
     return no('UNAVAILABLE', `database ${req.name}: ${target.owner} is not installed`);
   const key = `${who.session}\u0000${req.name}`;

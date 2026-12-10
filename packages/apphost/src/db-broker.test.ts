@@ -101,14 +101,15 @@ describe('the database broker, as the data service', () => {
     await broker.close();
   });
 
-  it('refuses a local git database for now', async () => {
+  it('answers NOT_ALLOWED to the SQL of a git database: the child runs git in its folder', async () => {
     const broker = await brokerOf();
     const c = channelOf();
     const { notes } = await targetsOf();
-    broker.attach('keeper', { repo: { ...notes!, type: 'git' } }, c.channel);
-    expect(await c.ask('repo', 'all', 'SELECT 1')).toMatchObject({
-      code: 'UNAVAILABLE',
-      message: 'database repo: the daemon serves no "git" database for now',
+    broker.attach('keeper', { vaults: { ...notes!, name: 'vaults', type: 'git' } }, c.channel);
+    expect(await c.ask('vaults', 'all', 'SELECT 1')).toMatchObject({
+      ok: false,
+      code: 'NOT_ALLOWED',
+      message: 'database vaults: git has no SQL, use git',
     });
     await broker.close();
   });

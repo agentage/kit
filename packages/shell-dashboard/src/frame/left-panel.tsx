@@ -84,9 +84,9 @@ export const LeftPanel = ({
           <Logo />
         </span>
         {host && <HostSelect kind={host.kind} demo={host.demo} />}
+        <span className="sp" />
         <Tip label="Back" icon={<ArrowLeft {...I} />} onClick={() => history.back()} />
         <Tip label="Forward" icon={<ArrowRight {...I} />} onClick={() => history.forward()} />
-        <span className="sp" />
         <Tip label="Hide sidebar" icon={<PanelLeft {...I} />} onClick={state.toggleNav} />
       </div>
       <div className="mid">

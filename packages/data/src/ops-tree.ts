@@ -13,9 +13,13 @@ export const userDir = (dataDir: string, user: string): string => {
   return join(resolve(dataDir), user);
 };
 
-// True for a real folder, false for none; a link in its place is refused, never followed.
+// True for a real folder, false only for a missing entry (any other error is thrown); a link in its place
+// is refused, never followed.
 export const realDir = async (path: string): Promise<boolean> => {
-  const stat = await lstat(path).catch(() => undefined);
+  const stat = await lstat(path).catch((err: unknown) => {
+    if (!gone(err)) throw err;
+    return undefined;
+  });
   if (stat?.isSymbolicLink()) throw new Error(`refused: ${path} is a symbolic link`);
   return stat?.isDirectory() ?? false;
 };

@@ -10,6 +10,7 @@ import {
 import { mkdtemp, rm } from 'node:fs/promises';
 import type * as fsp from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
+import { createServer as createSocketServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -19,6 +20,7 @@ import { runOps } from './ops-commands.js';
 
 let vanish: ((dir: string) => void) | undefined;
 let refuse = false;
+let failLstat: ((path: string) => void) | undefined;
 // The walk of a command runs while the service serves the user, so a name can go after its listing. The
 // mock gives each listing in a fixed order, then runs what the test asks for on the folder it named.
 vi.mock('node:fs/promises', async (load) => {
@@ -32,6 +34,10 @@ vi.mock('node:fs/promises', async (load) => {
       const key = (one: (typeof got)[number]) => String(typeof one === 'string' ? one : one.name);
       vanish?.(String(args[0]));
       return [...got].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+    },
+    lstat: async (...args: Parameters<typeof fsp.lstat>) => {
+      failLstat?.(String(args[0]));
+      return real.lstat(...args);
     },
   };
 });
@@ -110,6 +116,7 @@ const freePort = async () => {
 beforeEach(async () => {
   vanish = undefined;
   refuse = false;
+  failLstat = undefined;
   closedPort = await freePort();
   root = await mkdtemp(join(tmpdir(), 'data-ops-'));
   data = join(root, 'data');
@@ -121,6 +128,28 @@ beforeEach(async () => {
 });
 
 afterEach(() => rm(root, { recursive: true, force: true }));
+
+// A stub of the data service on an ops socket of its own: one line in, one line out, as the real one,
+// and it keeps the lines that it got.
+const stubService = async () => {
+  const path = join(root, 'stub.sock');
+  const asked: string[] = [];
+  const server = createSocketServer((socket) => {
+    socket.on('data', (chunk: Buffer) => {
+      const line = chunk.toString('utf8').trim();
+      asked.push(line);
+      socket.end(
+        line.startsWith('close') ? `closed ${line.slice(6)}\n` : `released ${line.slice(8)}\n`
+      );
+    });
+  });
+  await new Promise<void>((done) => server.listen(path, done));
+  return {
+    asked,
+    env: { AGENTAGE_DATA_OPS_SOCKET: path },
+    close: () => new Promise<void>((done) => server.close(() => done())),
+  };
+};
 
 describe('ops export-user', () => {
   it('archives one user: SQLite mid-write opens cleanly, git as a bare repo, no other user', async () => {
@@ -282,5 +311,48 @@ describe('ops delete-user and a name that goes during the walk', () => {
     const got = await run(['delete-user', 'alice', '--yes', '--files-only']);
     expect([got.code, got.err.includes('the listing is refused for the test')]).toEqual([1, true]);
     expect(existsSync(join(data, 'alice'))).toBe(true);
+  });
+});
+
+describe('ops delete-user and a folder that cannot be read', () => {
+  it('an I/O error at the check of found stops the command before the close', async () => {
+    const s = await stubService();
+    try {
+      // Only a missing entry is gone: an I/O error on the user folder is an error, not an answer.
+      failLstat = (path) => {
+        if (path === join(data, 'alice'))
+          throw Object.assign(new Error('the folder cannot be read for the test'), { code: 'EIO' });
+      };
+      const got = await run(['delete-user', 'alice', '--yes', '--files-only'], s.env);
+      expect([got.code, got.err.includes('the folder cannot be read for the test')]).toEqual([
+        1,
+        true,
+      ]);
+      expect(s.asked).toEqual([]);
+      expect(existsSync(join(data, 'alice'))).toBe(true);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('an I/O error at the check before the removal stops the command and releases the user', async () => {
+    const s = await stubService();
+    try {
+      // The walk reads the folder twice (found, then the removal check): the error is on the second read.
+      let looks = 0;
+      failLstat = (path) => {
+        if (path === join(data, 'alice') && (looks += 1) >= 2)
+          throw Object.assign(new Error('the folder cannot be read for the test'), { code: 'EIO' });
+      };
+      const got = await run(['delete-user', 'alice', '--yes', '--files-only'], s.env);
+      expect([got.code, got.err.includes('the folder cannot be read for the test')]).toEqual([
+        1,
+        true,
+      ]);
+      expect(s.asked).toEqual(['close alice', 'release alice']);
+      expect(existsSync(join(data, 'alice'))).toBe(true);
+    } finally {
+      await s.close();
+    }
   });
 });

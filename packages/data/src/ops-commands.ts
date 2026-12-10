@@ -141,10 +141,11 @@ export const deleteUser = async (dataDir: string, user: string, flags: Flags, io
     };
     let report = await walk();
     const parked = await parkUser(user, io);
-    // The close refuses the new calls of the user only: a call that passed the guard can still make the
-    // folder of a user who had none. After the close the user is quiet: walk once more and go by that.
-    if (!report.found && parked) report = await walk();
     try {
+      // The close refuses the new calls of the user only: a call that passed the guard can still make the
+      // folder of a user who had none. After the close the user is quiet: walk once more and go by that.
+      // The walk sits in this try, so each way out sends the release.
+      if (!report.found && parked) report = await walk();
       // The rows go first: when one database fails, the files stay, and the command says it. One line by
       // table, as the table ends: a stop on a later table keeps the lines of the tables before.
       const count = (c: Count) =>

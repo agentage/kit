@@ -674,6 +674,8 @@ describe('ops split-git --copy', () => {
       ],
     ] as const) {
       mkdirSync(data, { recursive: true });
+      // The folder is there, so its real path is inside the data folder on each system, link or no link.
+      mkdirSync(join(data, '..old.git'), { recursive: true });
       const got = await one([...args]);
       expect([got.code, got.err.includes(text), got.out]).toEqual([1, true, '']);
     }

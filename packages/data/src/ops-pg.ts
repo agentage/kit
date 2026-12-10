@@ -58,8 +58,9 @@ export type UserRows = {
   // have nothing to say of postgres then, and they reach no database.
   places: string[];
   // One statement by table, each its own transaction: a table that fails stops here, and the tables before it stay
-  // removed.
-  remove(sub: string): Promise<Count[]>;
+  // removed. `onCount`, when given, gets one Count after each table that removed rows, so a stop on a later
+  // table keeps their account.
+  remove(sub: string, onCount?: (count: Count) => void): Promise<Count[]>;
   // The rows of the user as JSON lines: `<dir>/<ext>/postgres/<database>/<table>.jsonl`, one row by line. The
   // folder `<ext>/postgres` is written from new.
   copy(sub: string, dir: string): Promise<Count[]>;
@@ -76,7 +77,7 @@ const tablesOf = (postgres: PgDatabases, t: PgTarget, sub: string): Promise<Tabl
 
 const userRows = (postgres: PgDatabases, bases: Base[]): UserRows => ({
   places: bases.map((b) => b.place),
-  async remove(sub) {
+  async remove(sub, onCount) {
     const counts: Count[] = [];
     for (const { target, place } of bases)
       for (const { name: table, kind } of await tablesOf(postgres, target, sub)) {
@@ -86,7 +87,11 @@ const userRows = (postgres: PgDatabases, bases: Base[]): UserRows => ({
           params: [sub],
         };
         const rows = ((await postgres.adminCall(target, sub, call)) as { changes: number }).changes;
-        if (rows > 0) counts.push({ place, table, rows });
+        if (rows > 0) {
+          const count = { place, table, rows };
+          counts.push(count);
+          onCount?.(count);
+        }
       }
     return counts;
   },

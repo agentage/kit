@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PassThrough } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createLog } from '@agentage/extension/internal';
+import { createLog, ownedTableSql } from '@agentage/extension/internal';
 import { runOps } from './ops-commands.js';
 import { createPgDatabases } from './pg-databases.js';
 import { fileLogins } from './pg-logins.js';
@@ -179,6 +179,36 @@ describe.runIf(live)('export-user and delete-user with the postgres rows of the 
     expect(await rows()).toEqual([{ owner: 'user-b', body: 'b1' }]);
     // The rows failed after the close: the release goes out, and the files stay.
     expect(s.asked).toEqual(['close user-b', 'release user-b']);
+  });
+
+  it('a stop on a later table keeps the lines of the tables before', async () => {
+    // The table stop sorts after notes and refuses the rows of user-x: the line of notes stays on stderr.
+    await fx.sql('create table stop (body text)');
+    await fx.sql(ownedTableSql('stop', `${fx.owner}__x`));
+    await fx.sql('revoke all on public.stop from public');
+    await fx.sql(
+      `grant select, insert, update, delete on public.stop to ${fx.app}, ${fx.owner}__x`
+    );
+    await fx.sql(`create function stop_x() returns trigger as $t$ begin
+      if old.owner = 'user-x' then raise exception 'no delete of user-x in stop'; end if;
+      return old; end $t$ language plpgsql`);
+    await fx.sql(`alter function stop_x() owner to ${fx.owner}`);
+    await fx.sql(
+      'create trigger stop_x before delete on stop for each row execute function stop_x()'
+    );
+    await fx.sql("insert into notes (owner, body) values ('user-x', 'x1')");
+    await fx.sql("insert into stop (owner, body) values ('user-x', 'x2')");
+    const s = service();
+    await s.listen();
+    const got = await run(['delete-user', 'user-x', '--yes'], s);
+    await s.close();
+    await fx.sql('drop table stop');
+    await fx.sql('drop function stop_x');
+    expect(got.code).toBe(1);
+    expect(got.err).toContain('postgres removed notes/pg/notes: 1 rows');
+    expect(got.err).toContain('no delete of user-x in stop');
+    expect(await rows()).toEqual([{ owner: 'user-b', body: 'b1' }]);
+    expect(s.asked).toEqual(['close user-x', 'release user-x']);
   });
 
   it('when the service could not close the handles, the rows of postgres stay too', async () => {

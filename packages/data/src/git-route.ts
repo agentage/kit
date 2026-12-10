@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { type Request, type RequestHandler, type Response, Router } from 'express';
 import * as kit from '@agentage/extension/internal';
 import { type AuditStore } from './audit.js';
@@ -12,8 +13,11 @@ import { type GitStart } from './git-process.js';
 import {
   checkRepo,
   declaredGit,
+  DEFAULT_REPO,
   ensureRepo,
-  gitRepoPath,
+  gitHome,
+  namedRepo,
+  namedRepos,
   refCount,
   repoBytes,
 } from './git-repo.js';
@@ -39,8 +43,9 @@ export type GitDeps = {
 };
 
 type Service = 'git-upload-pack' | 'git-receive-pack';
-type Call = GitCall & { req: Request; service: Service; deps: GitDeps };
-const [MAX_REFS, MAX_HEAD] = [1000, 1024 * 1024];
+// home is the folder of the git database: the quota and the one writer are counted there, over its repos.
+type Call = GitCall & { req: Request; service: Service; deps: GitDeps; home: string };
+const [MAX_REFS, MAX_REPOS, MAX_HEAD] = [1000, 1000, 1024 * 1024];
 const pkt = (text: string) => (text.length + 4).toString(16).padStart(4, '0') + text;
 
 // The service from the path or from ?service= of info/refs; dumb HTTP is not served.
@@ -66,10 +71,18 @@ const gitDoor =
 
 const missing = () => kit.fail('NOT_FOUND', 'no repo yet: push to make it', { code: 'NO_REPO' });
 
+// The repo is made at a push. A named one only while the database has fewer than the most repos.
+const ensureRepoOf = async (c: Call) => {
+  if (existsSync(c.repo)) return;
+  if (c.repo !== join(c.home, DEFAULT_REPO) && (await namedRepos(c.home)).length >= MAX_REPOS)
+    throw tooLarge(`over ${MAX_REPOS} repos in one database`);
+  await ensureRepo(c.start, c.repo);
+};
+
 // Protocol v2 only for a fetch, only from the exact header value; any other is v0.
 const advertise = async (c: Call) => {
   const upload = c.service === 'git-upload-pack';
-  if (!upload) await ensureRepo(c.start, c.repo);
+  if (!upload) await ensureRepoOf(c);
   else if (!existsSync(c.repo)) throw missing();
   await checkRepo(c.repo, false);
   const v2 = upload && c.start.protocol === 'version=2';
@@ -94,13 +107,13 @@ const upload = async (c: Call) => {
   await pipeGit(c, ['upload-pack', '--stateless-rpc', '.'], out);
 };
 
-// Quota before (git refuses a pack over the room left) and after; the ref count before.
+// Quota before (git refuses a pack over the room left); the ref count before.
 const receive = async (c: Call) => {
   const out = outOf(c, undefined);
-  await ensureRepo(c.start, c.repo);
+  await ensureRepoOf(c);
   await checkRepo(c.repo, true);
-  const room = c.deps.repoBytes - (await repoBytes(c.repo));
-  if (room <= 0) throw failOf({ code: 'QUOTA', message: 'the repo is over its size' });
+  const room = c.deps.repoBytes - (await repoBytes(c.home));
+  if (room <= 0) throw failOf({ code: 'QUOTA', message: 'the git database is over its size' });
   const input = bodyOf(c.req, c.deps.pushBytes + MAX_HEAD);
   const { head, commands } = await readHead(input, MAX_HEAD);
   if (commands.length === 0) return void c.res.status(200).type(out.type).end();
@@ -109,21 +122,29 @@ const receive = async (c: Call) => {
     throw tooLarge(`over ${MAX_REFS} refs in one repo`);
   const max = `receive.maxInputSize=${Math.min(c.deps.pushBytes, room)}`;
   await pipeGit(c, ['-c', max, 'receive-pack', '--stateless-rpc', '.'], { ...out, input, head });
-  if ((await repoBytes(c.repo)) > c.deps.repoBytes) c.deps.log.warn('git repo over its quota');
+};
+
+// A pack can end larger than its input, so the quota is read once more. That is a warning only.
+const warnOver = async (c: Call) => {
+  if ((await repoBytes(c.home)) > c.deps.repoBytes) c.deps.log.warn('git repo over its quota');
 };
 
 const run = (c: Call) => {
-  if (c.req.path.endsWith('/info/refs')) return advertise(c);
-  if (c.service === 'git-upload-pack') return upload(c);
-  const unlock = c.deps.slots.lock(c.repo);
-  return receive(c).finally(unlock);
+  const info = c.req.path.endsWith('/info/refs');
+  if (c.service === 'git-upload-pack') return info ? advertise(c) : upload(c);
+  // One writer by database: the push and its advertisement, so that a new repo is made under the cap.
+  // The lock goes when git is done: the walk of the quota after it must not hold the next push.
+  const unlock = c.deps.slots.lock(c.home);
+  const work = (info ? advertise(c) : receive(c)).finally(unlock);
+  return info ? work : work.then(() => warnOver(c));
 };
 
 const protocolOf = (req: Request) =>
   req.get('git-protocol') === 'version=2' ? { protocol: 'version=2' } : {};
 
 // The repo only from verified values: sub from the token or the admin door, ext from the key, name
-// from data.json. An admin call writes its record first, one for each HTTP request of git.
+// from data.json, and the repo of a named one from the path after the name rule. An admin call writes
+// its record first, one for each HTTP request of git.
 const answer =
   (deps: GitDeps): RequestHandler =>
   async (req: Request, res: Response) => {
@@ -134,6 +155,10 @@ const answer =
     declaredGit(deps.file, key, name);
     // The name is an own git database now, so the system door cannot come here.
     if (door.kind === 'system') throw kit.fail('FORBIDDEN', 'git needs a token');
+    // A repo name that is not a plain folder name is refused with no record.
+    const home = gitHome(deps.dataDir, { sub: door.sub, ext, name });
+    const named = req.params['repo'];
+    const repo = named === undefined ? join(home, DEFAULT_REPO) : namedRepo(home, String(named));
     const ready = await deps.ready();
     if (!ready) throw kit.fail('UNAVAILABLE', 'git does not run on this Node');
     await audited(deps, req, res, {
@@ -143,21 +168,23 @@ const answer =
       route: `${req.method} ${req.baseUrl}${req.path}`,
     });
     deps.deleting.guard(door.sub);
-    const repo = gitRepoPath(deps.dataDir, { sub: door.sub, ext, name });
     const start = { ...ready, ...(service === 'git-upload-pack' && protocolOf(req)) };
-    const call = { req, res, start, repo, service, deps, log: deps.log };
+    const call = { req, res, start, repo, home, service, deps, log: deps.log };
     await holdSlot(res, async () => {
       const free = deps.slots.take(ext);
       return run(call).finally(free);
     });
   };
 
-// /v1/git/:name/repo.git/...: the key, a slot, the door, then git (spec 3.2, smart HTTP).
+// /v1/git/:name/repo.git/... is the repo of a git database; /v1/git/:name/:repo/repo.git/... is a named
+// repo of it. The key, a slot, the door, then git (spec 3.2, smart HTTP).
 export const gitRoutes = (deps: GitDeps): Router => {
   const chain = [closeUnread, requireKey(deps.ring, 'service'), inFlight(), gitDoor(deps)];
   const router = Router();
-  router.get('/:name/repo.git/info/refs', ...chain, answer(deps));
-  router.post('/:name/repo.git/git-upload-pack', ...chain, answer(deps));
-  router.post('/:name/repo.git/git-receive-pack', ...chain, answer(deps));
+  for (const at of ['', '/:repo']) {
+    router.get(`/:name${at}/repo.git/info/refs`, ...chain, answer(deps));
+    router.post(`/:name${at}/repo.git/git-upload-pack`, ...chain, answer(deps));
+    router.post(`/:name${at}/repo.git/git-receive-pack`, ...chain, answer(deps));
+  }
   return router;
 };

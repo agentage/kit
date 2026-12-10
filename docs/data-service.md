@@ -30,7 +30,7 @@ The catalog check also refuses a login that is not a plain role. Such a login is
 
 ## Git
 
-A database whose cloud type in `data.json` is `git` is one bare repo for each user: `<dataDir>/<user>/<ext>/git/<name>/repo.git`. The user comes from the `sub` of the user token, or from the header of the admin door. The extension comes from the service key and the name from `data.json`, so no part of the URL names a user. A `global` git database and a used `<owner>.<name>` one are `UNDECLARED`.
+A database whose cloud type in `data.json` is `git` is a folder of bare repos for each user: `<dataDir>/<user>/<ext>/git/<name>/`. The user comes from the `sub` of the user token, or from the header of the admin door. The extension comes from the service key and the name from `data.json`, so no part of the URL names a user. A `global` git database and a used `<owner>.<name>` one are `UNDECLARED`.
 
 | Route                                                           | Token         | Answer                                                     |
 | --------------------------------------------------------------- | ------------- | ---------------------------------------------------------- |
@@ -39,21 +39,24 @@ A database whose cloud type in `data.json` is `git` is one bare repo for each us
 | `POST /v1/git/:name/repo.git/git-upload-pack`                   | read or write | the fetch answer, streamed                                 |
 | `POST /v1/git/:name/repo.git/git-receive-pack`                  | write         | the push answer, streamed                                  |
 
+The repo of the table is `repo.git`, in the folder of the database. Each route has a second form for a named repo of the same database: `/v1/git/:name/:repo/repo.git/...`. That repo is at `<dataDir>/<user>/<ext>/git/<name>/<repo>/repo.git`. One named repo is one set of data of the user, as one vault. A repo name is a plain folder name: a letter or digit first, then letters, digits, `_` or `-`, 64 at most. Any other name is `BAD_NAME`, and no record is written.
+
 The service key and the user token are the same two headers as on the SQL route. The admin door (Doors) takes both services. Only smart HTTP is served: any other path or `service` is refused. Protocol v2 is used for a fetch only when the `Git-Protocol` header is exactly `version=2`.
 
 Each request starts one `git upload-pack --stateless-rpc` or `git receive-pack --stateless-rpc` with a fixed argument list, no shell input, an environment built from nothing (no system or user config, an empty `HOME`), and a kernel data limit (`ulimit -d`). The service writes the repo config; every setting is also given on each start, so no hook runs, no alternates are used, objects are checked (`fsckObjects`), a force push is refused, and a fetch gets only objects that a ref reaches.
 
-| Limit                     | Value                                                                           | Setting                        |
-| ------------------------- | ------------------------------------------------------------------------------- | ------------------------------ |
-| git processes at once     | 4; with more than one extension, one holds 3 at most                            | `AGENTAGE_DATA_GIT_PROCESSES`  |
-| kernel data limit of each | 64 MiB                                                                          | `AGENTAGE_DATA_GIT_MEMORY_MB`  |
-| repo size                 | 1 GiB; a push gets the room left as `receive.maxInputSize`                      | `AGENTAGE_DATA_GIT_REPO_BYTES` |
-| push                      | 100 MiB                                                                         | `AGENTAGE_DATA_GIT_PUSH_BYTES` |
-| fetch request             | 8 MiB after gzip                                                                | -                              |
-| refs                      | `refs/heads/*` and `refs/conflicts/*`, 200 characters, 1000 in a repo           | -                              |
-| time                      | 5 minutes for each git process; the body must arrive in the server request time | -                              |
+| Limit                     | Value                                                                                       | Setting                        |
+| ------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------ |
+| git processes at once     | 4; with more than one extension, one holds 3 at most                                        | `AGENTAGE_DATA_GIT_PROCESSES`  |
+| kernel data limit of each | 64 MiB                                                                                      | `AGENTAGE_DATA_GIT_MEMORY_MB`  |
+| repos                     | 1000 named repos in one database; a push that makes one more is `TOO_LARGE`                 | -                              |
+| repo size                 | 1 GiB in all the repos of one database; a push gets the room left as `receive.maxInputSize` | `AGENTAGE_DATA_GIT_REPO_BYTES` |
+| push                      | 100 MiB                                                                                     | `AGENTAGE_DATA_GIT_PUSH_BYTES` |
+| fetch request             | 8 MiB after gzip                                                                            | -                              |
+| refs                      | `refs/heads/*` and `refs/conflicts/*`, 200 characters, 1000 in a repo                       | -                              |
+| time                      | 5 minutes for each git process; the body must arrive in the server request time             | -                              |
 
-A full process cap, or a second push to a repo while one runs, is `BUSY` (429). A repo over its size is `QUOTA`. When `git --version` fails at start, the git type is `UNAVAILABLE`; SQLite and postgres still serve. The worst memory of git is processes x 2 (git and its pack child) x the data limit: 512 MiB with the defaults.
+A full process cap, or a second push to a database while one runs (also into another repo of it), is `BUSY` (429). A database over its size is `QUOTA`. When `git --version` fails at start, the git type is `UNAVAILABLE`; SQLite and postgres still serve. The worst memory of git is processes x 2 (git and its pack child) x the data limit: 512 MiB with the defaults.
 
 ## Doors
 
@@ -87,7 +90,7 @@ Commands in the image, run by the estate operator on the stores node as `docker 
 | `snapshot`                              | the backup tar of every user, `_global` and `_migrations`: `<top>/<ext>/sqlite/<name>/db.sqlite`, `<top>/<ext>/git/<name>.bundle`     |
 | `delete-user <user> --yes --files-only` | the service closes the handles of the user, then the command removes `<data>/<user>/`; prints each path and its bytes, then the total |
 
-- `snapshot` has the member layout that `scripts/backup-data-node.sh` of the estate checks (no dot part, no link). A repo with no ref has no bundle.
+- `snapshot` has the member layout that `scripts/backup-data-node.sh` of the estate checks (no dot part, no link). A repo with no ref has no bundle. A named repo of a git database (Git) has no bundle yet.
 - `<user>` has the rule of the token `sub`: `_global`, `_migrations`, `..`, a `/` or an empty name is refused. A symbolic link in place of the user folder is refused. A link or special file inside is skipped (export, snapshot) or removed as a link (delete), never followed. Dot names (`.deleted`, temp folders) are not copied.
 - The service stores the migrations of an extension in `<data>/_migrations/<ext>/<name>/`. A store that runs makes a staging folder `.stage-<uuid>` beside it. The start of the service removes each staging folder that is there: only a crash leaves one. A folder that cannot go stays, and the start names it in a warning.
 - A SQLite file is copied with the SQLite online backup, so a file that the service writes meanwhile gives a clean copy. A repo with alternates is refused, as in the service.

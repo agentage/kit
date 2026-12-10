@@ -3,8 +3,8 @@ import { fail } from '@agentage/extension/internal';
 export type GitSlots = {
   // A git process slot of the extension, or BUSY; with several extensions one never holds the last.
   take: (ext: string) => () => void;
-  // The one writer of a repo, or BUSY: two pushes never race on the quota or the ref count.
-  lock: (repo: string) => () => void;
+  // The one writer of a git database (the folder of its repos), or BUSY: two pushes never race on the quota.
+  lock: (home: string) => () => void;
 };
 
 const busy = (message: string) => fail('RATE_LIMITED', message, { code: 'BUSY' });
@@ -29,10 +29,10 @@ export const createGitSlots = (max: number, extensions: number): GitSlots => {
     held.set(ext, mine + 1);
     return once(() => ((all -= 1), held.set(ext, (held.get(ext) ?? 1) - 1)));
   };
-  const lock = (repo: string) => {
-    if (writing.has(repo)) throw busy('another push to this repo runs');
-    writing.add(repo);
-    return once(() => writing.delete(repo));
+  const lock = (home: string) => {
+    if (writing.has(home)) throw busy('another push to this database runs');
+    writing.add(home);
+    return once(() => writing.delete(home));
   };
   return { take, lock };
 };

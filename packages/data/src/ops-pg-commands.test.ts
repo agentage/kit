@@ -1,0 +1,206 @@
+import { execFileSync } from 'node:child_process';
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { PassThrough } from 'node:stream';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createLog } from '@agentage/extension/internal';
+import { runOps } from './ops-commands.js';
+import { createPgDatabases } from './pg-databases.js';
+import { fileLogins } from './pg-logins.js';
+import { PG_DATA_FILE, pgSecrets } from './test-support/pg-server.js';
+import { livePg, pgFixture, type PgFixture } from './test-support/postgres.js';
+
+const live = livePg(4);
+let fx: PgFixture;
+beforeAll(async () => {
+  if (live) fx = await pgFixture(5);
+});
+// The temp folders of the file, removed at the end.
+const made: string[] = [];
+afterAll(async () => {
+  await fx?.drop();
+  for (const dir of made) rmSync(dir, { recursive: true, force: true });
+});
+
+// A data service as a command in its container sees it: the data folder, data.json with the postgres database
+// of notes (with `sqlite`, a sqlite database only), the mounts of the service, and the service on the ops socket
+// (here one that answers as the real one).
+const service = (more: { admin?: string | false; users?: string[]; sqlite?: boolean } = {}) => {
+  const root = mkdtempSync(join(tmpdir(), 'ops-pg-cmd-'));
+  made.push(root);
+  const data = join(root, 'data');
+  for (const user of more.users ?? []) {
+    const file = join(data, user, 'notes', 'sqlite', 'lite', 'db.sqlite');
+    mkdirSync(dirname(file), { recursive: true });
+    const db = new DatabaseSync(file);
+    db.exec('create table t (v integer)');
+    db.close();
+  }
+  const dataFile = join(root, 'data.json');
+  const notes = more.sqlite
+    ? { ...PG_DATA_FILE.services.notes, databases: { lite: {} } }
+    : PG_DATA_FILE.services.notes;
+  writeFileSync(dataFile, JSON.stringify({ ...PG_DATA_FILE, services: { notes } }));
+  const path = join(root, 'ops.sock');
+  const asked: string[] = [];
+  const server = createServer((socket) => {
+    socket.on('data', (chunk: Buffer) => {
+      const line = chunk.toString('utf8').trim();
+      asked.push(line);
+      socket.end(
+        line.startsWith('close') ? `closed ${line.slice(6)}\n` : `released ${line.slice(8)}\n`
+      );
+    });
+  });
+  return {
+    data,
+    asked,
+    env: {
+      AGENTAGE_DATA_DIR: data,
+      AGENTAGE_DATA_FILE: dataFile,
+      AGENTAGE_DATA_SECRETS_DIR: pgSecrets(fx.ownerUrl, more.admin === false ? undefined : 'x'),
+      AGENTAGE_DATA_OPS_SOCKET: path,
+    },
+    listen: () => new Promise<void>((done) => server.listen(path, done)),
+    close: () => new Promise<void>((done) => server.close(() => done())),
+  };
+};
+type Service = ReturnType<typeof service>;
+
+// The command with stdout in an archive file; `count` is the index of the archive by call.
+const run = async (args: string[], s: Service) => {
+  const [stdout, stderr] = [new PassThrough(), new PassThrough()];
+  const archive = join(s.data, '..', `out-${s.asked.length}.tar`);
+  stdout.pipe(createWriteStream(archive));
+  const [out, err]: [Buffer[], Buffer[]] = [[], []];
+  stdout.on('data', (c: Buffer) => void out.push(c));
+  stderr.on('data', (c: Buffer) => void err.push(c));
+  const code = await runOps(args, { env: s.env, stdout, stderr });
+  return { code, out: Buffer.concat(out).toString(), err: Buffer.concat(err).toString(), archive };
+};
+const unpack = (archive: string) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ops-pg-unpack-'));
+  made.push(dir);
+  execFileSync('tar', ['-x', '-f', archive, '-C', dir]);
+  return dir;
+};
+const rows = async () =>
+  (await fx.sql('select owner, body from notes order by id')) as { owner: string; body: string }[];
+const users = ['user-a', 'user-b'];
+
+beforeAll(async () => {
+  if (!live) return;
+  const postgres = createPgDatabases({
+    logins: fileLogins(pgSecrets(fx.ownerUrl, 'x')),
+    log: createLog({ extension: 'data', part: 'test', version: '0.0.0' }),
+  });
+  const put = (body: string) => ({
+    op: 'run' as const,
+    sql: 'insert into notes (body) values ($1)',
+    params: [body],
+  });
+  await postgres.call({ service: 'notes', database: 'pg' }, 'user-a', 'write', put('a1'));
+  await postgres.call({ service: 'notes', database: 'pg' }, 'user-a', 'write', put('a2'));
+  await postgres.call({ service: 'notes', database: 'pg' }, 'user-b', 'write', put('b1'));
+  await postgres.end();
+});
+
+describe.runIf(live)('export-user and delete-user with the postgres rows of the user', () => {
+  it('delete-user --yes: the rows go first, then the files, and the user is released', async () => {
+    const s = service({ users });
+    await s.listen();
+    const got = await run(['delete-user', 'user-a', '--yes'], s);
+    await s.close();
+    expect([got.code, got.err]).toEqual([
+      0,
+      expect.stringMatching(
+        /^postgres removed notes\/pg\/notes: 2 rows\n(?:removed .*\n)*removed user-a \d+ bytes in all\n$/m
+      ),
+    ]);
+    expect(existsSync(join(s.data, 'user-a'))).toBe(false);
+    expect(await rows()).toEqual([{ owner: 'user-b', body: 'b1' }]);
+    expect(s.asked).toEqual(['close user-a', 'release user-a']);
+  });
+
+  it('delete-user --files-only keeps the rows of postgres and says so', async () => {
+    const s = service({ users });
+    await s.listen();
+    const got = await run(['delete-user', 'user-b', '--yes', '--files-only'], s);
+    await s.close();
+    expect([got.code, got.err]).toEqual([
+      0,
+      expect.stringContaining('postgres: the rows of this user are kept (--files-only)'),
+    ]);
+    expect(existsSync(join(s.data, 'user-b'))).toBe(false);
+    expect(await rows()).toEqual([{ owner: 'user-b', body: 'b1' }]);
+  });
+
+  it('export-user: the tar holds the files and the rows as JSON lines, a file by table', async () => {
+    const s = service({ users });
+    const got = await run(['export-user', 'user-b'], s);
+    expect([got.code, got.err]).toEqual([0, 'postgres notes/pg/notes: 1 rows\n']);
+    const dir = unpack(got.archive);
+    expect(existsSync(join(dir, 'user-b', 'notes', 'sqlite', 'lite', 'db.sqlite'))).toBe(true);
+    const lines = readFileSync(
+      join(dir, 'user-b', 'notes', 'postgres', 'pg', 'notes.jsonl'),
+      'utf8'
+    );
+    expect(lines).toMatch(/^\{"id":\d+,"body":"b1","owner":"user-b"\}\n$/);
+  });
+
+  it('when the rows cannot be removed the files stay too, and the user is released', async () => {
+    const s = service({ users, admin: false });
+    await s.listen();
+    const got = await run(['delete-user', 'user-b', '--yes'], s);
+    await s.close();
+    expect([got.code, got.err.includes('the admin login of this service cannot be read')]).toEqual([
+      1,
+      true,
+    ]);
+    expect(existsSync(join(s.data, 'user-b'))).toBe(true);
+    expect(await rows()).toEqual([{ owner: 'user-b', body: 'b1' }]);
+    expect(s.asked).toEqual(['close user-b', 'release user-b']);
+  });
+
+  it('a user with rows and no folder: the rows go, and the command says that there are no files', async () => {
+    const s = service();
+    await s.listen();
+    const got = await run(['delete-user', 'user-b', '--yes'], s);
+    await s.close();
+    expect([got.code, got.err]).toEqual([
+      0,
+      'postgres removed notes/pg/notes: 1 rows\nno files of user-b\n',
+    ]);
+    expect(await rows()).toEqual([]);
+    expect(s.asked).toEqual(['close user-b', 'release user-b']);
+  });
+
+  it('with no postgres database in data.json the commands say nothing of postgres, and they reach no database', async () => {
+    // user-b has its row still; the data file names a sqlite database only.
+    const s = service({ users, sqlite: true });
+    await s.listen();
+    const deleted = await run(['delete-user', 'user-a', '--yes', '--files-only'], s);
+    expect([deleted.code]).toEqual([0]);
+    expect(deleted.err).toMatch(
+      /^removed user-a\/notes\/sqlite\/lite \d+ bytes\nremoved user-a \d+ bytes in all\n$/
+    );
+    expect(existsSync(join(s.data, 'user-a'))).toBe(false);
+    expect(s.asked).toEqual(['close user-a', 'release user-a']);
+    const exported = await run(['export-user', 'user-b'], s);
+    expect([exported.code, exported.err]).toEqual([0, '']);
+    expect(
+      existsSync(join(unpack(exported.archive), 'user-b', 'notes', 'sqlite', 'lite', 'db.sqlite'))
+    ).toBe(true);
+  });
+});

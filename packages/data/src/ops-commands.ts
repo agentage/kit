@@ -3,23 +3,31 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { type Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
+import { createLog } from '@agentage/extension/internal';
 import { type Env } from './config.js';
+import { rowsOf } from './ops-pg.js';
 import { askOps } from './ops-socket.js';
 import { snapshotTo } from './ops-snapshot.js';
 import { leaves, realDir, stageTree, tarTo, treeBytes, userDir } from './ops-tree.js';
 
 // `renewMs`: after that time the command asks the service to close the handles again (a test sets it).
 export type OpsIo = { env: Env; stdout: Writable; stderr: Writable; renewMs?: number };
-type Flags = { yes?: boolean; 'files-only'?: boolean };
 
 // The service keeps a user refused for 10 minutes from its close (deleting.ts). A removal that takes longer
 // asks for the close again before the folder goes, at half of that time.
 const RENEW_MS = 5 * 60_000;
+type Flags = { yes?: boolean; 'files-only'?: boolean };
 
+// The rows of postgres are reached only in the container of the data service (ops-pg.ts).
 const PG_LINE =
-  'postgres: the rows of this user in shared tables are NOT covered (delete-user and export-user do not use the admin door on postgres yet)\n';
+  'postgres: the rows of this user are NOT covered here; run the command in the container of the data service (docker exec) to get them\n';
+const KEPT_LINE = 'postgres: the rows of this user are kept (--files-only)\n';
 const USAGE =
-  'usage: ops export-user <user> | delete-user <user> --yes --files-only | snapshot (archives go to stdout)\n';
+  'usage: ops export-user <user> | delete-user <user> --yes [--files-only] | snapshot (archives go to stdout)\n';
+
+// The log of a command is JSON lines on stderr: stdout is the archive.
+const opsLog = (env: Env) =>
+  createLog({ extension: 'data', part: 'ops', version: env['VERSION'] ?? '0.0.0' });
 
 // The copy goes to a temp folder (TMPDIR), never into memory, and is removed after the tar.
 const withStage = async (run: (stage: string) => Promise<void>) => {
@@ -34,12 +42,21 @@ const withStage = async (run: (stage: string) => Promise<void>) => {
 export const exportUser = async (dataDir: string, user: string, io: OpsIo) => {
   const dir = userDir(dataDir, user);
   const found = await realDir(dir);
-  await withStage(async (stage) => {
-    if (found) await stageTree(dir, join(stage, user));
-    else await mkdir(join(stage, user));
-    await tarTo(stage, [user], io.stdout);
-  });
-  io.stderr.write(found ? PG_LINE : `no files of user ${user}\n${PG_LINE}`);
+  const rows = await rowsOf(io.env, opsLog(io.env));
+  try {
+    await withStage(async (stage) => {
+      if (found) await stageTree(dir, join(stage, user));
+      else await mkdir(join(stage, user));
+      // The rows of the user go into the tar as JSON lines, a file by table.
+      const counts = rows ? await rows.copy(user, join(stage, user)) : [];
+      await tarTo(stage, [user], io.stdout);
+      for (const c of counts) io.stderr.write(`postgres ${c.place}/${c.table}: ${c.rows} rows\n`);
+    });
+    if (!found) io.stderr.write(`no files of user ${user}\n`);
+    if (!rows) io.stderr.write(PG_LINE);
+  } finally {
+    await rows?.end();
+  }
 };
 
 // The backup copy of the whole data folder (spec section 9), in the member layout of estate backup-data-node.sh.
@@ -58,9 +75,10 @@ export const serviceLive = async (env: Env): Promise<boolean> => {
   }
 };
 
-const refuseDelete = (flags: Flags) => {
+// `rows`: this process reaches the rows of the user on postgres. Without them a delete covers files only.
+const refuseDelete = (flags: Flags, rows: boolean) => {
   if (!flags.yes) throw new Error('refused: delete-user needs --yes');
-  if (!flags['files-only'])
+  if (!rows && !flags['files-only'])
     throw new Error(`refused: ${PG_LINE.trim()}; pass --files-only to delete the files only`);
 };
 
@@ -99,22 +117,34 @@ const parkUser = async (user: string, io: OpsIo): Promise<boolean> => {
 
 export const deleteUser = async (dataDir: string, user: string, flags: Flags, io: OpsIo) => {
   const dir = userDir(dataDir, user);
-  refuseDelete(flags);
-  const closedAt = Date.now();
-  const parked = await parkUser(user, io);
+  const rows = await rowsOf(io.env, opsLog(io.env));
   try {
-    if (!(await realDir(dir))) return void io.stderr.write(`nothing to remove for ${user}\n`);
-    const parts = await leaves(dir, 3);
-    const sizes = await Promise.all(parts.map(treeBytes));
-    const total = await treeBytes(dir);
-    // The walks took long: the user stays refused until the folder is gone.
-    if (parked && Date.now() - closedAt >= (io.renewMs ?? RENEW_MS)) await parkUser(user, io);
-    await rm(dir, { recursive: true });
-    const rel = (p: string) => relative(resolve(dataDir), p);
-    parts.forEach((p, i) => io.stderr.write(`removed ${rel(p)} ${sizes[i]} bytes\n`));
-    io.stderr.write(`removed ${user} ${total} bytes in all\n${PG_LINE}`);
+    refuseDelete(flags, Boolean(rows));
+    const closedAt = Date.now();
+    const parked = await parkUser(user, io);
+    try {
+      // The rows go first: when one database fails, the files stay, and the command says it.
+      const counts = rows && !flags['files-only'] ? await rows.remove(user) : [];
+      for (const c of counts)
+        io.stderr.write(`postgres removed ${c.place}/${c.table}: ${c.rows} rows\n`);
+      // The line of postgres comes before an early end too: a user with rows can have no folder.
+      const pgLine = !rows ? PG_LINE : flags['files-only'] && rows.places.length ? KEPT_LINE : '';
+      if (!(await realDir(dir))) return void io.stderr.write(`no files of ${user}\n${pgLine}`);
+      const parts = await leaves(dir, 3);
+      const sizes = await Promise.all(parts.map(treeBytes));
+      const total = await treeBytes(dir);
+      // The walks took long: the user stays refused until the folder is gone.
+      if (parked && Date.now() - closedAt >= (io.renewMs ?? RENEW_MS)) await parkUser(user, io);
+      await rm(dir, { recursive: true });
+      const rel = (p: string) => relative(resolve(dataDir), p);
+      parts.forEach((p, i) => io.stderr.write(`removed ${rel(p)} ${sizes[i]} bytes\n`));
+      io.stderr.write(`removed ${user} ${total} bytes in all\n`);
+      if (pgLine) io.stderr.write(pgLine);
+    } finally {
+      if (parked) await askOps(opsSocket(io.env), `release ${user}\n`);
+    }
   } finally {
-    if (parked) await askOps(opsSocket(io.env), `release ${user}\n`);
+    await rows?.end();
   }
 };
 

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runOps } from './ops-commands.js';
-import { differencesOf, planOf } from './ops-split-git.js';
+import { differencesOf, planOf, refs } from './ops-split-git.js';
 import { gitIn } from './ops-tree.js';
 import type * as tree from './ops-tree.js';
 
@@ -217,13 +217,16 @@ describe('ops split-git --dry-run', () => {
     expect(plan.over).toEqual([]);
   });
 
-  it('reads the refs with a cap in bytes, and a read over the cap fails with its code', async () => {
+  it('reads the refs with a cap in bytes, and a read over the cap is refused', async () => {
     seed();
     const gone = (await gitIn(old, ['-C', old, 'for-each-ref'], 16).catch(
       (err: unknown) => err
     )) as Error | undefined;
     expect((gone as Error & { code?: string }).code).toBe('ERR_CHILD_PROCESS_STDIO_MAXBUFFER');
     expect(gone?.message).toContain('git failed on');
+    await expect(refs(old, plainIo(), 16)).rejects.toThrow(
+      'refused: the old repo has more refs than one read holds'
+    );
   });
 });
 
@@ -321,6 +324,24 @@ describe('ops split-git --copy', () => {
     const back = put(STATE, { 'user.json': '{"seen":3}' });
     const fourth = await split('--copy');
     expect([fourth.code, shaOf(stateOf('alice'), 'refs/heads/main')]).toEqual([0, back]);
+  });
+
+  it('empties the ledger of a state repo whose refs went before the run', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    // A run stopped between the removal of the refs and the write of the ledger: the refs are gone, and
+    // the ledger still names one.
+    git(['--git-dir', old, 'update-ref', '-d', STATE]);
+    git(['--git-dir', stateOf('alice'), 'update-ref', '-d', 'refs/heads/main']);
+    const got = await split('--copy');
+    expect([got.code, readFileSync(join(stateOf('alice'), 'split-git.json'), 'utf8')]).toEqual([
+      0,
+      '{}\n',
+    ]);
+    // The state comes back in the old repo: the copy writes it with no refusal.
+    const back = put(STATE, { 'user.json': '{"seen":4}' });
+    const again = await split('--copy');
+    expect([again.code, shaOf(stateOf('alice'), 'refs/heads/main')]).toEqual([0, back]);
   });
 
   it('refuses a copy whose plan names no repo that is on the data folder', async () => {
@@ -620,7 +641,7 @@ describe('ops split-git --copy', () => {
     expect(got.json()).toMatchObject({ copies: 3, differences: 0 });
   });
 
-  it('needs one mode, a bare repo, and an extension id that is a folder name', async () => {
+  it('needs one mode, a bare repo, an extension id of the kit, and an old repo outside the data folder', async () => {
     seed();
     const one = (args: string[]) => run(['split-git', ...args]);
     for (const [args, text] of [
@@ -632,8 +653,25 @@ describe('ops split-git --copy', () => {
       [['--ext', 'memory', '--dry-run'], '--from <the bare repo of the old store> is needed'],
       [['--from', join(root, 'nowhere'), '--ext', 'memory', '--dry-run'], 'is not a bare repo'],
       [['--from', old, '--dry-run'], '--ext <the id of the extension> is needed'],
-      [['--from', old, '--ext', 'bad.name', '--dry-run'], 'the extension id is not a folder name'],
+      // The rule of the kit for an extension id: no dot, no capital, no underscore, 32 at most, and no
+      // name that the platform owns.
+      [
+        ['--from', old, '--ext', 'bad.name', '--dry-run'],
+        'the extension id is not an id of the kit',
+      ],
+      [['--from', old, '--ext', 'Memory', '--dry-run'], 'the extension id is not an id of the kit'],
+      [['--from', old, '--ext', 'a_b', '--dry-run'], 'the extension id is not an id of the kit'],
+      [
+        ['--from', old, '--ext', 'a'.repeat(33), '--dry-run'],
+        'the extension id is not an id of the kit',
+      ],
+      [['--from', old, '--ext', 'shell', '--dry-run'], 'the extension id is not an id of the kit'],
       [['--from', data, '--ext', 'memory', '--dry-run'], 'the old repo is inside the data folder'],
+      // A folder of the data folder whose name starts with two dots is inside it.
+      [
+        ['--from', join(data, '..old.git'), '--ext', 'memory', '--dry-run'],
+        'the old repo is inside the data folder',
+      ],
     ] as const) {
       mkdirSync(data, { recursive: true });
       const got = await one([...args]);

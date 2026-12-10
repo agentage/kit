@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { ExtensionIdSchema } from '@agentage/extension/internal';
 import { MAX_REF, REF } from './git-body.js';
 import {
   configText,
@@ -52,14 +53,15 @@ type Refs = Map<string, string>;
 // One read holds at most 256 MiB of ref lines: a shared repo of all users goes over the 1 MiB default.
 const LIST_BYTES = 256 * 1024 * 1024;
 
-// The refs of a repo now, "<sha> <ref>" by line; the warnings of git go to the operator.
-const refs = async (repo: string, io: OpsIo): Promise<string[]> => {
+// The refs of a repo now, "<sha> <ref>" by line; the warnings of git go to the operator. A test gives a
+// smaller cap in bytes.
+export const refs = async (repo: string, io: OpsIo, max = LIST_BYTES): Promise<string[]> => {
   let out: string;
   try {
     out = await gitIn(
       repo,
       ['-C', repo, 'for-each-ref', '--format=%(objectname) %(refname)'],
-      LIST_BYTES,
+      max,
       io.stderr
     );
   } catch (err) {
@@ -236,8 +238,8 @@ const isLedger = (value: unknown): value is Record<string, string> =>
   Object.values(value).every((sha) => typeof sha === 'string' && SHA.test(sha));
 
 // The ledger of a repo: what the last copy wrote, or nothing for a repo that no copy made. Only a missing file
-// is no ledger. A file that a stop during a write can leave behind, a folder in its place, or a file that
-// cannot be read is refused with the name of the repo, before any write.
+// is no ledger. A file that is not a list of ref values, a folder in its place, or a file that cannot be read
+// is refused with the name of the repo, before any write.
 const ledgerOf = async (repo: string): Promise<Record<string, string>> => {
   const notLedger = () => new Error(`refused: ${repo}: ${LEDGER} is not a ledger`);
   const text = await readFile(join(repo, LEDGER), 'utf8').catch((err: unknown) => {
@@ -354,15 +356,18 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
   if (!flags.from) throw new Error('refused: --from <the bare repo of the old store> is needed');
   if (!flags.ext) throw new Error('refused: --ext <the id of the extension> is needed');
   const [from, ext, root] = [resolve(flags.from), flags.ext, resolve(dataDir)];
-  if (!SEGMENT.test(ext)) throw new Error('refused: the extension id is not a folder name');
+  // The rule of the kit for an extension id, as for the folder of the data service: the repos go under it.
+  if (!SEGMENT.test(ext) || !ExtensionIdSchema.safeParse(ext).success)
+    throw new Error('refused: the extension id is not an id of the kit');
   // Outside the data folder by real paths: a link out of it that points into it does not pass. realpath of
   // a missing folder falls back to the text, and the check of the bare repo refuses a missing path after.
+  // A path leaves the folder only as `..`, under `..`, or from another root: `..old.git` is inside.
   const [realFrom, realRoot] = await Promise.all([
     realpath(from).catch(() => from),
     realpath(root).catch(() => root),
   ]);
   const rel = relative(realRoot, realFrom);
-  if (rel === '' || !(rel.startsWith('..') || isAbsolute(rel)))
+  if (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
     throw new Error('refused: the old repo is inside the data folder');
   if (!existsSync(join(from, 'HEAD'))) throw new Error(`refused: ${from} is not a bare repo`);
   const plan = planOf(dataDir, ext, await refs(from, io));
@@ -453,9 +458,11 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
       refsGone++;
     }
     if (folderGone) await rm(dirname(repo), { recursive: true, force: true });
-    // A repo that keeps its folder gets an empty ledger: the file says what the copy left, so its refs can
-    // come back from the old repo with no refusal.
-    if (!folderGone && refsGone) await writeLedger(repo, none);
+    // A repo that keeps its folder gets an empty ledger when its ledger still names a ref: the file says
+    // what the copy left, so its refs can come back from the old repo with no refusal. That covers a run
+    // that stopped between the removal of the refs and the write of the ledger.
+    if (!folderGone && (refsGone || Object.keys(await ledgerOf(repo)).length))
+      await writeLedger(repo, none);
     if (refsGone || folderGone) {
       removed++;
       io.stderr.write(`removed ${at(repo)}: ${refsGone} refs\n`);

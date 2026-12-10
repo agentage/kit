@@ -54,7 +54,15 @@ describe.runIf(SQLITE_TESTS)('the ops socket of a running data service', () => {
 
   it('close and release are one line each; the service refuses the user between them', async () => {
     expect(await askOps(path, 'close user-1\n')).toEqual({ kind: 'line', text: 'closed user-1' });
-    expect((await one()).status).toBe(503);
+    // The text names no command: delete-user and delete-migration park a user the same way.
+    expect(await one()).toMatchObject({
+      status: 503,
+      error: {
+        code: 'UNAVAILABLE',
+        message:
+          'the data of user user-1 is not available during an operator command; try again later',
+      },
+    });
     expect(await askOps(path, 'release user-1\n')).toEqual({
       kind: 'line',
       text: 'released user-1',

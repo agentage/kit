@@ -42,7 +42,8 @@ describe.runIf(live)('POST /v1/db/:name/sql on postgres', () => {
       status: 503,
       error: {
         code: 'UNAVAILABLE',
-        message: 'the data of user user-a is being deleted; try again later',
+        message:
+          'the data of user user-a is not available during an operator command; try again later',
       },
     });
     expect((await sql(b, 'pg', ALL)).status).toBe(200);

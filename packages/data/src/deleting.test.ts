@@ -80,7 +80,8 @@ describe.runIf(SQLITE_TESTS)('a user that the operator deletes, in the data serv
       status: 503,
       error: {
         code: 'UNAVAILABLE',
-        message: 'the data of user user-1 is being deleted; try again later',
+        message:
+          'the data of user user-1 is not available during an operator command; try again later',
       },
     });
     expect((await sql()(await as('user-2'), 'lite', ALL)).data).toEqual([{ body: 'mine' }]);

@@ -3,9 +3,9 @@ import * as kit from '@agentage/extension/internal';
 import { SEGMENT } from './sqlite-path.js';
 import { type PoolInput, type SqlitePool } from './sqlite-pool.js';
 
-// A user that the operator deletes (ops delete-user, over the ops socket): the service refuses each call of
-// that user and closes its sqlite handles. That lasts until the command releases the user. When the command
-// dies, the time limit ends it: a token of the user lives 5 minutes at most.
+// A user that an operator command parks (ops delete-user and ops delete-migration, over the ops socket): the
+// service refuses each call of that user and closes its sqlite handles. That lasts until the command releases
+// the user. When the command dies, the time limit ends it: a token of the user lives 5 minutes at most.
 const [TTL_MS, WAIT_MS, STEP_MS] = [10 * 60_000, 40_000, 50];
 // One call holds a handle for 30 s at most (POOL_LIMITS.callMs).
 const RESERVED = ['_global', '_migrations'];
@@ -14,7 +14,8 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export type Deleting = {
   is(sub: string): boolean;
-  // Throws UNAVAILABLE for a user that is being deleted.
+  // Throws UNAVAILABLE for a user that is parked. The text names no command: the service knows the close and
+  // not the command that sent it.
   guard(sub: string): void;
   // Marks the user, then closes each handle of that user. Answers when the last one is gone.
   close(sub: string): Promise<void>;
@@ -57,7 +58,10 @@ export const createDeleting = (
   };
   const guard = (sub: string) => {
     if (is(sub))
-      throw kit.fail('UNAVAILABLE', `the data of user ${sub} is being deleted; try again later`);
+      throw kit.fail(
+        'UNAVAILABLE',
+        `the data of user ${sub} is not available during an operator command; try again later`
+      );
   };
   return { is, guard, close, release };
 };

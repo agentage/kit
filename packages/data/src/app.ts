@@ -103,7 +103,10 @@ export const startData = async (env: Env, log?: kit.Log): Promise<DataServer> =>
   const file = parseDataFile(await readFile(config.dataFile, 'utf8'), config.dataFile);
   const ring = await loadKeys(file, config);
   const { keys } = kit.remoteKeys(config.issuer);
-  const postgres = createPgDatabases({ logins: fileLogins(config.secretsDir), log: used });
+  const postgres = createPgDatabases({
+    logins: fileLogins(config.secretsDir, used),
+    log: used,
+  });
   const audit = pgAudit(join(config.secretsDir, 'audit'), used);
   const app = dataApp({ config, file, ring, log: used }, { keys, postgres, audit });
   const server = await kit.listen(app, config.port, '0.0.0.0');

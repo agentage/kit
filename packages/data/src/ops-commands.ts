@@ -11,7 +11,7 @@ export type OpsIo = { env: Env; stdout: Writable; stderr: Writable };
 type Flags = { yes?: boolean; 'files-only'?: boolean };
 
 const PG_LINE =
-  'postgres: the rows of this user in shared tables are NOT covered (no admin door on postgres yet)\n';
+  'postgres: the rows of this user in shared tables are NOT covered (delete-user and export-user do not use the admin door on postgres yet)\n';
 const USAGE =
   'usage: ops export-user <user> | delete-user <user> --yes --files-only | snapshot (archives go to stdout)\n';
 

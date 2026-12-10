@@ -252,26 +252,55 @@ describe('ops split-git --copy', () => {
     expect(existsSync(join(data, 'alice', 'memory', 'git', 'state', 'split-git.json'))).toBe(false);
   });
 
-  it('a second copy moves what changed in the old repo only', async () => {
+  it('a second copy moves what changed in the old repo only, and a vault gone there goes here', async () => {
     const s = seed();
     expect((await split('--copy')).code).toBe(0);
-    // The old repo moves on: a new head, a new state, and a new vault.
+    // The old repo moves on: a new head, a new state, a new vault, and the vault of bob is gone.
     const [head, state] = [
       put(`${ALICE}/heads/main`, { 'note.md': 'alice notes, new\n' }),
       put(STATE, { 'user.json': '{"seen":2}' }),
     ];
     const second = put('refs/vaults/alice/second/heads/main', { 'note.md': 'second\n' });
+    git(['--git-dir', old, 'update-ref', '-d', `${BOB}/heads/main`]);
     const got = await split('--copy');
     expect([got.code, got.json()]).toMatchObject([
       0,
-      { copies: 3, differences: 0, heads: 3, conflicts: 1, state: 1 },
+      { copies: 3, differences: 0, heads: 2, conflicts: 1, state: 1 },
     ]);
     expect(shaOf(repoOf('alice', 'notes'), 'refs/heads/main')).toBe(head);
     expect(shaOf(repoOf('alice', 'second'), 'refs/heads/main')).toBe(second);
     expect(shaOf(stateOf('alice'), 'refs/heads/main')).toBe(state);
-    // A ref that the old repo still has did not move, and so does the vault of another user.
-    expect(shaOf(repoOf('bob', 'main'), 'refs/heads/main')).toBe(s.bob);
+    // The named repo of a vault that the old repo no longer has goes with its folder.
+    expect(existsSync(join(data, 'bob', 'memory', 'git', 'vaults', 'main'))).toBe(false);
     expect(shaOf(repoOf('alice', 'notes'), 'refs/conflicts/notes/1700000000000')).toBe(s.conflict);
+  });
+
+  it('refuses a ref that no copy wrote, before the first write', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    // A hand moves the head of the new repo to the commit of the conflict.
+    git(['--git-dir', repoOf('alice', 'notes'), 'update-ref', 'refs/heads/main', s.conflict]);
+    // A repo made by hand, with a ref and no ledger.
+    mkdirSync(join(data, 'carol', 'memory', 'git', 'vaults', 'x'), { recursive: true });
+    git(['init', '-q', '--bare', repoOf('carol', 'x')]);
+    git(['--git-dir', old, 'push', '-q', repoOf('carol', 'x'), `${s.bob}:refs/heads/main`]);
+    expect((await split('--copy')).code).toBe(1);
+    expect(shaOf(repoOf('alice', 'notes'), 'refs/heads/main')).toBe(s.conflict);
+    expect(existsSync(join(stateOf('alice'), 'split-git.json'))).toBe(true);
+  });
+
+  it('names the refusal: the cut is done, or another hand wrote there', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    git(['--git-dir', repoOf('alice', 'notes'), 'update-ref', 'refs/heads/main', s.conflict]);
+    // The old repo has a new state: the copy would write it, but the check comes first.
+    put(STATE, { 'user.json': '{"seen":2}' });
+    const got = await split('--copy');
+    expect(got.code).toBe(1);
+    expect(shaOf(stateOf('alice'), 'refs/heads/main')).toBe(s.state);
+    expect(got.err).toContain(
+      `refused: refs/heads/main of ${join('alice', 'memory', 'git', 'vaults', 'notes', 'repo.git')} holds ${s.conflict.slice(0, 12)}, which no copy of split-git wrote`
+    );
   });
 
   it('writes nothing with a name that the kit refuses', async () => {

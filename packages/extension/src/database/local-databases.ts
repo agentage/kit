@@ -44,11 +44,8 @@ const inputOf = (i: LocalDatabasesInput, name: string): OpenDatabaseInput => {
   const target = i.targets[name];
   if (!target) throw unavailable(name, 'this host resolved no owner for it');
   if (i.dataDir === undefined) throw unavailable(name, 'this host passes no data dir');
-  if (target.type !== undefined && target.type !== 'sqlite')
-    throw unavailable(
-      name,
-      `the type is "${target.type}": this host supports only "sqlite" for now`
-    );
+  if (target.type === 'git')
+    throw unavailable(name, 'the type is "git": this host serves "sqlite" and "postgres" for now');
   const ownerDir = i.owners[target.owner];
   if (!ownerDir) throw unavailable(name, `${target.owner} is not installed`);
   return {
@@ -57,6 +54,7 @@ const inputOf = (i: LocalDatabasesInput, name: string): OpenDatabaseInput => {
     ownerDir,
     name: target.name,
     mode: target.mode,
+    ...(target.type === 'postgres' && { type: target.type }),
   };
 };
 

@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, afterEach } from 'vitest';
 import { createLog } from '@agentage/extension/internal';
-import { callerFunctionSql, ownedTableSql } from '../postgres/caller.js';
+import { ownedTableSql } from '@agentage/extension/internal';
+import { callerFunctionSql } from '../postgres/caller.js';
 import { lockdownSql } from '../postgres/lockdown.js';
 import { createPgPools } from '../postgres/pools.js';
 

@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { type Log, SharedError } from '@agentage/extension/internal';
 import { GUARD_LOGIN, type PgRoles } from '../pg-logins.js';
-import { callerFunctionSql, ownedTableSql } from './caller.js';
+import { ownedTableSql } from '@agentage/extension/internal';
+import { callerFunctionSql } from './caller.js';
 import { catalogFindings, RULE_REF, trustedSql } from './check.js';
 import { LOGIN_CHANGED, pgError } from './pools.js';
 

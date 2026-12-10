@@ -1,10 +1,7 @@
 import { createHmac } from 'node:crypto';
-import { SharedError } from '@agentage/extension/internal';
+import { CALLER_SETTING, SUB, SharedError } from '@agentage/extension/internal';
 
-// Spec 8.2: the setting that agentage.caller() reads; its value is '<sub>|<bind>|<hmac>'.
-export const CALLER_SETTING = 'agentage.caller';
-// The same rule as the user token check: no '|', so the three parts never mix.
-export const SUB = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+// Spec 8.2: the value of the caller setting is '<sub>|<bind>|<hmac>'.
 // One transaction of one backend: its pid and now() in microseconds, rendered by postgres on both sides.
 export const BIND_SQL =
   "pg_backend_pid()::text || '-' || (extract(epoch from now()) * 1000000)::bigint::text";
@@ -35,26 +32,4 @@ language sql stable security definer set search_path = pg_catalog, agentage begi
     agentage.key where v ~ '${VALUE}'${TEXT} and ${part(2)} = ${BIND_SQL}
     and ${digest(part(3))} = ${digest(`pg_catalog.encode(${mac}, 'hex'${TEXT})`)};
 end`;
-};
-
-const literal = (text: string) => `'${text.replaceAll("'", "''")}'`;
-
-export type TableAt = { schema?: string; partition?: boolean };
-
-// Spec 8.2 rule; a partition gets owner from its parent but needs its own policies (a direct read uses them).
-export const ownedTableSql = (table: string, adminRole: string, at: TableAt = {}): string => {
-  const [t, admin] = [`${ident(at.schema ?? 'public')}.${ident(table)}`, literal(adminRole)];
-  const rule = `owner = (select agentage.caller()) or current_user = ${admin}`;
-  const add = at.partition
-    ? ''
-    : 'add column if not exists owner text not null default agentage.caller(),';
-  return [
-    `alter table ${t} ${add} enable row level security, force row level security`,
-    // An owner column of the author's keeps no default or NULL of its own.
-    `alter table ${t} alter column owner set default agentage.caller(), alter column owner set not null`,
-    `drop policy if exists agentage_owner on ${t}`,
-    `create policy agentage_owner on ${t} as restrictive using (${rule}) with check (${rule})`,
-    `drop policy if exists agentage_all on ${t}`,
-    `create policy agentage_all on ${t} using (true) with check (true)`,
-  ].join(';\n');
 };

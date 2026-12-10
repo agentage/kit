@@ -1,14 +1,13 @@
 import pg from 'pg';
 import { type DbCall, type Log, SharedError } from '@agentage/extension/internal';
 import { bind, openCall, type PgMode, stillBound } from './call.js';
-import { type PgQuery, tooLarge } from './capped-query.js';
-import { SUB } from './caller.js';
+import { type PgQuery, runStatement, SUB } from '@agentage/extension/internal';
+import { tooLarge } from './capped-query.js';
 import { type Control, createControl } from './control.js';
-import { runStatement } from './statement.js';
 import { PG_TYPES } from './types.js';
 import { watchWire } from './wire.js';
 
-export type { PgQuery } from './capped-query.js';
+export type { PgQuery } from '@agentage/extension/internal';
 export type { PgMode } from './call.js';
 export type PgTarget = { service: string; database: string };
 export type PgPools = ReturnType<typeof createPgPools>;

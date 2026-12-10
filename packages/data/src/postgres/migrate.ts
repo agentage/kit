@@ -1,13 +1,17 @@
-import { createHash } from 'node:crypto';
 import pg from 'pg';
-import { fail, SharedError } from '@agentage/extension/internal';
+import {
+  type MigrationFile,
+  ownTables,
+  pendingOf,
+  SharedError,
+  shaOf,
+} from '@agentage/extension/internal';
 import { type PgLogin, type PgRoles } from '../pg-logins.js';
 import { BIND_SQL } from './caller.js';
 import { catalogFindings } from './check.js';
-import { ownTables } from './own-tables.js';
 import { LOGIN_CHANGED, pgError } from './pools.js';
 
-export type MigrationFile = { name: string; sql: string };
+export type { MigrationFile };
 export type Migrated = { applied: string[]; version: string | null };
 
 // One file is one DO statement: both caps are armed before it runs, so a SET inside cannot lift them.
@@ -16,22 +20,7 @@ const SETTING = 'agentage.migration';
 // EXECUTE refuses COMMIT, ROLLBACK, SAVEPOINT and COPY from the client: the file cannot leave the transaction.
 const RUN = `do $m$ begin execute pg_catalog.current_setting('${SETTING}'); end $m$`;
 const SAME = `select ${BIND_SQL} = $1 and current_user = session_user as same`;
-const shaOf = (sql: string) => createHash('sha256').update(sql, 'utf8').digest('hex');
 const refused = (message: string) => new SharedError('BAD_SQL', message);
-
-// An applied file keeps its hash; a new file sorts after every applied one.
-export const pendingOf = (files: MigrationFile[], done: Map<string, string>): MigrationFile[] => {
-  const last = [...done.keys()].sort().at(-1) ?? '';
-  const pending = [...files].sort((a, b) => (a.name < b.name ? -1 : 1));
-  for (const { name, sql } of pending) {
-    const held = done.get(name);
-    if (held !== undefined && held !== shaOf(sql))
-      throw fail('CONFLICT', `migration ${name} changed after it was applied`);
-    if (held === undefined && name < last)
-      throw fail('CONFLICT', `migration ${name} sorts before the applied ${last}`);
-  }
-  return pending.filter((f) => !done.has(f.name));
-};
 
 // One file in one transaction as the owner: the file, the rule on every table, the one check; left open.
 const applyOne = async (client: pg.Client, roles: PgRoles, { sql }: MigrationFile) => {

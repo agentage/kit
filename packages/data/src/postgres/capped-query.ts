@@ -1,10 +1,13 @@
 import pg from 'pg';
-import { REPLY_CAPS, SharedError, sizeOf } from '@agentage/extension/internal';
+import {
+  type PgResult,
+  type PgRow,
+  REPLY_CAPS,
+  SharedError,
+  sizeOf,
+} from '@agentage/extension/internal';
 
-export type PgRow = Record<string, unknown>;
-export type PgResult = { rows: PgRow[]; rowCount: number | null; command: string };
 // keep false: rows are counted and dropped (run, batch); true: kept; both stop at REPLY_CAPS.
-export type PgQuery = (text: string, params?: unknown[], keep?: boolean) => Promise<PgResult>;
 
 export const tooLarge = () =>
   new SharedError('TOO_LARGE', 'the reply is too large: ask for fewer rows');

@@ -1,7 +1,8 @@
 import type pg from 'pg';
 import { SharedError } from '@agentage/extension/internal';
-import { BIND_SQL, CALLER_SETTING, signCaller } from './caller.js';
-import { cappedQuery, type PgQuery } from './capped-query.js';
+import { CALLER_SETTING, type PgQuery } from '@agentage/extension/internal';
+import { BIND_SQL, signCaller } from './caller.js';
+import { cappedQuery } from './capped-query.js';
 import { type Backend, type Control } from './control.js';
 import { onOversize } from './wire.js';
 

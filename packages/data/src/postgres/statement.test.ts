@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { livePg, pgFixture, type PgFixture } from '../test-support/postgres.js';
-import { leadingText, serverChecked } from './statement.js';
+import { leadingText, serverChecked } from '@agentage/extension/internal';
 
 const live = livePg(3);
 let fx: PgFixture;

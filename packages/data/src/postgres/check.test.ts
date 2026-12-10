@@ -2,7 +2,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLog } from '@agentage/extension/internal';
 import { livePg, pgFixture, type PgFixture } from '../test-support/postgres.js';
-import { ownedTableSql } from './caller.js';
+import { ownedTableSql } from '@agentage/extension/internal';
 import { catalogFindings } from './check.js';
 import { installGuard } from './guard-install.js';
 

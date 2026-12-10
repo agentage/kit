@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { tempDir, removeTempPackages } from '../test-support/packages.js';
 import { localDatabases } from './local-databases.js';
 import { type DatabaseHandle } from './sqlite-database.js';
 
@@ -52,16 +53,40 @@ describe('localDatabases', () => {
     );
   });
 
-  it('refuses a local git database for now', () => {
-    const targets = { state: { ...TARGETS.state, type: 'git' as const } };
-    const dbs = localDatabases({ dataDir: '/d', owners: { sync: '/p' }, targets });
-    expect(() => dbs.provider('state')).toThrow(
+  it('refuses a used git database, which is the folder of another owner', () => {
+    const targets = { 'memory.notes': { ...TARGETS['memory.notes'], type: 'git' as const } };
+    const dbs = localDatabases({ dataDir: '/d', owners: { memory: '/p' }, targets });
+    expect(() => dbs.provider('memory.notes')).toThrow(
       expect.objectContaining({
         code: 'UNAVAILABLE',
-        message:
-          'database state: the type is "git": this host serves "sqlite" and "postgres" for now',
+        message: 'database memory.notes: a used git database is not served on this host for now',
       })
     );
+  });
+
+  it('names the type git in the open input of an own git database, with git on the handle', async () => {
+    const dataDir = await tempDir('kit-git-data-');
+    const open = vi.fn(async () => handle());
+    const targets = {
+      state: { owner: 'memory', name: 'state', mode: 'own' as const, type: 'git' as const },
+    };
+    try {
+      const dbs = localDatabases({ dataDir, owners: { memory: '/p' }, targets, open });
+      expect(dbs.provider('state').git?.cwd).toBe(
+        join(dataDir, '_local', 'memory', 'git', 'state')
+      );
+      await dbs.provider('state').all('SELECT 1');
+      expect(open).toHaveBeenCalledWith({
+        dataDir,
+        ownerId: 'memory',
+        ownerDir: '/p',
+        name: 'state',
+        mode: 'own',
+        type: 'git',
+      });
+    } finally {
+      await removeTempPackages();
+    }
   });
 
   it('names the type postgres in the open input, and no type for sqlite', async () => {

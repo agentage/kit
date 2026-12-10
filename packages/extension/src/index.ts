@@ -96,6 +96,7 @@ export {
   type Database,
   type DatabaseMode,
   type DatabaseProvider,
+  type GitFolder,
   type GitRemote,
   type Shared,
   type SharedOf,

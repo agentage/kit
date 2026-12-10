@@ -108,8 +108,8 @@ Sharing is declared in the manifest only, with no grants in the installation fil
   `"postgres"` or `"git"`, or an object with both keys `{ "local": "sqlite", "cloud": "postgres" }`
   to pick one for each host kind. `global: true` marks data with no user, one database for all
   users; the default, `false`, means the data belongs to users. `databaseTypeOf(entry, host)` and
-  `isGlobalDatabase(entry)` read these keys. The cli, a test and the daemon open `sqlite` and
-  `postgres`. The type `git` fails with `UNAVAILABLE`.
+  `isGlobalDatabase(entry)` read these keys. The cli and a test open `sqlite`, `postgres` and `git`;
+  the daemon answers `UNAVAILABLE` to `git` for now.
 
 ```json
 "databases": {
@@ -174,6 +174,8 @@ Without it a `write` handle throws `NO_AUTHORIZER`. The methods are `all`, `get`
 [part-image.md](part-image.md#host-one-extension).
 
 A database of the local type `postgres` is a folder `<data>/<user>/<owner>/postgres/<name>` on PGlite, on the cli, in a test and through the daemon. Its migrations are `migrations/postgres/<name>/NNN-name.sql`. Each open runs the pending files, one transaction each, and keeps their hashes in `agentage.migrations`. Then every table of `public` is under the owned-table rule of the cloud. Each table has an `owner` column, and a call reads or writes only the rows of the current user. Parameters are `$1`, `$2`. `run` answers `{ changes, lastInsertRowid: 0 }`. Numbers and `bool` are values, bytea is bytes, and every other type is its postgres text, as with the data service. A call is one transaction of `SELECT`, `INSERT`, `UPDATE`, `DELETE` and `MERGE`, so DDL is `NOT_ALLOWED`. One process opens a folder at a time: a second process gets `BUSY` after `busyMs` (5 s). The host or the owner package must bring `@electric-sql/pglite`, or the open is `UNAVAILABLE`. An open database takes about 400 MiB of memory in its process.
+
+A database of the local type `git` is a folder `<data>/<user>/<owner>/git/<name>`. `ctx.db()` makes that folder. Its handle has `git`: `cwd` is that folder, and `env` is the env to run git with. That env has no hook and no config of the host, and gives no prompt. The handle has no `remote`, and its SQL methods answer `NOT_ALLOWED`. The package runs git in the folder itself. A used git database is not served on a local host for now.
 
 Every failure of `ctx.setting`, `ctx.secret` and `ctx.db` is a `SharedError` with one of these codes,
 the same on the cli, through the daemon and through the data service. A SQLite error keeps

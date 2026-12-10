@@ -10,7 +10,7 @@ export const GLOBAL_USER = '_global';
 
 export interface DatabasePlace {
   // The machine's data folder: the file is <dataDir>/<user>/<ownerId>/sqlite/<name>/db.sqlite
-  // (a local postgres database: the folder <dataDir>/<user>/<ownerId>/postgres/<name>).
+  // (a local postgres or git database: the folder <dataDir>/<user>/<ownerId>/<engine>/<name>).
   dataDir: string;
   ownerId: string;
   name: string;
@@ -45,9 +45,12 @@ export const databaseFile = (p: DatabasePlace): string => {
   return file;
 };
 
-// The folder of a local postgres database: the same checks as databaseFile, on PGlite's data folder.
-export const postgresDir = (p: DatabasePlace): string =>
-  resolve(databaseFile(p), '..', '..', '..', 'postgres', p.name);
+// The folder of a local database that is not a sqlite file: <dataDir>/<user>/<ownerId>/<engine>/<name>, with
+// the checks of databaseFile (postgres: the data folder of PGlite; git: the folder of the repos).
+const engineDir = (p: DatabasePlace, engine: 'postgres' | 'git'): string =>
+  resolve(databaseFile(p), '..', '..', '..', engine, p.name);
+export const postgresDir = (p: DatabasePlace): string => engineDir(p, 'postgres');
+export const gitDir = (p: DatabasePlace): string => engineDir(p, 'git');
 
 // The owner's folder of one user: purge deletes it.
 export const ownerDatabaseDir = (p: Omit<DatabasePlace, 'name'>): string =>

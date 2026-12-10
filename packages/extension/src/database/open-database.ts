@@ -7,6 +7,7 @@ import { SharedError } from '../shared/shared-error.js';
 import { type DatabaseMode } from '../shared/shared.types.js';
 import { authorize } from './authorizer.js';
 import { databaseFile, moveLegacyDatabase, type DatabasePlace } from './database-path.js';
+import { openGitDatabase } from './git-database.js';
 import { openPgliteDatabase } from './pglite-database.js';
 import { databaseOf, type DatabaseHandle } from './sqlite-database.js';
 import {
@@ -33,8 +34,8 @@ export interface OpenDatabaseInput extends DatabasePlace {
   maxBytes?: number;
   // SQLite limits of the handle; the daemon keeps LENGTH_LIMIT alone, the data service sets both.
   limits?: OpenLimits;
-  // The local engine the owner declared: postgres runs on PGlite; left out, it is sqlite.
-  type?: 'postgres';
+  // The local engine the owner declared: postgres runs on PGlite, git is a folder; left out, it is sqlite.
+  type?: 'postgres' | 'git';
 }
 
 export interface OpenLimits {
@@ -152,6 +153,7 @@ const ensureMigrated = async (sqlite: Sqlite, file: string, own: Own, migrations
 // The file of one named database: own migrates; read is read-only; write changes data, never schema.
 export const openDatabase = async (input: OpenDatabaseInput): Promise<DatabaseHandle> => {
   if (input.type === 'postgres') return openPgliteDatabase(input);
+  if (input.type === 'git') return openGitDatabase(input);
   const { mode, busyMs = BUSY_MS } = input;
   const file = input.file ?? databaseFile(input);
   if (!input.file) await moveLegacyDatabase(input);

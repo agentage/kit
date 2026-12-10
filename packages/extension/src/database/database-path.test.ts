@@ -8,6 +8,7 @@ import {
   legacyDatabaseFile,
   moveLegacyDatabase,
   type DatabasePlace,
+  gitDir,
   postgresDir,
 } from './database-path.js';
 
@@ -59,11 +60,13 @@ describe('databaseFile', () => {
     expect(() => databaseFile({ ...p, name: '../x' })).toThrow('database name');
   });
 
-  it('puts a local postgres database beside the sqlite file, with the same checks', () => {
+  it('puts a local postgres or git database beside the sqlite file, with the same checks', () => {
     const p = { dataDir: '/d', ownerId: 'memory', name: 'notes', user: 'u_a' };
     expect(postgresDir(p)).toBe(join('/d', 'u_a', 'memory', 'postgres', 'notes'));
-    expect(() => postgresDir({ ...p, name: '../x' })).toThrow('database name');
-    expect(() => postgresDir({ ...p, user: 'bad user' })).toThrow('safe folder name');
+    expect(gitDir(p)).toBe(join('/d', 'u_a', 'memory', 'git', 'notes'));
+    expect(gitDir({ ...p, global: true })).toBe(join('/d', '_global', 'memory', 'git', 'notes'));
+    expect(() => gitDir({ ...p, name: '../x' })).toThrow('database name');
+    expect(() => gitDir({ ...p, user: 'bad user' })).toThrow('safe folder name');
   });
 });
 

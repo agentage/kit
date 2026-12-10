@@ -1,7 +1,9 @@
 // The built entry as the image runs it: dist/main.js with only files and env, then SIGTERM.
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SERVICE_HEADER } from './keys.js';
@@ -42,5 +44,41 @@ describe('the built data service', () => {
       env: { ...env, AGENTAGE_DATA_OPS_SOCKET: 'ops.sock' },
     });
     expect((await once(relative, 'exit'))[0]).toBe(1);
+  });
+
+  it('removes at its start a staging folder of migrations that a crash left', async () => {
+    const { env } = fixtureDir();
+    const stale = join(env['AGENTAGE_DATA_DIR'], '_migrations', 'notes', `.stage-${randomUUID()}`);
+    mkdirSync(join(stale, 'sql'), { recursive: true });
+    const child = spawn(process.execPath, [MAIN], { env: { ...env, PORT: String(PORT) } });
+    try {
+      await callerOf(`http://127.0.0.1:${PORT}`);
+      expect(existsSync(stale)).toBe(false);
+    } finally {
+      child.kill('SIGTERM');
+      await once(child, 'exit');
+    }
+  });
+
+  it('starts with a warning when a staging folder cannot be removed', async () => {
+    const { env } = fixtureDir();
+    const ext = join(env['AGENTAGE_DATA_DIR'], '_migrations', 'notes');
+    mkdirSync(join(ext, `.stage-${randomUUID()}`), { recursive: true });
+    // No write on the folder of the extension: its staging folder cannot go.
+    chmodSync(ext, 0o500);
+    const child = spawn(process.execPath, [MAIN], { env: { ...env, PORT: String(PORT) } });
+    const said: Buffer[] = [];
+    child.stdout?.on('data', (c: Buffer) => void said.push(c));
+    child.stderr?.on('data', (c: Buffer) => void said.push(c));
+    try {
+      await callerOf(`http://127.0.0.1:${PORT}`);
+      expect(Buffer.concat(said).toString()).toContain(
+        'staging folders of migrations were not cleaned'
+      );
+    } finally {
+      child.kill('SIGTERM');
+      await once(child, 'exit');
+      chmodSync(ext, 0o700);
+    }
   });
 });

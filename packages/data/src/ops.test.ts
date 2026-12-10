@@ -125,6 +125,30 @@ describe('ops export-user', () => {
     const bundle = join(dir, 'alice', 'memory', 'git', 'vaults.bundle');
     expect(git(['bundle', 'list-heads', bundle])).toContain('refs/heads/main');
   });
+
+  it('snapshot: each named repo of a git database is a bundle one folder deeper; one with no ref has none', async () => {
+    // The named repos of the database vaults of alice: one with a ref, one with none, and one with a name
+    // that the service refuses.
+    const home = join(data, 'alice', 'memory', 'git', 'vaults');
+    for (const name of ['work', 'odd.name'])
+      git(['clone', '-q', '--bare', join(root, 'work-alice'), join(home, name, 'repo.git')]);
+    git(['init', '-q', '--bare', join(home, 'empty', 'repo.git')]);
+    const got = await run(['snapshot']);
+    expect(got.code).toBe(0);
+    const names = execFileSync('tar', ['-tf', got.archive]).toString().trim().split('\n');
+    expect(names).toContain('alice/memory/git/vaults/work.bundle');
+    expect(names).toContain('alice/memory/git/vaults.bundle');
+    for (const name of ['empty', 'odd.name'])
+      expect(names).not.toContain(`alice/memory/git/vaults/${name}.bundle`);
+    expect(names.filter((n) => /(^|\/)\./.test(n) || n.endsWith('.git/'))).toEqual([]);
+    // A restore reads the member back with one mirror clone.
+    const bundle = join(unpack(got.archive), 'alice', 'memory', 'git', 'vaults', 'work.bundle');
+    expect(git(['bundle', 'list-heads', bundle])).toContain('refs/heads/main');
+    git(['clone', '-q', '--mirror', bundle, join(root, 'restored.git')]);
+    expect(git(['--git-dir', join(root, 'restored.git'), 'log', '--format=%s', 'main'])).toBe(
+      'note of alice\n'
+    );
+  });
 });
 
 describe('ops delete-user', () => {

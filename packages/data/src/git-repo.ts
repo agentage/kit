@@ -1,14 +1,16 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { lstat, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import * as kit from '@agentage/extension/internal';
 import { type DataFile } from './data-file.js';
 import { GIT_SETTINGS, type GitStart, gitOutput } from './git-process.js';
-import { type SqliteParts, sqlitePath } from './sqlite-path.js';
+import { SEGMENT, type SqliteParts, sqlitePath } from './sqlite-path.js';
 
 // The host kind whose engine counts here.
 const HOST = { kind: 'cloud' } as const;
+
+export const DEFAULT_REPO = 'repo.git';
 
 const undeclared = (name: string, why: string) =>
   kit.fail('NOT_FOUND', `database ${name}: ${why}`, { code: 'UNDECLARED' });
@@ -24,10 +26,37 @@ export const declaredGit = (file: DataFile, service: string, name: string): void
   if (kit.isGlobalDatabase(entry)) throw undeclared(name, 'a global database is not served yet');
 };
 
-// <dataDir>/<sub>/<ext>/git/<name>/repo.git; sqlitePath checks the same three verified parts.
-export const gitRepoPath = (dataDir: string, parts: SqliteParts): string => {
-  const home = dirname(dirname(dirname(sqlitePath(dataDir, parts))));
-  return join(home, 'git', parts.name, 'repo.git');
+// <dataDir>/<sub>/<ext>/git/<name>: the folder of a git database, which holds its repos.
+// sqlitePath checks the same three verified parts.
+export const gitHome = (dataDir: string, parts: SqliteParts): string =>
+  join(dirname(dirname(dirname(sqlitePath(dataDir, parts)))), 'git', parts.name);
+
+// The repo of the database itself: <home>/repo.git.
+export const gitRepoPath = (dataDir: string, parts: SqliteParts): string =>
+  join(gitHome(dataDir, parts), DEFAULT_REPO);
+
+// A named repo beside it, <home>/<repo>/repo.git: one for each set of data of the user, as a vault. The
+// name is a plain folder name, as the user id is.
+export const namedRepo = (home: string, repo: string): string => {
+  if (!SEGMENT.test(repo))
+    throw kit.fail('VALIDATION_ERROR', 'the repo name is not a safe folder name', {
+      code: 'BAD_NAME',
+    });
+  return join(home, repo, DEFAULT_REPO);
+};
+
+// The named repos of a database, sorted. The repo itself is not one of them.
+export const namedRepos = async (home: string): Promise<string[]> => {
+  const entries = await readdir(home, { withFileTypes: true }).catch(() => []);
+  const names: string[] = [];
+  for (const entry of entries)
+    if (
+      entry.isDirectory() &&
+      entry.name !== DEFAULT_REPO &&
+      existsSync(join(home, entry.name, DEFAULT_REPO))
+    )
+      names.push(entry.name);
+  return names.sort();
 };
 
 // The repo config is written by the service only; a push writes objects and refs, never config.
@@ -51,9 +80,16 @@ export const ensureRepo = async (start: GitStart, repo: string): Promise<void> =
   await mkdir(dirname(repo), { recursive: true, mode: 0o700 });
   const temp = `${repo}.new-${randomBytes(6).toString('hex')}`;
   const args = ['init', '--quiet', '--bare', '--template=', '--initial-branch=main', temp];
-  if ((await gitOutput(start, dirname(repo), args)) === undefined)
-    throw kit.fail('UNAVAILABLE', 'git init failed');
-  await writeFile(join(temp, 'config'), configText(), { mode: 0o600 });
+  try {
+    if ((await gitOutput(start, dirname(repo), args)) === undefined)
+      throw kit.fail('UNAVAILABLE', 'git init failed');
+    await writeFile(join(temp, 'config'), configText(), { mode: 0o600 });
+  } catch (error) {
+    // The folder of a named repo goes when nothing is in it, so it does not count as a repo.
+    await rm(temp, { recursive: true, force: true });
+    await rmdir(dirname(repo)).catch(() => undefined);
+    throw error;
+  }
   await rename(temp, repo).catch(() => rm(temp, { recursive: true, force: true }));
 };
 

@@ -11,8 +11,13 @@ const literal = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
 export type TableAt = { schema?: string; partition?: boolean };
 
-// Spec 8.2 rule; a partition gets owner from its parent but needs its own policies (a direct read uses them).
-export const ownedTableSql = (table: string, adminRole: string, at: TableAt = {}): string => {
+// Spec 8.2 rule, one statement by entry (a driver that runs one statement by call takes them so);
+// a partition gets owner from its parent but needs its own policies (a direct read uses them).
+export const ownedTableStatements = (
+  table: string,
+  adminRole: string,
+  at: TableAt = {}
+): string[] => {
   const [t, admin] = [`${ident(at.schema ?? 'public')}.${ident(table)}`, literal(adminRole)];
   const rule = `owner = (select agentage.caller()) or current_user = ${admin}`;
   const add = at.partition
@@ -26,8 +31,12 @@ export const ownedTableSql = (table: string, adminRole: string, at: TableAt = {}
     `create policy agentage_owner on ${t} as restrictive using (${rule}) with check (${rule})`,
     `drop policy if exists agentage_all on ${t}`,
     `create policy agentage_all on ${t} using (true) with check (true)`,
-  ].join(';\n');
+  ];
 };
+
+// The same rule as one text: the form the catalog check of the data service compares.
+export const ownedTableSql = (table: string, adminRole: string, at: TableAt = {}): string =>
+  ownedTableStatements(table, adminRole, at).join(';\n');
 
 // What ownTables needs of a connection: text in, rows out (a client of pg, or a transaction of PGlite).
 export interface PgClient {
@@ -50,9 +59,8 @@ type Table = { relname: string; partition: boolean; wrong: boolean };
 const ownSequences = async (client: PgClient, users: string) => {
   for (const { relname } of (await client.query<{ relname: string }>(SEQUENCES)).rows) {
     const s = `public.${ident(relname)}`;
-    await client.query(
-      `revoke all on sequence ${s} from public, ${users}; grant usage on sequence ${s} to ${users}`
-    );
+    await client.query(`revoke all on sequence ${s} from public, ${users}`);
+    await client.query(`grant usage on sequence ${s} to ${users}`);
   }
 };
 
@@ -68,7 +76,8 @@ export const ownTables = async (client: PgClient, { app, admin }: PgRoles): Prom
   const users = `${ident(app)}, ${ident(admin)}`;
   for (const { relname, partition } of rows) {
     const t = `public.${ident(relname)}`;
-    await client.query(ownedTableSql(relname, admin, { partition }));
+    for (const statement of ownedTableStatements(relname, admin, { partition }))
+      await client.query(statement);
     await client.query(`revoke all on ${t} from public, ${users}`);
     await client.query(`grant select, insert, update, delete on ${t} to ${users}`);
   }

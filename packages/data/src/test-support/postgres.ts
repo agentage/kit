@@ -2,9 +2,8 @@ import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, afterEach } from 'vitest';
 import { createLog } from '@agentage/extension/internal';
-import { ownedTableSql } from '@agentage/extension/internal';
+import { lockdownSql, ownedTableSql } from '@agentage/extension/internal';
 import { callerFunctionSql } from '../postgres/caller.js';
-import { lockdownSql } from '../postgres/lockdown.js';
 import { createPgPools } from '../postgres/pools.js';
 
 // A superuser URL of a real postgres: its roles are real non-superusers, which PGlite sessions are not.

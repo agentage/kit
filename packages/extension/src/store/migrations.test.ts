@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { sqliteMigrations } from '../database/sqlite-migrate.js';
+import { postgresMigrations, sqliteMigrations } from '../database/sqlite-migrate.js';
 import { recordedLog } from '../test-support/http.js';
 import { tempPackage } from '../test-support/packages.js';
 import { JOB_RUNS_SQL } from './kit-migrations.js';
@@ -176,14 +176,18 @@ describe('sqlFiles', () => {
     );
   });
 
-  it('skips only the sqlite directory in the store reader', async () => {
+  it('skips only the database directories of sqlite and postgres in the store reader', async () => {
     const dir = await tempPackage({
       'migrations/001-ok.sql': '',
       'migrations/sqlite/lite/001-x.sql': 'create table x (id int);',
+      'migrations/postgres/pg/001-x.sql': 'create table x (id int);',
     });
     expect(await storeMigrations(dir)).toEqual(['001-ok.sql']);
     expect((await sqliteMigrations(dir, 'lite')).map((m) => m.name)).toEqual(['001-x.sql']);
-    await expect(sqlFiles(`${dir}/migrations`)).rejects.toThrow(/not NNN-name\.sql: sqlite/);
+    expect((await postgresMigrations(dir, 'pg')).map((m) => m.name)).toEqual(['001-x.sql']);
+    await expect(sqlFiles(`${dir}/migrations`)).rejects.toThrow(
+      /not NNN-name\.sql: (postgres, sqlite|sqlite, postgres)/
+    );
   });
 
   it('refuses a file named sqlite and a directory of another name', async () => {

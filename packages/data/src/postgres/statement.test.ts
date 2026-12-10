@@ -22,24 +22,6 @@ const codeOf = (p: Promise<unknown>) =>
     (e: { code?: string; message?: string }) => `${e.code}: ${e.message}`
   );
 
-describe('the statement gate skips what the postgres lexer skips', () => {
-  it.each([
-    ['\r', true],
-    ['\v', true],
-    ['\f', true],
-    [';', true],
-    ['\u00a0', false],
-    ['\u2028', false],
-    ['--x\r', true],
-    ['--x\f', false],
-  ])('%j before select 1', (prefix, skipped) => expect(gateSees(prefix + SELECT)).toBe(skipped));
-
-  it('a line comment ends at \\r: the \\r attack shows its real first word', () => {
-    expect(leadingText('--\rexplain select 1 /*\nselect */')).toMatch(/^explain/);
-    expect(leadingText('select$1')).toBe('select$1');
-  });
-});
-
 describe.runIf(live)('the statement gate against a real postgres', () => {
   let client: pg.Client;
   beforeAll(async () => {

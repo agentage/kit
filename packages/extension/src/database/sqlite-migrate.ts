@@ -44,6 +44,10 @@ export const migrationsIn = async (dir: string): Promise<Migration[]> => {
 export const sqliteMigrations = (ownerDir: string, name: string): Promise<Migration[]> =>
   migrationsIn(join(ownerDir, 'migrations', 'sqlite', name));
 
+// migrations/postgres/<name>/ in the owner's package: the files of a local postgres database.
+export const postgresMigrations = (ownerDir: string, name: string): Promise<Migration[]> =>
+  migrationsIn(join(ownerDir, 'migrations', 'postgres', name));
+
 export const userVersion = (db: DatabaseSync): number =>
   Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
 

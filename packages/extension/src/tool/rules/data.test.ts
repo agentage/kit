@@ -90,10 +90,12 @@ describe('data rule', () => {
   it('names file and line in postgres and sqlite migrations', async () => {
     const report = await run({
       'migrations/001-a.sql': 'select 1;\ntruncate a;',
+      'migrations/postgres/main/001-a.sql': 'reset role;',
       'migrations/sqlite/main/001-a.sql': 'attach x as y;',
     });
     expect(problemLines(report)).toEqual([
       expect.stringContaining('data: migrations/001-a.sql:2 data-truncate'),
+      expect.stringContaining('data: migrations/postgres/main/001-a.sql:1 data-privilege'),
       expect.stringContaining('data: migrations/sqlite/main/001-a.sql:1 data-sqlite'),
     ]);
   });

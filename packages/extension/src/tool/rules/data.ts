@@ -11,16 +11,19 @@ const sqlIn = async (dir: string, at: string): Promise<string[]> => {
   return entries.filter((e) => e.isFile() && e.name.endsWith('.sql')).map((e) => `${at}/${e.name}`);
 };
 
-// migrations/*.sql run on postgres; migrations/sqlite/<name>/*.sql on a SQLite database.
-const migrationFiles = async (dir: string): Promise<Array<[string, Dialect]>> => {
-  const names = await readdir(join(dir, 'migrations/sqlite')).catch(() => []);
-  const lists = await Promise.all(names.map((name) => sqlIn(dir, `migrations/sqlite/${name}`)));
-  const own = await sqlIn(dir, 'migrations');
-  return [
-    ...own.map((f): [string, Dialect] => [f, 'postgres']),
-    ...lists.flat().map((f): [string, Dialect] => [f, 'sqlite']),
-  ];
-};
+// migrations/*.sql and migrations/postgres/<name>/*.sql run on postgres; migrations/sqlite/<name>/*.sql
+// on a SQLite database.
+const named = (dir: string, engine: Dialect): Promise<string[]> =>
+  readdir(join(dir, `migrations/${engine}`))
+    .catch(() => [] as string[])
+    .then((names) => Promise.all(names.map((name) => sqlIn(dir, `migrations/${engine}/${name}`))))
+    .then((lists) => lists.flat());
+
+const migrationFiles = async (dir: string): Promise<Array<[string, Dialect]>> => [
+  ...(await sqlIn(dir, 'migrations')).map((f): [string, Dialect] => [f, 'postgres']),
+  ...(await named(dir, 'postgres')).map((f): [string, Dialect] => [f, 'postgres']),
+  ...(await named(dir, 'sqlite')).map((f): [string, Dialect] => [f, 'sqlite']),
+];
 
 export const sqlFindings = (file: string, sql: string, dialect: Dialect): Finding[] =>
   statements(tokenize(sql)).flatMap((statement) =>

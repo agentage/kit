@@ -32,7 +32,7 @@ const bare = (files: Record<string, string>) => {
   const repo = join(root, `repo-${made++}.git`);
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(repo, name)), { recursive: true });
-    if (text !== null) writeFileSync(join(repo, name), text);
+    writeFileSync(join(repo, name), text);
   }
   return repo;
 };
@@ -66,20 +66,19 @@ describe('holdsRefs', () => {
 });
 
 describe('repoBytes', () => {
-  it('counts each file, and skips an entry that is gone while it walks', async () => {
-    const repo = bare({
-      HEAD: 'ref: refs/heads/main\n',
-      'objects/gone': '01234',
-      'objects/kept': '0123456789',
-    });
-    expect(await repoBytes(repo)).toBe(21 + 5 + 10);
-    const second = bare({
-      HEAD: 'ref: refs/heads/main\n',
-      'objects/gone': '01234',
-      'objects/kept': '0123456789',
-    });
-    vanish = () => rmSync(join(second, 'objects', 'gone'), { force: true });
+  it('counts each file, and an entry that is gone after its listing counts 0', async () => {
+    const files = { HEAD: 'ref: refs/heads/main\n', gone: '01234', kept: '0123456789' };
+    expect(await repoBytes(bare(files))).toBe(21 + 5 + 10);
+    // The listing of the repo folder comes, then a file goes before the walk reads it: what a drop does
+    // meanwhile. The file after it is still counted.
+    const second = bare(files);
+    vanish = () => rmSync(join(second, 'gone'), { force: true });
     expect(await repoBytes(second)).toBe(21 + 10);
+    // The same with a sub-folder: the listing of the repo comes, then the folder goes before the walk opens
+    // it. The file after it is still counted.
+    const third = bare({ HEAD: files.HEAD, 'objects/pack/x': '01234', kept: files.kept });
+    vanish = () => rmSync(join(third, 'objects'), { recursive: true, force: true });
+    expect(await repoBytes(third)).toBe(21 + 10);
     expect(await repoBytes(join(root, 'nowhere.git'))).toBe(0);
   });
 });

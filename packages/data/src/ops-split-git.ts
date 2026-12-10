@@ -82,7 +82,7 @@ export const refs = async (repo: string, io: OpsIo, max = LIST_BYTES): Promise<s
     );
   } catch (err) {
     if ((err as { code?: string }).code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
-      throw new Error('refused: the old repo has more refs than one read holds');
+      throw new Error(`refused: ${repo} has more refs than one read holds`);
     throw err;
   }
   return out.split('\n').filter(Boolean);
@@ -347,7 +347,7 @@ const refuseUnwritten = (
 // No link on the way to a repo, as for the folder of a user in export-user: through a link the copy would
 // write into the folder of another user or outside the data folder. Each folder of the path that is there is
 // checked; a missing one ends the check, and the copy makes the folders from there.
-const refuseLinks = async (root: string, repo: string): Promise<void> => {
+export const refuseLinks = async (root: string, repo: string): Promise<void> => {
   let path = root;
   for (const part of relative(root, repo).split(sep)) {
     path = join(path, part);

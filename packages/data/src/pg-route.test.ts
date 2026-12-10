@@ -16,7 +16,7 @@ const ALL = { op: 'all', sql: 'select body from notes order by id' };
 const count = async () => (await up.fx.sql('select count(*)::int as n from notes'))[0]?.['n'];
 
 beforeAll(async () => {
-  if (live) up = await pgServer({ max: 2, audit });
+  if (live) up = await pgServer({ max: 2, audit, admin: 'x' });
 });
 afterAll(() => up?.close());
 
@@ -83,14 +83,50 @@ describe.runIf(live)('POST /v1/db/:name/sql on postgres', () => {
     expect(health.data).toMatchObject({ status: 'ok', checks: { postgres: 'ok' } });
   });
 
-  it('an admin token with both admin headers is 403 on postgres and writes no record', async () => {
+  it('the admin door: a record for each call, then the call as the admin login of the named user', async () => {
     const boss = await as('admin-1', 'admin');
     const door = { 'x-agentage-admin-reason': 'ticket 1', 'x-agentage-admin-user': 'user-a' };
-    const before = await count();
-    expect((await sql(boss, 'pg', insert('x'), door)).status).toBe(403);
-    expect((await sql(boss, 'pg', ALL, door)).status).toBe(403);
-    expect(records).toEqual([]);
-    expect(await count()).toBe(before);
+    const of = {
+      op: 'all',
+      sql: 'select owner, body from notes where owner = $1 order by id',
+      params: ['user-a'],
+    };
+    // D13 left two rows of user-a and one of user-b. The admin login reaches both users: the SQL of the
+    // extension names the user, and the record names it too.
+    expect((await sql(boss, 'pg', of, door)).data).toEqual([
+      { owner: 'user-a', body: 'a1' },
+      { owner: 'user-a', body: 'a2' },
+    ]);
+    const fix = {
+      op: 'run',
+      sql: "update notes set body = 'b1' where owner = $1",
+      params: ['user-b'],
+    };
+    expect((await sql(boss, 'pg', fix, door)).data).toEqual({ changes: 1 });
+    expect((await sql(boss, 'pg', ALL, door)).data).toEqual([
+      { body: 'a1' },
+      { body: 'a2' },
+      { body: 'b1' },
+    ]);
+    const fields = (r: AuditRecord) => [
+      r.type,
+      r.extension,
+      r.database,
+      r.op,
+      r.adminSub,
+      r.targetUser,
+      r.reason,
+      r.route,
+    ];
+    expect(records.map(fields)).toEqual([
+      ['postgres', 'notes', 'pg', 'all', 'admin-1', 'user-a', 'ticket 1', 'POST /v1/db/pg/sql'],
+      ['postgres', 'notes', 'pg', 'run', 'admin-1', 'user-a', 'ticket 1', 'POST /v1/db/pg/sql'],
+      ['postgres', 'notes', 'pg', 'all', 'admin-1', 'user-a', 'ticket 1', 'POST /v1/db/pg/sql'],
+    ]);
+    // A user token on the admin door is still 403, with no record.
+    const before = records.length;
+    expect((await sql(await as('user-a'), 'pg', ALL, door)).status).toBe(403);
+    expect(records).toHaveLength(before);
   });
 
   it('a call with no token on a global postgres database is 401, not a door', async () => {

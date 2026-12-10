@@ -78,7 +78,9 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   const replies = createReplyGate(limits.replyBytes);
   const doors = { audit: deps.audit ?? NO_AUDIT_STORE, log, fileBytes: sqlite.fileBytes };
   const sql = { dataDir, file, ring, tokens, pool, guards, ...doors };
-  const postgres = deps.postgres && pgAnswer({ file, postgres: deps.postgres });
+  const postgres =
+    deps.postgres &&
+    pgAnswer({ file, postgres: deps.postgres, audit: doors.audit, log: doors.log });
   const body = { budget, bodyMs: limits.bodyMs };
   app.post('/v1/db/:name/sql', ...sqlRoute({ ...sql, ...body, replies, postgres }));
   const pg =

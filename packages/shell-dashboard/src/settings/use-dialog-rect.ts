@@ -72,38 +72,43 @@ export const useDialogRect = (open: boolean) => {
     return () => window.removeEventListener('resize', on);
   }, []);
   const drag = useRef<Drag | null>(null);
+  const last = useRef<Rect | null>(null);
   const shown = fit(rect);
 
   const begin = (edge: Drag['edge']) => (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || (edge === 'move' && (e.target as Element).closest('button'))) return;
     e.preventDefault();
     drag.current = { px: e.clientX, py: e.clientY, rect: shown, edge };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
     document.body.classList.add('dragging', edge === 'move' ? 'drag-move' : `drag-${edge}`);
+    // On window: a fast pointer leaves the thin handle before any capture holds.
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end, { once: true });
+    window.addEventListener('pointercancel', end, { once: true });
   };
-  const move = (e: PointerEvent<HTMLElement>) => {
+  const move = (e: { clientX: number; clientY: number }) => {
     const d = drag.current;
     if (!d) return;
     const z = zoomOf();
     const dx = (e.clientX - d.px) / z;
     const dy = (e.clientY - d.py) / z;
     const r = d.rect;
-    setRect(
-      d.edge === 'move' ? fit({ ...r, x: r.x + dx, y: r.y + dy }) : resize(r, d.edge, dx, dy)
-    );
+    last.current =
+      d.edge === 'move' ? fit({ ...r, x: r.x + dx, y: r.y + dy }) : resize(r, d.edge, dx, dy);
+    setRect(last.current);
   };
   const end = () => {
     const d = drag.current;
     if (!d) return;
     drag.current = null;
-    document.body.classList.remove('dragging', `drag-${d.edge}`);
-    if (d.edge !== 'move') writeStore(KEY, `${Math.round(rect.w)}x${Math.round(rect.h)}`);
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    document.body.classList.remove('dragging', 'drag-move', `drag-${d.edge}`);
+    const r = last.current;
+    if (d.edge !== 'move' && r) writeStore(KEY, `${Math.round(r.w)}x${Math.round(r.h)}`);
   };
   const handlers = (edge: Drag['edge']) => ({
     onPointerDown: begin(edge),
-    onPointerMove: move,
-    onPointerUp: end,
-    onPointerCancel: end,
   });
   return { rect: shown, handlers };
 };

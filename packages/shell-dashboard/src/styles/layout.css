@@ -32,7 +32,7 @@
   --window-bg: var(--color-background);
   --line: var(--color-border);
   --hover-bg: var(--color-accent);
-  --reserve-w: 112px;
+  --reserve-w: 110px;
   --reserve-h: 44px;
   --z: 1;
 }
@@ -771,5 +771,5 @@ nav.side .acct .av {
 /* The right edge of the header under the reserve: window px, so divide by the zoom. */
 :root.desktop .rhead,
 :root.desktop .app:not(.r-open) .chead {
-  padding-right: calc(var(--reserve-w) / var(--z) - var(--gap) + 2px);
+  padding-right: calc(var(--reserve-w) / var(--z) - var(--gap));
 }

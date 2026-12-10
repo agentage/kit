@@ -105,7 +105,7 @@ const answer = (deps: SqlDeps): RequestHandler => {
     const call = sqlCallOf(req.body);
     if (!(await deps.guards())) throw kit.fail('UNAVAILABLE', NO_GUARDS);
     const { path: file, mode } = placeOf(dataDir, door, { ext, name });
-    await audited(deps, req, res, name, 'sqlite');
+    await audited(deps, req, res, { database: name, type: 'sqlite' });
     // Pending migrations stored by the migrate route run at open, in mode own, with the authorizer.
     const migrationsDir = migrationsPath(dataDir, { ext, name });
     const input = { dataDir, ownerId: ext, name, mode, file, maxBytes: deps.fileBytes };

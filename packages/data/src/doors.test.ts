@@ -102,11 +102,19 @@ describe.runIf(SQLITE_TESTS)('the system and admin doors on sqlite', () => {
       headers: { 'x-agentage-service': KEYS.notes.service, authorization: boss },
     });
     expect(git.status).toBe(404);
-    const door = { ...admin('user-2'), 'x-agentage-service': KEYS.notes.service };
-    const own = await server.fetch('/v1/git/files/repo.git/info/refs?service=git-upload-pack', {
-      headers: { ...door, authorization: boss },
-    });
-    expect(own.status).toBe(403);
+    // The admin door on git takes a database of data.json only: a name of the audit store is 404.
+    const door = {
+      ...admin('user-2'),
+      'x-agentage-service': KEYS.notes.service,
+      authorization: boss,
+    };
+    const named = await server.fetch(
+      '/v1/git/agentage-audit/repo.git/info/refs?service=git-upload-pack',
+      {
+        headers: door,
+      }
+    );
+    expect(named.status).toBe(404);
     const attach = { op: 'run', sql: "ATTACH DATABASE '/tmp/agentage_audit' AS a" };
     expect((await sql('', 'glob', attach)).status).toBe(403);
     expect(records).toEqual([]);

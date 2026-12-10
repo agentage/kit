@@ -1,8 +1,9 @@
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type TestServer } from '@agentage/extension/internal';
+import { type AuditRecord } from './audit.js';
 import { gitRepoPath } from './git-repo.js';
 import { createGitSlots } from './git-slots.js';
 import { KEYS } from './test-support/fixture.js';
@@ -98,6 +99,8 @@ describe('git identities and names', () => {
       expect((await refs(KEYS.notes.service, token, name)).status).toBe(404);
     expect((await refs(KEYS.notes.service, token, 'files', 'git-x')).status).toBe(400);
     expect((await server().fetch('/v1/git/files/repo.git/HEAD')).status).toBe(404);
+    // With no token, the name of a global sqlite database is that 404 too, never a 403 of a door.
+    expect((await refs(KEYS.notes.service, '', 'glob')).status).toBe(404);
   });
 
   it('no key is 401 before any git process: no repo is made', async () => {
@@ -120,5 +123,144 @@ describe('git process cap', () => {
     expect(res.status).toBe(429);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('BUSY');
     await one.close();
+  });
+});
+
+describe('the admin door on git', () => {
+  const records: AuditRecord[] = [];
+  let [d, up] = [{} as Awaited<ReturnType<typeof sqlServer>>, true];
+  const own = () => `${d.server.url}/v1/git/files/repo.git`;
+  const repoOf = (sub: string) => gitRepoPath(d.dataDir, { sub, ext: 'notes', name: 'files' });
+  // The admin client: protocol v0, so that a clone and a push are two requests each.
+  const boss = (token: string, user = 'user-b', reason = 'support ticket 7') => [
+    ...auth(token),
+    '-c',
+    `http.extraHeader=x-agentage-admin-reason: ${reason}`,
+    '-c',
+    `http.extraHeader=x-agentage-admin-user: ${user}`,
+    '-c',
+    'protocol.version=0',
+  ];
+
+  beforeAll(async () => {
+    d = await sqlServer({
+      audit: {
+        write: async (r) => {
+          if (!up) throw new Error('audit store down');
+          records.push(r);
+        },
+      },
+    });
+  });
+  beforeEach(() => void ((records.length = 0), (up = true)));
+  afterAll(async () => d.close());
+
+  it('fetches the repo of the named user, pushes to it, and writes a record for each request', async () => {
+    const user = await as('user-b');
+    const work = await workTree(1);
+    expect((await git(work, [...auth(user), 'push', '-q', own(), 'main'])).code).toBe(0);
+    const shaB = await head(work);
+    const admin = boss(await as('admin-1', 'admin'));
+    const clone = mkdtempSync(join(tmpdir(), 'git-admin-'));
+    expect((await git(clone, [...admin, 'clone', '-q', own(), '.'])).code).toBe(0);
+    expect(await head(clone)).toBe(shaB);
+    await git(clone, ['commit', '-q', '--allow-empty', '-m', 'by the admin']);
+    const shaAdmin = await head(clone);
+    expect((await git(clone, [...admin, 'push', '-q', 'origin', 'main'])).code).toBe(0);
+    expect(await head(repoOf('user-b'))).toBe(shaAdmin);
+    // The user sees the commit of the admin.
+    await git(work, [...auth(user), 'fetch', '-q', own(), 'main']);
+    expect((await git(work, ['rev-parse', 'FETCH_HEAD'])).out.trim()).toBe(shaAdmin);
+
+    expect(records.map((r) => [r.op, r.route])).toEqual([
+      ['git-upload-pack', 'GET /v1/git/files/repo.git/info/refs'],
+      ['git-upload-pack', 'POST /v1/git/files/repo.git/git-upload-pack'],
+      ['git-receive-pack', 'GET /v1/git/files/repo.git/info/refs'],
+      ['git-receive-pack', 'POST /v1/git/files/repo.git/git-receive-pack'],
+    ]);
+    for (const r of records)
+      expect(r).toMatchObject({
+        apphost: 'test',
+        extension: 'notes',
+        database: 'files',
+        type: 'git',
+        adminSub: 'admin-1',
+        targetUser: 'user-b',
+        reason: 'support ticket 7',
+        jti: expect.stringMatching(/^xt_/),
+        agcid: expect.any(String),
+      });
+    expect(JSON.stringify(records)).not.toMatch(/refs\/heads|by the admin/);
+  });
+
+  it('refuses a user token with the door headers, a bad target and for-user, with no record', async () => {
+    const bossToken = await as('admin-1', 'admin');
+    const key = { 'x-agentage-service': KEYS.notes.service };
+    const get = async (headers: Record<string, string>) => {
+      const res = await d.server.fetch('/v1/git/files/repo.git/info/refs?service=git-upload-pack', {
+        headers,
+      });
+      const code = ((await res.json()) as { error: { code: string } }).error.code;
+      return [res.status, code];
+    };
+    const [reason, user] = ['x-agentage-admin-reason', 'x-agentage-admin-user'];
+    expect(
+      await get({ ...key, authorization: await as('user-a'), [reason]: 'r', [user]: 'user-b' })
+    ).toEqual([403, 'FORBIDDEN']);
+    for (const target of ['_global', '..', 'a/b', 'admin-1'])
+      expect(
+        (await get({ ...key, authorization: bossToken, [reason]: 'r', [user]: target }))[0]
+      ).toBe(403);
+    expect((await get({ ...key, authorization: bossToken, [reason]: 'r' }))[0]).toBe(403);
+    expect(
+      (await get({ ...key, authorization: bossToken, 'x-agentage-for-user': 'user-b' }))[0]
+    ).toBe(403);
+    expect(records).toEqual([]);
+  });
+
+  it('a fetch of a repo that is not there yet is NO_REPO after its record; a push makes the repo after its record', async () => {
+    const token = await as('admin-1', 'admin');
+    const [reason, user] = ['x-agentage-admin-reason', 'x-agentage-admin-user'];
+    const got = await d.server.fetch('/v1/git/files/repo.git/info/refs?service=git-upload-pack', {
+      headers: {
+        'x-agentage-service': KEYS.notes.service,
+        authorization: token,
+        [reason]: 'ticket 8',
+        [user]: 'user-7',
+      },
+    });
+    const code = ((await got.json()) as { error: { code: string } }).error.code;
+    expect([got.status, code]).toEqual([404, 'NO_REPO']);
+    expect(existsSync(join(d.dataDir, 'user-7'))).toBe(false);
+    expect(records.map((r) => [r.op, r.targetUser])).toEqual([['git-upload-pack', 'user-7']]);
+    records.length = 0;
+    const work = await workTree(1);
+    const push = await git(work, [
+      ...boss(token, 'user-7', 'ticket 8'),
+      'push',
+      '-q',
+      own(),
+      'main',
+    ]);
+    expect(push.code).toBe(0);
+    expect(await head(repoOf('user-7'))).toBe(await head(work));
+    expect(records.map((r) => [r.op, r.targetUser, r.reason])).toEqual([
+      ['git-receive-pack', 'user-7', 'ticket 8'],
+      ['git-receive-pack', 'user-7', 'ticket 8'],
+    ]);
+  });
+
+  it('with the audit store down the push is refused and the folder of the user is not made', async () => {
+    up = false;
+    const work = await workTree(1);
+    const push = await git(work, [
+      ...boss(await as('admin-1', 'admin'), 'user-9'),
+      'push',
+      own(),
+      'main',
+    ]);
+    expect(push.code).not.toBe(0);
+    expect(push.err).toContain('503');
+    expect(existsSync(join(d.dataDir, 'user-9'))).toBe(false);
   });
 });

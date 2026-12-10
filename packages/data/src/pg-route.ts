@@ -48,7 +48,7 @@ export const pgAnswer =
       const { sub, verb } = userOf(res);
       return postgres.call(target, sub, verb === 'read' ? 'read' : 'write', call);
     };
-    await audited({ file, audit, log }, req, res, name, 'postgres');
+    await audited({ file, audit, log }, req, res, { database: name, type: 'postgres' });
     const value = await holdSlot(res, run).catch((err: unknown) => Promise.reject(errorOf(err)));
     res.set('Cache-Control', 'no-store').json(kit.ok(encodeValue(value ?? null)));
   };

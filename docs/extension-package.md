@@ -185,7 +185,7 @@ SQLite's own message and never holds a parameter value.
 | ---------------- | ------------------------------------------------------------------------------------------------ |
 | `UNDECLARED`     | the key, secret or database is not in the manifest                                               |
 | `NO_VALUE`       | declared, but the host gave no value                                                             |
-| `INVALID`        | a stored value does not fit its declaration                                                      |
+| `INVALID`        | a stored value does not fit its declaration, or `admin()` got a bad reason or user id            |
 | `UNAVAILABLE`    | the host serves no database, or the channel is closed                                            |
 | `NO_AUTHORIZER`  | a `write` handle on a Node without `setAuthorizer`                                               |
 | `BAD_NAME`       | a database owner or name that is not valid                                                       |
@@ -207,8 +207,8 @@ The request needs a token with the `admin` scope of the extension. The data serv
 each call: which admin, for which user, and why. The reason has 1 to 200 printable ASCII characters. The
 user is one other user, by its id. On `sqlite` the call opens the database of that user. On `postgres` the
 call runs as the admin login of the extension. That login reaches every row, so the SQL must name the
-user. On `git` the data service answers `FORBIDDEN` until the door opens there. A host with no data
-service throws `LOCAL_ADMIN`.
+user. On `git` the `remote` of the handle carries the door, so a clone or a push reaches the repo of
+that user, with a record for each request. A host with no data service throws `LOCAL_ADMIN`.
 
 A host resolves the values with `resolveShared(own, owners, buckets)` from
 `@agentage/extension/tool`. The buckets map an owner (an extension id or `shared`) to its values.

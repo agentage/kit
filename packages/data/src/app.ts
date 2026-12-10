@@ -87,7 +87,7 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
     deps.postgres && config.pgMigrate ? pgMigrate({ postgres: deps.postgres, file }) : undefined;
   const migrate = { file, ring, sqlite: sqliteMigrate({ ...sql, ...body }), postgres: pg };
   app.post('/v1/migrate/:name', ...migrateRoute(migrate));
-  app.use('/v1/git', gitOf({ config, file, ring, log }, tokens, deps.git));
+  app.use('/v1/git', gitOf({ config, file, ring, log }, tokens, deps.git, doors.audit));
   app.use(kit.notFound, kit.errorHandler(log));
   return app;
 };

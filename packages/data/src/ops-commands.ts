@@ -5,7 +5,7 @@ import { type Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
 import { createLog } from '@agentage/extension/internal';
 import { type Env } from './config.js';
-import { rowsOf } from './ops-pg.js';
+import { type Count, rowsOf } from './ops-pg.js';
 import { askOps } from './ops-socket.js';
 import { splitGit, type SplitFlags } from './ops-split-git.js';
 import { snapshotTo } from './ops-snapshot.js';
@@ -13,6 +13,8 @@ import { leaves, realDir, stageTree, tarTo, treeBytes, userDir } from './ops-tre
 
 export type OpsIo = { env: Env; stdout: Writable; stderr: Writable };
 type Flags = { yes?: boolean; 'files-only'?: boolean } & SplitFlags;
+// One folder of the report of delete-user, with the bytes that its walk counted.
+type Part = { p: string; bytes: number };
 
 // The rows of postgres are reached only in the container of the data service (ops-pg.ts).
 const PG_LINE =
@@ -120,23 +122,47 @@ export const deleteUser = async (dataDir: string, user: string, flags: Flags, io
     refuseDelete(flags, Boolean(rows));
     // The walk of the folder only reads, and it can be long: it comes first. Nothing goes before the close, so
     // each refusal of the command leaves the user as it was, and the removal starts right after the close.
-    const found = await realDir(dir);
-    const parts = found ? await leaves(dir, 3) : [];
-    const sizes = await Promise.all(parts.map(treeBytes));
-    const total = found ? await treeBytes(dir) : 0;
+    // A part that is gone after its listing counts 0 and is not printed (the walk of ops-tree.ts).
+    const walk = async () => {
+      const found = await realDir(dir);
+      const listed = found ? await leaves(dir, 3) : [];
+      const parts = await Promise.all(
+        listed.map(async (p): Promise<Part | undefined> =>
+          (await realDir(p)) ? { p, bytes: await treeBytes(p) } : undefined
+        )
+      );
+      const kept = parts.filter((p): p is Part => p !== undefined);
+      return {
+        found,
+        parts: kept.map((c) => c.p),
+        sizes: kept.map((c) => c.bytes),
+        total: found ? await treeBytes(dir) : 0,
+      };
+    };
+    let report = await walk();
     const parked = await parkUser(user, io);
+    // The close refuses the new calls of the user only: a call that passed the guard can still make the
+    // folder of a user who had none. After the close the user is quiet: walk once more and go by that.
+    if (!report.found && parked) report = await walk();
     try {
-      // The rows go first: when one database fails, the files stay, and the command says it.
-      const counts = rows && !flags['files-only'] ? await rows.remove(user) : [];
-      for (const c of counts)
+      // The rows go first: when one database fails, the files stay, and the command says it. One line by
+      // table, as the table ends: a stop on a later table keeps the lines of the tables before.
+      const count = (c: Count) =>
         io.stderr.write(`postgres removed ${c.place}/${c.table}: ${c.rows} rows\n`);
+      if (rows && !flags['files-only']) await rows.remove(user, count);
       // The line of postgres comes before an early end too: a user with rows can have no folder.
       const pgLine = !rows ? PG_LINE : flags['files-only'] && rows.places.length ? KEPT_LINE : '';
-      if (!found) return void io.stderr.write(`no files of ${user}\n${pgLine}`);
-      await rm(dir, { recursive: true });
-      const rel = (p: string) => relative(resolve(dataDir), p);
-      parts.forEach((p, i) => io.stderr.write(`removed ${rel(p)} ${sizes[i]} bytes\n`));
-      io.stderr.write(`removed ${user} ${total} bytes in all\n`);
+      if (!report.found) return void io.stderr.write(`no files of ${user}\n${pgLine}`);
+      // The removal of the folder: one that is gone after the walk counts 0 and prints nothing. Any other
+      // error stops the command.
+      if (await realDir(dir)) {
+        await rm(dir, { recursive: true, force: true });
+        const rel = (p: string) => relative(resolve(dataDir), p);
+        report.parts.forEach((p, i) =>
+          io.stderr.write(`removed ${rel(p)} ${report.sizes[i]} bytes\n`)
+        );
+        io.stderr.write(`removed ${user} ${report.total} bytes in all\n`);
+      }
       if (pgLine) io.stderr.write(pgLine);
     } finally {
       if (parked) await askOps(opsSocket(io.env), `release ${user}\n`);

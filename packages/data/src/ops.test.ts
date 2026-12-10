@@ -1,13 +1,40 @@
 import { execFileSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
+import type * as fsp from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PassThrough } from 'node:stream';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runOps } from './ops-commands.js';
+
+let vanish: ((dir: string) => void) | undefined;
+let refuse = false;
+// The walk of a command runs while the service serves the user, so a name can go after its listing. The
+// mock gives each listing in a fixed order, then runs what the test asks for on the folder it named.
+vi.mock('node:fs/promises', async (load) => {
+  const real = await load<typeof fsp>();
+  return {
+    ...real,
+    readdir: async (...args: Parameters<typeof fsp.readdir>) => {
+      if (refuse)
+        throw Object.assign(new Error('the listing is refused for the test'), { code: 'EACCES' });
+      const got = await real.readdir(...args);
+      const key = (one: (typeof got)[number]) => String(typeof one === 'string' ? one : one.name);
+      vanish?.(String(args[0]));
+      return [...got].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+    },
+  };
+});
 
 let root = '';
 let data = '';
@@ -81,6 +108,8 @@ const freePort = async () => {
 };
 
 beforeEach(async () => {
+  vanish = undefined;
+  refuse = false;
   closedPort = await freePort();
   root = await mkdtemp(join(tmpdir(), 'data-ops-'));
   data = join(root, 'data');
@@ -212,5 +241,46 @@ describe('ops runOps', () => {
     expect(existsSync(db)).toBe(true);
     const check = new DatabaseSync(db).prepare('SELECT count(*) AS n FROM t').get();
     expect(check?.['n']).toBe(3);
+  });
+});
+
+describe('ops delete-user and a name that goes during the walk', () => {
+  it('a file gone after its listing counts 0, and the walk goes on with the next entry', async () => {
+    const lite = join(data, 'alice', 'notes', 'sqlite', 'lite');
+    writeFileSync(join(lite, 'zkept'), '12');
+    // The listing of the lite folder comes in a fixed order, then the file goes before its size is read:
+    // what the service does meanwhile. zkept, which sorts after it, is still counted.
+    vanish = (dir) => {
+      if (dir === lite) rmSync(join(lite, 'db.sqlite'), { force: true });
+    };
+    const got = await run(['delete-user', 'alice', '--yes', '--files-only']);
+    expect(got.code).toBe(0);
+    expect(got.err).toMatch(/^removed alice\/notes\/sqlite\/lite 2 bytes$/m);
+    expect(got.err).toMatch(/^removed alice \d+ bytes in all$/m);
+    expect(existsSync(join(data, 'alice'))).toBe(false);
+    expect(existsSync(join(root, 'outside', 'secret.txt'))).toBe(true);
+  });
+
+  it('a folder gone after its listing counts 0, is not printed, and the walk goes on', async () => {
+    mkdirSync(join(data, 'alice', 'notes', 'zafter', 'last'), { recursive: true });
+    writeFileSync(join(data, 'alice', 'notes', 'zafter', 'last', 'zafile'), '12');
+    const notes = join(data, 'alice', 'notes');
+    // The listing of the notes folder comes in a fixed order, then the sqlite folder goes before the walk
+    // opens it: what a rename into place does meanwhile. zafter, which sorts after it, is still walked.
+    vanish = (dir) => {
+      if (dir === notes) rmSync(join(notes, 'sqlite'), { recursive: true, force: true });
+    };
+    const got = await run(['delete-user', 'alice', '--yes', '--files-only']);
+    expect(got.code).toBe(0);
+    expect(got.err).toContain('removed alice/notes/zafter/last 2 bytes');
+    expect(got.err).not.toContain('alice/notes/sqlite');
+    expect(existsSync(join(data, 'alice'))).toBe(false);
+  });
+
+  it('an error that is not a gone entry stops the command', async () => {
+    refuse = true;
+    const got = await run(['delete-user', 'alice', '--yes', '--files-only']);
+    expect([got.code, got.err.includes('the listing is refused for the test')]).toEqual([1, true]);
+    expect(existsSync(join(data, 'alice'))).toBe(true);
   });
 });

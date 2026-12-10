@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -146,6 +146,62 @@ describe('delete-user and a service on the socket', () => {
       ]);
       // The numbers are those of the walk, which came before the close: the late file is not in them.
       expect(got.err).toMatch(/^removed alice 3 bytes in all$/m);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('walks once more after the close: a folder that a call in flight made is removed', async () => {
+    let data = '';
+    const s = await fakeService((line, socket) => {
+      // A call of the user that passed the guard makes the folder while the close is on its way.
+      if (line.startsWith('close')) {
+        mkdirSync(join(data, 'alice', 'notes', 'sqlite', 'lite'), { recursive: true });
+        writeFileSync(join(data, 'alice', 'notes', 'sqlite', 'lite', 'db.sqlite'), 'abc');
+      }
+      socket.end(
+        line.startsWith('close') ? `closed ${line.slice(6)}\n` : `released ${line.slice(8)}\n`
+      );
+    });
+    try {
+      const made = aliceOf(s);
+      data = made.data;
+      rmSync(join(data, 'alice'), { recursive: true, force: true });
+      const got = await ops(['delete-user', 'alice', '--yes', '--files-only'], made.env);
+      expect([got.code, s.asked, existsSync(join(data, 'alice'))]).toEqual([
+        0,
+        ['close alice', 'release alice'],
+        false,
+      ]);
+      // The numbers are those of the walk that came after the close: the folder made in between is in them.
+      expect(got.err).toMatch(
+        /^removed alice\/notes\/sqlite\/lite 3 bytes\nremoved alice 3 bytes in all$/m
+      );
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('a folder gone after the walk counts 0: the removal prints nothing of it', async () => {
+    let data = '';
+    const s = await fakeService((line, socket) => {
+      // A call of the user that removes its own data while the close is on its way.
+      if (line.startsWith('close')) rmSync(join(data, 'alice'), { recursive: true, force: true });
+      socket.end(
+        line.startsWith('close') ? `closed ${line.slice(6)}\n` : `released ${line.slice(8)}\n`
+      );
+    });
+    try {
+      const made = aliceOf(s);
+      data = made.data;
+      writeFileSync(join(data, 'alice', 'notes', 'a'), 'abc');
+      const got = await ops(['delete-user', 'alice', '--yes', '--files-only'], made.env);
+      expect([got.code, s.asked, existsSync(join(data, 'alice'))]).toEqual([
+        0,
+        ['close alice', 'release alice'],
+        false,
+      ]);
+      expect(got.err).not.toContain('removed alice');
     } finally {
       await s.close();
     }

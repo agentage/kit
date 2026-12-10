@@ -20,10 +20,23 @@ export const realDir = async (path: string): Promise<boolean> => {
   return stat?.isDirectory() ?? false;
 };
 
-// The real folders depth levels below dir (links are not folders here); skipDots drops dot names.
+// A name that a call of the user removed or renamed after the walk listed it (ENOENT): it counts 0, and the
+// walk goes on with the next entry. Any other error stops the command.
+const gone = (err: unknown) => (err as { code?: unknown } | null)?.code === 'ENOENT';
+const none = (err: unknown): number => {
+  if (!gone(err)) throw err;
+  return 0;
+};
+const noEntries = (err: unknown): never[] => {
+  if (!gone(err)) throw err;
+  return [];
+};
+
+// The real folders depth levels below dir (links are not folders here); skipDots drops dot names. A folder
+// that is gone after its listing holds no leaves.
 export const leaves = async (dir: string, depth: number, skipDots = false): Promise<string[]> => {
   if (depth === 0) return [dir];
-  const subs = (await readdir(dir, { withFileTypes: true })).filter(
+  const subs = (await readdir(dir, { withFileTypes: true }).catch(noEntries)).filter(
     (e) => e.isDirectory() && !(skipDots && e.name.startsWith('.'))
   );
   const deeper = subs.map((e) => leaves(join(dir, e.name), depth - 1, skipDots));
@@ -92,12 +105,15 @@ export const stageTree = async (src: string, dst: string): Promise<void> => {
   }
 };
 
-// The bytes of each file under dir, links counted as links.
+// The bytes of each file under dir, links counted as links. A name that is gone after its listing counts
+// 0, and the walk goes on with the next entry.
 export const treeBytes = async (dir: string): Promise<number> => {
   let total = 0;
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
+  for (const entry of await readdir(dir, { withFileTypes: true }).catch(noEntries)) {
     const path = join(dir, entry.name);
-    total += entry.isDirectory() ? await treeBytes(path) : (await lstat(path)).size;
+    total += entry.isDirectory()
+      ? await treeBytes(path)
+      : await lstat(path).then((info) => info.size, none);
   }
   return total;
 };

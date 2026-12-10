@@ -7,6 +7,7 @@ import * as kit from '@agentage/extension/internal';
 import { configFromEnv, type DataConfig, type Env, FILE_MB } from './config.js';
 import { type AuditStore, NO_AUDIT_STORE, pgAudit } from './audit.js';
 import { createBodyBudget } from './body-budget.js';
+import { createDeleting, type Deleting } from './deleting.js';
 import { type DataFile, parseDataFile } from './data-file.js';
 import { type KeyRing, loadKeys } from './keys.js';
 import { SERVICE_LIMITS } from './limits.js';
@@ -56,7 +57,8 @@ export const dataLog = (version: string): kit.Log =>
   kit.createLog({ extension: 'data', part: 'api', version });
 
 // Server to server only: no CORS header, no cookie, no page. /health names it as a kit part.
-export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): Express => {
+// The app also carries the users that are being deleted: the ops socket (startData) and the routes share it.
+export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): DataApp => {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet(), kit.agcidMiddleware);
@@ -77,20 +79,23 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): E
   const budget = createBodyBudget(limits.bodyBytes);
   const replies = createReplyGate(limits.replyBytes);
   const doors = { audit: deps.audit ?? NO_AUDIT_STORE, log, fileBytes: sqlite.fileBytes };
-  const sql = { dataDir, file, ring, tokens, pool, guards, ...doors };
+  const deleting = createDeleting(pool, dataDir);
+  const sql = { dataDir, file, ring, tokens, pool, guards, ...doors, deleting };
   const postgres =
     deps.postgres &&
-    pgAnswer({ file, postgres: deps.postgres, audit: doors.audit, log: doors.log });
+    pgAnswer({ file, postgres: deps.postgres, audit: doors.audit, log: doors.log, deleting });
   const body = { budget, bodyMs: limits.bodyMs };
   app.post('/v1/db/:name/sql', ...sqlRoute({ ...sql, ...body, replies, postgres }));
   const pg =
     deps.postgres && config.pgMigrate ? pgMigrate({ postgres: deps.postgres, file }) : undefined;
   const migrate = { file, ring, sqlite: sqliteMigrate({ ...sql, ...body }), postgres: pg };
   app.post('/v1/migrate/:name', ...migrateRoute(migrate));
-  app.use('/v1/git', gitOf({ config, file, ring, log }, tokens, deps.git, doors.audit));
+  app.use('/v1/git', gitOf({ config, file, ring, log }, tokens, deps.git, doors.audit, deleting));
   app.use(kit.notFound, kit.errorHandler(log));
-  return app;
+  return Object.assign(app, { deleting });
 };
+
+export type DataApp = Express & { deleting: Deleting };
 
 // Settings, data.json and every key are read before the port opens: a bad one never listens.
 export const startData = async (env: Env, log?: kit.Log): Promise<DataServer> => {

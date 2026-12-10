@@ -2,6 +2,7 @@ import { type Request, type RequestHandler } from 'express';
 import * as kit from '@agentage/extension/internal';
 import { admitBody, type BodyBudget, closeUnread } from './body-budget.js';
 import { type DataFile } from './data-file.js';
+import { type Deleting } from './deleting.js';
 import { keyOf, type KeyRing, requireKey } from './keys.js';
 import { holdSlot, inFlight, jsonBody, SERVICE_LIMITS, sqlCallOf } from './limits.js';
 import { type SqlitePool } from './sqlite-pool.js';
@@ -29,6 +30,7 @@ export type SqlDeps = {
   postgres?: RequestHandler;
   audit: AuditStore;
   log: kit.Log;
+  deleting: Deleting;
 };
 
 type WireCode = Parameters<typeof kit.fail>[0];
@@ -100,6 +102,7 @@ const answer = (deps: SqlDeps): RequestHandler => {
   const { dataDir } = deps;
   return async (req, res) => {
     const [{ service, ext }, door] = [keyOf(res), doorOfResponse(res)];
+    if (door.kind !== 'system') deps.deleting.guard(door.sub);
     const name = String(req.params['name']);
     declaredSqlite(deps.file, service, name, door.kind === 'system' ? 'global' : 'user');
     const call = sqlCallOf(req.body);

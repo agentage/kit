@@ -5,7 +5,7 @@ import { pgServer } from './test-support/pg-server.js';
 import { livePg } from './test-support/postgres.js';
 import { as, seed, SQLITE_TESTS, sqlOn } from './test-support/sql-server.js';
 
-const live = livePg(5);
+const live = livePg(6);
 const records: AuditRecord[] = [];
 const audit = { write: async (r: AuditRecord) => void records.push(r) };
 let up: Awaited<ReturnType<typeof pgServer>>;
@@ -33,6 +33,21 @@ describe.runIf(live)('POST /v1/db/:name/sql on postgres', () => {
     const steal = { op: 'run', sql: "update notes set owner = 'user-b'" };
     expect((await sql(a, 'pg', steal)).error.code).toBe('NOT_ALLOWED');
     expect((await sql(a, 'pg', ALL)).data).toEqual([{ body: 'a1' }, { body: 'a2' }]);
+  });
+
+  it('a user that is being deleted gets UNAVAILABLE, and the other users still run', async () => {
+    const [a, b] = [await as('user-a'), await as('user-b')];
+    await up.deleting.close('user-a');
+    expect(await sql(a, 'pg', ALL)).toMatchObject({
+      status: 503,
+      error: {
+        code: 'UNAVAILABLE',
+        message: 'the data of user user-a is being deleted; try again later',
+      },
+    });
+    expect((await sql(b, 'pg', ALL)).status).toBe(200);
+    up.deleting.release('user-a');
+    expect((await sql(a, 'pg', ALL)).status).toBe(200);
   });
 
   it('a read token cannot write: run is 403, a write in all is READ_ONLY', async () => {

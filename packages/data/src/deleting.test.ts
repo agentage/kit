@@ -1,0 +1,112 @@
+import { join, sep } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDeleting } from './deleting.js';
+import { type PoolInput } from './pool-slots.js';
+import { as, seed, SQLITE_TESTS, sqlOn, sqlServer } from './test-support/sql-server.js';
+
+const PUT = { op: 'run', sql: 'INSERT INTO t (body) VALUES (?)', params: ['mine'] };
+const ALL = { op: 'all', sql: 'SELECT body FROM t' };
+
+describe('a user that is being deleted', () => {
+  const poolOf = (held: () => number) => ({ invalidate: async () => undefined, held });
+
+  it('is released when the command dies: the time limit ends the refusal', async () => {
+    const users = createDeleting(
+      poolOf(() => 0),
+      '/data',
+      { ttlMs: 120, waitMs: 500 }
+    );
+    expect(() => users.guard('alice')).not.toThrow();
+    await users.close('alice');
+    expect(() => users.guard('alice')).toThrow(expect.objectContaining({ code: 'UNAVAILABLE' }));
+    expect(() => users.guard('bob')).not.toThrow();
+    await new Promise((done) => setTimeout(done, 200));
+    expect(users.is('alice')).toBe(false);
+  });
+
+  it('closes in passes until the last handle is gone, and is an error when one stays', async () => {
+    let held = 1;
+    const users = createDeleting(
+      poolOf(() => held),
+      '/data',
+      { ttlMs: 60_000, waitMs: 500 }
+    );
+    const closing = users.close('alice');
+    // The user is refused from the first moment, so no call opens a handle under the delete.
+    expect(() => users.guard('alice')).toThrow(expect.objectContaining({ code: 'UNAVAILABLE' }));
+    setTimeout(() => (held = 0), 120);
+    await closing;
+    held = 1;
+    await expect(users.close('alice')).rejects.toThrow(
+      'the handles of user alice are still in use'
+    );
+    expect(users.is('alice')).toBe(true);
+    users.release('alice');
+    expect(users.is('alice')).toBe(false);
+  });
+
+  it('refuses a name that is not a user id', async () => {
+    const users = createDeleting(
+      poolOf(() => 0),
+      '/data'
+    );
+    for (const bad of ['_global', '_migrations', '..', 'a/b', '', 'x'.repeat(65)])
+      await expect(users.close(bad)).rejects.toThrow('is not a user id');
+    for (const fine of ['alice', 'u_1', 'a-b_C9']) await users.close(fine);
+  });
+});
+
+describe.runIf(SQLITE_TESTS)('a user that the operator deletes, in the data service', () => {
+  let s: Awaited<ReturnType<typeof sqlServer>>;
+  const sql = () => sqlOn(() => s.server);
+  const handlesOf = (sub: string) => (input: PoolInput) =>
+    input.file.startsWith(`${join(s.dataDir, sub)}${sep}`);
+
+  beforeAll(async () => {
+    s = await sqlServer();
+    for (const sub of ['user-1', 'user-2']) {
+      seed(s.dataDir, sub);
+      await sql()(await as(sub), 'lite', PUT);
+    }
+  });
+  afterAll(() => s.close());
+
+  it('loses its handles; its calls are UNAVAILABLE until the release, and another user notices nothing', async () => {
+    await s.deleting.close('user-1');
+    expect(s.pool.held(handlesOf('user-1'))).toBe(0);
+    expect(s.pool.held(handlesOf('user-2'))).toBe(1);
+    expect(await sql()(await as('user-1'), 'lite', ALL)).toMatchObject({
+      status: 503,
+      error: {
+        code: 'UNAVAILABLE',
+        message: 'the data of user user-1 is being deleted; try again later',
+      },
+    });
+    expect((await sql()(await as('user-2'), 'lite', ALL)).data).toEqual([{ body: 'mine' }]);
+    // The close removes nothing: after the release the rows are still there.
+    s.deleting.release('user-1');
+    expect(await sql()(await as('user-1'), 'lite', ALL)).toMatchObject({
+      status: 200,
+      data: [{ body: 'mine' }],
+    });
+  });
+
+  it('waits for a call of the user that runs: the call ends well, then the handle goes', async () => {
+    const slow = {
+      op: 'get',
+      sql: 'WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 2000000) SELECT count(*) AS n FROM c',
+    };
+    const order: string[] = [];
+    const call = sql()(await as('user-2'), 'lite', slow).then((got) => (order.push('call'), got));
+    await new Promise((done) => setTimeout(done, 150));
+    expect(s.pool.held(handlesOf('user-2'))).toBe(1);
+    const closing = s.deleting.close('user-2').then(() => void order.push('close'));
+    const [got] = await Promise.all([call, closing]);
+    expect([order, got.status, s.pool.held(handlesOf('user-2'))]).toEqual([
+      ['call', 'close'],
+      200,
+      0,
+    ]);
+    s.deleting.release('user-2');
+  });
+});

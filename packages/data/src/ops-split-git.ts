@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { MAX_REF, REF } from './git-body.js';
 import {
@@ -23,7 +23,9 @@ import { SEGMENT } from './sqlite-path.js';
 const VAULTS = 'vaults';
 const STATE = 'state';
 const OLD = /^refs\/(?:vaults\/([^/]+)\/([^/]+)\/(heads|conflicts)\/(.+)|users\/([^/]+)\/state)$/;
-// The value of each ref after a copy, in each repo: a later copy reads it to know what it may move.
+// The value of each ref after a copy, in the repo itself: a later copy reads it to know what the last copy
+// wrote, and the check of the guard reads it too. An export and a snapshot hold refs and objects only, so a
+// repo that comes back from one has no file.
 const LEDGER = 'split-git.json';
 const [LISTED, SHORT] = [50, 12];
 
@@ -219,6 +221,8 @@ const makeRepo = async (repo: string) => {
     await rename(temp, repo);
   } catch (error) {
     await rm(temp, { recursive: true, force: true });
+    // The folder of a named repo goes when nothing is in it, so it does not count as a repo.
+    await rmdir(dirname(repo)).catch(() => undefined);
     throw error;
   }
 };
@@ -229,26 +233,32 @@ const specOf = (t: Target, kind: Kind) =>
     ? `+refs/users/${t.user}/state:refs/heads/main`
     : `+refs/vaults/${t.user}/${t.vault}/${kind}/*:refs/${kind}/*`;
 
-// What is not as the plan wants: a ref with another value, one that is there and is not wanted, or one missing.
+// What is not as the plan wants: a ref of a repo of the plan with another value, one missing or one extra.
+// A repo of the split that the plan no longer names is stale, not a difference: the copy does not touch it.
 export const differencesOf = async (
   plan: Plan,
   dataDir: string,
   ext: string,
   io: OpsIo
-): Promise<string[]> => {
+): Promise<{ different: string[]; stale: string[] }> => {
   const aim = aimOf(plan);
   const at = relative.bind(null, resolve(dataDir));
-  const out: string[] = [];
+  const different: string[] = [];
+  const stale: string[] = [];
   for (const repo of new Set([...aim.keys(), ...(await splitRepos(dataDir, ext))])) {
     const now = existsSync(repo) ? await nowOf(repo, io) : new Map<string, string>();
-    const want = aim.get(repo) ?? new Map<string, string>();
+    const want = aim.get(repo);
+    if (want === undefined) {
+      if (now.size) stale.push(`${at(repo)}: ${now.size} refs`);
+      continue;
+    }
     for (const ref of new Set([...want.keys(), ...now.keys()]))
       if (want.get(ref) !== now.get(ref))
-        out.push(
+        different.push(
           `${at(repo)} ${ref}: ${now.get(ref)?.slice(0, SHORT) ?? 'none'}, the old repo has ${want.get(ref)?.slice(0, SHORT) ?? 'no such ref'}`
         );
   }
-  return out.sort();
+  return { different: different.sort(), stale: stale.sort() };
 };
 
 export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): Promise<number> => {
@@ -293,20 +303,24 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
       'fetch',
       '--quiet',
       '--no-tags',
+      // The service never makes a FETCH_HEAD file, and the copy does not make one either.
+      '--no-write-fetch-head',
       `file://${from}`,
       ...specs,
     ]);
     // A ref that the old repo no longer has goes.
     for (const ref of (await nowOf(t.repo, io)).keys())
       if (!want.has(ref)) await gitIn(t.repo, ['-C', t.repo, 'update-ref', '-d', ref]);
-    await writeFile(join(t.repo, LEDGER), `${JSON.stringify(Object.fromEntries(want))}\n`, {
+    // The ledger holds what the repo holds now: the fetch can bring a value that is newer than the plan.
+    const held = await nowOf(t.repo, io);
+    await writeFile(join(t.repo, LEDGER), `${JSON.stringify(Object.fromEntries(held))}\n`, {
       mode: 0o600,
     });
     copies++;
     io.stderr.write(`copied ${at(t.repo)}: ${want.size} refs\n`);
   }
   // The old repo may have changed while the copy ran. A second read tells: after the cut, a run ends with 0.
-  const differences = await differencesOf(
+  const { different, stale } = await differencesOf(
     planOf(dataDir, ext, await refs(from, io)),
     dataDir,
     ext,
@@ -315,14 +329,15 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
   io.stdout.write(
     report(plan, {
       copies,
-      differences: differences.length,
-      different: differences.slice(0, LISTED),
+      differences: different.length,
+      different: different.slice(0, LISTED),
+      stale: stale.slice(0, LISTED),
     })
   );
   io.stderr.write(
-    differences.length
-      ? `${differences.length} differences: the old repo changed during the copy, or a write failed; run again\n`
+    different.length
+      ? `${different.length} differences: the old repo changed during the copy, or a write failed; run again\n`
       : `copied ${copies} repos: 0 differences\n`
   );
-  return differences.length ? 1 : 0;
+  return different.length ? 1 : 0;
 };

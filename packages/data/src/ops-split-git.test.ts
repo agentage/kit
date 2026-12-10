@@ -4,10 +4,18 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runOps } from './ops-commands.js';
 import { differencesOf, planOf } from './ops-split-git.js';
 import { gitIn } from './ops-tree.js';
+import type * as tree from './ops-tree.js';
+
+// A test drops a hook in here and the mocked gitIn runs it after the first list of the old repo or the
+// first fetch of a run: a change of the old repo at that moment is deterministic.
+const hooks = vi.hoisted(() => ({
+  afterList: [] as (() => void)[],
+  afterFetch: [] as (() => void)[],
+}));
 
 let root = '';
 let data = '';
@@ -36,6 +44,21 @@ const seed = () => ({
   bob: put(`${BOB}/heads/main`, { 'note.md': 'bob main\n' }),
 });
 
+// gitIn keeps the real git; a hook of a test runs after the first list of the old repo or the first fetch.
+vi.mock('./ops-tree.js', async (): Promise<typeof tree> => {
+  const real = (await vi.importActual('./ops-tree.js')) as typeof tree;
+  return {
+    ...real,
+    gitIn: async (...args: Parameters<typeof real.gitIn>) => {
+      const [at, cmd] = args;
+      const out = await real.gitIn(...args);
+      if (cmd.includes('for-each-ref') && at === old) hooks.afterList.splice(0).forEach((h) => h());
+      if (cmd.includes('fetch')) hooks.afterFetch.splice(0).forEach((h) => h());
+      return out;
+    },
+  };
+});
+
 // The report of the command on stdout: the counts, then what each mode adds.
 type Report = {
   users: number;
@@ -51,6 +74,7 @@ type Report = {
   copies?: number;
   differences?: number;
   different?: string[];
+  stale?: string[];
 };
 
 const run = async (args: string[]) => {
@@ -83,6 +107,8 @@ beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'data-split-'));
   data = join(root, 'data');
   old = join(root, 'old.git');
+  hooks.afterList.length = 0;
+  hooks.afterFetch.length = 0;
   git(['init', '-q', '--bare', old]);
 });
 afterEach(() => rm(root, { recursive: true, force: true }));
@@ -268,7 +294,10 @@ describe('ops split-git --copy', () => {
       .split('\n');
     const plan = planOf(data, 'memory', lines);
     const head = put(`${ALICE}/heads/main`, { 'note.md': 'later\n' });
-    expect(await differencesOf(plan, data, 'memory', plainIo())).toEqual([]);
+    expect(await differencesOf(plan, data, 'memory', plainIo())).toEqual({
+      different: [],
+      stale: [],
+    });
     const after = planOf(
       data,
       'memory',
@@ -276,9 +305,72 @@ describe('ops split-git --copy', () => {
         .trim()
         .split('\n')
     );
-    expect(await differencesOf(after, data, 'memory', plainIo())).toEqual([
-      `alice/memory/git/vaults/notes/repo.git refs/heads/main: ${s.head.slice(0, 12)}, the old repo has ${head.slice(0, 12)}`,
-    ]);
+    expect(await differencesOf(after, data, 'memory', plainIo())).toEqual({
+      different: [
+        `alice/memory/git/vaults/notes/repo.git refs/heads/main: ${s.head.slice(0, 12)}, the old repo has ${head.slice(0, 12)}`,
+      ],
+      stale: [],
+    });
+  });
+
+  it('removes a ref that the old repo no longer has, and the ledger says what is left', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    git(['--git-dir', old, 'update-ref', '-d', `${ALICE}/heads/main`]);
+    const got = await split('--copy');
+    expect(got.code).toBe(0);
+    const notes = repoOf('alice', 'notes');
+    expect(git(['--git-dir', notes, 'for-each-ref', '--format=%(refname)'])).not.toContain(
+      'refs/heads/main'
+    );
+    expect(shaOf(notes, 'refs/conflicts/notes/1700000000000')).toBe(s.conflict);
+    expect(JSON.parse(readFileSync(join(notes, 'split-git.json'), 'utf8'))).toEqual({
+      'refs/conflicts/notes/1700000000000': s.conflict,
+    });
+    expect(got.json()).toMatchObject({ copies: 1, differences: 0 });
+  });
+
+  it('names a repo that the old repo no longer feeds under stale, and does not touch it', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    git(['--git-dir', old, 'update-ref', '-d', `${BOB}/heads/main`]);
+    const got = await split('--copy');
+    expect(got.code).toBe(0);
+    expect(shaOf(repoOf('bob', 'main'), 'refs/heads/main')).toBe(s.bob);
+    expect(got.json()).toMatchObject({
+      differences: 0,
+      stale: ['bob/memory/git/vaults/main/repo.git: 1 refs'],
+    });
+  });
+
+  it('ends with exit 1 when the old repo changes after the first fetch of the run', async () => {
+    const s = seed();
+    hooks.afterFetch.push(() => put(STATE, { 'user.json': '{"seen":9}' }));
+    const got = await split('--copy');
+    expect(got.code).toBe(1);
+    const state = shaOf(old, STATE);
+    expect(got.json()).toMatchObject({
+      copies: 3,
+      differences: 1,
+      different: [
+        `alice/memory/git/state/repo.git refs/heads/main: ${s.state.slice(0, 12)}, the old repo has ${state.slice(0, 12)}`,
+      ],
+    });
+    expect(got.err).toContain('differences: the old repo changed during the copy');
+  });
+
+  it('the ledger holds the value that the fetch brought when the old repo moved early', async () => {
+    const s = seed();
+    hooks.afterList.push(() => put(`${ALICE}/heads/main`, { 'note.md': 'alice notes, early\n' }));
+    const got = await split('--copy');
+    expect(got.code).toBe(0);
+    expect(
+      JSON.parse(readFileSync(join(repoOf('alice', 'notes'), 'split-git.json'), 'utf8'))
+    ).toEqual({
+      'refs/heads/main': shaOf(old, `${ALICE}/heads/main`),
+      'refs/conflicts/notes/1700000000000': s.conflict,
+    });
+    expect(got.json()).toMatchObject({ copies: 3, differences: 0 });
   });
 
   it('needs one mode, a bare repo, and an extension id that is a folder name', async () => {

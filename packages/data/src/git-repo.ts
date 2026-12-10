@@ -89,8 +89,8 @@ export const listedRepos = async (home: string): Promise<string[]> => {
   return names.filter((_, at) => held[at]);
 };
 
-// The repo config is written by the service only; a push writes objects and refs, never config.
-// writes the same config in a repo that it makes.
+// The repo config is written by ensureRepo of the service and by ops split-git --copy: a push writes
+// objects and refs, never config.
 export const configText = (): string => {
   const lines = ['[core]', '\trepositoryformatversion = 0', '\tbare = true'];
   let section = 'core';

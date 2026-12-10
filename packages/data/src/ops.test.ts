@@ -200,6 +200,7 @@ describe('ops runOps', () => {
     const db = join(data, 'alice', 'notes', 'sqlite', 'lite', 'db.sqlite');
     for (const [args, option] of [
       [['delete-user', 'alice', '--yes', '--dry-run'], 'dry-run'],
+      [['delete-user', 'alice', '--yes', '--copy'], 'copy'],
       [['delete-user', 'alice', '--yes', '--from', join(root, 'old.git')], 'from'],
       [['export-user', 'alice', '--ext', 'memory'], 'ext'],
       [['snapshot', '--dry-run'], 'dry-run'],

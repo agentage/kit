@@ -157,7 +157,7 @@ const dispatch = (command: string | undefined, user: string, flags: Flags, io: O
 
 // The options of split-git are read for every command, so they are refused for the others before anything
 // runs, with the text of an unknown option, as parseArgs reports one.
-const ONLY_SPLIT_GIT = ['dry-run', 'from', 'ext'] as const;
+const ONLY_SPLIT_GIT = ['dry-run', 'copy', 'from', 'ext'] as const;
 
 const refuseOptionsOfSplitGit = (command: string | undefined, flags: Flags): void => {
   if (command === 'split-git') return;

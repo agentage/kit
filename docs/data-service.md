@@ -2,6 +2,35 @@
 
 `POST /v1/db/:name/sql` serves a database whose cloud type in `data.json` is `postgres` as the app login of its service, bound to the `sub` of the user token (spec section 8). A read token opens `BEGIN READ ONLY`. A service with two postgres databases, a `global` one or a used `<owner>.<name>` one is `UNDECLARED`. Parameters are positional (`$1`).
 
+## Settings
+
+The service reads its settings from the environment. A setting with a bad value stops the start, and the log names each problem.
+
+Three settings have no default:
+
+| Setting              | Holds                                                                                   |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `AGENTAGE_DATA_FILE` | the path of `data.json`, the list of the services and the databases                     |
+| `AGENTAGE_ISSUER`    | the `https` origin that signs the user tokens: a URL with no path and no trailing slash |
+| `AGENTAGE_AUDIENCE`  | the `aud` claim that a user token must have                                             |
+
+The image sets `NODE_ENV`, `PORT`, `VERSION`, `COMMIT_SHA` and `BUILD_TIME`. The version, the commit and the time of the build come from the build arguments of the image. `/health` reports the version and the build.
+
+| Setting                           | Default                  | Holds                                                                |
+| --------------------------------- | ------------------------ | -------------------------------------------------------------------- |
+| `AGENTAGE_DATA_DIR`               | `/data`                  | the root of the folders of the users, `_global` and `_migrations`    |
+| `AGENTAGE_DATA_KEYS_DIR`          | `/run/secrets/callers`   | one file by service: the key of the serving process of the extension |
+| `AGENTAGE_DATA_MIGRATE_KEYS_DIR`  | `/run/secrets/migrate`   | one file by service: the key of the migrate job of the extension     |
+| `AGENTAGE_DATA_SQLITE_PROCESSES`  | `4`                      | the SQLite processes beside the service, from 1 to 256               |
+| `AGENTAGE_DATA_SQLITE_MEMORY_MB`  | the most that fits 1 GiB | the kernel data limit of each SQLite process, from 128 to 4096       |
+| `AGENTAGE_DATA_SQLITE_HEAP_MB`    | `64`                     | the heap of each SQLite process, from 1 to 4096                      |
+| `AGENTAGE_DATA_SQLITE_FILE_BYTES` | `1073741824`             | the largest SQLite file, up to `2 ** 40`                             |
+| `AGENTAGE_DATA_BODY_BUDGET_MB`    | `16`                     | the request bytes in flight at the parent, from 1 to 1024            |
+| `AGENTAGE_DATA_BODY_TIMEOUT_MS`   | `30000`                  | the time a request body may take to arrive, up to 600000             |
+| `AGENTAGE_DATA_MAX_CONNECTIONS`   | `512`                    | the connections at once, up to 100000                                |
+
+A key file holds 32 to 256 hex digits. A missing key, a short key or a repeated key stops the start. The memory rule of the SQLite processes is `processes * limit + 192 <= 1024` MB. The default limit is `min(208, floor((1024 - 128 - 64) / processes))` MB. `AGENTAGE_DATA_TEST_NO_CAP=1` turns the limit off for a test: do not set it in an image of the estate. The settings of the logins are in Logins, and the limits of git are in Git.
+
 ## Values
 
 | Postgres type                                                                           | In a reply                                                    | As a parameter                   |

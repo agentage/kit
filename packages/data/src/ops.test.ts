@@ -394,14 +394,14 @@ describe('ops delete-migration', () => {
   it('the dry run prints the version of each holder and what would go, and parks nobody', async () => {
     stored('notes', 'lite', ['001-first.sql', last]);
     rmSync(join(data, '_global'), { recursive: true, force: true });
-    versioned('alice', 2);
+    versioned('alice', 1);
     versioned('bob', 1);
     const s = await stubService();
     try {
       const got = await run(['delete-migration', 'notes', 'lite', last, '--dry-run'], s.env);
       expect(got.code).toBe(0);
       expect(got.err.split('\n')).toEqual([
-        'alice user_version 2',
+        'alice user_version 1',
         'bob user_version 1',
         expect.stringMatching(
           /^would remove _migrations\/notes\/lite\/002-second\.sql \(\d+ bytes\), the last of 2 files$/
@@ -433,12 +433,18 @@ describe('ops delete-migration', () => {
     }
   });
 
-  it('refuses when a holder ran the file, removes nothing, and releases the holders', async () => {
+  it('refuses when a holder ran the file, in the dry run too, removes nothing, and releases the holders', async () => {
     stored('notes', 'lite', ['001-first.sql', last]);
     rmSync(join(data, '_global'), { recursive: true, force: true });
     versioned('alice', 2);
     const s = await stubService();
     try {
+      const dry = await run(['delete-migration', 'notes', 'lite', last, '--dry-run'], s.env);
+      expect(dry.code).toBe(1);
+      expect(dry.err).toContain(
+        'refused: 002-second.sql ran in the database of alice; remove nothing, and post a new migration instead'
+      );
+      expect(s.asked).toEqual([]);
       const got = await run(['delete-migration', 'notes', 'lite', last, '--yes'], s.env);
       expect(got.code).toBe(1);
       expect(got.err).toContain(
@@ -465,6 +471,8 @@ describe('ops delete-migration', () => {
     const none = await run(['delete-migration', 'notes', 'other', '001-first.sql', '--dry-run']);
     expect(none.code).toBe(1);
     expect(none.err).toContain('refused: no stored migration of notes for the database other');
+    const bad = await run(['delete-migration', 'notes', 'Lite', '001-first.sql', '--dry-run']);
+    expect([bad.code, bad.err.includes('refused: the database name is not')]).toEqual([1, true]);
     expect(existsSync(join(storedDir(), last))).toBe(true);
   });
 

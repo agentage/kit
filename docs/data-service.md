@@ -133,7 +133,7 @@ Commands in the image, run by the estate operator on the stores node as `docker 
 - The command reads `user_version` of each holder: the global database, and the database of each user that has one. When a database ran the file, the command refuses and removes nothing. Post a new migration instead.
 - With the service running, the command closes the handles of each user that holds the database, over the ops socket. It releases each user at the end, also after a refusal.
 - The service must be stopped when the global database of that name exists: the command refuses while it answers on its port.
-- `--dry-run` prints `user_version` of each holder and the line of what would go. It changes nothing and parks nobody.
+- `--dry-run` prints `user_version` of each holder and the line of what would go. Its verdict is the one of the real run. It changes nothing and parks nobody.
 - While a post of migrations is in flight, a `.stage-<uuid>` folder sits in the folder of the extension. The command refuses while one is there. Run the command again after it.
 - A SQLite file is copied with the SQLite online backup, so a file that the service writes meanwhile gives a clean copy. A repo with alternates is refused, as in the service.
 - The rows of the user on postgres: each table of `public` is under the owned-table rule, so its column `owner` holds the user id. The commands reach the rows only in the container of the service. There they run as the admin login of each service (`admin/<service>`), the login of the admin door. Elsewhere each command says on stderr that the rows are not covered, and `delete-user` needs `--files-only`. When `data.json` names no postgres database, the commands say nothing of postgres.

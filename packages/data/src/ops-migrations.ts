@@ -24,6 +24,15 @@ export type MigrationService = {
   release: (user: string) => Promise<void>;
 };
 
+// The folder of the stored files. The rule of the names gives a refusal with the prefix of the commands.
+const folderOf = (dataDir: string, ext: string, name: string): string => {
+  try {
+    return migrationsPath(dataDir, { ext, name });
+  } catch (err) {
+    throw new Error(`refused: ${(err as Error).message}`);
+  }
+};
+
 // True only for a plain file: a link in its place is not one, and is never followed.
 const plainFile = async (path: string): Promise<boolean> => {
   const stat = await lstat(path).catch((err: NodeJS.ErrnoException) => {
@@ -88,7 +97,7 @@ export const deleteMigration = async (
   if ([flags.yes, flags['dry-run']].filter(Boolean).length !== 1)
     throw new Error('refused: delete-migration needs --yes or --dry-run');
   // The names first: migrationsPath validates the two, and only a name of a migration file goes on.
-  const dir = migrationsPath(dataDir, { ext, name });
+  const dir = folderOf(dataDir, ext, name);
   if (!MIGRATION_NAME.test(file))
     throw new Error(`refused: ${file} is not a name of a migration file (NNN-name.sql)`);
   if (!(await realDir(dir)))
@@ -105,10 +114,22 @@ export const deleteMigration = async (
       ? globalSqlitePath(dataDir, { ext, name })
       : sqlitePath(dataDir, { sub: holder, ext, name });
 
-  // The dry run reads the versions of the holders and says what would go. It parks nobody.
+  // The version of each holder. A value over the place of the file says that the file ran in that database.
+  const versions = async () => {
+    for (const holder of holders) {
+      const n = versionOf(fileOf(holder));
+      if (n > at)
+        throw new Error(
+          `refused: ${file} ran in the database of ${holder}; remove nothing, and post a new migration instead`
+        );
+      io.stderr.write(`${holder} user_version ${n}\n`);
+    }
+  };
+
+  // The dry run reads the versions of the holders and says what would go. It parks nobody, and its verdict
+  // is the one of the real run.
   if (flags['dry-run']) {
-    for (const holder of holders)
-      io.stderr.write(`${holder} user_version ${versionOf(fileOf(holder))}\n`);
+    await versions();
     io.stderr.write(`would remove ${rel} (${bytes} bytes), the last of ${stored.length} files\n`);
     return;
   }
@@ -123,15 +144,8 @@ export const deleteMigration = async (
     // The holders are parked in turn; the ones that the service closed come into the list.
     for (const holder of holders)
       if (holder !== '_global' && (await service.park(holder))) parked.push(holder);
-    // The read comes after the parks: a version over the place of the file says that it ran.
-    for (const holder of holders) {
-      const n = versionOf(fileOf(holder));
-      if (n > at)
-        throw new Error(
-          `refused: ${file} ran in the database of ${holder}; remove nothing, and post a new migration instead`
-        );
-      io.stderr.write(`${holder} user_version ${n}\n`);
-    }
+    // The read comes after the parks: no handle of the service can run the file in the meantime.
+    await versions();
     // The second look, with the holders parked: the file must still be the last one, and no post of
     // migrations may run for the extension.
     lastCheck(await storedIn(dir), file, ext, name);

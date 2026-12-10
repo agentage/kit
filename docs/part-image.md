@@ -112,7 +112,7 @@ SQLite database. Until then a user's file has no table of the package, and a cal
 service runs the set on an empty database first, then keeps the files; a user's file runs the pending
 ones at its next open. A stored file is final (same content is kept, a change or removal is `409`).
 Caps: 1 MiB a file, 500 files, 4 MiB in all. A migration that fails on a user's file fails that open
-and cannot be replaced: ship a new, higher-numbered file. No command removes a stored migration yet.
+and cannot be replaced: ship a new, higher-numbered file. `ops delete-migration` removes the last stored file when no database ran it.
 
 Migrations of a cloud postgres database reach the service through the same route. With `AGENTAGE_DATA_URL`
 and `AGENTAGE_DATA_MIGRATE_KEY_FILE` set, the migrate job posts the files of `migrations/postgres/<name>/` of

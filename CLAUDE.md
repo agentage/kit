@@ -24,6 +24,7 @@ docker-deploy, security, backend); this file only adds what the tree does not sa
 - Dashboard shell (`@agentage/shell-dashboard`, served by `@agentage/apphost`): `docs/shell-dashboard.md`.
 - Docs shell (`@agentage/shell-docs`, same package shape; frame code only, the host, loader and router come from `packages/shell-core`): `packages/shell-docs/README.md`.
 - Sign in, page token, `mintToken`, `revokeToken`, sign out: `docs/identity.md`.
+- Data service of one app host (routes, limits, settings, operator commands): `docs/data-service.md` and `packages/data/README.md` (proof: `packages/data/src/`).
 - The extension template: `template/` (its own `CLAUDE.md`, lockfile and CI files). It is not a workspace: it takes the kit
   from npm, and the root lint, format, tests, type-check, build and image context leave it out. The `Template` check
   runs its verify (which ends with `extension check`), `up --docker`, the e2e gate and `Template create` (short and long id) when

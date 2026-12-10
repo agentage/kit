@@ -1,6 +1,7 @@
 import { chmod, rm } from 'node:fs/promises';
 import { connect, createServer, type Socket } from 'node:net';
 import { type Log } from '@agentage/extension/internal';
+import { type Env } from './config.js';
 import { type Deleting } from './deleting.js';
 
 // The channel of the operator commands to the running service: one line in, one line out. The commands run in
@@ -77,3 +78,16 @@ export const askOps = (path: string, line: string, waitMs = ASK_MS): Promise<Ops
     socket.on('end', () => end(text ? { kind: 'line', text: text.trimEnd() } : { kind: 'lost' }));
     socket.on('close', () => end({ kind: 'lost' }));
   });
+
+// The port check beside the socket. Fail closed: only a refused connection proves that no service holds
+// the files.
+export const serviceLive = async (env: Env): Promise<boolean> => {
+  const port = env['PORT'] ?? '8080';
+  if (!/^\d{1,5}$/.test(port)) return true;
+  try {
+    await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) });
+    return true;
+  } catch (err) {
+    return (err as { cause?: { code?: string } }).cause?.code !== 'ECONNREFUSED';
+  }
+};

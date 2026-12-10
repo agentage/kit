@@ -5,8 +5,9 @@ import { type Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
 import { createLog } from '@agentage/extension/internal';
 import { type Env } from './config.js';
+import { deleteMigration, type MigrationService } from './ops-migrations.js';
 import { type Count, rowsOf } from './ops-pg.js';
-import { askOps } from './ops-socket.js';
+import { askOps, serviceLive } from './ops-socket.js';
 import { splitGit, type SplitFlags } from './ops-split-git.js';
 import { snapshotTo } from './ops-snapshot.js';
 import { leaves, realDir, stageTree, tarTo, treeBytes, userDir } from './ops-tree.js';
@@ -22,7 +23,8 @@ const PG_LINE =
 const KEPT_LINE = 'postgres: the rows of this user are kept (--files-only)\n';
 const USAGE =
   'usage: ops export-user <user> | delete-user <user> --yes [--files-only] | snapshot (archives go to stdout)\n' +
-  '       | split-git --from <bare repo> --ext <id> [--dry-run] (--copy | --back-sync)\n';
+  '       | split-git --from <bare repo> --ext <id> [--dry-run] (--copy | --back-sync)\n' +
+  '       | delete-migration <ext> <name> <file> (--yes | --dry-run)\n';
 
 // The log of a command is JSON lines on stderr: stdout is the archive.
 const opsLog = (env: Env) =>
@@ -61,18 +63,6 @@ export const exportUser = async (dataDir: string, user: string, io: OpsIo) => {
 // The backup copy of the whole data folder (spec section 9), in the member layout of estate backup-data-node.sh.
 export const snapshot = (dataDir: string, io: OpsIo) =>
   withStage((stage) => snapshotTo(dataDir, stage, io.stdout));
-
-// Fail closed: only a refused connection proves that no service holds the files.
-export const serviceLive = async (env: Env): Promise<boolean> => {
-  const port = env['PORT'] ?? '8080';
-  if (!/^\d{1,5}$/.test(port)) return true;
-  try {
-    await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) });
-    return true;
-  } catch (err) {
-    return (err as { cause?: { code?: string } }).cause?.code !== 'ECONNREFUSED';
-  }
-};
 
 // `rows`: this process reaches the rows of the user on postgres. Without them a delete covers files only.
 const refuseDelete = (flags: Flags, rows: boolean) => {
@@ -173,27 +163,39 @@ export const deleteUser = async (dataDir: string, user: string, flags: Flags, io
   }
 };
 
-const dispatch = (command: string | undefined, user: string, flags: Flags, io: OpsIo) => {
+// delete-migration parks each holder of the database by way of the running service, and releases it at the end.
+const serviceOf = (io: OpsIo): MigrationService => ({
+  park: (user) => parkUser(user, io),
+  release: async (user) => {
+    await askOps(opsSocket(io.env), `release ${user}\n`);
+  },
+});
+
+const dispatch = (positionals: string[], flags: Flags, io: OpsIo) => {
+  const [command, first = '', second = '', third = ''] = positionals;
   const dataDir = io.env['AGENTAGE_DATA_DIR'] ?? '/data';
-  if (command === 'export-user') return exportUser(dataDir, user, io);
-  if (command === 'delete-user') return deleteUser(dataDir, user, flags, io);
+  if (command === 'export-user') return exportUser(dataDir, first, io);
+  if (command === 'delete-user') return deleteUser(dataDir, first, flags, io);
   if (command === 'snapshot') return snapshot(dataDir, io);
   if (command === 'split-git') return splitGit(dataDir, flags, io);
+  if (command === 'delete-migration')
+    return deleteMigration(dataDir, [first, second, third], flags, io, serviceOf(io));
   throw new Error(`refused: unknown command ${command ?? '(none)'}`);
 };
 
 // The options of split-git are read for every command, so they are refused for the others before anything
-// runs, with the text of an unknown option, as parseArgs reports one.
-const ONLY_SPLIT_GIT = ['dry-run', 'copy', 'back-sync', 'from', 'ext'] as const;
+// runs, with the text of an unknown option, as parseArgs reports one. --dry-run also serves delete-migration.
+const ONLY_SPLIT_GIT = ['copy', 'back-sync', 'from', 'ext'] as const;
+
+const unknownOption = (name: string) =>
+  `Unknown option '--${name}'. To specify a positional argument starting with a '-', place it ` +
+  `at the end of the command after '--', as in '-- "--${name}"`;
 
 const refuseOptionsOfSplitGit = (command: string | undefined, flags: Flags): void => {
   if (command === 'split-git') return;
-  for (const name of ONLY_SPLIT_GIT)
-    if (flags[name] !== undefined)
-      throw new Error(
-        `Unknown option '--${name}'. To specify a positional argument starting with a '-', place it ` +
-          `at the end of the command after '--', as in '-- "--${name}"`
-      );
+  const also = command === 'delete-migration' ? [] : (['dry-run'] as const);
+  for (const name of [...also, ...ONLY_SPLIT_GIT])
+    if (flags[name] !== undefined) throw new Error(unknownOption(name));
 };
 
 // The operator commands (spec 3.2): run in the image, never an HTTP route; exit 0 only when done.
@@ -209,11 +211,18 @@ export const runOps = async (argv: string[], io: OpsIo): Promise<number> => {
       ext: { type: 'string' },
     } as const;
     const read = parseArgs({ args: argv, options, allowPositionals: true });
-    const [command, user = ''] = read.positionals;
-    if (read.positionals.length > (command === 'snapshot' || command === 'split-git' ? 1 : 2))
+    const [command] = read.positionals;
+    // snapshot and split-git take no positional, delete-migration three, the others one (the user).
+    const most =
+      command === 'snapshot' || command === 'split-git'
+        ? 1
+        : command === 'delete-migration'
+          ? 4
+          : 2;
+    if (read.positionals.length > most)
       throw new Error(`refused: unexpected argument ${read.positionals.at(-1)}`);
     refuseOptionsOfSplitGit(command, read.values);
-    return (await dispatch(command, user, read.values, io)) ?? 0;
+    return (await dispatch(read.positionals, read.values, io)) ?? 0;
   } catch (err) {
     io.stderr.write(`${err instanceof Error ? err.message : String(err)}\n${USAGE}`);
     return 1;

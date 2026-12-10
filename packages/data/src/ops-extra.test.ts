@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runOps, serviceLive } from './ops-commands.js';
+import { runOps } from './ops-commands.js';
+import { serviceLive } from './ops-socket.js';
 
 let root = '';
 let data = '';

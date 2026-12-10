@@ -29,9 +29,6 @@ dd {
   position: fixed;
   inset: 0;
   z-index: 60;
-  display: grid;
-  place-items: center;
-  padding: 24px;
 }
 .dlg-backdrop {
   position: absolute;
@@ -39,16 +36,17 @@ dd {
   background: var(--color-overlay);
 }
 .dlg {
-  position: relative;
+  position: absolute;
   display: flex;
   flex-direction: column;
-  width: min(1020px, 100%);
-  height: min(800px, 100%);
   background: var(--card-bg);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--dlg-r);
   box-shadow: var(--shadow-popover);
   outline: none;
+}
+.dlg-body {
+  border-radius: 0 0 var(--dlg-r) var(--dlg-r);
   overflow: hidden;
 }
 .dlg-head {
@@ -58,9 +56,98 @@ dd {
   flex: none;
   padding: 0 var(--row-mx) 0 var(--inset);
   border-bottom: 1px solid var(--line);
-  cursor: default;
+  cursor: grab;
   touch-action: none;
-  user-select: none;
+}
+.dlg-head .ib {
+  cursor: default;
+}
+body.drag-move,
+body.drag-move * {
+  cursor: grabbing !important;
+}
+/* Resize zones: 6px on the edges, 12px squares on the corners, half outside the box. */
+.dlg-rz {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+.dlg-rz-n,
+.dlg-rz-s {
+  left: 8px;
+  right: 8px;
+  height: 6px;
+  cursor: ns-resize;
+}
+.dlg-rz-n {
+  top: -3px;
+}
+.dlg-rz-s {
+  bottom: -3px;
+}
+.dlg-rz-e,
+.dlg-rz-w {
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.dlg-rz-e {
+  right: -3px;
+}
+.dlg-rz-w {
+  left: -3px;
+}
+.dlg-rz-ne,
+.dlg-rz-nw,
+.dlg-rz-se,
+.dlg-rz-sw {
+  width: 12px;
+  height: 12px;
+}
+.dlg-rz-ne {
+  top: -4px;
+  right: -4px;
+  cursor: nesw-resize;
+}
+.dlg-rz-sw {
+  bottom: -4px;
+  left: -4px;
+  cursor: nesw-resize;
+}
+.dlg-rz-nw {
+  top: -4px;
+  left: -4px;
+  cursor: nwse-resize;
+}
+.dlg-rz-se {
+  bottom: -4px;
+  right: -4px;
+  cursor: nwse-resize;
+}
+body.drag-n,
+body.drag-n *,
+body.drag-s,
+body.drag-s * {
+  cursor: ns-resize !important;
+}
+body.drag-e,
+body.drag-e *,
+body.drag-w,
+body.drag-w * {
+  cursor: ew-resize !important;
+}
+body.drag-ne,
+body.drag-ne *,
+body.drag-sw,
+body.drag-sw * {
+  cursor: nesw-resize !important;
+}
+body.drag-nw,
+body.drag-nw *,
+body.drag-se,
+body.drag-se * {
+  cursor: nwse-resize !important;
 }
 .dlg-head h2 {
   flex: 1;
@@ -107,6 +194,15 @@ dd {
 .smain {
   overflow: auto;
   padding: var(--body-pad) calc(var(--body-pad) + 6px);
+  font-size: var(--text-row);
+  line-height: 1.45;
+  color: var(--color-foreground);
+}
+.sbody p {
+  margin: 0;
+}
+.sbody b {
+  font-weight: 500;
 }
 .sbody {
   display: flex;
@@ -241,17 +337,99 @@ dd {
 .crumbs {
   display: flex;
   align-items: center;
+  height: var(--ib);
+  margin-left: -4px;
   font-size: var(--text-row);
   color: var(--color-muted-foreground);
   white-space: nowrap;
   overflow: hidden;
 }
-.crumbs [aria-current='page'] {
+.crumb {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.clink {
+  display: flex;
+  align-items: center;
+  height: var(--ib);
+  padding: 0 4px;
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-decoration: none;
+  cursor: default;
+}
+.clink:hover {
+  background: var(--hover-bg);
   color: var(--color-foreground);
 }
+.clink:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+.crumbs [aria-current='page'] {
+  padding: 0 4px;
+  color: var(--color-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .sep-c {
-  margin: 0 6px;
+  margin: 0 1px;
   opacity: 0.6;
+}
+.flist {
+  list-style: none;
+  margin: 0 calc(-1 * var(--inset));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-stack);
+}
+.flist .row {
+  display: flex;
+  align-items: center;
+  color: var(--color-foreground);
+  text-decoration: none;
+}
+.flist .row:hover {
+  background: var(--hover-bg);
+}
+.flist .row .i {
+  color: var(--color-muted-foreground);
+}
+.flist .lbl {
+  flex: 1;
+}
+.graph {
+  display: block;
+  flex: none;
+  margin: 0 auto;
+}
+.graph line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.graph circle {
+  fill: var(--color-muted-foreground);
+}
+.graph circle.dir {
+  fill: var(--color-foreground);
+}
+.graph circle.hub {
+  fill: var(--color-primary);
+}
+.graph text {
+  fill: var(--color-muted-foreground);
+  font-size: var(--text-meta);
+}
+.graph .gnode {
+  cursor: default;
+}
+.graph .gnode:hover circle {
+  fill: var(--color-primary);
+}
+.graph .gnode:hover text {
+  fill: var(--color-foreground);
 }
 .mtree {
   display: flex;

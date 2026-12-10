@@ -23,13 +23,17 @@ export const ExtensionsSection = ({ items }: { items: ExtensionItem[] }) => {
       </div>
       <ul className="extlist">
         {items.map((x) => {
-          const on = !off[x.id];
-          const state = on ? (x.state ?? 'running') : 'stopped';
+          const on = !(off[x.id] ?? x.state === 'stopped');
+          const state = on
+            ? x.state === 'stopped'
+              ? 'running'
+              : (x.state ?? 'running')
+            : 'stopped';
           return (
             <li key={x.id}>
               <div className="exttitle">
                 <b>{x.title}</b>
-                <span className="mono muted small">
+                <span className="mono muted small sel">
                   {x.id} {x.version}
                 </span>
               </div>

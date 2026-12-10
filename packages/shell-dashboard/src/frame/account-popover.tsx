@@ -135,7 +135,7 @@ export const AccountPopover = (p: AccountPopoverProps) => {
               </div>
               {p.userId && (
                 <div className="apid">
-                  <span className="mono">ID: {p.userId}</span>
+                  <span className="mono sel">ID: {p.userId}</span>
                   <CopyButton
                     text={p.userId}
                     iconOnly

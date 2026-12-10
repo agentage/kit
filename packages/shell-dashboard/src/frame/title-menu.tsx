@@ -1,5 +1,5 @@
 import { DropdownMenu, DropdownMenuItem } from '@agentage/components/dropdown-menu';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import type { PageItem } from './frame.types.js';
 
 interface Props {
@@ -8,7 +8,7 @@ interface Props {
   onNavigate: (href: string) => void;
 }
 
-// The title of the actions bar; with pages it opens the page list ("Overview ⌄").
+// The title of the actions bar; with pages it opens the page list, a check on the current page.
 export const TitleMenu = ({ title, pages, onNavigate }: Props) => {
   if (!pages.length) return <span className="ttl">{title}</span>;
   return (
@@ -27,7 +27,8 @@ export const TitleMenu = ({ title, pages, onNavigate }: Props) => {
           aria-current={p.current ? 'page' : undefined}
           onClick={() => onNavigate(p.href)}
         >
-          {p.title}
+          <span className="lbl">{p.title}</span>
+          <Check className={`i mcheck${p.current ? '' : ' off'}`} aria-hidden="true" />
         </DropdownMenuItem>
       ))}
     </DropdownMenu>

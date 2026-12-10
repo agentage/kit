@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useDialogRect, type Edge } from './use-dialog-rect.js';
 
 interface Props {
   open: boolean;
@@ -10,50 +11,12 @@ interface Props {
   children: ReactNode;
 }
 
-type Pos = { x: number; y: number };
+const EDGES: Edge[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 
-// Keeps the whole header inside the window while it moves.
-const clampTo = (p: Pos, base: DOMRect): Pos => {
-  const minX = -base.left;
-  const maxX = window.innerWidth - base.right;
-  const minY = -base.top;
-  const maxY = window.innerHeight - base.top - 44;
-  return {
-    x: Math.min(maxX, Math.max(minX, p.x)),
-    y: Math.min(maxY, Math.max(minY, p.y)),
-  };
-};
-
-const useDrag = (open: boolean) => {
-  const [pos, setPos] = useState<Pos>({ x: 0, y: 0 });
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setPos({ x: 0, y: 0 });
-  }
-  const start = useRef<{ px: number; py: number; pos: Pos; base: DOMRect } | null>(null);
-  const onDown = (e: PointerEvent<HTMLDivElement>) => {
-    if ((e.target as Element).closest('button') || e.button !== 0) return;
-    const panel = e.currentTarget.parentElement!;
-    const r = panel.getBoundingClientRect();
-    const base = new DOMRect(r.left - pos.x, r.top - pos.y, r.width, r.height);
-    start.current = { px: e.clientX, py: e.clientY, pos, base };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-  };
-  const onMove = (e: PointerEvent<HTMLDivElement>) => {
-    const s = start.current;
-    if (!s) return;
-    const next = { x: s.pos.x + e.clientX - s.px, y: s.pos.y + e.clientY - s.py };
-    setPos(clampTo(next, s.base));
-  };
-  const onUp = () => (start.current = null);
-  return { pos, handlers: { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp } };
-};
-
-// A modal with a header that drags it; the library Dialog fixes its width and pads its body.
+// A modal moved by its header and resized by its edges; the library Dialog fixes its size.
 export const DialogShell = ({ open, title, onClose, className, children }: Props) => {
   const panel = useRef<HTMLDivElement>(null);
-  const { pos, handlers } = useDrag(open);
+  const { rect, handlers } = useDialogRect(open);
   useEffect(() => {
     if (!open) return;
     const back = document.activeElement as HTMLElement | null;
@@ -76,15 +39,18 @@ export const DialogShell = ({ open, title, onClose, className, children }: Props
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}
+        style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
       >
-        <div className="dlg-head" {...handlers}>
+        <div className="dlg-head" {...handlers('move')}>
           <h2>{title}</h2>
           <button className="ib" aria-label="Close dialog" title="Close" onClick={onClose}>
             <X className="i" aria-hidden="true" />
           </button>
         </div>
         <div className="dlg-body">{children}</div>
+        {EDGES.map((e) => (
+          <div key={e} className={`dlg-rz dlg-rz-${e}`} aria-hidden="true" {...handlers(e)} />
+        ))}
       </div>
     </div>,
     document.body

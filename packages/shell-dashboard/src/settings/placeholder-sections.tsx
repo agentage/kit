@@ -14,8 +14,14 @@ const Head = ({ title, note }: { title: string; note: string }) => (
     <div className="shead">
       <h3>{title}</h3>
     </div>
-    <p className="muted small">{note}</p>
+    <p className="muted">{note}</p>
   </>
+);
+
+const Only = ({ title, note }: { title: string; note: string }) => (
+  <div className="sbody">
+    <Head title={title} note={note} />
+  </div>
 );
 
 const Toggle = ({ label, on }: { label: string; on?: boolean }) => (
@@ -47,11 +53,11 @@ export const placeholderSection = (id: string, who: Who): ReactNode => {
       );
     case 'tokens':
       return (
-        <Head title="Tokens" note="Tokens for agents and scripts. Not built in this preview." />
+        <Only title="Tokens" note="Tokens for agents and scripts. Not built in this preview." />
       );
     case 'appearance':
       return (
-        <Head title="Appearance" note="One dark theme. Interface zoom is in the account menu." />
+        <Only title="Appearance" note="One dark theme. Interface zoom is in the account menu." />
       );
     case 'notifications':
       return (
@@ -62,7 +68,7 @@ export const placeholderSection = (id: string, who: Who): ReactNode => {
         </div>
       );
     case 'privacy':
-      return <Head title="Privacy" note="Your data stays on the host you pick. No settings yet." />;
+      return <Only title="Privacy" note="Your data stays on the host you pick. No settings yet." />;
     case 'hosts':
       return (
         <div className="sbody">
@@ -73,7 +79,7 @@ export const placeholderSection = (id: string, who: Who): ReactNode => {
       );
     default:
       return (
-        <Head title="Desktop app" note="The desktop app opens this same page in its own window." />
+        <Only title="Desktop app" note="The desktop app opens this same page in its own window." />
       );
   }
 };

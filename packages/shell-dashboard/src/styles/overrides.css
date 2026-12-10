@@ -82,3 +82,56 @@
   padding: 3px 8px;
   border-radius: var(--radius-md);
 }
+
+/* the command list: the settings dialog box, row-size input, items and group labels like the nav */
+[data-slot='command-content'].cmdk {
+  width: min(600px, calc(100vw - 48px));
+  max-width: none;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--dlg-r);
+  box-shadow: var(--shadow-popover);
+}
+.cmdk > div:first-child {
+  height: auto;
+  gap: var(--row-gap);
+  padding: 12px 14px;
+  border-color: var(--line);
+}
+.cmdk > div:first-child input {
+  height: 22px;
+  font-size: var(--text-row);
+}
+.cmdk [role='listbox'] {
+  max-height: min(420px, 50vh);
+  padding: 6px 0;
+}
+.cmdk [data-slot='command-group'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-stack);
+  padding: 0 0 6px;
+}
+.cmdk [data-slot='command-group'] > div:first-child {
+  display: flex;
+  align-items: center;
+  height: var(--row-h-dense);
+  margin: 0 var(--row-mx);
+  padding: 0 var(--row-px);
+  font-size: var(--text-meta);
+  font-weight: 400;
+  color: var(--color-muted-foreground);
+}
+.cmdk [data-slot='command-item'] {
+  width: auto;
+  height: var(--row-h);
+  margin: 0 var(--row-mx);
+  padding: 0 var(--row-px);
+  gap: var(--row-gap);
+  font-size: var(--text-row);
+  border-radius: var(--row-r);
+  cursor: default;
+}
+.cmdk [data-slot='command-group'][hidden] {
+  display: none;
+}

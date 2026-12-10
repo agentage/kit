@@ -3,25 +3,12 @@ import { Markdown } from '@agentage/components/markdown';
 import { Ellipsis, Info, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MemoryDetails } from './memory-details.js';
-import { NOTES, RECENT } from './memory-notes.js';
+import { FOLDERS, NOTES, RECENT } from './memory-notes.js';
+import { Crumbs, FolderPage, GraphPage } from './memory-pages.js';
 import { MemoryTree } from './memory-tree.js';
 
 const DEFAULT = 'markdown-showcase.md';
 const I = { className: 'i', 'aria-hidden': true } as const;
-
-const Crumbs = ({ path }: { path: string }) => {
-  const parts = ['Memories', 'demo', ...path.split('/')];
-  return (
-    <nav className="crumbs mono" aria-label="Breadcrumb">
-      {parts.map((p, i) => (
-        <span key={`${i}-${p}`} aria-current={i === parts.length - 1 ? 'page' : undefined}>
-          {i > 0 && <span className="sep-c">/</span>}
-          {p}
-        </span>
-      ))}
-    </nav>
-  );
-};
 
 // The heading under the top of the scroll box is the current one of the outline.
 const useActiveHeading = (box: React.RefObject<HTMLDivElement | null>, path: string) => {
@@ -52,6 +39,8 @@ export const MemoryApp = () => {
   const note = NOTES[path];
   const box = useRef<HTMLDivElement>(null);
   const { active, jump } = useActiveHeading(box, path);
+  const nav = { base: `/${shell.id}`, onOpen: (p: string) => shell.navigate(p) };
+  const graph = shell.route.path === 'graph';
   useEffect(() => {
     shell.setNavSection({ title: 'Recent', items: RECENT });
     shell.setPages([
@@ -66,7 +55,7 @@ export const MemoryApp = () => {
         <MemoryTree current={path} onOpen={(p) => shell.navigate(p)} />
       </Region>
       <Region name="lead">
-        <Crumbs path={path} />
+        <Crumbs path={graph ? 'graph' : path} {...nav} />
       </Region>
       <Region name="actions">
         <button className="ib" aria-label="Search notes" title="Search notes">
@@ -87,15 +76,17 @@ export const MemoryApp = () => {
       <Region name="aside">
         <MemoryDetails path={path} note={note} active={active} onHeading={jump} />
       </Region>
-      <div className="demo-page" ref={box} key={path}>
-        {note ? (
+      {graph ? (
+        <GraphPage {...nav} />
+      ) : note ? (
+        <div className="demo-page" ref={box} key={path}>
           <div className="md-body">
             <Markdown>{note.body}</Markdown>
           </div>
-        ) : (
-          <p className="muted">No note at {path}.</p>
-        )}
-      </div>
+        </div>
+      ) : (
+        <FolderPage folder={FOLDERS.includes(path) ? path : ''} {...nav} />
+      )}
     </>
   );
 };

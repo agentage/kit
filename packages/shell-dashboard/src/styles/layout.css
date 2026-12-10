@@ -26,14 +26,36 @@
   --inset: calc(var(--row-mx) + var(--row-px));
   --body-pad: var(--inset);
   --pop-r: var(--radius-lg);
+  --dlg-r: 12px;
   --pop-pad: 4px;
   --card-bg: var(--color-sidebar);
   --window-bg: var(--color-background);
   --line: var(--color-border);
   --hover-bg: var(--color-accent);
-  --reserve-w: 138px;
+  --reserve-w: 112px;
   --reserve-h: 44px;
   --z: 1;
+}
+/* Chrome text is not selectable (menus and dialogs are portals on body); real content is. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.md-body,
+.logs-body [role='row'],
+td,
+dd,
+.sel,
+input,
+textarea,
+[contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.row,
+.smain tbody tr,
+.md-body tbody tr {
+  cursor: default;
 }
 .contents {
   display: contents;
@@ -276,20 +298,42 @@ aside.insp > .rz-v {
   min-width: 0;
   overflow: hidden;
 }
+/* Crumbs and title read as one line: one size and font; crumbs muted, the current page foreground. */
 .chead .lgrp[data-lead] .ttl,
 .chead .ttl {
   display: flex;
   flex: none;
+  gap: 4px;
   margin-left: 0;
-  padding: 0 6px;
+  padding: 0 6px 0 8px;
   height: var(--ib);
-  font-size: var(--text-head);
-  font-weight: 600;
+  border-radius: var(--row-r);
+  font-size: var(--text-row);
+  font-weight: 500;
+  color: var(--color-foreground);
+  cursor: default;
+}
+.chead .ttl .i {
+  width: 14px;
+  height: 14px;
+}
+.chead .ttl:hover,
+.chead .ttl[aria-expanded='true'] {
+  background: var(--hover-bg);
+}
+[data-slot='dropdown-menu-item'] .lbl {
+  flex: 1;
+}
+.mcheck {
+  color: var(--color-foreground);
+}
+.mcheck.off {
+  visibility: hidden;
 }
 /* The title text starts at the body inset when the lead region is empty. */
 .chead .lead:empty + .ttl,
 .chead .lead:empty + [data-slot='dropdown-menu'] {
-  margin-left: -6px;
+  margin-left: -8px;
 }
 .tools,
 .ricons {

@@ -24,7 +24,7 @@ const Week = ({ days }: { days: UsageData['days'] }) => {
 };
 
 export const UsageSection = ({ usage, plan }: { usage?: UsageData; plan?: string }) => {
-  if (!usage) return <p className="muted">No usage is recorded on this host yet.</p>;
+  if (!usage) return <p className="muted sbody">No usage is recorded on this host yet.</p>;
   return (
     <div className="sbody">
       <div className="shead">

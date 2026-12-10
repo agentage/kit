@@ -14,6 +14,7 @@ export const frameCommands = (
   const go = p.rows.map((r) => ({
     id: `go-${r.id}`,
     label: `Go to ${r.title}`,
+    group: 'Apps',
     icon: r.icon,
     run: () => p.onNavigate(r.href),
   }));

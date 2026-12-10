@@ -37,6 +37,8 @@ export interface Command {
   id: string;
   label: string;
   icon?: ReactNode;
+  // The heading the command list shows it under; commands without one go under "Shell".
+  group?: string;
   run: () => void;
 }
 

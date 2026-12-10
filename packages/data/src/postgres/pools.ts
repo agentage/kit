@@ -15,7 +15,8 @@ export type PgPools = ReturnType<typeof createPgPools>;
 type InCall<T> = (q: PgQuery) => Promise<T>;
 
 export interface PgPoolsDeps {
-  // The app login {host}__{svc}__a: it owns nothing and is a member of no role.
+  // The login of the calls: the app login {host}__{svc}__a, or the admin login for the admin pool. Each one
+  // owns nothing and is a member of no role.
   appUrl: (target: PgTarget) => string;
   // The 32 bytes of agentage.key of that database, as the guard login reads them.
   key: (target: PgTarget) => Promise<Uint8Array>;

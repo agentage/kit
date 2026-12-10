@@ -38,12 +38,19 @@ const ownerOf = (text: string, service: string): URL => {
 // The estate mounts (data-keys.ts): owner/<service> the owner URL; app/<service> and guard the passwords;
 // admin/<service> the password of the admin login, where the admin door is on.
 export const fileLogins =
-  (dir: string): PgLogins =>
+  (dir: string, log?: Log): PgLogins =>
   async (service) => {
     const owner = ownerOf(await secretOf(dir, 'owner', service), service);
     const user = decodeURIComponent(owner.username);
-    // A missing or empty admin file keeps that door closed; it is no fault of the other logins.
-    const admin = await secretOf(dir, 'admin', service).catch(() => '');
+    // A missing or empty admin file keeps that door closed; it is no fault of the other logins. A file that
+    // is there and cannot be read closes the door too, and its error goes to the log.
+    const admin = await secretOf(dir, 'admin', service).catch((err: unknown) => {
+      if ((err as { code?: unknown }).code !== 'ENOENT') {
+        if (!log) throw err;
+        log.error(err as Error, { store: 'data-postgres-logins' });
+      }
+      return '';
+    });
     const [app, guard] = await Promise.all([secretOf(dir, 'app', service), secretOf(dir, 'guard')]);
     return {
       appUrl: withLogin(owner, `${user}__a`, app),

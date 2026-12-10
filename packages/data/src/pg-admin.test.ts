@@ -5,7 +5,7 @@ import { fileLogins } from './pg-logins.js';
 import { pgSecrets } from './test-support/pg-server.js';
 import { livePg, pgFixture, type PgFixture } from './test-support/postgres.js';
 
-const live = livePg(2);
+const live = livePg(3);
 let fx: PgFixture;
 beforeAll(async () => {
   if (live) fx = await pgFixture(5);
@@ -45,6 +45,25 @@ describe.runIf(live)('the admin door on postgres', () => {
       };
       expect(await postgres.adminCall(t, 'user-a', erase)).toMatchObject({ changes: 1 });
       expect(await rows()).toEqual([{ owner: 'user-b', body: 'b1' }]);
+    } finally {
+      await postgres.end();
+    }
+  });
+
+  it('lets two admin calls run at a time: the third is BUSY, and a user call still passes', async () => {
+    const postgres = createPgDatabases({ logins: fileLogins(pgSecrets(fx.ownerUrl, 'x')), log });
+    const t = { service: 'notes', database: 'pg' };
+    const slow: DbCall = { op: 'get', sql: 'select pg_sleep(0.3)::text as s' };
+    const one = () =>
+      postgres.adminCall(t, 'user-a', slow).then(
+        () => 'ok',
+        (err: { code: string }) => err.code
+      );
+    const user = () => postgres.call(t, 'user-b', 'read', { op: 'get', sql: 'select 1 as n' });
+    try {
+      const [admin, mine] = await Promise.all([Promise.all([one(), one(), one()]), user()]);
+      expect(admin.sort()).toEqual(['BUSY', 'ok', 'ok']);
+      expect(mine).toEqual({ n: 1 });
     } finally {
       await postgres.end();
     }

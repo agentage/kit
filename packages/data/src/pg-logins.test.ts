@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { createLog, startOn } from '@agentage/extension/internal';
+import { describe, expect, it, vi } from 'vitest';
+import { createLog, type Log, startOn } from '@agentage/extension/internal';
 import { dataApp } from './app.js';
 import { configFromEnv } from './config.js';
 import { parseDataFile } from './data-file.js';
@@ -42,6 +42,18 @@ describe('postgres logins', () => {
     expect(admin.adminUrl).toBe('postgres://h__s__x:x@db:5432/h__s');
     for (const bad of ['postgres://h__s:o@db/h?host=evil', 'postgres://h__s:o@db/h#x'])
       await expect(fileLogins(secrets(bad))('notes')).rejects.toThrow(/no query/);
+  });
+
+  it('an admin file that cannot be read keeps the door closed and logs the error', async () => {
+    const dir = secrets('postgres://h__s:o@db:5432/h__s', 'x');
+    chmodSync(join(dir, 'admin', 'notes'), 0o000);
+    const log = { error: vi.fn() } as unknown as Log;
+    const login = await fileLogins(dir, log)('notes');
+    expect(login).not.toHaveProperty('adminUrl');
+    expect(log.error).toHaveBeenCalledOnce();
+    expect(vi.mocked(log.error).mock.calls[0]?.[1]).toEqual({ store: 'data-postgres-logins' });
+    // With no log to tell, the read fails: the login is not guessed.
+    await expect(fileLogins(dir)('notes')).rejects.toThrow();
   });
 
   it('keeps a missing secret 5 s, a read one 5 min, and names a changed one', async () => {

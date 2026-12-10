@@ -73,7 +73,8 @@ const guarded = (recheckMs: number, now = Date.now) => {
 
 const isLoginChange = (err: unknown) => err instanceof SharedError && err.message === LOGIN_CHANGED;
 
-// The postgres databases of the services, as the app login of each, bound to the caller's sub.
+// The postgres databases of the services: as the app login of each, bound to the caller's sub; the admin
+// login for the admin door.
 export const createPgDatabases = (deps: PgDatabasesDeps) => {
   const [max, readKey] = [deps.max ?? PG_MAX, keyReader(deps.log)];
   const changed = (service: string) => {
@@ -126,7 +127,8 @@ export const createPgDatabases = (deps: PgDatabasesDeps) => {
     ready(t.service)
       .then(() => limited(t, () => pools.runCall(t, sub, mode, dbCall)))
       .catch(relogin(t.service));
-  // The admin door: as the admin login, with the caller of the named user; one at a time with the calls.
+  // The admin door: as the admin login, with the caller of the named user. Two admin calls at a time, apart
+  // from the gate of the user calls.
   const adminCall = (t: PgTarget, sub: string, dbCall: DbCall) =>
     ready(t.service)
       .then(() => adminLimited(t, () => adminPools.runCall(t, sub, 'write', dbCall)))

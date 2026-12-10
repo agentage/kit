@@ -46,6 +46,9 @@ export interface NavItem {
   title: string;
   path: string;
   icon?: string;
+  // A short right-aligned hint (a relative time, a count) and the indent of a tree row.
+  meta?: string;
+  depth?: number;
 }
 
 export interface NavSection {

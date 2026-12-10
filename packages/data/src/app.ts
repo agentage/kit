@@ -22,6 +22,7 @@ import { sqliteMigrate } from './sqlite-migrate-route.js';
 import { createSqlitePool, type SqlitePool } from './sqlite-pool.js';
 import { type UserTokenDeps } from './user-token.js';
 import { createPgDatabases, type PgDatabases } from './pg-databases.js';
+import { listenOps } from './ops-socket.js';
 import { fileLogins } from './pg-logins.js';
 import { pgMigrate } from './pg-migrate-route.js';
 import { pgAnswer, pgHealth } from './pg-route.js';
@@ -114,7 +115,13 @@ export const startData = async (env: Env, log?: kit.Log): Promise<DataServer> =>
   });
   const audit = pgAudit(join(config.secretsDir, 'audit'), used);
   const app = dataApp({ config, file, ring, log: used }, { keys, postgres, audit });
+  const stopOps = await listenOps(config.opsSocket, app.deleting, used);
   const server = await kit.listen(app, config.port, '0.0.0.0');
   hardenServer(server, config);
-  return Object.assign(server, { endStores: postgres.end });
+  return Object.assign(server, {
+    endStores: async () => {
+      await stopOps();
+      await postgres.end();
+    },
+  });
 };

@@ -1,4 +1,4 @@
-import { ChevronRight, ChevronsUpDown, FileText, Folder } from 'lucide-react';
+import { ChevronRight, ChevronsUpDown, FileText, Folder, Search } from 'lucide-react';
 import { useState } from 'react';
 import { childrenOf, countIn } from './memory-notes.js';
 
@@ -24,14 +24,14 @@ const Level = ({
   filter: string;
 }) => {
   const { folders, files } = childrenOf(folder);
-  const pad = { paddingLeft: 8 + depth * 14 };
+  const pad = { paddingLeft: `calc(var(--row-px) + ${depth * 14}px)` };
   return (
     <>
       {!filter &&
         folders.map((f) => (
           <div key={f}>
             <button
-              className="trow"
+              className="row trow"
               style={pad}
               aria-expanded={open.has(f)}
               onClick={() => toggle(f)}
@@ -58,7 +58,7 @@ const Level = ({
         .map((f) => (
           <button
             key={f}
-            className="trow file"
+            className="row trow file"
             style={pad}
             aria-current={f === p.current ? 'page' : undefined}
             onClick={() => p.onOpen(f)}
@@ -86,20 +86,23 @@ export const MemoryTree = (p: Props) => {
   return (
     <div className="mtree">
       <div className="mfilter">
-        <input
-          placeholder="Filter files"
-          aria-label="Filter files"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        <button
-          className="ib sm"
-          aria-label="Collapse folders"
-          title="Collapse folders"
-          onClick={() => setOpen(new Set())}
-        >
-          <ChevronsUpDown className="i" aria-hidden="true" />
-        </button>
+        <label className="field">
+          <Search className="i" aria-hidden="true" />
+          <input
+            placeholder="Filter files"
+            aria-label="Filter files"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+          <button
+            className="ib fend"
+            aria-label="Collapse folders"
+            title="Collapse folders"
+            onClick={() => setOpen(new Set())}
+          >
+            <ChevronsUpDown className="i" aria-hidden="true" />
+          </button>
+        </label>
       </div>
       <div className="tlist" role="tree" aria-label="Files">
         <Level {...p} folder="" depth={0} open={open} toggle={toggle} filter={filter} />

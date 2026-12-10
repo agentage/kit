@@ -1,4 +1,4 @@
-import { Badge } from '@agentage/components/badge';
+import { Chip } from '@agentage/components/chip';
 import { Button } from '@agentage/components/button';
 
 const Page = ({ title, rows }: { title: string; rows: [string, string, string][] }) => (
@@ -9,7 +9,9 @@ const Page = ({ title, rows }: { title: string; rows: [string, string, string][]
         <li key={a}>
           <b>{a}</b>
           <span className="muted">{b}</span>
-          <Badge variant="secondary">{c}</Badge>
+          <Chip size="sm" variant="secondary">
+            {c}
+          </Chip>
         </li>
       ))}
     </ul>

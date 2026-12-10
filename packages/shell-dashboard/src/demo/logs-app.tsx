@@ -14,7 +14,7 @@ export const LogsApp = () => {
   const lines =
     shell.route.path === 'errors' ? DEMO_LOGS.filter((l) => l.level === 'error') : DEMO_LOGS;
   return (
-    <div className="demo-fill">
+    <div className="demo-fill logs-body">
       <LogView lines={lines} showTime="absolute" />
     </div>
   );

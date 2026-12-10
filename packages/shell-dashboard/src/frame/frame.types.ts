@@ -66,6 +66,7 @@ export interface RightTab {
 
 // What the host gives beyond discovery and session; demo mode fills all of it.
 export interface ShellExtras {
+  demo?: boolean;
   plan?: string;
   userId?: string;
   hostKind?: 'local' | 'cloud';

@@ -7,10 +7,10 @@ import type { AsideKey, RegionName } from '@agentage/app';
 import {
   Bell,
   ChevronsDown,
-  Columns2,
   Info,
   Maximize2,
   Minimize2,
+  PanelRight,
   Plus,
   ScanSearch,
   X,
@@ -70,7 +70,7 @@ export const RightPanel = ({ tabs, rows, regionRef, panel }: Props) => {
         <DropdownMenu
           align="start"
           trigger={
-            <button className="ib sm" aria-label="All tabs" title="All tabs">
+            <button className="ib" aria-label="All tabs" title="All tabs">
               <ChevronsDown {...I} />
             </button>
           }
@@ -107,33 +107,34 @@ export const RightPanel = ({ tabs, rows, regionRef, panel }: Props) => {
               </button>
             </div>
           ))}
-          <DropdownMenu
-            align="start"
-            trigger={
-              <button className="ib sm" aria-label="New tab" title="New tab">
-                <Plus {...I} />
-              </button>
-            }
-          >
-            {KEYS.map((k) => {
-              const Icon = KEY_ICON[k];
-              const t = asideTab(k);
-              return (
-                <DropdownMenuItem key={k} onClick={() => tabs.add(t)}>
-                  <Icon {...I} />
-                  {t.title}
-                </DropdownMenuItem>
-              );
-            })}
-            <DropdownMenuSeparator />
-            {rows.map((r) => (
-              <DropdownMenuItem key={r.id} onClick={() => tabs.add(appTab(r))}>
-                {r.icon}
-                {r.title}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenu>
         </div>
+        <DropdownMenu
+          align="start"
+          trigger={
+            <button className="ib" aria-label="New tab" title="New tab">
+              <Plus {...I} />
+            </button>
+          }
+        >
+          {KEYS.map((k) => {
+            const Icon = KEY_ICON[k];
+            const t = asideTab(k);
+            return (
+              <DropdownMenuItem key={k} onClick={() => tabs.add(t)}>
+                <Icon {...I} />
+                {t.title}
+              </DropdownMenuItem>
+            );
+          })}
+          <DropdownMenuSeparator />
+          {rows.map((r) => (
+            <DropdownMenuItem key={r.id} onClick={() => tabs.add(appTab(r))}>
+              {r.icon}
+              {r.title}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenu>
+        <span className="sp" />
         <div className="ricons">
           <Tip
             label={full ? 'Restore' : 'Expand'}
@@ -142,12 +143,11 @@ export const RightPanel = ({ tabs, rows, regionRef, panel }: Props) => {
             onClick={() => tabs.setMode(full ? 'split' : 'full')}
           />
           <Tip
-            label="Split view"
-            icon={<Columns2 {...I} />}
-            pressed={tabs.mode === 'split'}
-            onClick={() => tabs.setMode(tabs.mode === 'split' ? 'solo' : 'split')}
+            label="Hide side panel"
+            icon={<PanelRight {...I} />}
+            pressed
+            onClick={tabs.closePanel}
           />
-          <Tip label="Close panel" icon={<X {...I} />} onClick={tabs.closePanel} />
         </div>
       </div>
       <div className="rbody">

@@ -1,6 +1,6 @@
-import { Dialog } from '@agentage/components/dialog';
+import { DialogShell } from './dialog-shell.js';
 import { Search } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import type { UsageData } from '../frame/frame.types.js';
 import { ExtensionsSection, type ExtensionItem } from './extensions-section.js';
 import { placeholderSection } from './placeholder-sections.js';
@@ -28,16 +28,12 @@ const Body = ({ id, ...p }: Omit<Props, 'section' | 'onSection'> & { id: string 
 export const SettingsDialog = ({ section, onSection, ...p }: Props) => {
   const [query, setQuery] = useState('');
   const groups = filterGroups(query);
+  const close = useCallback(() => onSection(null), [onSection]);
   return (
-    <Dialog
-      open={section !== null}
-      onOpenChange={(o) => !o && onSection(null)}
-      title="Settings"
-      className="settings max-w-[1020px]"
-    >
+    <DialogShell open={section !== null} onClose={close} title="Settings" className="settings">
       <div className="sgrid">
         <div className="snav">
-          <label className="ssearch">
+          <label className="field">
             <Search className="i" aria-hidden="true" />
             <input
               placeholder="Search"
@@ -68,6 +64,6 @@ export const SettingsDialog = ({ section, onSection, ...p }: Props) => {
         </div>
         <div className="smain">{section && <Body id={section} {...p} />}</div>
       </div>
-    </Dialog>
+    </DialogShell>
   );
 };

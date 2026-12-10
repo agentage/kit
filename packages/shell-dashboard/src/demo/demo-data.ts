@@ -27,6 +27,7 @@ export const DEMO_SESSION: Session = {
 };
 
 export const demoExtras = (): Omit<ShellExtras, 'panel'> => ({
+  demo: true,
   plan: 'Pro',
   userId: DEMO_USER_ID,
   hostKind: 'local',

@@ -15,6 +15,7 @@ import { useState, type MouseEvent, type ReactNode } from 'react';
 import { AccountPopover, type AccountPopoverProps } from './account-popover.js';
 import type { NavRow, NavSectionView } from './frame.types.js';
 import { AppRow, GroupHead, SectionGroup, Tip, addIcon, type Go } from './left-rows.js';
+import { HostSelect } from './host-select.js';
 import { Logo } from './logo.js';
 import { NAV_SPLIT, Splitter } from './splitter.js';
 import type { FrameState } from './use-frame-state.js';
@@ -32,6 +33,8 @@ interface Props {
   onInbox: () => void;
   onSide: (row: NavRow) => void;
   onSettings: (section?: string) => void;
+  // Desktop mode only: the host select right of the logo.
+  host: { kind?: string; demo?: boolean } | null;
 }
 
 const Action = ({
@@ -39,13 +42,15 @@ const Action = ({
   label,
   hint,
   onClick,
+  className = 'row',
 }: {
   icon: ReactNode;
   label: string;
   hint?: ReactNode;
   onClick: () => void;
+  className?: string;
 }) => (
-  <button className="row" onClick={onClick}>
+  <button className={className} onClick={onClick}>
     {icon}
     <span className="lbl">{label}</span>
     {hint}
@@ -53,7 +58,16 @@ const Action = ({
 );
 
 // The left card: top row, actions, the Apps group, the open app's section, the account foot.
-export const LeftPanel = ({ rows, section, account, unread, state, regionRef, ...on }: Props) => {
+export const LeftPanel = ({
+  rows,
+  section,
+  account,
+  unread,
+  state,
+  regionRef,
+  host,
+  ...on
+}: Props) => {
   const [appsOpen, setAppsOpen] = useState(true);
   const go: Go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
@@ -69,6 +83,7 @@ export const LeftPanel = ({ rows, section, account, unread, state, regionRef, ..
         <span className="brand" title="agentage">
           <Logo />
         </span>
+        {host && <HostSelect kind={host.kind} demo={host.demo} />}
         <Tip label="Back" icon={<ArrowLeft {...I} />} onClick={() => history.back()} />
         <Tip label="Forward" icon={<ArrowRight {...I} />} onClick={() => history.forward()} />
         <span className="sp" />
@@ -78,6 +93,7 @@ export const LeftPanel = ({ rows, section, account, unread, state, regionRef, ..
         <Action
           icon={<Search {...I} />}
           label="Search"
+          className="row field"
           hint={<Kbd>Ctrl K</Kbd>}
           onClick={() => state.setPalette(true)}
         />

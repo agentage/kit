@@ -27,7 +27,7 @@ export const MemoryDetails = ({ path, note, active, onHeading }: Props) => {
         <dd className="tags">
           {note.tags.length
             ? note.tags.map((t) => (
-                <Chip key={t} size="sm" variant="outline">
+                <Chip key={t} size="sm" variant="secondary">
                   {t}
                 </Chip>
               ))
@@ -35,7 +35,7 @@ export const MemoryDetails = ({ path, note, active, onHeading }: Props) => {
         </dd>
       </dl>
       <hr />
-      <div className="muted small">Contents</div>
+      <div className="dlabel">Contents</div>
       <nav className="toc" aria-label="Contents">
         {outline.map((h, i) => (
           <button

@@ -1,5 +1,5 @@
 import { useAppShell } from '@agentage/app';
-import { Badge } from '@agentage/components/badge';
+import { Chip } from '@agentage/components/chip';
 import { useEffect } from 'react';
 
 const COLS: [string, [string, string][]][] = [
@@ -43,7 +43,9 @@ export const FactoryApp = () => {
             {cards.map(([t, scope]) => (
               <div key={t} className="bcard">
                 <b>{t}</b>
-                <Badge variant={title === 'Failed' ? 'destructive' : 'secondary'}>{scope}</Badge>
+                <Chip size="sm" variant={title === 'Failed' ? 'destructive' : 'secondary'}>
+                  {scope}
+                </Chip>
               </div>
             ))}
           </section>

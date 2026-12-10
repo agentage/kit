@@ -5,7 +5,7 @@ import { DEMO_LOGS } from './logs-data.js';
 // The body of an app tab in the right panel, in demo mode.
 export const demoPanel = (app: string): ReactNode =>
   app === 'logs' ? (
-    <div className="demo-fill">
+    <div className="demo-fill logs-body">
       <LogView lines={DEMO_LOGS} showTime="relative" />
     </div>
   ) : (

@@ -120,6 +120,7 @@ export const ShellApp = ({
         asideKey={route.aside}
         onAside={setAside}
         extras={extras}
+        hostKind={session?.host?.kind}
         regionRef={regions.ref}
         onNavigate={navigate}
         onDetails={row ? () => setAside('details') : undefined}

@@ -8,7 +8,7 @@ export const ASIDE_TITLE: Record<AsideKey, string> = {
   inbox: 'Inbox',
 };
 
-export type RightMode = 'split' | 'solo' | 'full';
+export type RightMode = 'split' | 'full';
 
 const keyOf = (t: RightTab | undefined): AsideKey | null => (t && t.kind !== 'app' ? t.kind : null);
 

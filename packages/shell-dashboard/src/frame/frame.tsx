@@ -42,6 +42,8 @@ export interface FrameProps {
   // The installed apps and versions, listed in the account popover.
   apps?: { id: string; version: string }[];
   extras?: ShellExtras;
+  // The session's host kind (`local`, `cloud`), shown by the desktop host select.
+  hostKind?: string;
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
   onNavigate: (href: string) => void;
   // The open app has a details aside: the command list gets "Toggle details".
@@ -65,16 +67,12 @@ export const Frame = (p: FrameProps) => {
     state
   );
   const x = p.extras ?? {};
+  const [desktop] = useState(() => document.documentElement.classList.contains('desktop'));
   const apps = p.apps ?? [];
   return (
     <>
       <div
-        className={cn(
-          'app',
-          tabs.open && 'r-open',
-          tabs.open && tabs.mode === 'solo' && 'r-solo',
-          tabs.open && tabs.mode === 'full' && 'r-full'
-        )}
+        className={cn('app', tabs.open && 'r-open', tabs.open && tabs.mode === 'full' && 'r-full')}
       >
         <MobileHeader
           account={p.account}
@@ -95,7 +93,6 @@ export const Frame = (p: FrameProps) => {
             apps,
             plan: x.plan,
             userId: x.userId,
-            hostKind: x.hostKind,
             onUsage: () => setSettings('usage'),
             onTokens: () => setSettings('tokens'),
             onNavigate: p.onNavigate,
@@ -107,6 +104,7 @@ export const Frame = (p: FrameProps) => {
           onInbox={onInbox}
           onSide={(r) => tabs.add(appTab(r))}
           onSettings={(s) => setSettings(s ?? 'account')}
+          host={desktop ? { kind: p.hostKind ?? x.hostKind, demo: x.demo } : null}
         />
         <div className="center panel">
           <CenterHeader

@@ -1,4 +1,4 @@
-import { Badge } from '@agentage/components/badge';
+import { Chip } from '@agentage/components/chip';
 import { Switch } from '@agentage/components/switch';
 import { useState } from 'react';
 import type { NavRow } from '../frame/frame.types.js';
@@ -33,7 +33,9 @@ export const ExtensionsSection = ({ items }: { items: ExtensionItem[] }) => {
                   {x.id} {x.version}
                 </span>
               </div>
-              <Badge variant={VARIANT[state]}>{state}</Badge>
+              <Chip size="sm" variant={VARIANT[state]}>
+                {state}
+              </Chip>
               <Switch
                 checked={on}
                 aria-label={`${on ? 'Stop' : 'Start'} ${x.title}`}

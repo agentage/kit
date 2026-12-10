@@ -1,15 +1,6 @@
 import { Chip } from '@agentage/components/chip';
 import { CopyButton } from '@agentage/components/copy-button';
-import {
-  BarChart3,
-  Check,
-  ChevronRight,
-  KeyRound,
-  LogOut,
-  Package,
-  Server,
-  ZoomIn,
-} from 'lucide-react';
+import { BarChart3, Check, ChevronRight, KeyRound, LogOut, Package, ZoomIn } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ZOOMS, applyZoom, readZoom, type Zoom } from './desktop.js';
 import type { Account } from './frame.types.js';
@@ -24,15 +15,14 @@ export interface AccountPopoverProps {
   apps: { id: string; version: string }[];
   plan?: string;
   userId?: string;
-  hostKind?: 'local' | 'cloud';
   onUsage: () => void;
   onTokens: () => void;
   onNavigate: (href: string) => void;
 }
 
-type Sub = 'host' | 'zoom' | 'apps' | null;
+type Sub = 'zoom' | 'apps' | null;
 
-const Item = (p: {
+export const Item = (p: {
   icon?: ReactNode;
   label: ReactNode;
   on?: boolean;
@@ -77,7 +67,7 @@ const SubRow = (p: {
 );
 
 // Closes on a press outside and on Escape.
-const useDismiss = (open: boolean, close: () => void) => {
+export const useDismiss = (open: boolean, close: () => void) => {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -93,11 +83,10 @@ const useDismiss = (open: boolean, close: () => void) => {
   return ref;
 };
 
-// The account popover of the left foot: who, host, zoom, apps, usage, tokens, sign out.
+// The account popover of the left foot: who, zoom, apps, usage, tokens, sign out.
 export const AccountPopover = (p: AccountPopoverProps) => {
   const [open, setOpen] = useState(false);
   const [sub, setSub] = useState<Sub>(null);
-  const [host, setHost] = useState(p.hostKind ?? 'local');
   const [zoom, setZoom] = useState<Zoom>(readZoom);
   const close = () => (setOpen(false), setSub(null));
   const ref = useDismiss(open, close);
@@ -159,11 +148,6 @@ export const AccountPopover = (p: AccountPopoverProps) => {
             </div>
           </div>
           <hr />
-          <SubRow id="host" icon={<Server {...I} />} label="Host" sub={sub} setSub={setSub}>
-            <Item label="Local" on={host === 'local'} onClick={() => setHost('local')} />
-            <Item label="Cloud" on={host === 'cloud'} onClick={() => setHost('cloud')} />
-            <Item label="Hybrid" disabled hint={<span className="soon">coming soon</span>} />
-          </SubRow>
           <SubRow
             id="zoom"
             icon={<ZoomIn {...I} />}

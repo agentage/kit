@@ -40,7 +40,7 @@ export const CenterHeader = ({ group, ...p }: Props) => (
       <DropdownMenu
         align="start"
         trigger={
-          <button className="ib sm" aria-label={`${p.title}, more`} title="More">
+          <button className="ib" aria-label={`${p.title}, more`} title="More">
             <Ellipsis {...I} />
           </button>
         }
@@ -57,14 +57,12 @@ export const CenterHeader = ({ group, ...p }: Props) => (
     </div>
     <div className="tools">
       <div className="agrp" ref={p.regionRef('actions')} />
+      <span className="vdiv" aria-hidden="true" />
       <Tip label="Share" icon={<Share2 {...I} />} onClick={copy} />
       <Tip label="Help" icon={<CircleHelp {...I} />} onClick={p.onHelp} />
-      <Tip
-        label="Toggle side panel"
-        icon={<PanelRight {...I} />}
-        pressed={p.rightOpen}
-        onClick={p.onToggleRight}
-      />
+      {!p.rightOpen && (
+        <Tip label="Show side panel" icon={<PanelRight {...I} />} onClick={p.onToggleRight} />
+      )}
     </div>
   </div>
 );

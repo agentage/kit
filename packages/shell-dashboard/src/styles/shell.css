@@ -7,6 +7,7 @@
 @import './frame.css' layer(components);
 @import './layout.css' layer(components);
 @import './content.css' layer(components);
+@import './overrides.css';
 @source '../';
 
 /* Shell additions to the prototype layer: the React root and components wrappers fill their slot. */

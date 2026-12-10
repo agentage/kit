@@ -1,0 +1,84 @@
+/* Unlayered: the library sets these sizes with utilities, which beat any layered rule.
+   Each block is a gap in @agentage/components (no size variant), listed in the report. */
+
+/* menus: one item height, text size, padding and radius with the shell rows */
+[data-slot='dropdown-menu-content'] {
+  padding: var(--pop-pad);
+  border-radius: var(--pop-r);
+}
+[data-slot='dropdown-menu-item'],
+[data-slot='dropdown-menu-checkbox-item'],
+[data-slot='dropdown-menu-radio-item'] {
+  height: var(--row-h);
+  padding: 0 var(--row-px);
+  gap: var(--row-gap);
+  font-size: var(--text-row);
+  border-radius: var(--row-r);
+  cursor: default;
+}
+
+/* the note body: row text size, headings scaled from it */
+.md-body [data-slot='markdown'] {
+  font-size: var(--text-row);
+  line-height: 1.6;
+  gap: 10px;
+}
+.md-body [data-slot='markdown'] :is(p, li, blockquote, td, th) {
+  font-size: inherit;
+}
+.md-body [data-slot='markdown'] h1 {
+  font-size: var(--text-h1);
+  line-height: 1.3;
+  margin: 0 0 4px;
+}
+.md-body [data-slot='markdown'] h2 {
+  font-size: var(--text-h2);
+  line-height: 1.35;
+  margin: 14px 0 0;
+}
+.md-body [data-slot='markdown'] h3 {
+  font-size: var(--text-h3);
+  margin: 8px 0 0;
+}
+.md-body [data-slot='markdown'] :is(pre, code) {
+  font-size: var(--text-meta);
+}
+
+/* dense tables: markdown tables, the settings tables and the log lines share one row height */
+.md-body table,
+.smain table {
+  font-size: var(--text-meta);
+}
+.md-body :is(th, td),
+.smain :is(th, td) {
+  height: var(--row-h-dense);
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: var(--row-px);
+  font-size: var(--text-meta);
+}
+.smain :is(th, td):first-child {
+  padding-left: 0;
+}
+.logs-body .font-mono {
+  font-size: var(--text-meta);
+  line-height: var(--row-h-dense);
+}
+.logs-body .font-mono .h-6 {
+  height: var(--row-h-dense);
+}
+
+/* chips: one size and radius for every chip */
+[data-slot='chip'] {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+}
+
+/* tooltips: one look */
+[role='tooltip'] {
+  font-size: var(--text-meta);
+  padding: 3px 8px;
+  border-radius: var(--radius-md);
+}

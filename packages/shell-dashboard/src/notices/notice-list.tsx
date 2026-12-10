@@ -1,5 +1,4 @@
 import type { NoticeKind, RegionHost } from '@agentage/app';
-import { Button } from '@agentage/components/button';
 import { ToastProvider, useToast } from '@agentage/components/toast';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -50,9 +49,9 @@ export const InboxBody = ({ regions, notices }: { regions: RegionHost; notices: 
     <div data-inbox="">
       <div className="ntools">
         <span>{unread ? `${unread} unread` : list.length ? 'All read' : 'All caught up'}</span>
-        <Button variant="ghost" size="sm" disabled={!unread} onClick={notices.markAllRead}>
+        <button className="linkbtn" disabled={!unread} onClick={notices.markAllRead}>
           Mark all read
-        </Button>
+        </button>
       </div>
       {list.map((n) => (
         <div key={n.key} className={n.read ? 'nitem read' : 'nitem'} data-kind={n.kind ?? 'info'}>

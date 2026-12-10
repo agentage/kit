@@ -1,6 +1,5 @@
 import { Region, useAppShell } from '@agentage/app';
 import { Markdown } from '@agentage/components/markdown';
-import { Prose } from '@agentage/components/prose';
 import { Ellipsis, Info, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MemoryDetails } from './memory-details.js';
@@ -90,9 +89,9 @@ export const MemoryApp = () => {
       </Region>
       <div className="demo-page" ref={box} key={path}>
         {note ? (
-          <Prose size="md">
+          <div className="md-body">
             <Markdown>{note.body}</Markdown>
-          </Prose>
+          </div>
         ) : (
           <p className="muted">No note at {path}.</p>
         )}

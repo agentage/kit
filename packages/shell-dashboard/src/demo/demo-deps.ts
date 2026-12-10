@@ -1,0 +1,31 @@
+import type { EventSourceLike, ShellDeps } from '@agentage/shell-core';
+import { DEMO_DISCOVERY, DEMO_SESSION } from './demo-data.js';
+import { DEMO_APPS } from './demo-apps.js';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+const quiet: EventSourceLike = {
+  readyState: 1,
+  addEventListener: () => undefined,
+  close: () => undefined,
+};
+
+// The host feeds and app modules from memory: demo mode makes no network call.
+export const demoDeps = (): ShellDeps => ({
+  fetch: async (input) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.endsWith('/.well-known/agentage-host.json')) return json(DEMO_DISCOVERY);
+    if (url.endsWith('/shell/session')) return json(DEMO_SESSION);
+    return json({ success: false, error: { code: 'demo', message: 'Not in the demo' } }, 404);
+  },
+  events: () => quiet,
+  importModule: async (url) => {
+    const App = DEMO_APPS[url.replace(/^demo:/, '')];
+    if (!App) throw new Error(`${url} is not a demo app`);
+    return { default: App };
+  },
+});

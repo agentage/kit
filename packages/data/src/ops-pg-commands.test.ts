@@ -35,8 +35,10 @@ afterAll(async () => {
 
 // A data service as a command in its container sees it: the data folder, data.json with the postgres database
 // of notes (with `sqlite`, a sqlite database only), the mounts of the service, and the service on the ops socket
-// (here one that answers as the real one).
-const service = (more: { admin?: string | false; users?: string[]; sqlite?: boolean } = {}) => {
+// (here one that answers as the real one; with `busy`, it cannot close the handles).
+const service = (
+  more: { admin?: string | false; users?: string[]; sqlite?: boolean; busy?: boolean } = {}
+) => {
   const root = mkdtempSync(join(tmpdir(), 'ops-pg-cmd-'));
   made.push(root);
   const data = join(root, 'data');
@@ -59,7 +61,11 @@ const service = (more: { admin?: string | false; users?: string[]; sqlite?: bool
       const line = chunk.toString('utf8').trim();
       asked.push(line);
       socket.end(
-        line.startsWith('close') ? `closed ${line.slice(6)}\n` : `released ${line.slice(8)}\n`
+        !line.startsWith('close')
+          ? `released ${line.slice(8)}\n`
+          : more.busy
+            ? 'error the handles of the user are still in use\n'
+            : `closed ${line.slice(6)}\n`
       );
     });
   });
@@ -130,6 +136,7 @@ describe.runIf(live)('export-user and delete-user with the postgres rows of the 
     ]);
     expect(existsSync(join(s.data, 'user-a'))).toBe(false);
     expect(await rows()).toEqual([{ owner: 'user-b', body: 'b1' }]);
+    // One close: it comes right before the rows and the folder.
     expect(s.asked).toEqual(['close user-a', 'release user-a']);
   });
 
@@ -168,6 +175,18 @@ describe.runIf(live)('export-user and delete-user with the postgres rows of the 
       1,
       true,
     ]);
+    expect(existsSync(join(s.data, 'user-b'))).toBe(true);
+    expect(await rows()).toEqual([{ owner: 'user-b', body: 'b1' }]);
+    // The rows failed after the close: the release goes out, and the files stay.
+    expect(s.asked).toEqual(['close user-b', 'release user-b']);
+  });
+
+  it('when the service could not close the handles, the rows of postgres stay too', async () => {
+    const s = service({ users, busy: true });
+    await s.listen();
+    const got = await run(['delete-user', 'user-b', '--yes'], s);
+    await s.close();
+    expect([got.code, got.err.includes('did not close the handles of user-b')]).toEqual([1, true]);
     expect(existsSync(join(s.data, 'user-b'))).toBe(true);
     expect(await rows()).toEqual([{ owner: 'user-b', body: 'b1' }]);
     expect(s.asked).toEqual(['close user-b', 'release user-b']);

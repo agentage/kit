@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -12,13 +12,13 @@ import { as, seed, SQLITE_TESTS, sqlOn, sqlServer } from './test-support/sql-ser
 
 const PUT = { op: 'run', sql: 'INSERT INTO t (body) VALUES (?)', params: ['mine'] };
 const socketPath = async () => join(await mkdtemp(join(tmpdir(), 'ops-sock-')), 'ops.sock');
-// The operator command with its streams read to the end; `renewMs` is the wait before a second close.
-const ops = async (args: string[], env: Record<string, string>, renewMs?: number) => {
+// The operator command with its streams read to the end.
+const ops = async (args: string[], env: Record<string, string>) => {
   const [stdout, stderr] = [new PassThrough(), new PassThrough()];
   const [out, err]: [Buffer[], Buffer[]] = [[], []];
   stdout.on('data', (c: Buffer) => void out.push(c));
   stderr.on('data', (c: Buffer) => void err.push(c));
-  const code = await runOps(args, { env, stdout, stderr, renewMs });
+  const code = await runOps(args, { env, stdout, stderr });
   return { code, out: Buffer.concat(out).toString(), err: Buffer.concat(err).toString() };
 };
 
@@ -125,25 +125,27 @@ describe('delete-user and a service on the socket', () => {
     }
   });
 
-  it('asks the service to close the handles again when the walks took long', async () => {
-    const s = await fakeService((line, socket) =>
+  it('asks for the close once, after the walk of the folder and right before the removal', async () => {
+    let data = '';
+    const s = await fakeService((line, socket) => {
+      // A write of the user that ends while the close is on its way.
+      if (line.startsWith('close')) writeFileSync(join(data, 'alice', 'notes', 'late'), 'x');
       socket.end(
         line.startsWith('close') ? `closed ${line.slice(6)}\n` : `released ${line.slice(8)}\n`
-      )
-    );
+      );
+    });
     try {
-      const { data, env } = aliceOf(s);
-      // Every removal is long with a wait of 0: the close comes again before the folder goes.
-      const slow = await ops(['delete-user', 'alice', '--yes', '--files-only'], env, 0);
-      expect([slow.code, s.asked, existsSync(join(data, 'alice'))]).toEqual([
+      const made = aliceOf(s);
+      data = made.data;
+      writeFileSync(join(data, 'alice', 'notes', 'a'), 'abc');
+      const got = await ops(['delete-user', 'alice', '--yes', '--files-only'], made.env);
+      expect([got.code, s.asked, existsSync(join(data, 'alice'))]).toEqual([
         0,
-        ['close alice', 'close alice', 'release alice'],
+        ['close alice', 'release alice'],
         false,
       ]);
-      s.asked.length = 0;
-      await aliceOf(s);
-      const fast = await ops(['delete-user', 'alice', '--yes', '--files-only'], env);
-      expect([fast.code, s.asked]).toEqual([0, ['close alice', 'release alice']]);
+      // The numbers are those of the walk, which came before the close: the late file is not in them.
+      expect(got.err).toMatch(/^removed alice 3 bytes in all$/m);
     } finally {
       await s.close();
     }

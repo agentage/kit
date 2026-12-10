@@ -1,5 +1,6 @@
-import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   databaseTypeOf,
   type DbCall,
@@ -16,8 +17,9 @@ import type { PgTarget } from './postgres/pools.js';
 // owned-table rule of the kit (pg-rule.ts): its column owner holds the sub. Each call runs as the admin login of
 // the service, the login of the admin door: that login passes the policy.
 const HOST = { kind: 'cloud' } as const;
-// A page is PAGE rows at most. It starts at one row and doubles while a page stays under PAGE_BYTES. A page over
-// the reply cap of a call (16 MiB, db-run.ts) is read again in two, down to one row.
+// A page is PAGE rows at most. It starts at one row and doubles while a page stays under PAGE_BYTES of text,
+// in bytes of UTF-8 as the reply cap counts. A page over the reply cap of a call (16 MiB, db-run.ts) is read
+// again in two, down to one row.
 const PAGE = 100;
 const PAGE_BYTES = 4 * 1024 * 1024;
 const FILE_NAME = /^[A-Za-z0-9_-]{1,64}$/;
@@ -102,63 +104,78 @@ const userRows = (postgres: PgDatabases, bases: Base[]): UserRows => ({
             `refused: table ${name} of ${b.place} is not a file name; export it by hand`
           );
     for (const [{ target, ext, place }, tables] of lists) {
-      // An export unpacked back into the folder is not mixed with this one.
-      await rm(join(dir, ext, 'postgres'), { recursive: true, force: true });
-      for (const { name: table, kind } of tables) {
-        const out = join(dir, ext, 'postgres', target.database, `${table}.jsonl`);
-        // The pages go by a cursor (the table and the place of the row), not by an offset: a row that a user
-        // updates or writes meanwhile does not shift the others. What can still happen is in the docs.
-        const statement = (after: string[] | undefined, size: number): DbCall => ({
-          op: 'all',
-          // The JSON text comes from postgres itself, a column by column: a bigint keeps its digits. A line
-          // feed and a carriage return in it are white space between the parts of a json value (a string
-          // has them escaped), so each goes out as a space: one row is one line.
-          sql: `select x.tableoid::text as oid, x.ctid::text as tid,
-              replace(replace(row_to_json(x)::text, chr(10), ' '), chr(13), ' ') as row
-            from ${only(kind)} public.${ident(table)} x where x.owner = $1${
-              after ? ' and (x.tableoid, x.ctid) > ($2::oid, $3::tid)' : ''
+      const home = join(dir, ext, 'postgres', target.database);
+      // The place is written into a new folder beside the old export of it. The old export goes, and the new
+      // folder takes its name, when each table is written. So an export unpacked back into the folder is not
+      // mixed with this one, and a refusal leaves the export that is there.
+      const fresh = `${home}.new-${randomBytes(6).toString('hex')}`;
+      // One folder for the place, made at its first row. `made` tells at the end whether the place wrote.
+      let made = false;
+      try {
+        for (const { name: table, kind } of tables) {
+          const out = join(fresh, `${table}.jsonl`);
+          // The pages go by a cursor (the table and the place of the row), not by an offset: a row that a user
+          // updates or writes meanwhile does not shift the others. What can still happen is in the docs.
+          const statement = (after: string[] | undefined, size: number): DbCall => ({
+            op: 'all',
+            // The JSON text comes from postgres itself, a column by column: a bigint keeps its digits. A line
+            // feed and a carriage return in it are white space between the parts of a json value (a string
+            // has them escaped), so each goes out as a space: one row is one line.
+            sql: `select x.tableoid::text as oid, x.ctid::text as tid,
+                replace(replace(row_to_json(x)::text, chr(10), ' '), chr(13), ' ') as row
+              from ${only(kind)} public.${ident(table)} x where x.owner = $1${
+                after ? ' and (x.tableoid, x.ctid) > ($2::oid, $3::tid)' : ''
+              }
+              order by x.tableoid, x.ctid limit ${size}`,
+            params: after ? [sub, ...after] : [sub],
+          });
+          // One page. A page over the reply cap of a call is read again from the same cursor in two, down to
+          // one row: then the command stops, as no caller can read that row through the service.
+          const read = async (after: string[] | undefined, size: number) => {
+            for (let n = size; ; n = Math.max(1, n >> 1)) {
+              try {
+                const got = (await postgres.adminCall(target, sub, statement(after, n))) as Row[];
+                return { got, size: n };
+              } catch (err) {
+                if (!tooLarge(err)) throw err;
+                if (n === 1)
+                  throw new Error(
+                    `refused: one row of ${place}/${table} is over the reply cap of a call; export it by hand`
+                  );
+              }
             }
-            order by x.tableoid, x.ctid limit ${size}`,
-          params: after ? [sub, ...after] : [sub],
-        });
-        // One page. A page over the reply cap of a call is read again from the same cursor in two, down to one
-        // row: then the command stops, as no caller can read that row through the service.
-        const read = async (after: string[] | undefined, size: number) => {
-          for (let n = size; ; n = Math.max(1, n >> 1)) {
-            try {
-              const got = (await postgres.adminCall(target, sub, statement(after, n))) as Row[];
-              return { got, size: n };
-            } catch (err) {
-              if (!tooLarge(err)) throw err;
-              if (n === 1)
-                throw new Error(
-                  `refused: one row of ${place}/${table} is over the reply cap of a call; export it by hand`
-                );
-            }
+          };
+          let rows = 0;
+          for (let after: string[] | undefined, size = 1, top = PAGE; ;) {
+            const page = await read(after, size);
+            const { got } = page;
+            if (!got.length) break;
+            const text = got.map((r) => `${r['row']}\n`).join('');
+            if (!made) void (await mkdir(fresh, { recursive: true, mode: 0o700 }), (made = true));
+            // The file is written from new: a file of a run before is not added to.
+            await (rows
+              ? appendFile(out, text, { mode: 0o600 })
+              : writeFile(out, text, { mode: 0o600 }));
+            rows += got.length;
+            const last = got.at(-1);
+            if (got.length < page.size || !last) break;
+            after = [last['oid'], last['tid']];
+            // The bytes of the page are those of UTF-8, as the reply cap counts them.
+            const bytes = got.reduce((n, r) => n + Buffer.byteLength(r['row']), 0);
+            // `top` is the largest size that is asked for in this table. A cut brings it down at once. A page
+            // of that size under PAGE_BYTES raises it by one row: the size grows again after a cut, and a table
+            // with large rows here and there makes few pages that fail.
+            if (page.size < size) top = page.size;
+            else if (size === top && top < PAGE && bytes < PAGE_BYTES) top++;
+            size = bytes < PAGE_BYTES ? Math.min(size * 2, top) : Math.min(size, top);
           }
-        };
-        let [rows, made] = [0, false];
-        // `top` is the largest size that passed a page of this table.
-        for (let after: string[] | undefined, size = 1, top = PAGE; ;) {
-          const page = await read(after, size);
-          const { got } = page;
-          if (!got.length) break;
-          const text = got.map((r) => `${r['row']}\n`).join('');
-          if (!made)
-            void (await mkdir(dirname(out), { recursive: true, mode: 0o700 }), (made = true));
-          // The file is written from new: a file of a run before is not added to.
-          await (rows
-            ? appendFile(out, text, { mode: 0o600 })
-            : writeFile(out, text, { mode: 0o600 }));
-          rows += got.length;
-          const last = got.at(-1);
-          if (got.length < page.size || !last) break;
-          after = [last['oid'], last['tid']];
-          if (page.size < size) top = page.size;
-          const bytes = got.reduce((n, r) => n + r['row'].length, 0);
-          size = bytes < PAGE_BYTES ? Math.min(size * 2, top) : Math.min(size, top);
+          if (rows) counts.push({ place, table, rows });
         }
-        if (rows) counts.push({ place, table, rows });
+        await rm(home, { recursive: true, force: true });
+        if (made) await rename(fresh, home);
+      } catch (err) {
+        await rm(fresh, { recursive: true, force: true });
+        throw err;
       }
     }
     return counts;

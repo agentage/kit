@@ -1,16 +1,46 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLog, ownedTableSql } from '@agentage/extension/internal';
 import { dataLog } from './app.js';
 import { rowsOf } from './ops-pg.js';
 import { createPgDatabases } from './pg-databases.js';
+import type * as pgd from './pg-databases.js';
 import { fileLogins } from './pg-logins.js';
 import { PG_DATA_FILE, pgSecrets } from './test-support/pg-server.js';
 import { livePg, pgFixture, type PgFixture } from './test-support/postgres.js';
+
+// The size of each page that copy asks for, in the order of its calls: read from the SQL of the admin calls.
+const asked: { table: string; size: number }[] = [];
+vi.mock('./pg-databases.js', async (load) => {
+  const real = await load<typeof pgd>();
+  return {
+    ...real,
+    createPgDatabases: (deps: pgd.PgDatabasesDeps) => {
+      const made = real.createPgDatabases(deps);
+      return {
+        ...made,
+        adminCall: (...args: Parameters<typeof made.adminCall>) => {
+          const page = /from (?:only\s+)?public\."([^"]+)" x where[\s\S]*limit (\d+)$/.exec(
+            args[2].sql ?? ''
+          );
+          if (page) asked.push({ table: page[1] ?? '', size: Number(page[2]) });
+          return made.adminCall(...args);
+        },
+      };
+    },
+  };
+});
 
 const live = livePg(3);
 let fx: PgFixture;
@@ -74,6 +104,11 @@ const count = (sql: string) =>
   fx.sql(`select count(*)::int as n from ${sql}`) as Promise<{ n: number }[]>;
 
 describe.runIf(live)('the postgres rows of one user for the operator commands', () => {
+  beforeEach(() => {
+    asked.length = 0;
+  });
+  const pages = (table: string) => asked.filter((p) => p.table === table).map((p) => p.size);
+
   it('remove: the rows of the user go, the rows of another user stay; a user with no row is no count', async () => {
     await filled();
     const rows = await rowsOf(container(), dataLog('0.1.0'));
@@ -189,24 +224,27 @@ describe.runIf(live)('the postgres rows of one user for the operator commands', 
       ]);
       expect(readFileSync(join(old, 'notes.jsonl'), 'utf8').trimEnd().split('\n')).toHaveLength(2);
       expect(existsSync(join(old, 'gone.jsonl'))).toBe(false);
+      // The new folder took the name of the old one, and no folder of work stays.
+      expect(readdirSync(dirname(old))).toEqual(['pg']);
     } finally {
       await rows?.end();
     }
   });
 
-  it('copy cuts a page of big rows: a user whose rows are too big for one page is exported all the same', async () => {
-    // A fresh table, so its rows are in the order of their insert: seven small rows, then eight of 2.1 MiB. The
-    // page of 8 is over the reply cap of a call (16 MiB), so it is read again in two pages of 4.
+  it('copy cuts a page of big rows and grows again after it: a user whose rows are too big for one page is exported all the same', async () => {
+    // A fresh table, so its rows are in the order of their insert: seven small rows, then eight of 2.1 MiB,
+    // then thirty small rows again. The page of 8 is over the reply cap of a call (16 MiB), so it is read
+    // again in two pages of 4. Then the size grows by one row with each page that passes.
     await made('bigs', ['create table bigs (id serial primary key, body text)']);
     await fx.sql(
-      `insert into bigs (owner, body) select 'user-f', case when g <= 7 then 'f' || g else repeat('x', 2202009) end
-       from generate_series(1, 15) g`
+      `insert into bigs (owner, body) select 'user-f', case when g <= 7 or g > 15 then 'f' || g else repeat('x', 2202009) end
+       from generate_series(1, 45) g`
     );
     const env = container();
     const rows = await rowsOf(env, dataLog('0.1.0'));
     try {
       expect(await rows?.copy('user-f', join(env.dir, 'out'))).toEqual([
-        { place: 'notes/pg', table: 'bigs', rows: 15 },
+        { place: 'notes/pg', table: 'bigs', rows: 45 },
       ]);
       const read = readFileSync(
         join(env.dir, 'out', 'notes', 'postgres', 'pg', 'bigs.jsonl'),
@@ -216,35 +254,60 @@ describe.runIf(live)('the postgres rows of one user for the operator commands', 
         .trimEnd()
         .split('\n')
         .map((l) => JSON.parse(l) as { id: number; body: string });
-      expect(got.map((r) => r.id)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
-      expect(got.slice(0, 7).map((r) => r.body)).toEqual([
-        'f1',
-        'f2',
-        'f3',
-        'f4',
-        'f5',
-        'f6',
-        'f7',
-      ]);
-      expect(got.slice(7).map((r) => r.body.length)).toEqual(Array<number>(8).fill(2202009));
+      expect(got.map((r) => r.id)).toEqual(Array.from({ length: 45 }, (_, i) => i + 1));
+      expect(got.filter((r) => r.body.length === 2202009).map((r) => r.id)).toEqual(
+        Array.from({ length: 8 }, (_, i) => i + 8)
+      );
+      expect(pages('bigs')).toEqual([1, 2, 4, 8, 4, 4, 4, 5, 6, 7, 8, 9]);
     } finally {
       await rows?.end();
     }
   });
 
-  it('copy stops on one row over the reply cap of a call, and names the table', async () => {
-    // The reply cap of a call is 16 MiB: one row of 17.2 MB is over it, and no page can be smaller.
-    await made('huge', ['create table huge (id serial primary key, body text)']);
-    await fx.sql("insert into huge (owner, body) values ('user-h', repeat('x', 17200000))");
+  it('copy counts a page in bytes of UTF-8, as the reply cap does: a page of wide rows stops growing at 4 MiB', async () => {
+    // 40 rows of 100000 euro signs: 300000 bytes in each and 100000 characters. In bytes a page of 16 is
+    // over 4 MiB, so the size stays at 16. In characters it is under it, and a page of 32 would follow.
+    await made('wide', ['create table wide (id serial primary key, body text)']);
+    await fx.sql(
+      "insert into wide (owner, body) select 'user-w', repeat('€', 100000) from generate_series(1, 40)"
+    );
     const env = container();
     const rows = await rowsOf(env, dataLog('0.1.0'));
     try {
-      await expect(rows?.copy('user-h', join(env.dir, 'out'))).rejects.toThrow(
+      expect(await rows?.copy('user-w', join(env.dir, 'out'))).toEqual([
+        { place: 'notes/pg', table: 'wide', rows: 40 },
+      ]);
+      expect(pages('wide')).toEqual([1, 2, 4, 8, 16, 16]);
+    } finally {
+      await rows?.end();
+      await fx.sql('drop table wide');
+    }
+  });
+
+  it('copy stops on one row over the reply cap of a call, names the table, and leaves the export that is there', async () => {
+    // The reply cap of a call is 16 MiB: one row of 17.2 MB is over it, and no page can be smaller. The table
+    // before it in the order is written, into the folder of the new export only.
+    await made('aaa', ['create table aaa (id serial primary key, body text)']);
+    await fx.sql("insert into aaa (owner, body) values ('user-h', 'h1')");
+    await made('huge', ['create table huge (id serial primary key, body text)']);
+    await fx.sql("insert into huge (owner, body) values ('user-h', repeat('x', 17200000))");
+    // An export of a run before, unpacked back into the folder.
+    const out = join(mkdtempSync(join(tmpdir(), 'ops-pg-old-')), 'user-h');
+    const home = join(out, 'notes', 'postgres', 'pg');
+    mkdirSync(home, { recursive: true });
+    writeFileSync(join(home, 'notes.jsonl'), '{"old":1}\n');
+    const env = container();
+    const rows = await rowsOf(env, dataLog('0.1.0'));
+    try {
+      await expect(rows?.copy('user-h', out)).rejects.toThrow(
         'refused: one row of notes/pg/huge is over the reply cap of a call; export it by hand'
       );
+      expect(readdirSync(home)).toEqual(['notes.jsonl']);
+      expect(readFileSync(join(home, 'notes.jsonl'), 'utf8')).toBe('{"old":1}\n');
     } finally {
       await rows?.end();
       await fx.sql('drop table huge');
+      await fx.sql('drop table aaa');
     }
   });
 

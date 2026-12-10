@@ -15,6 +15,7 @@ import { capHolds, executorOf } from './memory-cap.js';
 import { createReplyGate } from './reply-gate.js';
 import { UNWATCHED } from './memory-watch.js';
 import { migrateRoute } from './migrate-route.js';
+import { cleanStages } from './migration-store.js';
 import { gitOf, type GitParts } from './git-start.js';
 import { hardenServer } from './server-limits.js';
 import { sqlRoute } from './sql-route.js';
@@ -106,6 +107,11 @@ export const startData = async (env: Env, log?: kit.Log): Promise<DataServer> =>
       'no kernel memory cap (RLIMIT_DATA) for SQLite: the data service runs on Linux only'
     );
   const used = log ?? dataLog(config.version);
+  // A crash can leave a staging folder of a migration store. No migration runs at a start, so it goes now.
+  const { removed, failed } = await cleanStages(config.dataDir);
+  if (removed.length) used.info('staging folders of migrations removed', { count: removed.length });
+  if (failed.length)
+    used.warn('staging folders of migrations were not cleaned', { folders: failed });
   const file = parseDataFile(await readFile(config.dataFile, 'utf8'), config.dataFile);
   const ring = await loadKeys(file, config);
   const { keys } = kit.remoteKeys(config.issuer);

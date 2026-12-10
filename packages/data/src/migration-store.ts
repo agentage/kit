@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { link, lstat, mkdir, open, realpath, rm } from 'node:fs/promises';
+import { link, lstat, mkdir, open, readdir, realpath, rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { fail, migrationsIn, SharedError } from '@agentage/extension/internal';
@@ -86,6 +86,46 @@ const stageAndPublish = async (
   } finally {
     await rm(stage, { recursive: true, force: true });
   }
+};
+
+// The name of a staging folder. A crash between its making and its removal leaves it: no reader looks in it,
+// and the operator commands skip each dot name.
+const STAGED = /^\.stage-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+// The staging folders under `<dataDir>/_migrations/<ext>/` that a crash left. Each one is named
+// `<ext>/<name>`: in `removed`, or in `failed` when it stayed. An error on one folder stops nothing.
+// The service is one process by container and no migration runs at its start, so the start calls this. A link
+// is never followed: `_migrations` and the folder of an extension must be plain folders.
+export const cleanStages = async (
+  dataDir: string
+): Promise<{ removed: string[]; failed: string[] }> => {
+  const root = join(resolve(dataDir), '_migrations');
+  const removed: string[] = [];
+  const failed: string[] = [];
+  const plain = async (path: string) =>
+    (await lstat(path).catch(() => undefined))?.isDirectory() ?? false;
+  if (!(await plain(root))) return { removed, failed };
+  const exts = await readdir(root, { withFileTypes: true }).catch(() => undefined);
+  if (!exts) return { removed, failed: ['_migrations/'] };
+  for (const ext of exts) {
+    if (!ext.isDirectory()) continue;
+    const dir = join(root, ext.name);
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => undefined);
+    if (!entries) {
+      failed.push(`${ext.name}/`);
+      continue;
+    }
+    for (const entry of entries) {
+      if (!STAGED.test(entry.name)) continue;
+      const name = `${ext.name}/${entry.name}`;
+      // A link of that name goes as a link: its target stays.
+      await rm(join(dir, entry.name), { recursive: true, force: true }).then(
+        () => void removed.push(name),
+        () => void failed.push(name)
+      );
+    }
+  }
+  return { removed, failed };
 };
 
 // The files of one database: the new ones are stored; false when none was new.

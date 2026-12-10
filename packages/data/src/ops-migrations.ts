@@ -24,12 +24,17 @@ export type MigrationService = {
   release: (user: string) => Promise<void>;
 };
 
+// A text of the service or of the store, with the prefix of the operator commands.
+const refused = (err: unknown): never => {
+  throw new Error(`refused: ${(err as Error).message}`);
+};
+
 // The folder of the stored files. The rule of the names gives a refusal with the prefix of the commands.
 const folderOf = (dataDir: string, ext: string, name: string): string => {
   try {
     return migrationsPath(dataDir, { ext, name });
   } catch (err) {
-    throw new Error(`refused: ${(err as Error).message}`);
+    throw refused(err);
   }
 };
 
@@ -42,12 +47,17 @@ const plainFile = async (path: string): Promise<boolean> => {
   return stat?.isFile() ?? false;
 };
 
-// The stored files: the plain files whose name is a name of a migration, in the order of the names.
-const storedIn = async (dir: string): Promise<string[]> =>
-  (await readdir(dir, { withFileTypes: true }))
-    .filter((e) => e.isFile() && MIGRATION_NAME.test(e.name))
-    .map((e) => e.name)
-    .sort();
+// The stored files, in the order of the names. A stray entry is refused: the reader of the service
+// refuses the whole folder while it is there, so each open of the database fails.
+const storedIn = async (dir: string, ext: string, name: string): Promise<string[]> => {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const stray = entries.find((e) => !(e.isFile() && MIGRATION_NAME.test(e.name)));
+  if (stray)
+    throw new Error(
+      `refused: ${stray.name} is not a stored migration file, and the service refuses the folder of ${ext} and ${name} while it is there`
+    );
+  return entries.map((e) => e.name).sort();
+};
 
 // PRAGMA user_version counts the files that ran in one database. The open is read only, and the close is
 // its own: an error of the read stops the command.
@@ -87,6 +97,16 @@ const lastCheck = (stored: string[], file: string, ext: string, name: string): v
     );
 };
 
+// A staging folder of a post of migrations, or one that a crash left: the service removes those at its
+// start only, so the command refuses while one is there.
+const noStaging = async (dir: string, ext: string): Promise<void> => {
+  const entries = await readdir(join(dir, '..'), { withFileTypes: true });
+  if (entries.some((e) => e.isDirectory() && e.name.startsWith('.stage-')))
+    throw new Error(
+      `refused: a post of migrations is in flight for ${ext}, or a crash left its staging folder; the service removes it at its start`
+    );
+};
+
 export const deleteMigration = async (
   dataDir: string,
   [ext = '', name = '', file = '']: string[],
@@ -102,8 +122,8 @@ export const deleteMigration = async (
     throw new Error(`refused: ${file} is not a name of a migration file (NNN-name.sql)`);
   if (!(await realDir(dir)))
     throw new Error(`refused: no stored migration of ${ext} for the database ${name}`);
-  await assertPlainDir(dataDir, [ext, name]);
-  const stored = await storedIn(dir);
+  await assertPlainDir(dataDir, [ext, name]).catch(refused);
+  const stored = await storedIn(dir, ext, name);
   lastCheck(stored, file, ext, name);
   const at = stored.indexOf(file);
   const holders = await holdersOf(dataDir, ext, name);
@@ -126,19 +146,35 @@ export const deleteMigration = async (
     }
   };
 
-  // The dry run reads the versions of the holders and says what would go. It parks nobody, and its verdict
-  // is the one of the real run.
-  if (flags['dry-run']) {
-    await versions();
-    io.stderr.write(`would remove ${rel} (${bytes} bytes), the last of ${stored.length} files\n`);
-    return;
-  }
+  // The second look, before `would remove` in the dry run and right before the removal: the file must
+  // still be the last one, no staging folder may be there, and no holder may have appeared meanwhile.
+  const secondLook = async (): Promise<void> => {
+    lastCheck(await storedIn(dir, ext, name), file, ext, name);
+    await noStaging(dir, ext);
+    const late = (await holdersOf(dataDir, ext, name)).find((h) => !holders.includes(h));
+    if (late)
+      throw new Error(
+        `refused: the database of ${late} was made during the run, and nothing was read of it; run the command again`
+      );
+  };
 
-  // The global database has no user to park: the service must be stopped for it.
+  // The global database has no user to park: the service must be stopped for it, in the dry run too.
   if (holders.includes('_global') && (await serviceLive(io.env)))
     throw new Error(
       `refused: the global database of ${ext} and ${name} cannot be closed while the service runs; stop the data service first`
     );
+
+  // The dry run reads the versions of the holders and says what would go. It parks nobody, and its verdict
+  // is the one of the real run.
+  if (flags['dry-run']) {
+    await versions();
+    await secondLook();
+    io.stderr.write(`would remove ${rel} (${bytes} bytes), the last of ${stored.length} files\n`);
+    return;
+  }
+
+  // Refused before the parks: no user is parked for a staging refusal that was known at the start.
+  await noStaging(dir, ext);
   const parked: string[] = [];
   try {
     // The holders are parked in turn; the ones that the service closed come into the list.
@@ -146,19 +182,11 @@ export const deleteMigration = async (
       if (holder !== '_global' && (await service.park(holder))) parked.push(holder);
     // The read comes after the parks: no handle of the service can run the file in the meantime.
     await versions();
-    // The second look, with the holders parked: the file must still be the last one, and no post of
-    // migrations may run for the extension.
-    lastCheck(await storedIn(dir), file, ext, name);
-    const staging = (await readdir(join(dir, '..'), { withFileTypes: true })).some(
-      (e) => e.isDirectory() && e.name.startsWith('.stage-')
-    );
-    if (staging)
-      throw new Error(
-        `refused: a post of migrations is in flight for ${ext}; run the command again after it`
-      );
+    // The second look, with the holders parked, right before the removal.
+    await secondLook();
     await unlink(join(dir, file));
     // The folder of the database goes with its last file, when nothing else keeps it.
-    if (!(await storedIn(dir)).length)
+    if (!(await storedIn(dir, ext, name)).length)
       await rmdir(dir).catch((err: NodeJS.ErrnoException) => {
         if (err.code !== 'ENOTEMPTY') throw err;
       });

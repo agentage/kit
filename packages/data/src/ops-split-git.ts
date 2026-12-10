@@ -314,7 +314,15 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
   for (const t of plan.targets) {
     const want = aim.get(t.repo)!;
     // A repo that is as the old repo has it now needs no git call.
-    if (existsSync(t.repo) && same(await nowOf(t.repo, io), want)) continue;
+    if (existsSync(t.repo) && same(await nowOf(t.repo, io), want)) {
+      // The copy can have died before it wrote the file, as after a restore from a snapshot: the ledger
+      // comes back, and the values are those of the old repo, which the repo has.
+      if (!existsSync(join(t.repo, LEDGER)))
+        await writeFile(join(t.repo, LEDGER), `${JSON.stringify(Object.fromEntries(want))}\n`, {
+          mode: 0o600,
+        });
+      continue;
+    }
     await makeRepo(t.repo);
     const specs = [...new Set(t.moves.map((m) => specOf(t, m.kind)))];
     await gitIn(t.repo, [

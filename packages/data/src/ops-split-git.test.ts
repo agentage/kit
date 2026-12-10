@@ -909,6 +909,25 @@ describe('ops split-git --back-sync', () => {
     expect(got.err).toContain('git failed on');
   });
 
+  it('a ref that the old repo lacks has a lease on no value: a hand that makes it after the read refuses the push', async () => {
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    // A new branch in a repo of the split, made after the copy: the old repo has no ref for it.
+    const made = move(repoOf('alice', 'notes'), 'refs/heads/late', {
+      'note.md': 'made in the split\n',
+    });
+    const late: string[] = [];
+    hooks.beforePush.push(() =>
+      late.push(put(`${ALICE}/heads/late`, { 'note.md': 'after the read\n' }))
+    );
+    const got = await split('--back-sync');
+    expect([got.code, got.json().pushed, late.length]).toEqual([1, 0, 1]);
+    // The old repo keeps the write that came late.
+    expect(shaOf(old, `${ALICE}/heads/late`)).toBe(late[0]);
+    expect(made).not.toBe(late[0]);
+    expect(got.err).toContain('git failed on');
+  });
+
   it('refuses a link on the way to a repo of the split before the first push, as the copy does', async () => {
     seed();
     expect((await split('--copy')).code).toBe(0);
@@ -921,6 +940,8 @@ describe('ops split-git --back-sync', () => {
     expect(got.err).toContain(
       `refused: ${join(data, 'alice', 'memory', 'git')} is a symbolic link`
     );
+    // The refusal came before the first push: no call of git pushes.
+    expect(hooks.calls.filter((cmd) => cmd.includes('push'))).toEqual([]);
   });
 });
 

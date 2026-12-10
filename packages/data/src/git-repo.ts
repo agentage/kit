@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { lstat, mkdir, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import * as kit from '@agentage/extension/internal';
 import { type DataFile } from './data-file.js';
@@ -57,6 +57,31 @@ export const namedRepos = async (home: string): Promise<string[]> => {
     )
       names.push(entry.name);
   return names.sort();
+};
+
+// Whether the repo holds a ref, read from its folder and not through git (one process by repo would be
+// slow): a loose ref is a file under refs/, a packed one is a line of packed-refs. A repo that a refused
+// push left empty holds none.
+export const holdsRefs = async (repo: string): Promise<boolean> => {
+  const packed = await readFile(join(repo, 'packed-refs'), 'utf8').catch(() => '');
+  if (packed.split('\n').some((line) => line && !line.startsWith('#') && !line.startsWith('^')))
+    return true;
+  const under = async (dir: string): Promise<boolean> => {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (entry.isFile() && !entry.name.endsWith('.lock')) return true;
+      if (entry.isDirectory() && (await under(join(dir, entry.name)))) return true;
+    }
+    return false;
+  };
+  return under(join(repo, 'refs'));
+};
+
+// The named repos of a database that hold a ref, sorted: what a list answers.
+export const listedRepos = async (home: string): Promise<string[]> => {
+  const names = await namedRepos(home);
+  const held = await Promise.all(names.map((name) => holdsRefs(join(home, name, DEFAULT_REPO))));
+  return names.filter((_, at) => held[at]);
 };
 
 // The repo config is written by the service only; a push writes objects and refs, never config.

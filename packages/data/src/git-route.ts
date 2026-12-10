@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { type Request, type RequestHandler, type Response, Router } from 'express';
 import * as kit from '@agentage/extension/internal';
 import { type AuditStore } from './audit.js';
@@ -16,6 +17,7 @@ import {
   DEFAULT_REPO,
   ensureRepo,
   gitHome,
+  listedRepos,
   namedRepo,
   namedRepos,
   refCount,
@@ -25,7 +27,7 @@ import { type GitSlots } from './git-slots.js';
 import { keyOf, type KeyRing, requireKey } from './keys.js';
 import { holdSlot, inFlight } from './limits.js';
 import { failOf } from './sql-route.js';
-import { type UserTokenDeps } from './user-token.js';
+import { type DataAccess, type UserTokenDeps } from './user-token.js';
 
 export type GitDeps = {
   dataDir: string;
@@ -56,15 +58,21 @@ const serviceOf = (req: Request): Service => {
   return named;
 };
 
-// The doors of the SQL routes, after the key: a user token reads, receive-pack needs write, and the
+// The service of a smart HTTP request, kept for the handler.
+const gitService: RequestHandler = (req, res, next) => {
+  res.locals['gitService'] = serviceOf(req);
+  next();
+};
+const gitAccess = (req: Request): DataAccess =>
+  serviceOf(req) === 'git-receive-pack' ? 'write' : 'read';
+const storeAccess = (req: Request): DataAccess => (req.method === 'DELETE' ? 'write' : 'read');
+
+// The doors of the SQL routes, after the key: a user token reads, a push or a drop needs write, and the
 // door headers open the admin door, which reads and writes. The system door needs a global sqlite
 // database, so it never opens on git.
 const gitDoor =
-  (deps: GitDeps): RequestHandler =>
+  (deps: GitDeps, access: (req: Request) => DataAccess): RequestHandler =>
   async (req, res, next) => {
-    const service = serviceOf(req);
-    res.locals['gitService'] = service;
-    const access = () => (service === 'git-receive-pack' ? 'write' : 'read');
     await doorOf(req, res, { tokens: deps.tokens, file: deps.file, access });
     next();
   };
@@ -181,15 +189,54 @@ const answer =
     });
   };
 
+// GET /v1/git/:name: the named repos of the caller that hold a ref. DELETE /v1/git/:name/:repo: one goes,
+// with its folder. Neither starts git. An admin call writes its record first.
+const store =
+  (deps: GitDeps): RequestHandler =>
+  async (req: Request, res: Response) => {
+    const [{ service: key, ext }, door] = [keyOf(res), doorOfResponse(res)];
+    const name = String(req.params['name']);
+    // First the name: a database that git does not serve is 404, with or without a token.
+    declaredGit(deps.file, key, name);
+    if (door.kind === 'system') throw kit.fail('FORBIDDEN', 'git needs a token');
+    const home = gitHome(deps.dataDir, { sub: door.sub, ext, name });
+    // A repo name that is not a plain folder name is refused with no record. So the repo of the database
+    // itself cannot go through the drop: its name has a dot.
+    const named = req.params['repo'];
+    const repo = named === undefined ? '' : namedRepo(home, String(named));
+    const drop = req.method === 'DELETE';
+    await audited(deps, req, res, {
+      database: name,
+      type: 'git',
+      op: drop ? 'drop' : 'list',
+      route: `${req.method} ${req.baseUrl}${req.path}`,
+    });
+    deps.deleting.guard(door.sub);
+    if (!drop)
+      return void res.set('Cache-Control', 'no-store').json(kit.ok(await listedRepos(home)));
+    // One writer by database: a push into another repo of it holds the folder.
+    const unlock = deps.slots.lock(home);
+    try {
+      await rm(dirname(repo), { recursive: true, force: true });
+    } finally {
+      unlock();
+    }
+    res.status(204).end();
+  };
+
 // /v1/git/:name/repo.git/... is the repo of a git database; /v1/git/:name/:repo/repo.git/... is a named
-// repo of it. The key, a slot, the door, then git (spec 3.2, smart HTTP).
+// repo of it. The key, a slot, the door, then git (spec 3.2, smart HTTP). Then the list and the drop.
 export const gitRoutes = (deps: GitDeps): Router => {
-  const chain = [closeUnread, requireKey(deps.ring, 'service'), inFlight(), gitDoor(deps)];
+  const before = [closeUnread, requireKey(deps.ring, 'service'), inFlight()];
+  const chain = [...before, gitService, gitDoor(deps, gitAccess)];
   const router = Router();
   for (const at of ['', '/:repo']) {
     router.get(`/:name${at}/repo.git/info/refs`, ...chain, answer(deps));
     router.post(`/:name${at}/repo.git/git-upload-pack`, ...chain, answer(deps));
     router.post(`/:name${at}/repo.git/git-receive-pack`, ...chain, answer(deps));
   }
+  const named = [...before, gitDoor(deps, storeAccess)];
+  router.get('/:name', ...named, store(deps));
+  router.delete('/:name/:repo', ...named, store(deps));
   return router;
 };

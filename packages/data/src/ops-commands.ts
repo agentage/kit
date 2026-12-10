@@ -20,7 +20,7 @@ const PG_LINE =
 const KEPT_LINE = 'postgres: the rows of this user are kept (--files-only)\n';
 const USAGE =
   'usage: ops export-user <user> | delete-user <user> --yes [--files-only] | snapshot (archives go to stdout)\n' +
-  '       | split-git --from <bare repo> --ext <id> --dry-run\n';
+  '       | split-git --from <bare repo> --ext <id> (--dry-run | --copy)\n';
 
 // The log of a command is JSON lines on stderr: stdout is the archive.
 const opsLog = (env: Env) =>
@@ -176,6 +176,7 @@ export const runOps = async (argv: string[], io: OpsIo): Promise<number> => {
       yes: { type: 'boolean' },
       'files-only': { type: 'boolean' },
       'dry-run': { type: 'boolean' },
+      copy: { type: 'boolean' },
       from: { type: 'string' },
       ext: { type: 'string' },
     } as const;

@@ -111,4 +111,8 @@ Commands in the image, run by the estate operator on the stores node as `docker 
 - A named repo over 1000 refs, or a user over 1000 named repos, is over the limits of the kit. The report lists each one under `over`, one line by target and one by user.
 - A ref is refused when its user is not a user id of the data folder. It is refused when its vault is not a repo name of the kit. It is refused when its name is not a ref name of the kit, or over 200 characters. The report names each refused ref with its reason.
 - The list of refs is read in one command of at most 256 MiB of lines. A repo over that ends with a refusal, and nothing is written.
-- The copy of the refs into the repos of the users is not built yet.
+- `--copy` puts each ref of the report into the repo of its user. It makes each repo as the service makes one. Then it fetches the refs and their objects from the old repo over the file protocol.
+- `--copy` writes nothing with a refused name. The dry run is the report of what the operator settles first.
+- A second read of the old repo ends the copy. The report counts the repos that the copy wrote and the differences. The exit is 0 with 0 differences. The exit is 1 when the old repo changed during the copy: run it again.
+- A repo that is as the old repo has it now gets no git call. So a second copy takes the delta only.
+- Each repo holds the value of its refs after the copy in `split-git.json`.

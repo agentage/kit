@@ -90,7 +90,8 @@ export const listedRepos = async (home: string): Promise<string[]> => {
 };
 
 // The repo config is written by the service only; a push writes objects and refs, never config.
-const configText = (): string => {
+// writes the same config in a repo that it makes.
+export const configText = (): string => {
   const lines = ['[core]', '\trepositoryformatversion = 0', '\tbare = true'];
   let section = 'core';
   for (const [key, value] of GIT_SETTINGS) {

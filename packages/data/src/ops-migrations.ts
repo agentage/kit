@@ -127,6 +127,7 @@ export const deleteMigration = async (
   lastCheck(stored, file, ext, name);
   const at = stored.indexOf(file);
   const holders = await holdersOf(dataDir, ext, name);
+  const listed = new Set(holders);
   const bytes = (await lstat(join(dir, file))).size;
   const rel = relative(resolve(dataDir), join(dir, file));
   const fileOf = (holder: string) =>
@@ -151,7 +152,7 @@ export const deleteMigration = async (
   const secondLook = async (): Promise<void> => {
     lastCheck(await storedIn(dir, ext, name), file, ext, name);
     await noStaging(dir, ext);
-    const late = (await holdersOf(dataDir, ext, name)).find((h) => !holders.includes(h));
+    const late = (await holdersOf(dataDir, ext, name)).find((h) => !listed.has(h));
     if (late)
       throw new Error(
         `refused: the database of ${late} was made during the run, and nothing was read of it; run the command again`
@@ -185,8 +186,12 @@ export const deleteMigration = async (
     // The second look, with the holders parked, right before the removal.
     await secondLook();
     await unlink(join(dir, file));
-    // The folder of the database goes with its last file, when nothing else keeps it.
-    if (!(await storedIn(dir, ext, name)).length)
+    // The folder of the database goes with its last file, when no stored file keeps it. This listing refuses
+    // nothing: the removal is done, and an entry that lands now is a case for the next run.
+    const kept = (await readdir(dir, { withFileTypes: true })).some(
+      (e) => e.isFile() && MIGRATION_NAME.test(e.name)
+    );
+    if (!kept)
       await rmdir(dir).catch((err: NodeJS.ErrnoException) => {
         if (err.code !== 'ENOTEMPTY') throw err;
       });

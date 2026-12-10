@@ -151,6 +151,20 @@ const stubService = async () => {
   };
 };
 
+// The stored files of one database of delete-migration: folders 0700, files 0600, as the migrate route makes them.
+const stored = (ext: string, name: string, files: string[]) => {
+  const dir = join(data, '_migrations', ext, name);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  for (const f of files) writeFileSync(join(dir, f), `-- ${f}\n`, { mode: 0o600 });
+};
+
+// PRAGMA user_version of the sqlite/lite database of one holder, as the migrate route leaves it.
+const versioned = (user: string, n: number) => {
+  const db = new DatabaseSync(join(data, user, 'notes', 'sqlite', 'lite', 'db.sqlite'));
+  db.exec(`PRAGMA user_version = ${n}`);
+  db.close();
+};
+
 describe('ops export-user', () => {
   it('archives one user: SQLite mid-write opens cleanly, git as a bare repo, no other user', async () => {
     const live = new DatabaseSync(join(data, 'alice', 'notes', 'sqlite', 'lite', 'db.sqlite'));
@@ -367,6 +381,177 @@ describe('ops delete-user and a folder that cannot be read', () => {
       ]);
       expect(s.asked).toEqual(['close alice', 'release alice']);
       expect(existsSync(join(data, 'alice'))).toBe(true);
+    } finally {
+      await s.close();
+    }
+  });
+});
+
+describe('ops delete-migration', () => {
+  const last = '002-second.sql';
+  const storedDir = () => join(data, '_migrations', 'notes', 'lite');
+
+  it('the dry run prints the version of each holder and what would go, and parks nobody', async () => {
+    stored('notes', 'lite', ['001-first.sql', last]);
+    rmSync(join(data, '_global'), { recursive: true, force: true });
+    versioned('alice', 2);
+    versioned('bob', 1);
+    const s = await stubService();
+    try {
+      const got = await run(['delete-migration', 'notes', 'lite', last, '--dry-run'], s.env);
+      expect(got.code).toBe(0);
+      expect(got.err.split('\n')).toEqual([
+        'alice user_version 2',
+        'bob user_version 1',
+        expect.stringMatching(
+          /^would remove _migrations\/notes\/lite\/002-second\.sql \(\d+ bytes\), the last of 2 files$/
+        ),
+        '',
+      ]);
+      expect(existsSync(join(storedDir(), last))).toBe(true);
+      expect(s.asked).toEqual([]);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('the real run parks each holder, removes the last file, and releases the holders', async () => {
+    stored('notes', 'lite', ['001-first.sql', last]);
+    rmSync(join(data, '_global'), { recursive: true, force: true });
+    const s = await stubService();
+    try {
+      const got = await run(['delete-migration', 'notes', 'lite', last, '--yes'], s.env);
+      expect(got.code).toBe(0);
+      expect(s.asked).toEqual(['close alice', 'close bob', 'release alice', 'release bob']);
+      expect(existsSync(join(storedDir(), last))).toBe(false);
+      expect(existsSync(join(storedDir(), '001-first.sql'))).toBe(true);
+      expect(got.err.split('\n').at(-2)).toMatch(
+        /^removed _migrations\/notes\/lite\/002-second\.sql \d+ bytes$/
+      );
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('refuses when a holder ran the file, removes nothing, and releases the holders', async () => {
+    stored('notes', 'lite', ['001-first.sql', last]);
+    rmSync(join(data, '_global'), { recursive: true, force: true });
+    versioned('alice', 2);
+    const s = await stubService();
+    try {
+      const got = await run(['delete-migration', 'notes', 'lite', last, '--yes'], s.env);
+      expect(got.code).toBe(1);
+      expect(got.err).toContain(
+        'refused: 002-second.sql ran in the database of alice; remove nothing, and post a new migration instead'
+      );
+      expect(existsSync(join(storedDir(), last))).toBe(true);
+      expect(s.asked).toEqual(['close alice', 'close bob', 'release alice', 'release bob']);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('refuses a file that is not last, one that is not stored, and a database with no folder', async () => {
+    stored('notes', 'lite', ['001-first.sql', last]);
+    rmSync(join(data, '_global'), { recursive: true, force: true });
+    const early = await run(['delete-migration', 'notes', 'lite', '001-first.sql', '--dry-run']);
+    expect(early.code).toBe(1);
+    expect(early.err).toContain(
+      'refused: 001-first.sql is not the last stored migration: 002-second.sql is; remove that one first'
+    );
+    const held = await run(['delete-migration', 'notes', 'lite', '003-missing.sql', '--yes']);
+    expect(held.code).toBe(1);
+    expect(held.err).toContain('refused: 003-missing.sql is not stored for notes and lite');
+    const none = await run(['delete-migration', 'notes', 'other', '001-first.sql', '--dry-run']);
+    expect(none.code).toBe(1);
+    expect(none.err).toContain('refused: no stored migration of notes for the database other');
+    expect(existsSync(join(storedDir(), last))).toBe(true);
+  });
+
+  it('removes the folder of the database with its last file', async () => {
+    stored('notes', 'lite', ['001-first.sql']);
+    rmSync(join(data, '_global'), { recursive: true, force: true });
+    const s = await stubService();
+    try {
+      const got = await run(['delete-migration', 'notes', 'lite', '001-first.sql', '--yes'], s.env);
+      expect(got.code).toBe(0);
+      expect(existsSync(storedDir())).toBe(false);
+      expect(existsSync(join(data, '_migrations', 'notes'))).toBe(true);
+      expect(s.asked).toEqual(['close alice', 'close bob', 'release alice', 'release bob']);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('refuses the global database while the service answers, and goes on when the port is stopped', async () => {
+    stored('notes', 'lite', ['001-first.sql', last]);
+    const server: Server = createServer((_req, res) => res.end('ok'));
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const address = server.address();
+    const port = typeof address === 'object' && address ? String(address.port) : '0';
+    const s = await stubService();
+    try {
+      const live = await run(['delete-migration', 'notes', 'lite', last, '--yes'], {
+        PORT: port,
+        ...s.env,
+      });
+      server.close();
+      expect(live.code).toBe(1);
+      expect(live.err).toContain(
+        'refused: the global database of notes and lite cannot be closed while the service runs; stop the data service first'
+      );
+      expect(s.asked).toEqual([]);
+      expect(existsSync(join(storedDir(), last))).toBe(true);
+      const stopped = await run(['delete-migration', 'notes', 'lite', last, '--yes']);
+      expect(stopped.code).toBe(0);
+      expect(stopped.err).toContain('_global user_version 0');
+      expect(existsSync(join(storedDir(), last))).toBe(false);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('needs exactly one of --yes and --dry-run, and refuses the options of split-git and a fourth name', async () => {
+    stored('notes', 'lite', ['001-first.sql', last]);
+    const noFlag = await run(['delete-migration', 'notes', 'lite', last]);
+    expect(noFlag.code).toBe(1);
+    expect(noFlag.err).toContain('refused: delete-migration needs --yes or --dry-run');
+    const both = await run(['delete-migration', 'notes', 'lite', last, '--yes', '--dry-run']);
+    expect(both.code).toBe(1);
+    expect(both.err).toContain('refused: delete-migration needs --yes or --dry-run');
+    const from = await run([
+      'delete-migration',
+      'notes',
+      'lite',
+      last,
+      '--yes',
+      '--from',
+      join(root, 'old.git'),
+    ]);
+    expect(from.code).toBe(1);
+    expect(from.err).toContain("Unknown option '--from'");
+    const extra = await run(['delete-migration', 'notes', 'lite', last, '003-x.sql', '--yes']);
+    expect(extra.code).toBe(1);
+    expect(extra.err).toContain('refused: unexpected argument 003-x.sql');
+    expect(existsSync(join(storedDir(), last))).toBe(true);
+  });
+
+  it('takes a second look before the removal: a file that landed meanwhile refuses it', async () => {
+    stored('notes', 'lite', ['001-first.sql', last]);
+    rmSync(join(data, '_global'), { recursive: true, force: true });
+    // The hook runs after each listing of a folder: the third file lands after the first look of the command.
+    vanish = (listed) => {
+      if (listed === storedDir()) writeFileSync(join(storedDir(), '003-third.sql'), '-- 003\n');
+    };
+    const s = await stubService();
+    try {
+      const got = await run(['delete-migration', 'notes', 'lite', last, '--yes'], s.env);
+      expect(got.code).toBe(1);
+      expect(got.err).toContain(
+        'refused: 002-second.sql is not the last stored migration: 003-third.sql is; remove that one first'
+      );
+      expect(existsSync(join(storedDir(), last))).toBe(true);
+      expect(s.asked).toEqual(['close alice', 'close bob', 'release alice', 'release bob']);
     } finally {
       await s.close();
     }

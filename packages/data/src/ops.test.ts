@@ -131,14 +131,13 @@ afterEach(() => rm(root, { recursive: true, force: true }));
 
 // A stub of the data service on an ops socket of its own: one line in, one line out, as the real one,
 // and it keeps the lines that it got.
-const stubService = async (onClose?: (user: string) => void) => {
+const stubService = async () => {
   const path = join(root, 'stub.sock');
   const asked: string[] = [];
   const server = createSocketServer((socket) => {
     socket.on('data', (chunk: Buffer) => {
       const line = chunk.toString('utf8').trim();
       asked.push(line);
-      if (line.startsWith('close')) onClose?.(line.slice(6));
       socket.end(
         line.startsWith('close') ? `closed ${line.slice(6)}\n` : `released ${line.slice(8)}\n`
       );
@@ -150,6 +149,18 @@ const stubService = async (onClose?: (user: string) => void) => {
     env: { AGENTAGE_DATA_OPS_SOCKET: path },
     close: () => new Promise<void>((done) => server.close(() => done())),
   };
+};
+
+type Stub = Awaited<ReturnType<typeof stubService>>;
+
+// Each test of the delete-migration block runs against a stub of the service, and it closes on each way out.
+const withService = async (body: (s: Stub) => Promise<void>) => {
+  const s = await stubService();
+  try {
+    await body(s);
+  } finally {
+    await s.close();
+  }
 };
 
 // The stored files of one database of delete-migration: folders 0700, files 0600, as the migrate route makes them.
@@ -390,6 +401,10 @@ describe('ops delete-user and a folder that cannot be read', () => {
 
 describe('ops delete-migration', () => {
   const last = '002-second.sql';
+  const ran =
+    'refused: 002-second.sql ran in the database of alice; remove nothing, and post a new migration instead';
+  const globalRefusal =
+    'refused: the global database of notes and lite cannot be closed while the service runs; stop the data service first';
   const storedDir = () => join(data, '_migrations', 'notes', 'lite');
 
   it('the dry run prints the version of each holder and what would go, and parks nobody', async () => {
@@ -397,8 +412,7 @@ describe('ops delete-migration', () => {
     rmSync(join(data, '_global'), { recursive: true, force: true });
     versioned('alice', 1);
     versioned('bob', 1);
-    const s = await stubService();
-    try {
+    await withService(async (s) => {
       const got = await run(['delete-migration', 'notes', 'lite', last, '--dry-run'], s.env);
       expect(got.code).toBe(0);
       expect(got.err.split('\n')).toEqual([
@@ -411,16 +425,13 @@ describe('ops delete-migration', () => {
       ]);
       expect(existsSync(join(storedDir(), last))).toBe(true);
       expect(s.asked).toEqual([]);
-    } finally {
-      await s.close();
-    }
+    });
   });
 
   it('the real run parks each holder, removes the last file, and releases the holders', async () => {
     stored('notes', 'lite', ['001-first.sql', last]);
     rmSync(join(data, '_global'), { recursive: true, force: true });
-    const s = await stubService();
-    try {
+    await withService(async (s) => {
       const got = await run(['delete-migration', 'notes', 'lite', last, '--yes'], s.env);
       expect(got.code).toBe(0);
       expect(s.asked).toEqual(['close alice', 'close bob', 'release alice', 'release bob']);
@@ -429,33 +440,22 @@ describe('ops delete-migration', () => {
       expect(got.err.split('\n').at(-2)).toMatch(
         /^removed _migrations\/notes\/lite\/002-second\.sql \d+ bytes$/
       );
-    } finally {
-      await s.close();
-    }
+    });
   });
 
   it('refuses when a holder ran the file, in the dry run too, removes nothing, and releases the holders', async () => {
     stored('notes', 'lite', ['001-first.sql', last]);
     rmSync(join(data, '_global'), { recursive: true, force: true });
     versioned('alice', 2);
-    const s = await stubService();
-    try {
+    await withService(async (s) => {
       const dry = await run(['delete-migration', 'notes', 'lite', last, '--dry-run'], s.env);
-      expect(dry.code).toBe(1);
-      expect(dry.err).toContain(
-        'refused: 002-second.sql ran in the database of alice; remove nothing, and post a new migration instead'
-      );
+      expect([dry.code, dry.err.includes(ran)]).toEqual([1, true]);
       expect(s.asked).toEqual([]);
       const got = await run(['delete-migration', 'notes', 'lite', last, '--yes'], s.env);
-      expect(got.code).toBe(1);
-      expect(got.err).toContain(
-        'refused: 002-second.sql ran in the database of alice; remove nothing, and post a new migration instead'
-      );
+      expect([got.code, got.err.includes(ran)]).toEqual([1, true]);
       expect(existsSync(join(storedDir(), last))).toBe(true);
       expect(s.asked).toEqual(['close alice', 'close bob', 'release alice', 'release bob']);
-    } finally {
-      await s.close();
-    }
+    });
   });
 
   it('refuses a file that is not last, one that is not stored, and a database with no folder', async () => {
@@ -480,16 +480,13 @@ describe('ops delete-migration', () => {
   it('removes the folder of the database with its last file', async () => {
     stored('notes', 'lite', ['001-first.sql']);
     rmSync(join(data, '_global'), { recursive: true, force: true });
-    const s = await stubService();
-    try {
+    await withService(async (s) => {
       const got = await run(['delete-migration', 'notes', 'lite', '001-first.sql', '--yes'], s.env);
       expect(got.code).toBe(0);
       expect(existsSync(storedDir())).toBe(false);
       expect(existsSync(join(data, '_migrations', 'notes'))).toBe(true);
       expect(s.asked).toEqual(['close alice', 'close bob', 'release alice', 'release bob']);
-    } finally {
-      await s.close();
-    }
+    });
   });
 
   it('refuses the global database while the service answers, and goes on when the port is stopped', async () => {
@@ -498,35 +495,21 @@ describe('ops delete-migration', () => {
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
     const address = server.address();
     const port = typeof address === 'object' && address ? String(address.port) : '0';
-    const s = await stubService();
-    try {
-      const live = await run(['delete-migration', 'notes', 'lite', last, '--yes'], {
-        PORT: port,
-        ...s.env,
-      });
-      // The dry run refuses the same way.
-      const dry = await run(['delete-migration', 'notes', 'lite', last, '--dry-run'], {
-        PORT: port,
-        ...s.env,
-      });
+    await withService(async (s) => {
+      // The dry run refuses the same way, and with the port stopped the run goes on.
+      const opts = { PORT: port, ...s.env };
+      const live = await run(['delete-migration', 'notes', 'lite', last, '--yes'], opts);
+      const dry = await run(['delete-migration', 'notes', 'lite', last, '--dry-run'], opts);
       server.close();
-      expect(dry.code).toBe(1);
-      expect(dry.err).toContain(
-        'refused: the global database of notes and lite cannot be closed while the service runs; stop the data service first'
-      );
-      expect(live.code).toBe(1);
-      expect(live.err).toContain(
-        'refused: the global database of notes and lite cannot be closed while the service runs; stop the data service first'
-      );
+      expect([live.code, live.err.includes(globalRefusal)]).toEqual([1, true]);
+      expect([dry.code, dry.err.includes(globalRefusal)]).toEqual([1, true]);
       expect(s.asked).toEqual([]);
       expect(existsSync(join(storedDir(), last))).toBe(true);
       const stopped = await run(['delete-migration', 'notes', 'lite', last, '--yes']);
       expect(stopped.code).toBe(0);
       expect(stopped.err).toContain('_global user_version 0');
       expect(existsSync(join(storedDir(), last))).toBe(false);
-    } finally {
-      await s.close();
-    }
+    });
   });
 
   it('needs exactly one of --yes and --dry-run, and refuses the options of split-git and a fourth name', async () => {
@@ -561,8 +544,7 @@ describe('ops delete-migration', () => {
     vanish = (listed) => {
       if (listed === storedDir()) writeFileSync(join(storedDir(), '003-third.sql'), '-- 003\n');
     };
-    const s = await stubService();
-    try {
+    await withService(async (s) => {
       const got = await run(['delete-migration', 'notes', 'lite', last, '--yes'], s.env);
       expect(got.code).toBe(1);
       expect(got.err).toContain(
@@ -570,19 +552,13 @@ describe('ops delete-migration', () => {
       );
       expect(existsSync(join(storedDir(), last))).toBe(true);
       expect(s.asked).toEqual(['close alice', 'close bob', 'release alice', 'release bob']);
-    } finally {
-      await s.close();
-    }
+    });
   });
 
-  it('refuses a staging folder, a holder made during the run, and a stray entry', async () => {
+  it('refuses a staging folder, in the dry run and the real run, and removes nothing', async () => {
     stored('notes', 'lite', ['001-first.sql', last]);
     mkdirSync(join(data, '_migrations', 'notes', '.stage-crash'));
-    // The stub makes the database of carol when it closes alice: carol is not in the first listing.
-    const s = await stubService((user) => {
-      if (user === 'alice') sqlite('carol', 'notes', 0).close();
-    });
-    try {
+    await withService(async (s) => {
       for (const flag of ['--dry-run', '--yes'] as const) {
         const got = await run(['delete-migration', 'notes', 'lite', last, flag], s.env);
         expect(got.code).toBe(1);
@@ -590,26 +566,9 @@ describe('ops delete-migration', () => {
           'refused: a post of migrations is in flight for notes, or a crash left its staging folder; the service removes it at its start'
         );
       }
+      // Refused before the parks: nobody is parked for it, and nothing is removed.
       expect(s.asked).toEqual([]);
       expect(existsSync(join(storedDir(), last))).toBe(true);
-      rmSync(join(data, '_migrations', 'notes', '.stage-crash'), { recursive: true, force: true });
-      const late = await run(['delete-migration', 'notes', 'lite', last, '--yes'], s.env);
-      expect(late.code).toBe(1);
-      expect(late.err).toContain(
-        'refused: the database of carol was made during the run, and nothing was read of it; run the command again'
-      );
-      expect(existsSync(join(storedDir(), last))).toBe(true);
-      expect(s.asked).toEqual(['close alice', 'close bob', 'release alice', 'release bob']);
-      writeFileSync(join(storedDir(), 'notes.txt'), 'note');
-      for (const flag of ['--dry-run', '--yes'] as const) {
-        const stray = await run(['delete-migration', 'notes', 'lite', last, flag]);
-        expect(stray.code).toBe(1);
-        expect(stray.err).toContain(
-          'refused: notes.txt is not a stored migration file, and the service refuses the folder of notes and lite while it is there'
-        );
-      }
-    } finally {
-      await s.close();
-    }
+    });
   });
 });

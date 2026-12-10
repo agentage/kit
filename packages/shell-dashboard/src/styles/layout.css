@@ -499,6 +499,8 @@ nav.side .acct .av {
   height: calc(var(--reserve-h) / var(--z));
   pointer-events: none;
   z-index: 100;
+  /* The desktop overlay view sits here: a drag region below it would take its clicks. */
+  -webkit-app-region: no-drag;
 }
 :root.desktop-sim .desk-reserve {
   outline: 1px dashed var(--color-muted-foreground);

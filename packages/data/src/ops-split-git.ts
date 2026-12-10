@@ -93,6 +93,23 @@ const aimOf = (plan: Plan) =>
 const same = (a: Refs, b: ReadonlyMap<string, string>) =>
   a.size === b.size && [...a].every(([ref, sha]) => b.get(ref) === sha);
 
+// The rule of the kit on one old ref of a vault: why it is refused, or undefined. The copy and the back-sync
+// (ops-split-git-back.ts) read the same rule, so each one writes what the other one admits.
+export const vaultWhy = (
+  ref: string,
+  user: string,
+  vault: string,
+  to: string,
+  name: string
+): string | undefined =>
+  !SEGMENT.test(user)
+    ? `user ${user} is not a user id of the data folder`
+    : !SEGMENT.test(vault)
+      ? `vault ${vault} is not a repo name of the kit`
+      : to.length > MAX_REF || !REF.test(to) || /\.\.|\.lock$|\.$/.test(name)
+        ? `${ref} is not a ref name of the kit`
+        : undefined;
+
 // The old refs as the plan: what goes to which repo, and what the kit refuses or holds over its limits.
 export const planOf = (dataDir: string, ext: string, lines: string[]): Plan => {
   const plan: Plan = {
@@ -139,13 +156,7 @@ export const planOf = (dataDir: string, ext: string, lines: string[]): Plan => {
     }
     const [user, vault, kind, name] = parts.slice(1) as [string, string, Kind, string];
     const to = `refs/${kind}/${name}`;
-    const why = !SEGMENT.test(user)
-      ? `user ${user} is not a user id of the data folder`
-      : !SEGMENT.test(vault)
-        ? `vault ${vault} is not a repo name of the kit`
-        : to.length > MAX_REF || !REF.test(to) || /\.\.|\.lock$|\.$/.test(name)
-          ? `${ref} is not a ref name of the kit`
-          : undefined;
+    const why = vaultWhy(ref, user, vault, to, name);
     if (why) {
       plan.refused.push({ ref, why });
       continue;

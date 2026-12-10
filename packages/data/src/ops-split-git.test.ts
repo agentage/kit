@@ -770,12 +770,42 @@ describe('ops split-git --back-sync', () => {
     const dry = await split('--back-sync', '--dry-run');
     expect(dry.code).toBe(1);
     expect(dry.json().refused).toEqual([{ ref: `${ALICE}/heads/main`, why }]);
+    expect(dry.err).toContain(`refused: 1 move, nothing is pushed: ${why}\n`);
+    // The real run gives the same report and pushes nothing.
     const got = await split('--back-sync');
     expect(got.code).toBe(1);
-    expect(got.err).toContain(`refused: ${why}`);
-    expect(got.out).toBe('');
+    expect(got.json()).toMatchObject({ ...dry.json(), pushed: 0, dryRun: false });
+    expect(got.err).toContain(`refused: 1 move, nothing is pushed: ${why}\n`);
+    expect(got.err.endsWith('back-sync: 0 refs pushed, 3 the same, 0 kept in the old repo\n')).toBe(
+      true
+    );
     expect(shaOf(old, `${ALICE}/heads/main`)).toBe(later);
     expect(shaOf(repoOf('alice', 'notes'), 'refs/heads/main')).toBe(s.head);
+  });
+
+  it('a push that git refuses stops the command: the pushes that went stay, a second run pushes the rest', async () => {
+    const s = seed();
+    expect((await split('--copy')).code).toBe(0);
+    const state2 = move(stateOf('alice'), 'refs/heads/main', { 'user.json': '{"seen":2}' });
+    const head2 = move(repoOf('alice', 'notes'), 'refs/heads/main', { 'note.md': 'new\n' });
+    // The state repo goes first, then the named repo. A lock file on the old ref of the named repo refuses
+    // that push, as a git that stopped leaves one.
+    const lock = join(old, `${ALICE}/heads/main.lock`);
+    mkdirSync(dirname(lock), { recursive: true });
+    writeFileSync(lock, '');
+    const got = await split('--back-sync');
+    expect([got.code, got.json().pushed, got.json().refused]).toEqual([1, 1, []]);
+    expect(shaOf(old, STATE)).toBe(state2);
+    expect(shaOf(old, `${ALICE}/heads/main`)).toBe(s.head);
+    expect(shaOf(repoOf('alice', 'notes'), 'refs/heads/main')).toBe(head2);
+    expect(got.err).toContain(`git failed on ${repoOf('alice', 'notes')}: `);
+    expect(got.err.endsWith('back-sync: 1 refs pushed, 2 the same, 0 kept in the old repo\n')).toBe(
+      true
+    );
+    rmSync(lock);
+    const again = await split('--back-sync');
+    expect([again.code, again.json().pushed, again.json().same]).toEqual([0, 1, 3]);
+    expect(shaOf(old, `${ALICE}/heads/main`)).toBe(head2);
   });
 
   it('an old ref whose branch went after the cut is kept, is named under keptRefs, and stays in the old repo', async () => {

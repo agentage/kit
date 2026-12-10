@@ -1,7 +1,6 @@
 import { relative, resolve, sep } from 'node:path';
-import { MAX_REF, REF } from './git-body.js';
 import { type OpsIo } from './ops-commands.js';
-import { ledgerOf, LISTED, OLD, SHORT, splitRepos } from './ops-split-git.js';
+import { ledgerOf, LISTED, OLD, SHORT, splitRepos, vaultWhy } from './ops-split-git.js';
 import { gitIn } from './ops-tree.js';
 import { SEGMENT } from './sqlite-path.js';
 
@@ -62,22 +61,6 @@ const oldRefOf = (
     tail,
   };
 };
-
-// The rule of the copy on the names of one old ref of a vault: why the kit refuses it, or undefined.
-const vaultWhy = (
-  o: string,
-  user: string,
-  vault: string,
-  to: string,
-  tail: string
-): string | undefined =>
-  !SEGMENT.test(user)
-    ? `user ${user} is not a user id of the data folder`
-    : !SEGMENT.test(vault)
-      ? `vault ${vault} is not a repo name of the kit`
-      : to.length > MAX_REF || !REF.test(to) || /\.\.|\.lock$|\.$/.test(tail)
-        ? `${o} is not a ref name of the kit`
-        : undefined;
 
 // The user and the vault of a repo of the split, from the path that splitRepos built:
 // <u>/<ext>/git/state/repo.git, or <u>/<ext>/git/vaults/<v>/repo.git.
@@ -167,11 +150,11 @@ export const backSync = async (
   }
   let pushed = 0;
   let failed: Error | undefined;
+  // One refused move stops the command before the first push, so nothing is pushed. The report names each
+  // refused move in the real run too: the operator sees all of them, and not the first one only.
   if (dryRun) {
     pushed = pushes.reduce((n, p) => n + p.specs.length, 0);
-  } else {
-    // One refused move stops the command before the first push: nothing is pushed then.
-    if (refused.length) throw new Error(`refused: ${refused[0]!.why}`);
+  } else if (!refused.length) {
     for (const p of pushes) {
       try {
         await gitIn(p.repo, [
@@ -212,11 +195,15 @@ export const backSync = async (
       1
     )}\n`
   );
+  if (refused.length)
+    io.stderr.write(
+      `refused: ${refused.length} move${refused.length === 1 ? '' : 's'}, nothing is pushed: ${refused[0]!.why}\n`
+    );
   if (failed) io.stderr.write(`${failed.message}\n`);
   io.stderr.write(
     dryRun
       ? `back-sync (dry run): ${pushed} refs to push, ${same} the same, ${kept} kept in the old repo\n`
       : `back-sync: ${pushed} refs pushed, ${same} the same, ${kept} kept in the old repo\n`
   );
-  return dryRun ? (refused.length ? 1 : 0) : failed ? 1 : 0;
+  return refused.length || failed ? 1 : 0;
 };

@@ -25,10 +25,18 @@ export interface GitRemote {
   headers(): Record<string, string>;
 }
 
+// A local git database: the folder of the repos, and the env to run git with (no hook, no config of the host).
+export interface GitFolder {
+  readonly cwd: string;
+  readonly env: Readonly<Record<string, string>>;
+}
+
 export interface Database {
   readonly mode: DatabaseMode;
   // Only on a cloud git database, whose SQL methods throw NOT_ALLOWED.
   readonly remote?: GitRemote;
+  // Only on a local git database, whose SQL methods throw NOT_ALLOWED too.
+  readonly git?: GitFolder;
   all<Row = Record<string, unknown>>(sql: string, params?: SqlParams): Promise<Row[]>;
   get<Row = Record<string, unknown>>(sql: string, params?: SqlParams): Promise<Row | undefined>;
   run(sql: string, params?: SqlParams): Promise<{ changes: number; lastInsertRowid: number }>;

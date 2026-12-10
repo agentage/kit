@@ -4,8 +4,10 @@ import {
   type Database,
   type DatabaseMode,
   type DatabaseProvider,
+  type GitFolder,
   type SqlParams,
 } from '../shared/shared.types.js';
+import { gitFolderOf } from './git-database.js';
 import { openDatabase, type OpenDatabaseInput } from './open-database.js';
 import { type DatabaseHandle } from './sqlite-database.js';
 
@@ -25,12 +27,15 @@ export interface LocalDatabases {
   close(): Promise<void>;
 }
 
-// Opens on the first call: ctx.db(name) is sync, a file open and its migrations are not.
+// Opens on the first call: ctx.db(name) is sync, a file open and its migrations are not. The git access of a
+// git database is there at once: the package runs git before any other call.
 export const lazyDatabase = (
   mode: DatabaseMode,
-  handle: () => Promise<DatabaseHandle>
+  handle: () => Promise<DatabaseHandle>,
+  git?: GitFolder
 ): Database => ({
   mode,
+  ...(git && { git }),
   all: async <Row>(sql: string, params?: SqlParams) => (await handle()).all<Row>(sql, params),
   get: async <Row>(sql: string, params?: SqlParams) => (await handle()).get<Row>(sql, params),
   run: async (sql, params) => (await handle()).run(sql, params),
@@ -44,8 +49,9 @@ const inputOf = (i: LocalDatabasesInput, name: string): OpenDatabaseInput => {
   const target = i.targets[name];
   if (!target) throw unavailable(name, 'this host resolved no owner for it');
   if (i.dataDir === undefined) throw unavailable(name, 'this host passes no data dir');
-  if (target.type === 'git')
-    throw unavailable(name, 'the type is "git": this host serves "sqlite" and "postgres" for now');
+  // A used git database would be the folder of another owner: not served here for now.
+  if (target.type === 'git' && name.includes('.'))
+    throw unavailable(name, 'a used git database is not served on this host for now');
   const ownerDir = i.owners[target.owner];
   if (!ownerDir) throw unavailable(name, `${target.owner} is not installed`);
   return {
@@ -54,7 +60,7 @@ const inputOf = (i: LocalDatabasesInput, name: string): OpenDatabaseInput => {
     ownerDir,
     name: target.name,
     mode: target.mode,
-    ...(target.type === 'postgres' && { type: target.type }),
+    ...(target.type !== undefined && target.type !== 'sqlite' && { type: target.type }),
   };
 };
 
@@ -72,7 +78,12 @@ export const localDatabases = (i: LocalDatabasesInput): LocalDatabases => {
       opening.set(name, started);
       return started;
     };
-    const facade = lazyDatabase(input.mode, handle);
+    // A git database is a folder: ctx.db() makes it, so the package can run git at once.
+    const facade = lazyDatabase(
+      input.mode,
+      handle,
+      input.type === 'git' ? gitFolderOf(input) : undefined
+    );
     facades.set(name, facade);
     return facade;
   };

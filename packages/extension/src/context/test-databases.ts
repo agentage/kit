@@ -2,10 +2,11 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { lazyDatabase, type LocalDatabases } from '../database/local-databases.js';
+import { gitFolderOf } from '../database/git-database.js';
 import { openDatabase } from '../database/open-database.js';
 import { type DatabaseHandle } from '../database/sqlite-database.js';
 import { parseQualifiedKey } from '../manifest/qualified-key.js';
-import { databaseModes, type Agentage } from '../shared/declared.js';
+import { databaseModes, databaseTypeOf, type Agentage } from '../shared/declared.js';
 import { type Database } from '../shared/shared.types.js';
 
 export interface TestDatabaseOptions {
@@ -23,7 +24,8 @@ const lazyTempDir = (): (() => string) => {
 const ownerOf = (id: string, name: string) =>
   name.includes('.') ? parseQualifiedKey(name) : { owner: id, key: name };
 
-// Each name a throwaway file the test may write: it reports the declared mode, it does not enforce it.
+// Each name a database of its declared engine that the test may write: it reports the declared mode, it does
+// not enforce it. A used one is a throwaway sqlite file.
 export const testDatabases = (
   id: string,
   agentage: Agentage | undefined,
@@ -36,20 +38,29 @@ export const testDatabases = (
     const { owner, key } = ownerOf(id, name);
     const ownerDir =
       owner === id ? (options.dir ?? process.cwd()) : (options.owners?.[owner] ?? dataDir());
+    // An own database opens with its declared engine, as on the cli; a used one starts empty, as a sqlite file.
+    const type =
+      owner === id ? databaseTypeOf(agentage?.databases?.[key] ?? {}, 'local') : 'sqlite';
+    const input = {
+      dataDir: dataDir(),
+      ownerId: owner,
+      ownerDir,
+      name: key,
+      mode: 'own' as const,
+      ...(type !== 'sqlite' && { type }),
+    };
     let handle: Promise<DatabaseHandle> | undefined;
     const open = () => {
       if (handle) return handle;
-      handle = openDatabase({
-        dataDir: dataDir(),
-        ownerId: owner,
-        ownerDir,
-        name: key,
-        mode: 'own',
-      });
+      handle = openDatabase(input);
       opened.push(handle);
       return handle;
     };
-    return lazyDatabase((agentage && databaseModes(agentage)[name]) ?? 'own', open);
+    return lazyDatabase(
+      (agentage && databaseModes(agentage)[name]) ?? 'own',
+      open,
+      type === 'git' ? gitFolderOf(input) : undefined
+    );
   };
   const provider = (name: string): Database => {
     const found = facades.get(name) ?? create(name);

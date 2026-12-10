@@ -4,8 +4,15 @@ import { type Log, SharedError } from '@agentage/extension/internal';
 
 // The role names of one service's database (spec 8.1): owner {host}__{svc}, app __a, admin __x.
 export type PgRoles = { owner: string; app: string; admin: string };
-// The logins of one service's postgres database: app for calls, guard for control, owner for migrations.
-export type PgLogin = { appUrl: string; controlUrl: string; ownerUrl: string; roles: PgRoles };
+// The logins of one service's postgres database: app for calls, guard for control, owner for migrations,
+// and admin for the admin door when the estate mounts its password.
+export type PgLogin = {
+  appUrl: string;
+  controlUrl: string;
+  ownerUrl: string;
+  adminUrl?: string;
+  roles: PgRoles;
+};
 export type PgLogins = (service: string) => Promise<PgLogin>;
 
 export const GUARD_LOGIN = 'agentage_guard';
@@ -28,17 +35,21 @@ const ownerOf = (text: string, service: string): URL => {
   throw new Error(`owner/${service} is not a postgres URL with no query`);
 };
 
-// The estate mounts (data-keys.ts): owner/<service> the owner URL; app/<service> and guard the passwords.
+// The estate mounts (data-keys.ts): owner/<service> the owner URL; app/<service> and guard the passwords;
+// admin/<service> the password of the admin login, where the admin door is on.
 export const fileLogins =
   (dir: string): PgLogins =>
   async (service) => {
     const owner = ownerOf(await secretOf(dir, 'owner', service), service);
     const user = decodeURIComponent(owner.username);
+    // A missing or empty admin file keeps that door closed; it is no fault of the other logins.
+    const admin = await secretOf(dir, 'admin', service).catch(() => '');
     const [app, guard] = await Promise.all([secretOf(dir, 'app', service), secretOf(dir, 'guard')]);
     return {
       appUrl: withLogin(owner, `${user}__a`, app),
       controlUrl: withLogin(owner, GUARD_LOGIN, guard),
       ownerUrl: owner.toString(),
+      ...(admin && { adminUrl: withLogin(owner, `${user}__x`, admin) }),
       roles: { owner: user, app: `${user}__a`, admin: `${user}__x` },
     };
   };

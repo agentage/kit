@@ -15,12 +15,16 @@ import { keys } from './test-support/tokens.js';
 
 const log = createLog({ extension: 'data', part: 'test', version: '0.0.0' });
 
-const secrets = (owner: string) => {
+const secrets = (owner: string, admin?: string) => {
   const dir = mkdtempSync(join(tmpdir(), 'pg-logins-'));
   for (const sub of ['owner', 'app']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'owner', 'notes'), owner);
   writeFileSync(join(dir, 'app', 'notes'), 'a');
   writeFileSync(join(dir, 'guard'), 'g');
+  if (admin !== undefined) {
+    mkdirSync(join(dir, 'admin'));
+    writeFileSync(join(dir, 'admin', 'notes'), admin);
+  }
   return dir;
 };
 
@@ -29,6 +33,13 @@ describe('postgres logins', () => {
     const login = await fileLogins(secrets('postgres://h__s:o@db:5432/h__s'))('notes');
     expect(login.roles).toEqual({ owner: 'h__s', app: 'h__s__a', admin: 'h__s__x' });
     expect(login.appUrl).toBe('postgres://h__s__a:a@db:5432/h__s');
+    // The admin login comes with its password file only: absent or empty, the admin door stays closed.
+    expect(login.adminUrl).toBeUndefined();
+    expect(
+      await fileLogins(secrets('postgres://h__s:o@db:5432/h__s', ''))('notes')
+    ).not.toHaveProperty('adminUrl');
+    const admin = await fileLogins(secrets('postgres://h__s:o@db:5432/h__s', 'x'))('notes');
+    expect(admin.adminUrl).toBe('postgres://h__s__x:x@db:5432/h__s');
     for (const bad of ['postgres://h__s:o@db/h?host=evil', 'postgres://h__s:o@db/h#x'])
       await expect(fileLogins(secrets(bad))('notes')).rejects.toThrow(/no query/);
   });

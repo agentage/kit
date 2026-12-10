@@ -19,10 +19,10 @@
 
 ## Logins
 
-| Setting                     | Default        | Holds                                                                                                                                       |
-| --------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AGENTAGE_DATA_SECRETS_DIR` | `/run/secrets` | `owner/<service>`: the owner URL of the service's database; `app/<service>`: the app login password; `guard`: the `agentage_guard` password |
-| `AGENTAGE_DATA_PG_MIGRATE`  | `on`           | `on` turns on `POST /v1/migrate/:name` for postgres databases; `off` refuses it                                                             |
+| Setting                     | Default        | Holds                                                                                                                                                                                           |
+| --------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENTAGE_DATA_SECRETS_DIR` | `/run/secrets` | `owner/<service>`: the owner URL of the service's database; `app/<service>`: the app login password; `guard`: the `agentage_guard` password; `admin/<service>`: the password of the admin login |
+| `AGENTAGE_DATA_PG_MIGRATE`  | `on`           | `on` turns on `POST /v1/migrate/:name` for postgres databases; `off` refuses it                                                                                                                 |
 
 The app URL is the owner URL with the login `<owner>__a`; the control URL is the owner URL with `agentage_guard`. Both are read at the first call of a service, again every 5 minutes (5 seconds after a missing file), and again after a rejected password. A missing file is `UNAVAILABLE` for that service only. Five calls of one database run at a time; the sixth is `BUSY`. `/health` is `degraded` while a control connection is lost, and after a failed guard install or catalog check.
 
@@ -57,7 +57,9 @@ A full process cap, or a second push to a repo while one runs, is `BUSY` (429). 
 
 ## Doors
 
-User data belongs to the user. A call opens it through one of three doors; only the admin door crosses from one user to another, and each crossing leaves a record. Today the system and admin doors are open for `sqlite` only: on `postgres` and `git` a door header is 403 and a call with no token is 401.
+User data belongs to the user. A call opens it through one of three doors; only the admin door crosses from one user to another, and each crossing leaves a record. The admin door is open for `sqlite` and `postgres`. The system door is open for a global `sqlite` database of a service with the system grant only. On `git` a door header is 403. A call with no token is 401 on any other database.
+
+On `postgres` an admin call runs as the admin login of the service. That login passes both policies, so the call reaches every row of the extension's tables. The SQL of the extension names the user, and the record names the user too. The door is on only where the estate mounts `admin/<service>`: without it, the call is `UNAVAILABLE`.
 
 | Door   | Proof                                                                                                                                                                             | Reaches                                                                                                            |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -86,6 +88,6 @@ Commands in the image, run by the estate operator on the stores node as `docker 
 - `snapshot` has the member layout that `scripts/backup-data-node.sh` of the estate checks (no dot part, no link). A repo with no ref has no bundle.
 - `<user>` has the rule of the token `sub`: `_global`, `_migrations`, `..`, a `/` or an empty name is refused. A symbolic link in place of the user folder is refused. A link or special file inside is skipped (export, snapshot) or removed as a link (delete), never followed. Dot names (`.deleted`, temp folders) are not copied.
 - A SQLite file is copied with the SQLite online backup, so a file that the service writes meanwhile gives a clean copy. A repo with alternates is refused, as in the service.
-- Postgres rows of the user in shared tables are not covered: the admin door on postgres does not exist yet. Each user command says so on stderr. `delete-user` refuses to run (and removes nothing) without `--files-only`, so nobody takes a file delete for a full delete.
+- Postgres rows of the user are not covered yet: `delete-user` and `export-user` do not use the admin door on postgres. Each user command says so on stderr. `delete-user` refuses to run (and removes nothing) without `--files-only`, so nobody takes a file delete for a full delete.
 - `delete-user` cannot close the open handles of the running service: no signal for that exists. It refuses while anything answers on `127.0.0.1:$PORT`, so under `docker exec` it always refuses. Scale the service to 0 first, then run the image once with the same bind: `docker run --rm --entrypoint ops -v /var/lib/agentage/data/<host>:/data <image> delete-user <user> --yes --files-only`. The port check cannot see a service in another container: stopping the service is the duty of the operator.
 - `split-git` (the memory repo move) is not built yet.

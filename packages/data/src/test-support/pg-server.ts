@@ -28,31 +28,38 @@ export const PG_DATA_FILE = {
   },
 };
 
-// The estate mounts of the notes service, as files: the owner URL, the app and guard passwords.
-const secretsOf = (ownerUrl: string): string => {
+// The estate mounts of the notes service, as files: the owner URL, the app and guard passwords; with
+// admin, the password of the admin login too (the fixture makes it with the password x).
+export const pgSecrets = (ownerUrl: string, admin?: string): string => {
   const dir = mkdtempSync(join(tmpdir(), 'pg-secrets-'));
   for (const sub of ['owner', 'app']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'owner', 'notes'), `${ownerUrl}\n`);
   writeFileSync(join(dir, 'app', 'notes'), 'a\n');
   writeFileSync(join(dir, 'guard'), 'g');
+  if (admin !== undefined) {
+    mkdirSync(join(dir, 'admin'));
+    writeFileSync(join(dir, 'admin', 'notes'), `${admin}\n`);
+  }
   return dir;
 };
 
 type More = Partial<Pick<PgDatabasesDeps, 'max' | 'callMs' | 'recheckMs'>> & {
   bare?: boolean;
   audit?: AuditStore;
+  // The password of the admin login of the notes service: the admin door is on.
+  admin?: string;
 };
 
 // The data app with a real postgres fixture (read through fileLogins) and real sqlite workers.
 export const pgServer = async (more: More = {}) => {
-  const { bare, audit, ...limits } = more;
+  const { bare, audit, admin, ...limits } = more;
   const fx = await pgFixture(5, undefined, bare);
   const env = { ...fixtureDir(PG_DATA_FILE).env, AGENTAGE_DATA_PG_MIGRATE: 'on' };
   const config = configFromEnv(env);
   const file = parseDataFile(JSON.stringify(PG_DATA_FILE), 'data.json');
   const ring = await loadKeys(file, config);
   const log = dataLog('0.1.0');
-  const secrets = secretsOf(fx.ownerUrl);
+  const secrets = pgSecrets(fx.ownerUrl, admin);
   const postgres = createPgDatabases({ logins: fileLogins(secrets), log, ...limits });
   const pool = createSqlitePool({ executor: worker });
   const server: TestServer = await startOn(

@@ -1,6 +1,7 @@
 import { type Request, type RequestHandler, type Response } from 'express';
 import * as kit from '@agentage/extension/internal';
 import { type DataFile } from './data-file.js';
+import { type AuditRecord, type AuditStore, writeAudit } from './audit.js';
 import { keyOf } from './keys.js';
 import { checkUserToken, type DataAccess, type UserTokenDeps } from './user-token.js';
 
@@ -17,7 +18,7 @@ export const [FOR_USER, ADMIN_REASON, ADMIN_USER] = [
 ];
 const DOORS = [FOR_USER, ADMIN_REASON, ADMIN_USER];
 
-// Postgres and git keep these closed until their system and admin doors come.
+// Git keeps these closed until its system and admin doors come.
 export const closedDoors = (req: Request) => {
   if (DOORS.some((h) => req.get(h) !== undefined))
     throw kit.fail('FORBIDDEN', 'the system and admin doors are not open');
@@ -74,8 +75,24 @@ export const requireDoor =
 
 export const doorOfResponse = (res: Response): Door => res.locals['dataDoor'] as Door;
 
-// Postgres and git serve the user door only until their system and admin doors come.
-export const userDoorOnly = (res: Response): void => {
-  if (doorOfResponse(res).kind !== 'user')
-    throw kit.fail('FORBIDDEN', 'the system and admin doors of this type are not open');
+export type AuditDeps = { file: DataFile; audit: AuditStore; log: kit.Log };
+
+// An admin door writes its record and commits it before any data of the target user is touched (fail
+// closed). The type names the engine; no SQL text and no value is in the record.
+export const audited = async (
+  deps: AuditDeps,
+  req: Request,
+  res: Response,
+  database: string,
+  type: AuditRecord['type']
+): Promise<void> => {
+  const door = doorOfResponse(res);
+  if (door.kind !== 'admin') return;
+  const [extension, op] = [keyOf(res).ext, String((req.body as { op?: unknown }).op)];
+  const [route, agcid] = [`POST /v1/db/${database}/sql`, String(res.locals['agcid'])];
+  const where = { apphost: deps.file.host, extension, database, type };
+  const who = { ...where, op, route, agcid };
+  const by = { adminSub: door.admin, jti: door.jti, targetUser: door.sub };
+  await writeAudit(deps.audit, { at: new Date(), ...who, ...by, reason: door.reason });
+  deps.log.info('data.admin', { ...who, ...by });
 };

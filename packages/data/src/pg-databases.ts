@@ -17,6 +17,8 @@ export interface PgDatabasesDeps {
 }
 
 const PG_MAX = 5;
+// The admin login has two connections on the estate (ADMIN_CONNECTIONS), and the admin door is rare.
+const ADMIN_MAX = 2;
 const unavailable = (what: string) => new SharedError('UNAVAILABLE', `${what} cannot be read`);
 
 // agentage.key as the guard reads it; any failure is an outage, never the caller's error.
@@ -76,16 +78,34 @@ export const createPgDatabases = (deps: PgDatabasesDeps) => {
   const [max, readKey] = [deps.max ?? PG_MAX, keyReader(deps.log)];
   const changed = (service: string) => {
     pools.forget(service);
+    adminPools.forget(service);
     guard.reset(service);
   };
   const logins = loginCache({ logins: deps.logins, log: deps.log, changed });
+  const controlUrl = (t: PgTarget) => logins.of(t.service).controlUrl;
+  const key = (t: PgTarget) => readKey(controlUrl(t));
   const pools = createPgPools({
     appUrl: (t) => logins.of(t.service).appUrl,
-    controlUrl: (t) => logins.of(t.service).controlUrl,
-    key: (t) => readKey(logins.of(t.service).controlUrl),
+    controlUrl,
+    key,
     ...{ log: deps.log, max, callMs: deps.callMs },
   });
-  const [limited, guard] = [gate(max), guarded(deps.recheckMs ?? 60_000)];
+  // The admin login {host}__{svc}__x: it passes both policies, so its calls are the admin door only.
+  const adminPools = createPgPools({
+    appUrl: (t) => {
+      const url = logins.of(t.service).adminUrl;
+      if (!url) throw unavailable('the admin login of this service');
+      return url;
+    },
+    controlUrl,
+    key,
+    ...{ log: deps.log, max: ADMIN_MAX, callMs: deps.callMs },
+  });
+  const [limited, adminLimited, guard] = [
+    gate(max),
+    gate(ADMIN_MAX),
+    guarded(deps.recheckMs ?? 60_000),
+  ];
   // A rejected password: the next call reads the secret files again and makes new pools.
   const relogin = (service: string) => (err: unknown) => {
     if (isLoginChange(err)) {
@@ -106,6 +126,11 @@ export const createPgDatabases = (deps: PgDatabasesDeps) => {
     ready(t.service)
       .then(() => limited(t, () => pools.runCall(t, sub, mode, dbCall)))
       .catch(relogin(t.service));
+  // The admin door: as the admin login, with the caller of the named user; one at a time with the calls.
+  const adminCall = (t: PgTarget, sub: string, dbCall: DbCall) =>
+    ready(t.service)
+      .then(() => adminLimited(t, () => adminPools.runCall(t, sub, 'write', dbCall)))
+      .catch(relogin(t.service));
   // The guard install runs again first; after the run, the next call checks the rule again.
   const migrate = async (t: PgTarget, files: MigrationFile[]) => {
     const login = await logins.load(t.service);
@@ -119,6 +144,9 @@ export const createPgDatabases = (deps: PgDatabasesDeps) => {
     }
   };
   // A failed guard install (a wrong guard login, no lockdown) is an outage of postgres too.
-  const degraded = () => pools.degraded() || guard.failing();
-  return { call, migrate, degraded, end: pools.end };
+  const degraded = () => pools.degraded() || adminPools.degraded() || guard.failing();
+  const end = async () => {
+    await Promise.all([pools.end(), adminPools.end()]);
+  };
+  return { call, adminCall, migrate, degraded, end };
 };

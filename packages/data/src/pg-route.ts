@@ -5,11 +5,11 @@ import { encodeValue } from './encoding.js';
 import { keyOf } from './keys.js';
 import { holdSlot, sqlCallOf } from './limits.js';
 import { type PgDatabases } from './pg-databases.js';
-import { userDoorOnly } from './doors.js';
+import { type AuditDeps, audited, doorOfResponse } from './doors.js';
 import { failOf } from './sql-route.js';
 import { userOf } from './user-token.js';
 
-export type PgRouteDeps = { file: DataFile; postgres: PgDatabases };
+export type PgRouteDeps = { postgres: PgDatabases } & AuditDeps;
 
 const HOST = { kind: 'cloud' } as const;
 type Entry = Parameters<typeof kit.databaseTypeOf>[0];
@@ -32,17 +32,23 @@ export const pgEntry = (file: DataFile, service: string, name: string) => {
 
 export const errorOf = (err: unknown) => (err instanceof kit.SharedError ? failOf(err) : err);
 
-// POST /v1/db/:name/sql on postgres: as the token's sub, read only for a read token.
+// POST /v1/db/:name/sql on postgres: as the token's sub, read only for a read token. The admin door
+// writes its record first, then runs as the admin login for the named user (doors.ts).
 export const pgAnswer =
-  ({ file, postgres }: PgRouteDeps): RequestHandler =>
+  ({ file, postgres, audit, log }: PgRouteDeps): RequestHandler =>
   async (req, res, next) => {
     const [{ service }, name] = [keyOf(res), String(req.params['name'])];
     if (!pgEntry(file, service, name)) return next();
-    userDoorOnly(res);
+    const door = doorOfResponse(res);
     const call = sqlCallOf(req.body);
-    const { sub, verb } = userOf(res);
     const target = { service, database: name };
-    const run = () => postgres.call(target, sub, verb === 'read' ? 'read' : 'write', call);
+    // A global postgres database is not served (pgEntry), so the system door never comes here.
+    const run = () => {
+      if (door.kind === 'admin') return postgres.adminCall(target, door.sub, call);
+      const { sub, verb } = userOf(res);
+      return postgres.call(target, sub, verb === 'read' ? 'read' : 'write', call);
+    };
+    await audited({ file, audit, log }, req, res, name, 'postgres');
     const value = await holdSlot(res, run).catch((err: unknown) => Promise.reject(errorOf(err)));
     res.set('Cache-Control', 'no-store').json(kit.ok(encodeValue(value ?? null)));
   };

@@ -1,4 +1,4 @@
-import { type Request, type RequestHandler, type Response } from 'express';
+import { type Request, type RequestHandler } from 'express';
 import * as kit from '@agentage/extension/internal';
 import { admitBody, type BodyBudget, closeUnread } from './body-budget.js';
 import { type DataFile } from './data-file.js';
@@ -9,8 +9,8 @@ import { assertPlainDir } from './migration-store.js';
 import { globalSqlitePath, migrationsPath, sqlitePath } from './sqlite-path.js';
 import { type ReplyGate, sendValue } from './reply-gate.js';
 import { type UserTokenDeps } from './user-token.js';
-import { type AuditStore, writeAudit } from './audit.js';
-import { type Door, doorOfResponse, requireDoor } from './doors.js';
+import { type AuditStore } from './audit.js';
+import { audited, type Door, doorOfResponse, requireDoor } from './doors.js';
 
 export type SqlDeps = {
   dataDir: string;
@@ -94,19 +94,6 @@ const placeOf = (dataDir: string, door: Door, own: { ext: string; name: string }
 const modeOf = (door: Door): kit.DatabaseMode =>
   door.kind === 'user' && door.verb === 'read' ? 'read' : 'write';
 
-// Written and committed before any folder or file of the target user is touched (fail closed).
-const audited = async (deps: SqlDeps, req: Request, res: Response, database: string) => {
-  const door = doorOfResponse(res);
-  if (door.kind !== 'admin') return;
-  const [extension, op] = [keyOf(res).ext, String((req.body as { op?: unknown }).op)];
-  const [route, agcid] = [`POST /v1/db/${database}/sql`, String(res.locals['agcid'])];
-  const where = { apphost: deps.file.host, extension, database, type: 'sqlite' as const };
-  const who = { ...where, op, route, agcid };
-  const by = { adminSub: door.admin, jti: door.jti, targetUser: door.sub };
-  await writeAudit(deps.audit, { at: new Date(), ...who, ...by, reason: door.reason });
-  deps.log.info('data.admin', { ...who, ...by });
-};
-
 const NO_GUARDS = 'this Node has no SQLite authorizer or length limit';
 
 const answer = (deps: SqlDeps): RequestHandler => {
@@ -118,7 +105,7 @@ const answer = (deps: SqlDeps): RequestHandler => {
     const call = sqlCallOf(req.body);
     if (!(await deps.guards())) throw kit.fail('UNAVAILABLE', NO_GUARDS);
     const { path: file, mode } = placeOf(dataDir, door, { ext, name });
-    await audited(deps, req, res, name);
+    await audited(deps, req, res, name, 'sqlite');
     // Pending migrations stored by the migrate route run at open, in mode own, with the authorizer.
     const migrationsDir = migrationsPath(dataDir, { ext, name });
     const input = { dataDir, ownerId: ext, name, mode, file, maxBytes: deps.fileBytes };

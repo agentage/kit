@@ -3,7 +3,8 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cloudDatabases, runAsCaller } from '@agentage/extension/internal';
+import { type Database, cloudDatabases, runAsCaller } from '@agentage/extension/internal';
+import { type AuditRecord } from './audit.js';
 import { KEYS } from './test-support/fixture.js';
 import { git, head, workTree } from './test-support/git-client.js';
 import { as, sqlServer } from './test-support/sql-server.js';
@@ -18,6 +19,9 @@ const MANIFEST = {
 let up: Awaited<ReturnType<typeof sqlServer>>;
 let provider: NonNullable<Awaited<ReturnType<typeof cloudDatabases>>>;
 const bearers: Record<string, string> = {};
+const records: AuditRecord[] = [];
+// The remote with its three members for the named repos.
+type GitRemote = Required<NonNullable<Database['remote']>>;
 
 // The handle's URL and headers, read inside the user's request scope, as git -c options.
 const remoteOf = (sub: string) =>
@@ -34,7 +38,7 @@ const remoteOf = (sub: string) =>
   );
 
 beforeAll(async () => {
-  up = await sqlServer();
+  up = await sqlServer({ audit: { write: async (r) => void records.push(r) } });
   for (const sub of ['user-a', 'user-b']) bearers[sub] = await as(sub);
   const dir = await mkdtemp(join(tmpdir(), 'contract-git-'));
   await writeFile(join(dir, 'package.json'), JSON.stringify(MANIFEST));
@@ -64,5 +68,64 @@ describe('the ctx.db() cloud client on git', () => {
     const listed = await git(own, [...b.opts, 'ls-remote', b.url]);
     expect(listed.out).toContain(await head(own));
     expect(listed.out).not.toContain(await head(work));
+  });
+
+  it('the named repos: a push makes one, repos() lists it for its caller, and drop() removes it', async () => {
+    // The handle read inside the request scope of one user, as the code of an extension reads it.
+    const scoped = async <T>(
+      who: { sub: string; verb: string },
+      work: (remote: Required<GitRemote>) => Promise<T>
+    ) => {
+      const { sub, verb } = who;
+      const bearer = (bearers[`${sub}/${verb}`] ??= await as(sub, verb));
+      return runAsCaller(
+        { sub, scopes: [`notes:${verb}`] },
+        async () => {
+          const remote = provider('files').remote;
+          if (!remote?.repo || !remote.repos || !remote.drop) throw new Error('no named repos');
+          return work({ ...remote, repo: remote.repo, repos: remote.repos, drop: remote.drop });
+        },
+        bearer
+      );
+    };
+    const opts = (remote: Required<GitRemote>) =>
+      Object.entries(remote.headers()).flatMap(([k, v]) => ['-c', `http.extraHeader=${k}: ${v}`]);
+    const a = { sub: 'user-a', verb: 'write' };
+    bearers['admin-1'] ??= await as('admin-1', 'admin');
+    expect(await scoped(a, (r) => r.repos())).toEqual([]);
+    const one = await scoped(a, async (r) => ({ url: r.repo('vault-1'), opts: opts(r) }));
+    const work = await workTree(1);
+    expect((await git(work, [...one.opts, 'push', '-q', one.url, 'main'])).code).toBe(0);
+    expect(await scoped({ sub: 'user-a', verb: 'read' }, (r) => r.repos())).toEqual(['vault-1']);
+    expect(await scoped({ sub: 'user-b', verb: 'write' }, (r) => r.repos())).toEqual([]);
+    // The drop of a name that the caller does not have is no error, and it removes nothing of another user.
+    await scoped({ sub: 'user-b', verb: 'write' }, (r) => r.drop('vault-1'));
+    const kept = await git(work, [...one.opts, 'ls-remote', one.url]);
+    expect(kept.out).toContain(await head(work));
+    await expect(
+      scoped({ sub: 'user-a', verb: 'read' }, (r) => r.drop('vault-1'))
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(scoped(a, (r) => r.drop('a.b'))).rejects.toMatchObject({ code: 'BAD_NAME' });
+    // Through the admin door: the list and the drop name the target user.
+    const boss = (work: (remote: Required<GitRemote>) => Promise<unknown>) =>
+      runAsCaller(
+        { sub: 'admin-1', scopes: ['notes:admin'] },
+        async () => {
+          const remote = provider('files').admin('ticket 11', { user: 'user-a' }).remote;
+          if (!remote?.repo || !remote.repos || !remote.drop) throw new Error('no named repos');
+          return work({ ...remote, repo: remote.repo, repos: remote.repos, drop: remote.drop });
+        },
+        bearers['admin-1']
+      );
+    records.length = 0;
+    expect(await boss((r) => r.repos())).toEqual(['vault-1']);
+    await boss((r) => r.drop('vault-1'));
+    expect(await boss((r) => r.repos())).toEqual([]);
+    expect(records.map((r) => [r.type, r.adminSub, r.targetUser, r.reason, r.op])).toEqual([
+      ['git', 'admin-1', 'user-a', 'ticket 11', 'list'],
+      ['git', 'admin-1', 'user-a', 'ticket 11', 'drop'],
+      ['git', 'admin-1', 'user-a', 'ticket 11', 'list'],
+    ]);
+    expect(await scoped(a, (r) => r.repos())).toEqual([]);
   });
 });

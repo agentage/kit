@@ -25,6 +25,14 @@ const SAFE_USER = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 const badName = (why: string) => new SharedError('BAD_NAME', why);
 
+// A named repo of a git database has the rule of a user folder. The name is checked before a URL is made of
+// it: a path made only of dots is shortened before it goes, so the check of the service alone comes too late.
+export const repoName = (repo: string): string => {
+  if (!SAFE_USER.test(repo))
+    throw badName(`repo name ${JSON.stringify(repo)} is not a safe folder name`);
+  return repo;
+};
+
 // A user that looks like an extension id would land in that extension's own data folder.
 const userFolder = ({ user = LOCAL_USER, global }: DatabasePlace): string => {
   if (global) return GLOBAL_USER;

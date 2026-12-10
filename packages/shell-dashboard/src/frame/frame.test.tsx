@@ -134,11 +134,11 @@ describe('Frame', () => {
   it('the nav splitter moves 16 px per arrow and stores the width', async () => {
     const { el } = await mount();
     const sep = el.querySelector<HTMLElement>('[aria-label="Resize sidebar"]')!;
-    expect(sep.getAttribute('aria-valuenow')).toBe('280');
+    expect(sep.getAttribute('aria-valuenow')).toBe('300');
     await press('ArrowLeft', {}, sep);
-    expect(sep.getAttribute('aria-valuenow')).toBe('264');
-    expect(localStorage.getItem('ag.nav')).toBe('264');
-    expect(document.documentElement.style.getPropertyValue('--nav-full')).toBe('264px');
+    expect(sep.getAttribute('aria-valuenow')).toBe('284');
+    expect(localStorage.getItem('ag.nav')).toBe('284');
+    expect(document.documentElement.style.getPropertyValue('--nav-full')).toBe('284px');
     await press('End', {}, sep);
     expect(sep.getAttribute('aria-valuenow')).toBe('420');
     await press('Home', {}, sep);

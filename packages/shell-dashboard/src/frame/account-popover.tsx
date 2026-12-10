@@ -119,7 +119,13 @@ export const AccountPopover = (p: AccountPopoverProps) => {
           {account.initials}
         </span>
         <span className="who">
-          <b>{account.label ?? 'Not signed in'}</b>
+          {account.label ? (
+            <b>{account.label}</b>
+          ) : (
+            <b>
+              Not signed in<span className="sr-only">, run agentage setup</span>
+            </b>
+          )}
           <span data-shell-version={p.version}>shell {p.version}</span>
         </span>
       </button>

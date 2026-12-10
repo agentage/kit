@@ -108,8 +108,8 @@ Sharing is declared in the manifest only, with no grants in the installation fil
   `"postgres"` or `"git"`, or an object with both keys `{ "local": "sqlite", "cloud": "postgres" }`
   to pick one for each host kind. `global: true` marks data with no user, one database for all
   users; the default, `false`, means the data belongs to users. `databaseTypeOf(entry, host)` and
-  `isGlobalDatabase(entry)` read these keys. For now a local host opens only `sqlite`: any other
-  local type fails with `UNAVAILABLE`.
+  `isGlobalDatabase(entry)` read these keys. The cli and a test open `sqlite` and `postgres`; the
+  daemon serves `sqlite` only for now. The type `git` fails with `UNAVAILABLE`.
 
 ```json
 "databases": {
@@ -172,6 +172,8 @@ Without it a `write` handle throws `NO_AUTHORIZER`. The methods are `all`, `get`
 `batch` (one transaction), each async. In the cloud a database can also be `postgres` or `git`; a
 `git` handle has `remote` (`url`, `headers()`) in place of SQL, see
 [part-image.md](part-image.md#host-one-extension).
+
+A database of the local type `postgres` is a folder `<data>/<user>/<owner>/postgres/<name>` on PGlite, where a process opens it itself: the cli, a test. Its migrations are `migrations/postgres/<name>/NNN-name.sql`. Each open runs the pending files, one transaction each, and keeps their hashes in `agentage.migrations`. Then every table of `public` is under the owned-table rule of the cloud. Each table has an `owner` column, and a call reads or writes only the rows of the current user. Parameters are `$1`, `$2`. `run` answers `{ changes, lastInsertRowid: 0 }`. Numbers and `bool` are values, bytea is bytes, and every other type is its postgres text, as with the data service. A call is one transaction of `SELECT`, `INSERT`, `UPDATE`, `DELETE` and `MERGE`, so DDL is `NOT_ALLOWED`. One process opens a folder at a time: a second process gets `BUSY` after `busyMs` (5 s). The host or the owner package must bring `@electric-sql/pglite`, or the open is `UNAVAILABLE`.
 
 Every failure of `ctx.setting`, `ctx.secret` and `ctx.db` is a `SharedError` with one of these codes,
 the same on the cli, through the daemon and through the data service. A SQLite error keeps

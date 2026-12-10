@@ -547,8 +547,3 @@ body.drag-se * {
 .bcard b {
   font-weight: 500;
 }
-/* The library Input is chat-sized: settings fields use the row sizes. */
-.sfield input {
-  height: var(--row-h);
-  font-size: var(--text-row);
-}

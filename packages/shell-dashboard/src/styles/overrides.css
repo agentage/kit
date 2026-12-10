@@ -135,3 +135,9 @@
 .cmdk [data-slot='command-group'][hidden] {
   display: none;
 }
+
+/* settings fields: the library Input has no size variant */
+.sfield input {
+  height: var(--row-h);
+  font-size: var(--text-row);
+}

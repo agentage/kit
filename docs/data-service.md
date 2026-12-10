@@ -30,7 +30,7 @@ The catalog check also refuses a login that is not a plain role. Such a login is
 
 ## Git
 
-A database whose cloud type in `data.json` is `git` is one bare repo for each user: `<dataDir>/<user>/<ext>/git/<name>/repo.git`. The user comes from the `sub` of the user token, the extension from the service key and the name from `data.json`; no part of the URL names a user. A `global` git database and a used `<owner>.<name>` one are `UNDECLARED`.
+A database whose cloud type in `data.json` is `git` is one bare repo for each user: `<dataDir>/<user>/<ext>/git/<name>/repo.git`. The user comes from the `sub` of the user token, or from the header of the admin door. The extension comes from the service key and the name from `data.json`, so no part of the URL names a user. A `global` git database and a used `<owner>.<name>` one are `UNDECLARED`.
 
 | Route                                                           | Token         | Answer                                                     |
 | --------------------------------------------------------------- | ------------- | ---------------------------------------------------------- |
@@ -39,7 +39,7 @@ A database whose cloud type in `data.json` is `git` is one bare repo for each us
 | `POST /v1/git/:name/repo.git/git-upload-pack`                   | read or write | the fetch answer, streamed                                 |
 | `POST /v1/git/:name/repo.git/git-receive-pack`                  | write         | the push answer, streamed                                  |
 
-The service key and the user token are the same two headers as on the SQL route. Only smart HTTP is served: any other path or `service` is refused. Protocol v2 is used for a fetch only when the `Git-Protocol` header is exactly `version=2`.
+The service key and the user token are the same two headers as on the SQL route. The admin door (Doors) takes both services. Only smart HTTP is served: any other path or `service` is refused. Protocol v2 is used for a fetch only when the `Git-Protocol` header is exactly `version=2`.
 
 Each request starts one `git upload-pack --stateless-rpc` or `git receive-pack --stateless-rpc` with a fixed argument list, no shell input, an environment built from nothing (no system or user config, an empty `HOME`), and a kernel data limit (`ulimit -d`). The service writes the repo config; every setting is also given on each start, so no hook runs, no alternates are used, objects are checked (`fsckObjects`), a force push is refused, and a fetch gets only objects that a ref reaches.
 
@@ -57,9 +57,11 @@ A full process cap, or a second push to a repo while one runs, is `BUSY` (429). 
 
 ## Doors
 
-User data belongs to the user. A call opens it through one of three doors; only the admin door crosses from one user to another, and each crossing leaves a record. The admin door is open for `sqlite` and `postgres`. The system door is open for a global `sqlite` database of a service with the system grant only. On `git` a door header is 403. A call with no token is 401 on any other database.
+User data belongs to the user. A call opens it through one of three doors; only the admin door crosses from one user to another, and each crossing leaves a record. The admin door is open for `sqlite`, `postgres` and `git`. The system door is open for a global `sqlite` database of a service with the system grant only. A call with no token is 401 on any other database.
 
 On `postgres` an admin call runs as the admin login of the service. That login passes both policies, so the call reaches every row of the extension's tables. The record names the user of the header. The service does not check that user against the rows that the SQL touches. So the SQL of the extension must name the user. The door is on only where the estate mounts `admin/<service>`: without it, the call is `UNAVAILABLE`.
+
+On `git` an admin call serves the repo of the named user, to fetch and to push. Each HTTP request of git writes its own record, before the service opens the repo. The `op` is the git service and the `route` is the request line, so a clone or a push leaves two records or more. A refused record leaves the folder of the user untouched.
 
 | Door   | Proof                                                                                                                                                                             | Reaches                                                                                                            |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |

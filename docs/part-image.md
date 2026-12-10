@@ -85,7 +85,8 @@ alone, or a bad key, stops the start). With neither it has no database (`UNAVAIL
 In the cloud `ctx.db('<name>')` serves an own database of cloud type `sqlite`, `postgres` or `git`;
 a `global` one and a used `<owner>.<name>` throw `UNDECLARED` for now. Each SQL call is one `POST
 /v1/db/<name>/sql` with the service key and the bearer of the current request, so each user gets
-their own file or rows. No handle takes a user id: the user is always the one of the token in scope.
+their own file or rows. A plain handle takes no user id: the user is the one of the token in scope.
+Only `admin()` names one other user: see [the admin door](extension-package.md).
 A `postgres` handle has the same four methods; its values follow the type rule of
 [data-service.md](data-service.md) (an `int8` over 2^53 is a `bigint`, `bytea` is a `Uint8Array`,
 `bool`, ints and floats are values, any other type is its postgres text) and its `run` gives

@@ -295,6 +295,7 @@ folder under the same user. `extension remove --purge` deletes `data/{id}/` and 
 | File size                                       | 1 GiB, then `QUOTA`                        | 1 GiB by default, then `QUOTA`         |
 | Path                                            | `data/<user>/<owner>/sqlite/<name>/`       | `/data/<user>/<owner>/sqlite/<name>/`  |
 | User                                            | the signed-in user, or `_local`            | the token's `sub`; none is `NO_CALLER` |
+| `admin()`                                       | `LOCAL_ADMIN`: no data service on the host | the admin door of the data service     |
 | A read token                                    | none: the user reads and writes            | a `read` handle                        |
 | Type `postgres`                                 | PGlite, under the same rule                | owned-table rule                       |
 | Type `git`                                      | `a folder where the child itself runs git` | a bare repo for each user              |

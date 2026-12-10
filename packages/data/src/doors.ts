@@ -16,13 +16,6 @@ export const [FOR_USER, ADMIN_REASON, ADMIN_USER] = [
   'x-agentage-admin-reason',
   'x-agentage-admin-user',
 ];
-const DOORS = [FOR_USER, ADMIN_REASON, ADMIN_USER];
-
-// Git keeps these closed until its system and admin doors come.
-export const closedDoors = (req: Request) => {
-  if (DOORS.some((h) => req.get(h) !== undefined))
-    throw kit.fail('FORBIDDEN', 'the system and admin doors are not open');
-};
 const HOST = { kind: 'cloud' } as const;
 const SUB = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const REASON = /^[\x20-\x7e]{1,200}$/;
@@ -46,7 +39,14 @@ const systemGlobal = (file: DataFile, service: string, req: Request): boolean =>
   return Boolean(file.services[service]?.system && sqlite && kit.isGlobalDatabase(entry));
 };
 
-const doorOf = async (req: Request, res: Response, deps: DoorDeps): Promise<Door> => {
+export type DoorDeps = {
+  tokens: UserTokenDeps;
+  file: DataFile;
+  // The verb the route needs; a route with more than one reads it from the request.
+  access: (req: Request) => DataAccess;
+};
+
+const doorOfCall = async (req: Request, res: Response, deps: DoorDeps): Promise<Door> => {
   if (req.get(FOR_USER) !== undefined)
     throw kit.fail('FORBIDDEN', 'a call with no user token cannot name a user');
   if (req.get(ADMIN_REASON) !== undefined || req.get(ADMIN_USER) !== undefined)
@@ -63,13 +63,17 @@ const doorOf = async (req: Request, res: Response, deps: DoorDeps): Promise<Door
   return { kind: 'user', sub: user.sub, verb: user.verb };
 };
 
-type DoorDeps = { tokens: UserTokenDeps; file: DataFile; access: (req: Request) => DataAccess };
+// After the key: which door the call uses, and who it acts as. The door is kept on the response.
+export const doorOf = async (req: Request, res: Response, deps: DoorDeps): Promise<Door> => {
+  const door = await doorOfCall(req, res, deps);
+  res.locals['dataDoor'] = door;
+  return door;
+};
 
-// After the key: which door the call uses, and who it acts as.
 export const requireDoor =
   (deps: DoorDeps): RequestHandler =>
   async (req, res, next) => {
-    res.locals['dataDoor'] = await doorOf(req, res, deps);
+    await doorOf(req, res, deps);
     next();
   };
 
@@ -77,19 +81,27 @@ export const doorOfResponse = (res: Response): Door => res.locals['dataDoor'] as
 
 export type AuditDeps = { file: DataFile; audit: AuditStore; log: kit.Log };
 
+// What an admin call does: the database and the engine, and on git the service and the request.
+export interface AuditCall {
+  database: string;
+  type: AuditRecord['type'];
+  op?: string;
+  route?: string;
+}
+
 // An admin door writes its record and commits it before any data of the target user is touched (fail
-// closed). The type names the engine; no SQL text and no value is in the record.
+// closed). The type names the engine; no SQL text, no value and no ref name is in the record.
 export const audited = async (
   deps: AuditDeps,
   req: Request,
   res: Response,
-  database: string,
-  type: AuditRecord['type']
+  call: AuditCall
 ): Promise<void> => {
   const door = doorOfResponse(res);
   if (door.kind !== 'admin') return;
-  const [extension, op] = [keyOf(res).ext, String((req.body as { op?: unknown }).op)];
-  const [route, agcid] = [`POST /v1/db/${database}/sql`, String(res.locals['agcid'])];
+  const { database, type } = call;
+  const [extension, op] = [keyOf(res).ext, call.op ?? String((req.body as { op?: unknown }).op)];
+  const [route, agcid] = [call.route ?? `POST /v1/db/${database}/sql`, String(res.locals['agcid'])];
   const where = { apphost: deps.file.host, extension, database, type };
   const who = { ...where, op, route, agcid };
   const by = { adminSub: door.admin, jti: door.jti, targetUser: door.sub };

@@ -10,6 +10,7 @@ import {
 } from '@agentage/extension/internal';
 import { type AuditRecord } from './audit.js';
 import { KEYS } from './test-support/fixture.js';
+import { git, head, workTree } from './test-support/git-client.js';
 import { as, seed, SQLITE_TESTS, sqlServer } from './test-support/sql-server.js';
 
 // The real client (ctx.db() of a cloud part, from the data env; vitest has an IPC channel, so not hostDatabases) against the real data app: no fake of either side.
@@ -20,7 +21,12 @@ const MANIFEST = {
   agentage: {
     id: 'notes',
     parts: { api: true },
-    databases: { lite: {}, ghost: {}, pg: { type: { local: 'sqlite', cloud: 'postgres' } } },
+    databases: {
+      lite: {},
+      ghost: {},
+      files: { type: 'git' },
+      pg: { type: { local: 'sqlite', cloud: 'postgres' } },
+    },
   },
 };
 const [A, B] = ['user-a', 'user-b'];
@@ -94,6 +100,41 @@ describe.runIf(SQLITE_TESTS)('the ctx.db() cloud client against the real data se
     expect(records.map((r) => [r.type, r.adminSub, r.targetUser, r.reason, r.op])).toEqual([
       ['sqlite', 'admin-1', B, 'ticket 1', 'run'],
       ['sqlite', 'admin-1', B, 'ticket 1', 'all'],
+    ]);
+  });
+
+  it('admin() on a git database: the remote carries the door, so a clone gets the repo of that user', async () => {
+    const boss = await as('admin-1', 'admin');
+    const asAdmin = <T>(fn: () => Promise<T>) =>
+      runAsCaller({ sub: 'admin-1', scopes: ['notes:admin'] }, fn, boss);
+    // The headers read the caller, so git gets them from inside the scope of that caller.
+    const gitArgs = (db: Database) => {
+      const remote = db.remote;
+      if (!remote) throw new Error('no remote');
+      const args = Object.entries(remote.headers()).flatMap(([k, v]) => [
+        '-c',
+        `http.extraHeader=${k}: ${v}`,
+      ]);
+      return { url: remote.url, args };
+    };
+    // User B pushes one commit through the plain handle.
+    const work = await workTree(1);
+    const own = await asUser(B, async () => gitArgs(provider('files')));
+    expect((await git(work, [...own.args, 'push', '-q', own.url, 'main'])).code).toBe(0);
+    const door = await asAdmin(async () =>
+      gitArgs(provider('files').admin('ticket 2', { user: B }))
+    );
+    const before = records.length;
+    const clone = await mkdtemp(join(tmpdir(), 'contract-git-'));
+    // Protocol v0: a clone is two requests.
+    const v0 = [...door.args, '-c', 'protocol.version=0'];
+    expect((await git(clone, [...v0, 'clone', '-q', door.url, '.'])).code).toBe(0);
+    expect(await head(clone)).toBe(await head(work));
+    expect(
+      records.slice(before).map((r) => [r.type, r.adminSub, r.targetUser, r.reason, r.op])
+    ).toEqual([
+      ['git', 'admin-1', B, 'ticket 2', 'git-upload-pack'],
+      ['git', 'admin-1', B, 'ticket 2', 'git-upload-pack'],
     ]);
   });
 

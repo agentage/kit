@@ -1,4 +1,5 @@
 import { type Router } from 'express';
+import { type AuditStore, NO_AUDIT_STORE } from './audit.js';
 import { type DataParts } from './app.js';
 import { type GitStart, prepareGit } from './git-process.js';
 import { gitRoutes } from './git-route.js';
@@ -17,7 +18,8 @@ const found = (memoryMb: number, log: DataParts['log']) => {
 export const gitOf = (
   parts: DataParts,
   tokens: UserTokenDeps,
-  more: Partial<GitParts> = {}
+  more: Partial<GitParts> = {},
+  audit: AuditStore = NO_AUDIT_STORE
 ): Router => {
   const { config, file, log } = parts;
   const extensions = new Set(Object.values(file.services).map((s) => s.ext)).size;
@@ -32,5 +34,6 @@ export const gitOf = (
     ready,
     repoBytes,
     pushBytes,
+    audit,
   });
 };

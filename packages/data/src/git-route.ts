@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs';
 import { type Request, type RequestHandler, type Response, Router } from 'express';
 import * as kit from '@agentage/extension/internal';
+import { type AuditStore } from './audit.js';
 import { closeUnread } from './body-budget.js';
 import { type DataFile } from './data-file.js';
+import { doorOf, doorOfResponse, audited } from './doors.js';
 import { bodyOf, createsOf, readHead, tooLarge } from './git-body.js';
 import { type GitCall, type GitOut, pipeGit } from './git-pipe.js';
 import { type GitStart } from './git-process.js';
@@ -17,9 +19,8 @@ import {
 import { type GitSlots } from './git-slots.js';
 import { keyOf, type KeyRing, requireKey } from './keys.js';
 import { holdSlot, inFlight } from './limits.js';
-import { closedDoors } from './doors.js';
 import { failOf } from './sql-route.js';
-import { requireUser, userOf, type UserTokenDeps } from './user-token.js';
+import { type UserTokenDeps } from './user-token.js';
 
 export type GitDeps = {
   dataDir: string;
@@ -32,6 +33,7 @@ export type GitDeps = {
   ready: () => Promise<GitStart | undefined>;
   repoBytes: number;
   pushBytes: number;
+  audit: AuditStore;
 };
 
 type Service = 'git-upload-pack' | 'git-receive-pack';
@@ -47,14 +49,17 @@ const serviceOf = (req: Request): Service => {
   return named;
 };
 
-// upload-pack reads (read or write token), receive-pack writes (write token only).
-const gitUser =
-  (tokens: UserTokenDeps): RequestHandler =>
-  (req, res, next) => {
-    closedDoors(req);
-    res.locals['gitService'] = serviceOf(req);
-    const access = res.locals['gitService'] === 'git-receive-pack' ? 'write' : 'read';
-    return requireUser(tokens, access)(req, res, next);
+// The doors of the SQL routes, after the key: a user token reads, receive-pack needs write, and the
+// door headers open the admin door, which reads and writes. The system door needs a global sqlite
+// database, so it never opens on git.
+const gitDoor =
+  (deps: GitDeps): RequestHandler =>
+  async (req, res, next) => {
+    const service = serviceOf(req);
+    res.locals['gitService'] = service;
+    const access = () => (service === 'git-receive-pack' ? 'write' : 'read');
+    await doorOf(req, res, { tokens: deps.tokens, file: deps.file, access });
+    next();
   };
 
 const missing = () => kit.fail('NOT_FOUND', 'no repo yet: push to make it', { code: 'NO_REPO' });
@@ -115,17 +120,27 @@ const run = (c: Call) => {
 const protocolOf = (req: Request) =>
   req.get('git-protocol') === 'version=2' ? { protocol: 'version=2' } : {};
 
-// The repo only from verified values: sub from the token, ext from the key, name from data.json.
+// The repo only from verified values: sub from the token or the admin door, ext from the key, name
+// from data.json. An admin call writes its record first, one for each HTTP request of git.
 const answer =
   (deps: GitDeps): RequestHandler =>
   async (req: Request, res: Response) => {
-    const [{ service: key, ext }, { sub }] = [keyOf(res), userOf(res)];
+    const [{ service: key, ext }, door] = [keyOf(res), doorOfResponse(res)];
     const name = String(req.params['name']);
+    const service = res.locals['gitService'] as Service;
+    // First the name: a database that git does not serve is 404, with or without a token.
     declaredGit(deps.file, key, name);
+    // The name is an own git database now, so the system door cannot come here.
+    if (door.kind === 'system') throw kit.fail('FORBIDDEN', 'git needs a token');
     const ready = await deps.ready();
     if (!ready) throw kit.fail('UNAVAILABLE', 'git does not run on this Node');
-    const repo = gitRepoPath(deps.dataDir, { sub, ext, name });
-    const service = res.locals['gitService'] as Service;
+    await audited(deps, req, res, {
+      database: name,
+      type: 'git',
+      op: service,
+      route: `${req.method} ${req.baseUrl}${req.path}`,
+    });
+    const repo = gitRepoPath(deps.dataDir, { sub: door.sub, ext, name });
     const start = { ...ready, ...(service === 'git-upload-pack' && protocolOf(req)) };
     const call = { req, res, start, repo, service, deps, log: deps.log };
     await holdSlot(res, async () => {
@@ -134,9 +149,9 @@ const answer =
     });
   };
 
-// /v1/git/:name/repo.git/...: the key, a slot, the token, then git (spec 3.2, smart HTTP).
+// /v1/git/:name/repo.git/...: the key, a slot, the door, then git (spec 3.2, smart HTTP).
 export const gitRoutes = (deps: GitDeps): Router => {
-  const chain = [closeUnread, requireKey(deps.ring, 'service'), inFlight(), gitUser(deps.tokens)];
+  const chain = [closeUnread, requireKey(deps.ring, 'service'), inFlight(), gitDoor(deps)];
   const router = Router();
   router.get('/:name/repo.git/info/refs', ...chain, answer(deps));
   router.post('/:name/repo.git/git-upload-pack', ...chain, answer(deps));

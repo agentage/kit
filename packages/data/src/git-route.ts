@@ -4,6 +4,7 @@ import * as kit from '@agentage/extension/internal';
 import { type AuditStore } from './audit.js';
 import { closeUnread } from './body-budget.js';
 import { type DataFile } from './data-file.js';
+import { type Deleting } from './deleting.js';
 import { doorOf, doorOfResponse, audited } from './doors.js';
 import { bodyOf, createsOf, readHead, tooLarge } from './git-body.js';
 import { type GitCall, type GitOut, pipeGit } from './git-pipe.js';
@@ -34,6 +35,7 @@ export type GitDeps = {
   repoBytes: number;
   pushBytes: number;
   audit: AuditStore;
+  deleting: Deleting;
 };
 
 type Service = 'git-upload-pack' | 'git-receive-pack';
@@ -140,6 +142,7 @@ const answer =
       op: service,
       route: `${req.method} ${req.baseUrl}${req.path}`,
     });
+    deps.deleting.guard(door.sub);
     const repo = gitRepoPath(deps.dataDir, { sub: door.sub, ext, name });
     const start = { ...ready, ...(service === 'git-upload-pack' && protocolOf(req)) };
     const call = { req, res, start, repo, service, deps, log: deps.log };

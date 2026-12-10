@@ -42,14 +42,14 @@ export const sqlServer = async (more: More = {}) => {
   const file = parseDataFile(JSON.stringify(DATA_FILE), 'data.json');
   const ring = await loadKeys(file, config);
   const pool = createSqlitePool({ executor: worker, ...more.pool });
-  const server = await startOn(
-    dataApp(
-      { config, file, ring, log: more.log ?? dataLog('0.1.0') },
-      { keys, pool, git: more.git ?? {}, audit: more.audit }
-    )
+  const log = more.log ?? dataLog('0.1.0');
+  const app = dataApp(
+    { config, file, ring, log },
+    { keys, pool, git: more.git ?? {}, audit: more.audit }
   );
+  const server = await startOn(app);
   const close = async () => (await server.close(), await pool.close());
-  return { server, pool, dataDir: config.dataDir, close };
+  return { server, pool, dataDir: config.dataDir, close, deleting: app.deleting };
 };
 
 // The schema an owner's migrations would make (the migrate route is a later PR).

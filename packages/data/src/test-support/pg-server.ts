@@ -62,15 +62,14 @@ export const pgServer = async (more: More = {}) => {
   const secrets = pgSecrets(fx.ownerUrl, admin);
   const postgres = createPgDatabases({ logins: fileLogins(secrets), log, ...limits });
   const pool = createSqlitePool({ executor: worker });
-  const server: TestServer = await startOn(
-    dataApp({ config, file, ring, log }, { keys, pool, postgres, audit })
-  );
+  const app = dataApp({ config, file, ring, log }, { keys, pool, postgres, audit });
+  const server: TestServer = await startOn(app);
   const close = async () => {
     await server.close();
     await Promise.all([pool.close(), postgres.end()]);
     await fx.drop();
   };
-  return { server, fx, postgres, secrets, dataDir: config.dataDir, close };
+  return { server, fx, postgres, secrets, dataDir: config.dataDir, deleting: app.deleting, close };
 };
 
 // POST /v1/migrate/pg of the notes service with its migrate key: the status and the reply.

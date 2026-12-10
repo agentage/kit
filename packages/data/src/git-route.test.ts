@@ -112,6 +112,25 @@ describe('git identities and names', () => {
   });
 });
 
+describe('a user that is being deleted', () => {
+  it('gets UNAVAILABLE on git too; another user still reaches the route', async () => {
+    const one = await sqlServer();
+    await one.deleting.close('user-a');
+    const get = (token: string) =>
+      one.server.fetch('/v1/git/files/repo.git/info/refs?service=git-upload-pack', {
+        headers: { 'x-agentage-service': KEYS.notes.service, authorization: token },
+      });
+    const got = await get(await as('user-a'));
+    expect([got.status, ((await got.json()) as { error: { code: string } }).error.code]).toEqual([
+      503,
+      'UNAVAILABLE',
+    ]);
+    // No repo of user-b yet: the route itself still answers.
+    expect((await get(await as('user-b'))).status).toBe(404);
+    await one.close();
+  });
+});
+
 describe('git process cap', () => {
   it('a full cap is BUSY', async () => {
     const slots = createGitSlots(1, 2);

@@ -121,6 +121,9 @@ export const createSlots = (o: SlotOptions) => {
     release: (key: string, one: Open) => release(s, key, one),
     drop: (key: string, one: Open) => drop(s, key, one),
     invalidate: (match: (input: PoolInput) => boolean) => invalidate(s, match),
+    // The open handles that match, the busy ones and the closing ones too.
+    held: (match: (input: PoolInput) => boolean) =>
+      [...s.open.values()].filter((one) => match(one.input)).length,
     close: () => close(s),
     size: () => count(s),
   };

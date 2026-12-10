@@ -8,7 +8,7 @@ import { migrate, storeMigrations, type MigrateResult } from '../store/migration
 import { createStore, MIGRATE_TIMEOUTS } from '../store/store.js';
 import { readStoreUrl, STORE_URL_FILE_ENV } from '../store/store-url.js';
 import { type Store } from '../store/store.types.js';
-import { migrateTargetOf, postSqliteMigrations } from './data-migrate.js';
+import { migrateTargetOf, postPostgresMigrations, postSqliteMigrations } from './data-migrate.js';
 
 const UNDEFINED_TABLE = '42P01';
 
@@ -46,7 +46,7 @@ export const migrationsCheck = (
 };
 
 // `main.js migrate`: the one container as a one-shot job; the URL is never printed. With the data names, the files of
-// the own SQLite databases go to the data service, and the line holds their names as `sqlite`.
+// the own databases go to the data service, postgres first, and the line names them as `postgres` and `sqlite`.
 export const migrateHost = async (
   env: Env,
   write = (line: string) => void process.stdout.write(line)
@@ -69,7 +69,11 @@ export const migrateHost = async (
       await store.end();
     }
   } else if (file) log.info('no postgres store: nothing to migrate');
-  if (data) line['sqlite'] = await postSqliteMigrations(pkg, dir, data, log);
+  // Postgres goes first: the service runs each file at once, and a refusal there leaves nothing stored.
+  if (data) {
+    line['postgres'] = await postPostgresMigrations(pkg, dir, data, log);
+    line['sqlite'] = await postSqliteMigrations(pkg, dir, data, log);
+  }
   if (!Object.keys(line).length) return undefined;
   write(`${JSON.stringify(line)}\n`);
   return 'migrations' in line ? (line as unknown as MigrateResult) : undefined;

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { validateManifest } from '../manifest/read-manifest.js';
 import { recordedLog } from '../test-support/http.js';
 import { API_MANIFEST, json, tempPackage } from '../test-support/packages.js';
@@ -7,6 +7,8 @@ import {
   MIGRATE_KEY_ENV,
   MIGRATE_WAIT_MS,
   migrateTargetOf,
+  PG_FILE_WAIT_MS,
+  postPostgresMigrations,
   postSqliteMigrations,
 } from './data-migrate.js';
 
@@ -20,12 +22,15 @@ const PKG = validateManifest({
       shared: { global: true },
       tree: { type: 'git' },
       both: { type: { local: 'sqlite', cloud: 'postgres' } },
+      pg: { type: 'postgres' },
+      pshared: { type: 'postgres', global: true },
     },
   },
 });
 const KEY = 'cd'.repeat(32);
 const URL = 'http://data-test_data:8080';
 const SQL = (table: string) => `create table ${table} (id integer primary key);\n`;
+const PGSQL = (table: string) => `create table ${table} (id serial primary key);\n`;
 
 // The package of the migrate job: files for three own databases, one of them of another type.
 const packageOf = () =>
@@ -37,6 +42,11 @@ const packageOf = () =>
     'migrations/sqlite/shared/001-x.sql': SQL('x'),
     'migrations/sqlite/tree/001-x.sql': SQL('y'),
     'migrations/sqlite/both/001-x.sql': SQL('z'),
+    'migrations/postgres/pg/002-index.sql': PGSQL('idx'),
+    'migrations/postgres/pg/001-entries.sql': PGSQL('entries'),
+    'migrations/postgres/both/001-x.sql': PGSQL('both'),
+    'migrations/postgres/pshared/001-x.sql': PGSQL('shared'),
+    'migrations/postgres/lite/001-x.sql': PGSQL('not a postgres database'),
     'migrations/001-store.sql': 'create table store (id int);',
   });
 
@@ -212,5 +222,97 @@ describe('postSqliteMigrations: the files of the own SQLite databases to the dat
       )
     );
     expect(slow?.message).toBe(`POST /v1/migrate/lite: no answer in ${MIGRATE_WAIT_MS} ms`);
+  });
+});
+
+describe('postPostgresMigrations: the files of the own postgres databases to the data service', () => {
+  it('one post for each own postgres database of the cloud, in the order of the manifest, the whole set in name order', async () => {
+    const { log, lines } = recordedLog();
+    const dir = await packageOf();
+    expect(await postPostgresMigrations(PKG, dir, target(), log)).toEqual(['both', 'pg']);
+    const headers = { 'content-type': 'application/json', 'x-agentage-service': KEY };
+    expect(sent).toEqual([
+      {
+        url: `${URL}/v1/migrate/both`,
+        headers,
+        body: { files: [{ name: '001-x.sql', sql: PGSQL('both') }] },
+      },
+      {
+        url: `${URL}/v1/migrate/pg`,
+        headers,
+        body: {
+          files: [
+            { name: '001-entries.sql', sql: PGSQL('entries') },
+            { name: '002-index.sql', sql: PGSQL('idx') },
+          ],
+        },
+      },
+    ]);
+    expect(lines).toMatchObject([
+      {
+        level: 'info',
+        msg: 'postgres migrations run by the data service',
+        database: 'both',
+        files: 1,
+      },
+      {
+        level: 'info',
+        msg: 'postgres migrations run by the data service',
+        database: 'pg',
+        files: 2,
+      },
+    ]);
+  });
+
+  it('a refusal of the service stops the job with the route, the status and the reason', async () => {
+    reply = () =>
+      Response.json(
+        {
+          success: false,
+          error: { code: 'BAD_SQL', message: 'not allowed: security definer f()' },
+        },
+        { status: 400 }
+      );
+    const err = await errorOf(
+      postPostgresMigrations(PKG, await packageOf(), target(), recordedLog().log)
+    );
+    expect(err?.message).toBe(
+      'database both: POST /v1/migrate/both answered 400 BAD_SQL: not allowed: security definer f()'
+    );
+    expect(sent).toHaveLength(1);
+  });
+
+  it('waits for the run of the service: 60 s and 5 minutes for each file of the set', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      await postPostgresMigrations(PKG, await packageOf(), target(), recordedLog().log);
+      // The first database has one file, the second two.
+      expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([
+        MIGRATE_WAIT_MS + PG_FILE_WAIT_MS,
+        MIGRATE_WAIT_MS + 2 * PG_FILE_WAIT_MS,
+      ]);
+    } finally {
+      timeout.mockRestore();
+    }
+    // A SQLite set is only checked by the service: the wait of one minute stays (two own SQLite databases here).
+    const waits = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      await postSqliteMigrations(PKG, await packageOf(), target(), recordedLog().log);
+      expect(waits.mock.calls.map(([ms]) => ms)).toEqual([MIGRATE_WAIT_MS, MIGRATE_WAIT_MS]);
+    } finally {
+      waits.mockRestore();
+    }
+  });
+
+  it('a postgres post that gets no answer in its wait is named with that wait', async () => {
+    reply = () => {
+      throw new DOMException('time out', 'TimeoutError');
+    };
+    const err = await errorOf(
+      postPostgresMigrations(PKG, await packageOf(), target(), recordedLog().log)
+    );
+    expect(err?.message).toBe(
+      `POST /v1/migrate/both: no answer in ${MIGRATE_WAIT_MS + PG_FILE_WAIT_MS} ms`
+    );
   });
 });

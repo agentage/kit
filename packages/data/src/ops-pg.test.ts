@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLog, ownedTableSql } from '@agentage/extension/internal';
@@ -113,6 +113,67 @@ describe.runIf(live)('the postgres rows of one user for the operator commands', 
     }
   });
 
+  it('copy writes one row on one line: a json value that is on several lines in its column', async () => {
+    // Two rows of user-a, whatever the tests before left.
+    const clean = await rowsOf(container(), dataLog('0.1.0'));
+    await clean?.remove('user-a');
+    await clean?.end();
+    await filled();
+    await fx.sql('alter table notes add column if not exists doc json');
+    await fx.sql(`update notes set doc = $1::json where owner = 'user-a'`, [
+      '{\n  "a": [1, 2],\n  "b": "x\\ny"\n}',
+    ]);
+    const env = container();
+    const rows = await rowsOf(env, dataLog('0.1.0'));
+    try {
+      expect(await rows?.copy('user-a', join(env.dir, 'out'))).toEqual([
+        { place: 'notes/pg', table: 'notes', rows: 2 },
+      ]);
+      const lines = readFileSync(
+        join(env.dir, 'out', 'notes', 'postgres', 'pg', 'notes.jsonl'),
+        'utf8'
+      )
+        .trimEnd()
+        .split('\n');
+      expect(lines).toHaveLength(2);
+      for (const line of lines)
+        expect((JSON.parse(line) as { doc: unknown }).doc).toEqual({ a: [1, 2], b: 'x\ny' });
+    } finally {
+      await rows?.end();
+      await fx.sql('alter table notes drop column if exists doc');
+    }
+  });
+
+  it('copy and remove take each ordinary table by itself: the rows of a child of an INHERITS parent are in that child alone', async () => {
+    // The rule of the kit applies to such a child, and it is an ordinary table in the list.
+    await made('z_parent', ['create table z_parent (id serial primary key, body text)']);
+    await made('z_child', ['create table z_child (extra text) inherits (z_parent)']);
+    await fx.sql("insert into z_parent (owner, body) values ('user-i', 'in the parent')");
+    await fx.sql(
+      "insert into z_child (owner, body, extra) values ('user-i', 'in the child', 'more')"
+    );
+    const env = container();
+    const rows = await rowsOf(env, dataLog('0.1.0'));
+    try {
+      const each = [
+        { place: 'notes/pg', table: 'z_child', rows: 1 },
+        { place: 'notes/pg', table: 'z_parent', rows: 1 },
+      ];
+      expect(await rows?.copy('user-i', join(env.dir, 'out'))).toEqual(each);
+      const file = (table: string) =>
+        readFileSync(join(env.dir, 'out', 'notes', 'postgres', 'pg', `${table}.jsonl`), 'utf8');
+      expect(file('z_parent')).toContain('in the parent');
+      expect(file('z_parent')).not.toContain('in the child');
+      expect(file('z_child')).toContain('in the child');
+      expect(await rows?.remove('user-i')).toEqual(each);
+      expect(await count("z_child where owner = 'user-i'")).toEqual([{ n: 0 }]);
+      expect(await count("z_parent where owner = 'user-i'")).toEqual([{ n: 0 }]);
+    } finally {
+      await rows?.end();
+      await fx.sql('drop table z_child, z_parent');
+    }
+  });
+
   it('copy writes each file from new: a file of a run before is not added to, and a table with no row leaves none', async () => {
     // An export unpacked back into the folder: its two old files.
     const out = join(mkdtempSync(join(tmpdir(), 'ops-pg-old-')), 'user-a');
@@ -170,16 +231,37 @@ describe.runIf(live)('the postgres rows of one user for the operator commands', 
     }
   });
 
-  it('copy refuses a table whose name is not a file name, and names it', async () => {
-    // With the rule of the kit: without it the catalog check of the service refuses the database first.
-    await made('odd.name', ['create table "odd.name" (id serial primary key, body text)']);
+  it('copy stops on one row over the reply cap of a call, and names the table', async () => {
+    // The reply cap of a call is 16 MiB: one row of 17.2 MB is over it, and no page can be smaller.
+    await made('huge', ['create table huge (id serial primary key, body text)']);
+    await fx.sql("insert into huge (owner, body) values ('user-h', repeat('x', 17200000))");
     const env = container();
     const rows = await rowsOf(env, dataLog('0.1.0'));
     try {
-      // The tables before it in the order are copied; the command stops at this one.
-      await expect(rows?.copy('user-a', join(env.dir, 'out'))).rejects.toThrow(
+      await expect(rows?.copy('user-h', join(env.dir, 'out'))).rejects.toThrow(
+        'refused: one row of notes/pg/huge is over the reply cap of a call; export it by hand'
+      );
+    } finally {
+      await rows?.end();
+      await fx.sql('drop table huge');
+    }
+  });
+
+  it('copy refuses a table whose name is not a file name before a folder goes, and names it', async () => {
+    // With the rule of the kit: without it the catalog check of the service refuses the database first.
+    await made('odd.name', ['create table "odd.name" (id serial primary key, body text)']);
+    // An export of a run before, unpacked back into the folder.
+    const out = join(mkdtempSync(join(tmpdir(), 'ops-pg-old-')), 'user-a');
+    const old = join(out, 'notes', 'postgres', 'pg', 'notes.jsonl');
+    mkdirSync(dirname(old), { recursive: true });
+    writeFileSync(old, '{"old":1}\n');
+    const env = container();
+    const rows = await rowsOf(env, dataLog('0.1.0'));
+    try {
+      await expect(rows?.copy('user-a', out)).rejects.toThrow(
         'refused: table odd.name of notes/pg is not a file name; export it by hand'
       );
+      expect(readFileSync(old, 'utf8')).toBe('{"old":1}\n');
     } finally {
       await rows?.end();
       await fx.sql('drop table "odd.name"');

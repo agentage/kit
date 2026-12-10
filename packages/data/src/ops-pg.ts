@@ -22,13 +22,17 @@ const PAGE = 100;
 const PAGE_BYTES = 4 * 1024 * 1024;
 const FILE_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
+// An ordinary table reads and deletes its own rows only (ONLY): a read through a parent gives the rows of a
+// child of an old-style INHERITS parent too, so they would be counted twice. A partitioned parent is read
+// without ONLY: its partitions hold the rows, and they are not in the list.
+const only = (kind: string) => (kind === 'p' ? '' : 'only ');
 // The tables of public, a child of a foreign key before its parent, so a delete never meets a key with no cascade.
 // The depth of a table is the longest chain of keys from it up to a table that references none. A key of a table
 // to itself is left out: one statement removes each row of the user of that table.
 const TABLES: DbCall = {
   op: 'all',
   sql: `with recursive rel as (
-    select c.oid, c.relname as name from pg_catalog.pg_class c
+    select c.oid, c.relname as name, c.relkind as kind from pg_catalog.pg_class c
     where c.relnamespace = 'public'::pg_catalog.regnamespace and c.relkind in ('r', 'p') and not c.relispartition
   ), edge as (
     select conrelid as child, confrelid as parent from pg_catalog.pg_constraint
@@ -39,9 +43,9 @@ const TABLES: DbCall = {
     select w.child, e.parent, w.depth + 1, w.path || e.child
     from walk w join edge e on e.child = w.parent where not e.child = any (w.path)
   )
-  select r.name, coalesce(max(w.depth + 1), 0) as depth
+  select r.name, r.kind, coalesce(max(w.depth + 1), 0) as depth
   from rel r left join walk w on w.child = r.oid
-  group by r.name order by depth desc, r.name`,
+  group by r.name, r.kind order by depth desc, r.name`,
 };
 
 // `<ext>/<database>`: where the rows are. One count by table with rows.
@@ -61,21 +65,22 @@ export type UserRows = {
 };
 
 type Base = { target: PgTarget; ext: string; place: string };
+type Table = { name: string; kind: string };
 type Row = { oid: string; tid: string; row: string };
 const tooLarge = (err: unknown) => (err as { code?: unknown } | null)?.code === 'TOO_LARGE';
 
-const tablesOf = async (postgres: PgDatabases, t: PgTarget, sub: string): Promise<string[]> =>
-  ((await postgres.adminCall(t, sub, TABLES)) as { name: string }[]).map((r) => r['name']);
+const tablesOf = (postgres: PgDatabases, t: PgTarget, sub: string): Promise<Table[]> =>
+  postgres.adminCall(t, sub, TABLES) as Promise<Table[]>;
 
 const userRows = (postgres: PgDatabases, bases: Base[]): UserRows => ({
   places: bases.map((b) => b.place),
   async remove(sub) {
     const counts: Count[] = [];
     for (const { target, place } of bases)
-      for (const table of await tablesOf(postgres, target, sub)) {
+      for (const { name: table, kind } of await tablesOf(postgres, target, sub)) {
         const call: DbCall = {
           op: 'run',
-          sql: `delete from public.${ident(table)} where owner = $1`,
+          sql: `delete from ${only(kind)} public.${ident(table)} where owner = $1`,
           params: [sub],
         };
         const rows = ((await postgres.adminCall(target, sub, call)) as { changes: number }).changes;
@@ -85,22 +90,32 @@ const userRows = (postgres: PgDatabases, bases: Base[]): UserRows => ({
   },
   async copy(sub, dir) {
     const counts: Count[] = [];
-    for (const { target, ext, place } of bases) {
+    // Every table name of every place is checked before a folder goes: a refusal leaves the export that
+    // is there.
+    const lists = await Promise.all(
+      bases.map(async (b) => [b, await tablesOf(postgres, b.target, sub)] as const)
+    );
+    for (const [b, tables] of lists)
+      for (const { name } of tables)
+        if (!FILE_NAME.test(name))
+          throw new Error(
+            `refused: table ${name} of ${b.place} is not a file name; export it by hand`
+          );
+    for (const [{ target, ext, place }, tables] of lists) {
       // An export unpacked back into the folder is not mixed with this one.
       await rm(join(dir, ext, 'postgres'), { recursive: true, force: true });
-      for (const table of await tablesOf(postgres, target, sub)) {
-        if (!FILE_NAME.test(table))
-          throw new Error(
-            `refused: table ${table} of ${place} is not a file name; export it by hand`
-          );
+      for (const { name: table, kind } of tables) {
         const out = join(dir, ext, 'postgres', target.database, `${table}.jsonl`);
-        // The pages go by a cursor (the table and the place of the row), not by an offset: a row that
-        // moves between two pages makes no duplicate and no skip. A partitioned table reads each partition.
+        // The pages go by a cursor (the table and the place of the row), not by an offset: a row that a user
+        // updates or writes meanwhile does not shift the others. What can still happen is in the docs.
         const statement = (after: string[] | undefined, size: number): DbCall => ({
           op: 'all',
-          // The JSON text comes from postgres itself, a column by column: a bigint keeps its digits.
-          sql: `select x.tableoid::text as oid, x.ctid::text as tid, row_to_json(x)::text as row
-            from public.${ident(table)} x where x.owner = $1${
+          // The JSON text comes from postgres itself, a column by column: a bigint keeps its digits. A line
+          // feed and a carriage return in it are white space between the parts of a json value (a string
+          // has them escaped), so each goes out as a space: one row is one line.
+          sql: `select x.tableoid::text as oid, x.ctid::text as tid,
+              replace(replace(row_to_json(x)::text, chr(10), ' '), chr(13), ' ') as row
+            from ${only(kind)} public.${ident(table)} x where x.owner = $1${
               after ? ' and (x.tableoid, x.ctid) > ($2::oid, $3::tid)' : ''
             }
             order by x.tableoid, x.ctid limit ${size}`,

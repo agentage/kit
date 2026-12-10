@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runOps } from './ops-commands.js';
+import { planOf } from './ops-split-git.js';
+import { gitIn } from './ops-tree.js';
 
 let root = '';
 let data = '';
@@ -42,6 +44,8 @@ type Report = {
   conflicts: number;
   state: number;
   leftOut: number;
+  leftOutRefs: string[];
+  over: string[];
   byUser: string[];
   refused: { ref: string; why: string }[];
 };
@@ -76,6 +80,9 @@ describe('ops split-git --dry-run', () => {
     put('refs/heads/main', { README: 'the shared repo itself\n' });
     put('refs/vaults/-dash/v/heads/main', { 'note.md': 'a user id with a dash first\n' });
     put('refs/vaults/alice/bad.name/heads/main', { 'note.md': 'a vault with a dot\n' });
+    // A name that git admits and the kit refuses, and the state of a user that is not in the data folder.
+    put('refs/vaults/alice/notes/heads/notes+extra', { 'note.md': 'a plus in the name\n' });
+    put('refs/users/_bad/state', { 'user.json': '{"seen":1}' });
     const got = await split('--dry-run');
     expect(got.code).toBe(1);
     expect(got.json()).toEqual({
@@ -85,11 +92,17 @@ describe('ops split-git --dry-run', () => {
       conflicts: 1,
       state: 1,
       leftOut: 1,
+      leftOutRefs: ['refs/heads/main'],
+      over: [],
       byUser: [
         'alice vaults=1 heads=1 conflicts=1 state=1',
         'bob vaults=1 heads=1 conflicts=0 state=0',
       ],
       refused: [
+        {
+          ref: 'refs/users/_bad/state',
+          why: 'user _bad is not a user id of the data folder',
+        },
         {
           ref: 'refs/vaults/-dash/v/heads/main',
           why: 'user -dash is not a user id of the data folder',
@@ -97,6 +110,10 @@ describe('ops split-git --dry-run', () => {
         {
           ref: 'refs/vaults/alice/bad.name/heads/main',
           why: 'vault bad.name is not a repo name of the kit',
+        },
+        {
+          ref: 'refs/vaults/alice/notes/heads/notes+extra',
+          why: 'refs/vaults/alice/notes/heads/notes+extra is not a ref name of the kit',
         },
       ],
     });
@@ -128,5 +145,62 @@ describe('ops split-git --dry-run', () => {
       const got = await one([...args]);
       expect([got.code, got.err.includes(text), got.out]).toEqual([1, true, '']);
     }
+  });
+
+  it('refuses a link outside the data folder that points into it', async () => {
+    seed();
+    const inside = join(data, 'alice', 'memory', 'git', 'vaults', 'notes', 'repo.git');
+    mkdirSync(inside, { recursive: true });
+    git(['init', '-q', '--bare', inside]);
+    symlinkSync(inside, join(root, 'planted.git'));
+    const got = await run([
+      'split-git',
+      '--from',
+      join(root, 'planted.git'),
+      '--ext',
+      'memory',
+      '--dry-run',
+    ]);
+    expect([got.code, got.err.includes('the old repo is inside the data folder')]).toEqual([
+      1,
+      true,
+    ]);
+    expect(got.out).toBe('');
+  });
+
+  it('names a named repo and a user that are over the limits of the kit, from the plan', () => {
+    const sha = 'a'.repeat(40);
+    const line = (ref: string) => `${sha} ${ref}`;
+    const repo = planOf(
+      data,
+      'memory',
+      Array.from({ length: 1001 }, (_, i) => line(`refs/vaults/alice/notes/heads/r${i}`))
+    );
+    expect(repo.over).toEqual([
+      `${join('alice', 'memory', 'git', 'vaults', 'notes', 'repo.git')}: 1001 refs, and the kit admits 1000 in one repo`,
+    ]);
+    const user = planOf(
+      data,
+      'memory',
+      Array.from({ length: 1001 }, (_, i) => line(`refs/vaults/alice/v${i}/heads/main`))
+    );
+    expect(user.over).toEqual(['alice: 1001 named repos, and the kit admits 1000 for one user']);
+    expect(user.refused).toEqual([]);
+  });
+
+  it('refuses a ref name over the length of a push, from the plan', () => {
+    const name = `refs/vaults/alice/notes/heads/${'a'.repeat(200)}`;
+    const plan = planOf(data, 'memory', [`${'a'.repeat(40)} ${name}`]);
+    expect(plan.refused).toEqual([{ ref: name, why: `${name} is not a ref name of the kit` }]);
+    expect(plan.over).toEqual([]);
+  });
+
+  it('reads the refs with a cap in bytes, and a read over the cap fails with its code', async () => {
+    seed();
+    const gone = (await gitIn(old, ['-C', old, 'for-each-ref'], 16).catch(
+      (err: unknown) => err
+    )) as Error | undefined;
+    expect((gone as Error & { code?: string }).code).toBe('ERR_CHILD_PROCESS_STDIO_MAXBUFFER');
+    expect(gone?.message).toContain('git failed on');
   });
 });

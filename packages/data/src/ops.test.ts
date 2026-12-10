@@ -188,9 +188,29 @@ describe('ops delete-user', () => {
     for (const user of ['..', '/', 'a/b', '../bob', '_global', '', '.', 'mallory'])
       for (const command of ['export-user', 'delete-user'])
         expect((await run([command, user, '--yes', '--files-only'])).code).toBe(1);
-    expect((await run(['split-git'])).code).toBe(1);
+    expect((await run(['rebalance'])).code).toBe(1);
     expect(existsSync(join(root, 'outside', 'secret.txt'))).toBe(true);
     expect(existsSync(join(data, 'bob'))).toBe(true);
     expect(existsSync(join(data, '_global'))).toBe(true);
+  });
+});
+
+describe('ops runOps', () => {
+  it('refuses the options of split-git for the other commands before anything runs, and removes nothing', async () => {
+    const db = join(data, 'alice', 'notes', 'sqlite', 'lite', 'db.sqlite');
+    for (const [args, option] of [
+      [['delete-user', 'alice', '--yes', '--dry-run'], 'dry-run'],
+      [['delete-user', 'alice', '--yes', '--from', join(root, 'old.git')], 'from'],
+      [['export-user', 'alice', '--ext', 'memory'], 'ext'],
+      [['snapshot', '--dry-run'], 'dry-run'],
+    ] as const) {
+      const got = await run([...args]);
+      expect([got.code, got.err.includes(`Unknown option '--${option}'`)]).toEqual([1, true]);
+      expect(got.out).toBe('');
+    }
+    expect(existsSync(join(data, 'alice'))).toBe(true);
+    expect(existsSync(db)).toBe(true);
+    const check = new DatabaseSync(db).prepare('SELECT count(*) AS n FROM t').get();
+    expect(check?.['n']).toBe(3);
   });
 });

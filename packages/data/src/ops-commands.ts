@@ -155,6 +155,20 @@ const dispatch = (command: string | undefined, user: string, flags: Flags, io: O
   throw new Error(`refused: unknown command ${command ?? '(none)'}`);
 };
 
+// The options of split-git are read for every command, so they are refused for the others before anything
+// runs, with the text of an unknown option, as parseArgs reports one.
+const ONLY_SPLIT_GIT = ['dry-run', 'from', 'ext'] as const;
+
+const refuseOptionsOfSplitGit = (command: string | undefined, flags: Flags): void => {
+  if (command === 'split-git') return;
+  for (const name of ONLY_SPLIT_GIT)
+    if (flags[name] !== undefined)
+      throw new Error(
+        `Unknown option '--${name}'. To specify a positional argument starting with a '-', place it ` +
+          `at the end of the command after '--', as in '-- "--${name}"`
+      );
+};
+
 // The operator commands (spec 3.2): run in the image, never an HTTP route; exit 0 only when done.
 export const runOps = async (argv: string[], io: OpsIo): Promise<number> => {
   try {
@@ -169,6 +183,7 @@ export const runOps = async (argv: string[], io: OpsIo): Promise<number> => {
     const [command, user = ''] = read.positionals;
     if (read.positionals.length > (command === 'snapshot' || command === 'split-git' ? 1 : 2))
       throw new Error(`refused: unexpected argument ${read.positionals.at(-1)}`);
+    refuseOptionsOfSplitGit(command, read.values);
     return (await dispatch(command, user, read.values, io)) ?? 0;
   } catch (err) {
     io.stderr.write(`${err instanceof Error ? err.message : String(err)}\n${USAGE}`);

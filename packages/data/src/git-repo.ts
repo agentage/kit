@@ -12,6 +12,11 @@ const HOST = { kind: 'cloud' } as const;
 
 export const DEFAULT_REPO = 'repo.git';
 
+// The limits of the git service, shared with ops split-git: the refs of one repo and the named repos of
+// one database. git-route.ts refuses a push over them.
+export const MAX_REFS = 1000;
+export const MAX_REPOS = 1000;
+
 const undeclared = (name: string, why: string) =>
   kit.fail('NOT_FOUND', `database ${name}: ${why}`, { code: 'UNDECLARED' });
 

@@ -26,7 +26,7 @@ test.describe('desktop', () => {
 
   test('regions carry the prototype names; color-scheme dark', async ({ page }) => {
     await page.goto('/fixture.html');
-    for (const r of ['nav', 'notices', 'account', 'main', 'actions', 'aside', 'bottom', 'side'])
+    for (const r of ['nav', 'account', 'main', 'actions', 'aside', 'bottom', 'side'])
       await expect(page.locator(`[data-region="${r}"]`)).toHaveCount(1);
     const scheme = await page.evaluate(() => getComputedStyle(document.body).colorScheme);
     expect(scheme).toBe('dark');

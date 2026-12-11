@@ -45,8 +45,6 @@
   --surface-2: var(--color-popover);
   --reserve-w: 110px;
   --reserve-h: 44px;
-  /* the space between the last header control and the window buttons */
-  --reserve-gap: 8px;
   --z: 1;
 }
 /* Chrome text is not selectable (menus and dialogs are portals on body); real content is. */
@@ -180,7 +178,7 @@ textarea,
   min-width: 0;
 }
 /* The left Search field: a little air before the action rows. */
-.mid > .row.field {
+.lnav > .row.field {
   margin-bottom: 6px;
 }
 .field:hover {
@@ -311,7 +309,8 @@ aside.insp > .rz-v {
   top: -1px;
 }
 
-/* One header row for the three panels. */
+/* One header row for the three panels. Every area box spans from the panel's inner edge to the next box
+   (one --ib-gap) and is one control high; the first and last box keep the row inset as their own padding. */
 .phead,
 .lhead {
   height: var(--head-h);
@@ -320,37 +319,71 @@ aside.insp > .rz-v {
   align-items: center;
   gap: var(--ib-gap);
   min-width: 0;
+  padding: 0;
 }
+/* The line is a shadow, not a border: the boxes then sit on the same 15 to 43 px band in all three headers. */
 .phead {
-  border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 -1px var(--line);
 }
-.lhead {
-  padding: 0 var(--row-mx) 0 calc(var(--inset) - 2px);
+.lhost,
+.ngrp,
+.chead .lgrp,
+.chead .lead,
+.navshow,
+.tmore,
+.tools,
+.agrp,
+.rtabs,
+.ricons,
+.winbox {
+  display: flex;
+  align-items: center;
+  gap: var(--ib-gap);
+  height: var(--ib);
+  flex: none;
+  min-width: 0;
+}
+.lhost {
+  flex: 1;
+  /* the logo centre sits on the nav icon column below */
+  padding-left: calc(var(--inset) - 2px);
 }
 .lhead .brand {
   margin-right: 6px;
 }
-.chead {
-  padding: 0 var(--row-mx) 0 var(--body-pad);
+.ngrp,
+.chead > .tools,
+.rhead > .ricons {
+  padding-right: var(--row-mx);
 }
-:root.nh .chead {
+.navshow {
   padding-left: var(--row-mx);
-}
-.rhead {
-  /* the first icon lines up with the body text inset below */
-  padding: 0 var(--row-mx) 0 calc(var(--body-pad) - (var(--ib) - var(--icon)) / 2);
 }
 .chead .lgrp {
   flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--ib-gap);
 }
+.rtabs {
+  flex: 1;
+  /* the first icon lines up with the body text inset below */
+  padding-left: calc(var(--body-pad) - (var(--ib) - var(--icon)) / 2);
+}
+/* The lead starts at the panel edge; its padding keeps the app's crumbs at the body inset. */
 .chead .lead {
   flex: 0 1 auto;
-  min-width: 0;
   overflow: hidden;
+  gap: 2px;
+  padding-left: var(--body-pad);
+}
+.navshow + .lead {
+  padding-left: 0;
+}
+/* Empty, it stays a thin box, so the title text still starts at the body inset (the title pads 8px). */
+.chead .lead:empty {
+  display: flex;
+  padding-left: calc(var(--body-pad) - var(--ib-gap) - 8px);
+}
+.navshow + .lead:empty {
+  display: none;
 }
 /* Crumbs and title read as one line: one size and font; crumbs muted, the current page foreground. */
 .chead .ttl {
@@ -388,24 +421,8 @@ aside.insp > .rz-v {
 .mcheck.off {
   visibility: hidden;
 }
-/* The title text starts at the body inset when the lead region is empty. */
-.chead .lead:empty + .ttl,
-.chead .lead:empty + [data-slot='dropdown-menu'] {
-  margin-left: -8px;
-}
-.tools,
-.ricons {
-  display: flex;
-  align-items: center;
-  gap: var(--ib-gap);
-  flex: none;
-}
-.tools .agrp {
-  display: flex;
-  gap: var(--ib-gap);
-}
-.tools .agrp:empty,
-.tools .agrp:empty + .vdiv {
+.chead .agrp:empty,
+.chead .agrp:empty + .tools > .vdiv {
   display: none;
 }
 .vdiv {
@@ -418,10 +435,17 @@ aside.insp > .rz-v {
   overflow: hidden;
 }
 
-/* left */
+/* left: the nav, apps and app section boxes span the panel; their rows keep the row inset */
 nav.side .mid {
-  padding: 2px 0 8px;
+  padding: 0 0 8px;
   gap: var(--row-stack);
+}
+/* The 2px top lives inside the box, so every panel body starts at the header's bottom edge. */
+.lnav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-stack);
+  padding-top: 2px;
 }
 .lgroup {
   margin-top: 12px;
@@ -820,10 +844,6 @@ nav.side .acct .av {
   /* The desktop overlay view sits here: a drag region below it would take its clicks. */
   -webkit-app-region: no-drag;
 }
-:root.desktop-sim .desk-reserve {
-  outline: 1px dashed var(--color-muted-foreground);
-  outline-offset: -1px;
-}
 :root.desktop .lhead,
 :root.desktop .phead {
   -webkit-app-region: drag;
@@ -831,10 +851,23 @@ nav.side .acct .av {
 :root.desktop :is(button, a, input, label, [role='tab'], [role='separator'], .lead, .agrp) {
   -webkit-app-region: no-drag;
 }
-/* The right edge of the header under the reserve: window px, so divide by the zoom. */
-:root.desktop .rhead,
-:root.desktop .app:not(.r-open) .chead {
-  padding-right: calc(var(--reserve-w) / var(--z) - var(--gap) + var(--reserve-gap));
+/* The window buttons box: last in the right header, or in the center header while the right panel is
+   closed. It ends at the panel edge and spans the reserve left of it (window px, so divide by the zoom). */
+.winbox {
+  display: none;
+}
+:root.desktop .winbox {
+  display: flex;
+  width: calc(var(--reserve-w) / var(--z) - var(--gap) - 1px);
+  -webkit-app-region: no-drag;
+}
+:root.desktop .app.r-open .chead > .winbox {
+  display: none;
+}
+/* Before the window buttons box, the row inset belongs to that box. */
+:root.desktop .rhead > .ricons,
+:root.desktop .app:not(.r-open) .chead > .tools {
+  padding-right: 0;
 }
 
 /* Skip link: the first Tab stop, shown only while focused. */
@@ -862,11 +895,4 @@ main:focus {
 /* The Details tab of an app with no aside says so. */
 .abody:not(:empty) ~ .noaside {
   display: none;
-}
-
-/* The back, forward and hide buttons of the logo row: one group, same gap as the row. */
-.ngrp {
-  display: flex;
-  align-items: center;
-  gap: var(--ib-gap);
 }

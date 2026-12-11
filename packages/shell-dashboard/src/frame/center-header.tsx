@@ -14,6 +14,7 @@ import type { PageItem } from './frame.types.js';
 import { Tip } from './left-rows.js';
 import { Menu, MenuItem } from './menu.js';
 import { TitleMenu } from './title-menu.js';
+import { WindowBox } from './window-box.js';
 
 const I = { className: 'i', 'aria-hidden': true } as const;
 const DOCS = 'https://agentage.io/docs';
@@ -34,20 +35,21 @@ interface Props {
 
 const copy = () => void navigator.clipboard?.writeText(location.href);
 
-// The center header: show-nav, lead slot, title and the app's "..." menu items, the app's actions, the tools.
+// The center header: show-nav, lead, title, the app's "..." menu; then actions, tools, the window buttons.
 export const CenterHeader = ({ group, ...p }: Props) => (
   <div className="chead phead">
     <div className="lgrp" ref={group}>
       {p.navHidden && (
-        <Tip label="Show sidebar" icon={<PanelLeft {...I} />} onClick={p.onShowNav} />
+        <div className="navshow" data-shell-area="show nav">
+          <Tip label="Show sidebar" icon={<PanelLeft {...I} />} onClick={p.onShowNav} />
+        </div>
       )}
       <div className="lead" data-region="lead" ref={p.regionRef('lead')} />
       <TitleMenu title={p.title} pages={p.pages} onNavigate={p.onNavigate} />
       {p.menu.length > 0 && (
-        <div className="tmore" data-shell-area="more menu">
+        <div className="tmore" data-api="setMenu">
           <DropdownMenu
             align="start"
-            data-api="setMenu"
             trigger={
               <button className="ib" aria-label={`${p.title}, more`}>
                 <Ellipsis {...I} />
@@ -64,8 +66,8 @@ export const CenterHeader = ({ group, ...p }: Props) => (
         </div>
       )}
     </div>
+    <div className="agrp" data-region="actions" ref={p.regionRef('actions')} />
     <div className="tools" data-shell-area="tools">
-      <div className="agrp" data-region="actions" ref={p.regionRef('actions')} />
       <span className="vdiv" aria-hidden="true" />
       <Tip label="Share" icon={<Share2 {...I} />} onClick={copy} />
       <Menu
@@ -88,5 +90,6 @@ export const CenterHeader = ({ group, ...p }: Props) => (
         <Tip label="Show side panel" icon={<PanelRight {...I} />} onClick={p.onToggleRight} />
       )}
     </div>
+    <WindowBox />
   </div>
 );

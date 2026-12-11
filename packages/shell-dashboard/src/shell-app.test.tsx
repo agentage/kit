@@ -143,7 +143,7 @@ describe('ShellApp', () => {
     expect(main().querySelector('output')?.textContent).toBe('/api/probe/echo');
     await click('Notify');
     expect(document.querySelector('[data-slot="toast"]')?.textContent).toContain('Notified');
-    expect(el().querySelector('[data-region="notices"] .pill')?.textContent).toBe('1');
+    expect(el().querySelector('.inbox .pill')?.textContent).toBe('1');
     await click('Details');
     expect(location.search).toBe('?details=1');
     expect(main().textContent).toContain('At /?details=1');
@@ -224,9 +224,7 @@ describe('ShellApp', () => {
     await flush();
     expect(el().querySelector('[data-region="account"]')?.textContent).toContain('Alex Doe');
     await click('Notify');
-    await act(async () =>
-      el().querySelector<HTMLButtonElement>('[data-region="notices"] button')?.click()
-    );
+    await act(async () => el().querySelector<HTMLButtonElement>('button.inbox')?.click());
     expect(location.search).toBe('?inbox=1');
     expect(el().querySelector('#aside')?.getAttribute('data-aside-key')).toBe('inbox');
     expect(el().querySelector('[data-region="aside"] [data-inbox]')?.textContent).toContain(

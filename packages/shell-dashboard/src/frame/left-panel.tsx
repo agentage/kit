@@ -1,5 +1,4 @@
 import { Kbd } from '@agentage/components/kbd';
-import type { RegionName } from '@agentage/app';
 import {
   ArrowLeft,
   ArrowRight,
@@ -29,7 +28,6 @@ interface Props {
   account: AccountPopoverProps;
   unread: number;
   state: FrameState;
-  regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
   onNavigate: (href: string) => void;
   onInbox: () => void;
   onSide: (row: NavRow) => void;
@@ -44,33 +42,22 @@ const Action = ({
   hint,
   onClick,
   className = 'row',
-  area,
 }: {
   icon: ReactNode;
   label: string;
   hint?: ReactNode;
   onClick: () => void;
   className?: string;
-  area?: string;
 }) => (
-  <button className={className} data-shell-area={area} onClick={onClick}>
+  <button className={className} onClick={onClick}>
     {icon}
     <span className="lbl">{label}</span>
     {hint}
   </button>
 );
 
-// The left card: top row, actions, the Apps group, the open app's section, the account foot.
-export const LeftPanel = ({
-  rows,
-  section,
-  account,
-  unread,
-  state,
-  regionRef,
-  host,
-  ...on
-}: Props) => {
+// The left card: the header (host, history), then nav, apps, the open app's section, the account foot.
+export const LeftPanel = ({ rows, section, account, unread, state, host, ...on }: Props) => {
   const [appsOpen, setAppsOpen] = useState(true);
   const go: Go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
@@ -84,13 +71,14 @@ export const LeftPanel = ({
   const has = (id: string) => rows.some((r) => r.id === id);
   return (
     <nav className="side panel" data-region="nav" id="nav" aria-label="Primary">
-      <div className="lhead" data-shell-area="logo + host">
-        <span className="brand" title="agentage">
-          <Logo />
-        </span>
-        {host && <HostSelect />}
-        <span className="sp" />
-        <div className="ngrp" data-shell-area="nav buttons">
+      <div className="lhead">
+        <div className="lhost" data-shell-area="host">
+          <span className="brand" title="agentage">
+            <Logo />
+          </span>
+          {host && <HostSelect />}
+        </div>
+        <div className="ngrp" data-shell-area="history">
           <Tip label="Back" icon={<ArrowLeft {...I} />} onClick={() => history.back()} />
           <Tip label="Forward" icon={<ArrowRight {...I} />} onClick={() => history.forward()} />
           <Tip
@@ -101,18 +89,18 @@ export const LeftPanel = ({
         </div>
       </div>
       <div className="mid">
-        <Action
-          icon={<Search {...I} />}
-          label="Search"
-          className="row field"
-          area="search"
-          hint={<Kbd>Ctrl K</Kbd>}
-          onClick={() => state.setPalette(true)}
-        />
-        <div data-region="notices" ref={regionRef('notices')} className="contents">
+        <div className="lnav" data-shell-area="nav">
+          <Action
+            icon={<Search {...I} />}
+            label="Search"
+            className="row field"
+            hint={<Kbd>Ctrl K</Kbd>}
+            onClick={() => state.setPalette(true)}
+          />
           <Action
             icon={<Bell {...I} />}
             label="Inbox"
+            className="row inbox"
             hint={
               unread ? (
                 <span className="pill">
@@ -123,24 +111,22 @@ export const LeftPanel = ({
             }
             onClick={on.onInbox}
           />
+          {has('factory') && (
+            <Action
+              icon={<Workflow {...I} />}
+              label="Automations"
+              onClick={() => open('/factory')}
+            />
+          )}
+          {has('market') && (
+            <Action
+              icon={<Blocks {...I} />}
+              label="Extensions market"
+              onClick={() => open('/market')}
+            />
+          )}
         </div>
-        {has('factory') && (
-          <Action
-            icon={<Workflow {...I} />}
-            label="Automations"
-            area="top nav row"
-            onClick={() => open('/factory')}
-          />
-        )}
-        {has('market') && (
-          <Action
-            icon={<Blocks {...I} />}
-            label="Extensions market"
-            area="top nav row"
-            onClick={() => open('/market')}
-          />
-        )}
-        <div className="lgroup" data-shell-area="apps list" role="group" aria-label="Apps">
+        <div className="lgroup" data-shell-area="apps" role="group" aria-label="Apps">
           <GroupHead
             title="Apps"
             open={appsOpen}
@@ -157,7 +143,7 @@ export const LeftPanel = ({
         </div>
         {section && <SectionGroup section={section} go={go} />}
       </div>
-      <div className="foot" data-shell-area="footer">
+      <div className="foot" data-shell-area="account">
         <div className="acctslot" data-region="account">
           <AccountPopover {...account} />
         </div>

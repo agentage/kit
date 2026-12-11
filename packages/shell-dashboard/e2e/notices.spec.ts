@@ -26,11 +26,11 @@ for (const width of [1280, 400]) {
       const inboxBtn =
         width < 760
           ? page.locator('[data-region="mobile-header"]').getByRole('button', { name: 'Inbox' })
-          : page.locator('[data-region="notices"] button');
+          : page.locator('button.inbox');
       await inboxBtn.click();
       const inbox = page.locator('[data-inbox]');
       for (const t of ['Notified', 'Saved', 'Broke']) await expect(inbox).toContainText(t);
-      await expect(page.locator('[data-region="notices"] .pill')).toBeHidden();
+      await expect(page.locator('.inbox .pill')).toBeHidden();
       await page.screenshot({ path: `${SHOTS}inbox-${width}.png` });
       expect(await axe(page)).toEqual([]);
     });

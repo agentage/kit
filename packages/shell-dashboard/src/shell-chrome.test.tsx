@@ -6,7 +6,7 @@ import { mountShell } from './test-support/mount-shell.js';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 let shell = mountShell();
-const pill = () => shell.el().querySelector<HTMLElement>('[data-region="notices"] .pill')!;
+const pill = () => shell.el().querySelector<HTMLElement>('.inbox .pill')!;
 const inbox = () => shell.el().querySelector('[data-region="aside"] [data-inbox]');
 const toasts = () => [...document.querySelectorAll('[data-slot="toast"]')];
 
@@ -30,9 +30,7 @@ describe('shell chrome', () => {
     expect(toasts()).toHaveLength(0);
     expect(pill().hidden).toBe(false);
     vi.useRealTimers();
-    await act(async () =>
-      shell.el().querySelector<HTMLButtonElement>('[data-region="notices"] button')?.click()
-    );
+    await act(async () => shell.el().querySelector<HTMLButtonElement>('button.inbox')?.click());
     expect(location.search).toBe('?inbox=1');
     expect(inbox()?.textContent).toContain('Notified');
     expect(inbox()?.textContent).toContain('Failed');

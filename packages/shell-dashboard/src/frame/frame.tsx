@@ -1,8 +1,8 @@
 import type { AsideKey, MenuEntry, RegionName } from '@agentage/app';
-import { ChevronUp } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
 import { SettingsDialog } from '../settings/settings-dialog.js';
+import { BottomPanel } from './bottom-panel.js';
 import { CenterHeader } from './center-header.js';
 import { CommandList } from './command-list.js';
 import { frameCommands } from './commands.js';
@@ -18,7 +18,6 @@ import { LeftPanel } from './left-panel.js';
 import { MobileHeader } from './mobile-header.js';
 import { RightPanel, appTab } from './right-panel.js';
 import { SidePane } from './side-pane.js';
-import { BOTTOM_SPLIT, Splitter } from './splitter.js';
 import { useFrameState } from './use-frame-state.js';
 import { useNarrow } from './use-narrow.js';
 import { focusSoon } from './focus.js';
@@ -127,7 +126,6 @@ export const Frame = (p: FrameProps) => {
           }}
           unread={p.unread ?? 0}
           state={state}
-          regionRef={p.regionRef}
           onNavigate={p.onNavigate}
           onInbox={onInbox}
           onSide={(r) => tabs.add(appTab(r))}
@@ -158,28 +156,16 @@ export const Frame = (p: FrameProps) => {
               {p.children}
             </main>
           </div>
-          <section
-            className="bottom"
-            aria-label={p.bottom?.title ?? 'Bottom panel'}
-            hidden={!p.bottom}
-          >
-            <Splitter {...BOTTOM_SPLIT} />
-            <button
-              className="bhead"
-              aria-expanded={state.bottomOpen}
-              onClick={() => state.setBottomOpen(!state.bottomOpen)}
-            >
-              <span>{p.bottom?.title}</span>
-              {!!p.bottom?.count && <span className="err">{p.bottom.count}</span>}
-              <span className="sp" />
-              <ChevronUp className="i" aria-hidden="true" />
-            </button>
-            <div className="logs" data-region="bottom" ref={p.regionRef('bottom')} />
-          </section>
+          <BottomPanel
+            bottom={p.bottom ?? null}
+            open={state.bottomOpen}
+            onOpen={state.setBottomOpen}
+            regionRef={p.regionRef}
+          />
         </div>
         <RightPanel tabs={tabs} rows={p.rows} regionRef={p.regionRef} panel={x.panel} />
       </div>
-      <div className="desk-reserve" data-shell-area="window buttons" aria-hidden="true" />
+      <div className="desk-reserve" aria-hidden="true" />
       <button
         className={cn('scrim', state.drawer && 'on')}
         aria-label="Close navigation"

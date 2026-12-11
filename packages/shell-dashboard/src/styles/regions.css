@@ -103,3 +103,23 @@ html.regions [data-shell-area] {
   outline: 1px dashed var(--color-muted-foreground);
   outline-offset: -2px;
 }
+
+/* Temporary review switch, in the free space above the account row. */
+.regions-switch {
+  position: fixed;
+  left: 16px;
+  bottom: 64px;
+  z-index: 31;
+  height: var(--ib-sm);
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--row-r);
+  font-size: var(--text-kbd);
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+  -webkit-app-region: no-drag;
+}
+.regions-switch:hover,
+.regions-switch[aria-checked='true'] {
+  color: var(--color-foreground);
+}

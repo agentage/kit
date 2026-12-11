@@ -7,6 +7,7 @@ import { demoPanel } from './demo/demo-panel.js';
 import { applyDesktopMode, applyZoom, readZoom } from './frame/desktop.js';
 import { applyRegionsMode } from './frame/regions-mode.js';
 import { RegionsLegend } from './frame/regions-legend.js';
+import { RegionsSwitch } from './frame/regions-switch.js';
 import { ShellApp } from './shell-app.js';
 
 const live: ShellDeps = {
@@ -25,7 +26,12 @@ const extras = demo ? { ...demoExtras(), panel: demoPanel } : undefined;
 const root = document.getElementById('root');
 if (root)
   createRoot(root).render(<ShellApp deps={deps} version={shellVersion()} extras={extras} />);
-if (regions) {
-  const legend = document.body.appendChild(document.createElement('div'));
-  createRoot(legend).render(<RegionsLegend />);
+if (regions || demo) {
+  const review = document.body.appendChild(document.createElement('div'));
+  createRoot(review).render(
+    <>
+      {regions && <RegionsLegend />}
+      <RegionsSwitch on={regions} />
+    </>
+  );
 }

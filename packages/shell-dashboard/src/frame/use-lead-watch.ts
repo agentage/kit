@@ -7,7 +7,7 @@ const seen = (node: Node): boolean => {
   return node.children.length === 0 || [...node.childNodes].some(seen);
 };
 
-// Marks the bar group `data-lead` while the app's `lead` region has visible content (the title then hides).
+// Marks the bar group `data-lead` while the `lead` region has visible content; the title always shows.
 export const useLeadWatch = (group: RefObject<HTMLElement | null>) =>
   useEffect(() => {
     const lead = group.current?.querySelector('.lead');

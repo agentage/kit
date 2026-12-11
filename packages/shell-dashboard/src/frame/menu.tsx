@@ -17,9 +17,6 @@ interface Props {
   // Content above the items, outside the menu role (a header with a copy button).
   head?: ReactNode;
   className?: string;
-  // The popup stays in the DOM while closed: an app Region renders into it.
-  keepMounted?: boolean;
-  menuRef?: (el: HTMLElement | null) => void;
   children?: ReactNode;
 }
 
@@ -28,15 +25,7 @@ const itemsOf = (el: HTMLElement | null | undefined) => [
 ];
 
 // A shell popup menu (WAI menu button): first item focused, arrows, Home, End, Escape, Tab closes.
-export const Menu = ({
-  label,
-  trigger,
-  head,
-  className,
-  keepMounted,
-  menuRef,
-  children,
-}: Props) => {
+export const Menu = ({ label, trigger, head, className, children }: Props) => {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -103,17 +92,15 @@ export const Menu = ({
   return (
     <div className="mwrap" ref={wrap}>
       {trigger(tp)}
-      {(open || keepMounted) && (
-        <div className={`pop ${className ?? ''}`} hidden={!open}>
+      {open && (
+        <div className={`pop ${className ?? ''}`}>
           {head}
           <div
             id={id}
             role="menu"
             aria-label={label}
             className="mlist"
-            data-region={menuRef ? 'menu' : undefined}
             tabIndex={-1}
-            ref={menuRef}
             onClick={onClick}
             onKeyDown={onKey}
           >

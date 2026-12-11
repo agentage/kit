@@ -112,4 +112,23 @@ describe('Frame slots', () => {
     await click(document.querySelectorAll('[role="option"]')[4]);
     expect(onDetails).toHaveBeenCalled();
   });
+
+  it('the "..." button shows only with menu items; a pick runs onSelect and closes the menu', async () => {
+    const none = await mount();
+    expect(none.el.querySelector('[aria-label="Memory, more"]')).toBeNull();
+    act(() => root?.unmount());
+    const onSelect = vi.fn();
+    const menu = [
+      { label: 'Copy path', onSelect },
+      { label: 'Soon', disabled: true, onSelect },
+    ];
+    const m = await mount({ menu });
+    await click(m.el.querySelector('[aria-label="Memory, more"]'));
+    expect(menuItems()).toEqual(['Copy path', 'Soon']);
+    await click(document.querySelectorAll('[role="menuitem"]')[1]);
+    expect(onSelect).not.toHaveBeenCalled();
+    await click(document.querySelectorAll('[role="menuitem"]')[0]);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(menuItems()).toEqual([]);
+  });
 });

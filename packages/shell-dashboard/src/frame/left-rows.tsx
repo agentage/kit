@@ -125,7 +125,7 @@ export const SectionGroup = ({ section, go }: { section: NavSectionView; go: Go 
                 href={it.href}
                 title={it.title}
                 aria-current={it.current ? 'page' : undefined}
-                style={{ paddingLeft: 10 + (it.depth ?? 0) * 14 }}
+                data-depth={Math.min(3, Math.max(0, it.depth ?? 0))}
                 onClick={(e) => go(e, it.href)}
               >
                 {it.icon}

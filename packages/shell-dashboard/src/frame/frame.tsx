@@ -1,4 +1,4 @@
-import type { AsideKey, RegionName } from '@agentage/app';
+import type { AsideKey, MenuEntry, RegionName } from '@agentage/app';
 import { ChevronUp } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
@@ -35,6 +35,8 @@ export interface FrameProps {
   title: string;
   // The open app's pages, in the title's "..." menu.
   pages?: PageItem[];
+  // The open app's "..." menu items; none hides the button.
+  menu?: MenuEntry[] | null;
   // The open app's titled nav list, below the Apps group.
   section?: NavSectionView | null;
   // The aside key of the URL; the right panel tabs follow it both ways.
@@ -136,6 +138,7 @@ export const Frame = (p: FrameProps) => {
           <CenterHeader
             title={p.title}
             pages={p.pages ?? []}
+            menu={p.menu ?? []}
             navHidden={state.navHidden}
             rightOpen={tabs.open}
             group={group}

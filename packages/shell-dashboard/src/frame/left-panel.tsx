@@ -79,6 +79,8 @@ export const LeftPanel = ({
     state.setDrawer(false);
     on.onNavigate(href);
   };
+  // A button is not a link: after it navigates, focus goes to the page, never to body.
+  const open = (href: string) => (on.onNavigate(href), focusSoon('#main'));
   const has = (id: string) => rows.some((r) => r.id === id);
   return (
     <nav className="side panel" data-region="nav" id="nav" aria-label="Primary">
@@ -127,7 +129,7 @@ export const LeftPanel = ({
             icon={<Workflow {...I} />}
             label="Automations"
             area="top nav row"
-            onClick={() => on.onNavigate('/factory')}
+            onClick={() => open('/factory')}
           />
         )}
         {has('market') && (
@@ -135,7 +137,7 @@ export const LeftPanel = ({
             icon={<Blocks {...I} />}
             label="Extensions market"
             area="top nav row"
-            onClick={() => on.onNavigate('/market')}
+            onClick={() => open('/market')}
           />
         )}
         <div className="lgroup" data-shell-area="apps list" role="group" aria-label="Apps">
@@ -147,7 +149,7 @@ export const LeftPanel = ({
               <Tip
                 label="Install extension"
                 icon={addIcon}
-                onClick={() => on.onNavigate(has('market') ? '/market' : '/')}
+                onClick={() => open(has('market') ? '/market' : '/')}
               />
             }
           />

@@ -114,6 +114,7 @@ export const ShellApp = ({
         version={version}
         title={title}
         pages={pageItems(route.id, route.page, own.pages)}
+        menu={own.menu}
         section={row ? navSectionView(route.id, route.page, own.section) : null}
         bottom={row ? own.bottom : null}
         unread={unreadOf(list)}

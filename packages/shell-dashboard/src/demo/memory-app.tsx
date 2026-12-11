@@ -47,7 +47,6 @@ export const MemoryApp = () => {
   }, [path]);
   const nav = { base: `/${shell.id}`, onOpen: (p: string) => shell.navigate(p) };
   const graph = shell.route.path === 'graph';
-  const copyPath = () => void navigator.clipboard?.writeText(path);
   useEffect(() => {
     shell.setNavSection({ title: 'Recent', items: RECENT });
     shell.setPages([
@@ -56,6 +55,14 @@ export const MemoryApp = () => {
     ]);
     return () => shell.setNavSection(null);
   }, [shell]);
+  useEffect(() => {
+    const copyPath = () => void navigator.clipboard?.writeText(path);
+    shell.setMenu([
+      { label: 'Copy path', icon: <Copy {...I} />, onSelect: copyPath },
+      { label: 'Show details', icon: <Info {...I} />, onSelect: () => shell.openAside('details') },
+    ]);
+    return () => shell.setMenu(null);
+  }, [shell, path]);
   return (
     <>
       <Region name="side">
@@ -63,21 +70,6 @@ export const MemoryApp = () => {
       </Region>
       <Region name="lead">
         <Crumbs path={graph ? 'graph' : path} {...nav} />
-      </Region>
-      <Region name="menu">
-        <button className="mi" role="menuitem" tabIndex={-1} onClick={copyPath}>
-          <Copy {...I} />
-          <span className="lbl">Copy path</span>
-        </button>
-        <button
-          className="mi"
-          role="menuitem"
-          tabIndex={-1}
-          onClick={() => shell.openAside('details')}
-        >
-          <Info {...I} />
-          <span className="lbl">Show details</span>
-        </button>
       </Region>
       <Region name="aside">
         <MemoryDetails path={path} note={note} active={active} onHeading={jump} />

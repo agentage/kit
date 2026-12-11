@@ -1,4 +1,5 @@
-import type { RegionName } from '@agentage/app';
+import type { MenuEntry, RegionName } from '@agentage/app';
+import { DropdownMenu, DropdownMenuItem } from '@agentage/components/dropdown-menu';
 import {
   BookOpen,
   CircleHelp,
@@ -20,6 +21,7 @@ const DOCS = 'https://agentage.io/docs';
 interface Props {
   title: string;
   pages: PageItem[];
+  menu: MenuEntry[];
   navHidden: boolean;
   rightOpen: boolean;
   group: RefObject<HTMLDivElement | null>;
@@ -32,7 +34,7 @@ interface Props {
 
 const copy = () => void navigator.clipboard?.writeText(location.href);
 
-// The center header: show-nav, lead slot, title and the app's "..." menu, the app's actions, the tools.
+// The center header: show-nav, lead slot, title and the app's "..." menu items, the app's actions, the tools.
 export const CenterHeader = ({ group, ...p }: Props) => (
   <div className="chead phead">
     <div className="lgrp" ref={group}>
@@ -41,18 +43,26 @@ export const CenterHeader = ({ group, ...p }: Props) => (
       )}
       <div className="lead" data-region="lead" ref={p.regionRef('lead')} />
       <TitleMenu title={p.title} pages={p.pages} onNavigate={p.onNavigate} />
-      <div className="tmore" data-shell-area="more menu">
-        <Menu
-          label={`${p.title} actions`}
-          keepMounted
-          menuRef={p.regionRef('menu')}
-          trigger={(t) => (
-            <button className="ib" aria-label={`${p.title}, more`} {...t}>
-              <Ellipsis {...I} />
-            </button>
-          )}
-        />
-      </div>
+      {p.menu.length > 0 && (
+        <div className="tmore" data-shell-area="more menu">
+          <DropdownMenu
+            align="start"
+            data-api="setMenu"
+            trigger={
+              <button className="ib" aria-label={`${p.title}, more`}>
+                <Ellipsis {...I} />
+              </button>
+            }
+          >
+            {p.menu.map((m) => (
+              <DropdownMenuItem key={m.label} disabled={m.disabled} onClick={m.onSelect}>
+                {m.icon}
+                <span className="lbl">{m.label}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenu>
+        </div>
+      )}
     </div>
     <div className="tools" data-shell-area="tools">
       <div className="agrp" data-region="actions" ref={p.regionRef('actions')} />

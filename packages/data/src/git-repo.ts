@@ -19,9 +19,11 @@ export const MAX_REPOS = 1000;
 
 const undeclared = (name: string, why: string) =>
   kit.fail('NOT_FOUND', `database ${name}: ${why}`, { code: 'UNDECLARED' });
+type Entry = Parameters<typeof kit.databaseTypeOf>[0];
 
-// Only an own, user (not global) database of cloud type git; a use <owner>.<name> comes later.
-export const declaredGit = (file: DataFile, service: string, name: string): void => {
+// Only an own, user (not global) database of cloud type git; a use <owner>.<name> comes later. The entry
+// is the answer: a route reads the keys of the database on it.
+export const declaredGit = (file: DataFile, service: string, name: string): Entry => {
   if (!kit.DatabaseNameSchema.safeParse(name).success)
     throw undeclared(name, 'not an own database name');
   const declared = file.services[service]?.databases ?? {};
@@ -29,6 +31,7 @@ export const declaredGit = (file: DataFile, service: string, name: string): void
   if (!entry || kit.databaseTypeOf(entry, HOST.kind) !== 'git')
     throw undeclared(name, `${file.services[service]?.ext} declares no such git database`);
   if (kit.isGlobalDatabase(entry)) throw undeclared(name, 'a global database is not served yet');
+  return entry;
 };
 
 // <dataDir>/<sub>/<ext>/git/<name>: the folder of a git database, which holds its repos.

@@ -257,6 +257,9 @@
           },
           "global": {
             "type": "boolean"
+          },
+          "force": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

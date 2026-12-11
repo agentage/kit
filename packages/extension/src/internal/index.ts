@@ -129,6 +129,7 @@ export { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
 export {
   databaseModes,
   databaseTypeOf,
+  isForceDatabase,
   isGlobalDatabase,
   isSystemExtension,
   qualifiedSecretNames,

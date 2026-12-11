@@ -41,6 +41,10 @@ export const isSystemExtension = (agentage: Agentage): boolean => agentage.syste
 // A global database holds data of no user; any other holds the data of users.
 export const isGlobalDatabase = (entry: DatabaseDeclaration): boolean => entry.global === true;
 
+// A git database on the cloud that admits a push which is not a fast-forward. The key counts there only.
+export const isForceDatabase = (entry: DatabaseDeclaration): boolean =>
+  entry.force === true && databaseTypeOf(entry, 'cloud') === 'git';
+
 // The qualified secret names a host fills beside the own ones: shared.<name> and used.
 export const qualifiedSecretNames = (agentage: Agentage): string[] => [
   ...sharedSecretNames(agentage),

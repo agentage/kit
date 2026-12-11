@@ -104,11 +104,13 @@ Sharing is declared in the manifest only, with no grants in the installation fil
 - A setting key or secret name that starts with `shared.` is one value for every extension that
   declares it, such as `shared.userNickName`.
 - `databases` maps a name (`^[a-z][a-z0-9-]*$`) to an object with these optional keys: `share`
-  (`"read"` or `"write"`), `type` and `global`. `type` is the engine: `"sqlite"` (the default),
-  `"postgres"` or `"git"`, or an object with both keys `{ "local": "sqlite", "cloud": "postgres" }`
-  to pick one for each host kind. `global: true` marks data with no user, one database for all
-  users; the default, `false`, means the data belongs to users. `databaseTypeOf(entry, host)` and
-  `isGlobalDatabase(entry)` read these keys. The cli, a test and the daemon open `sqlite`, `postgres`
+  (`"read"` or `"write"`), `type`, `global` and `force`. `type` is the engine: `"sqlite"` (the
+  default), `"postgres"` or `"git"`, or an object with both keys. The object is
+  `{ "local": "sqlite", "cloud": "postgres" }`: one engine for each host kind. `global: true` marks
+  data with no user, one database for all users; the default, `false`, means the data belongs to
+  users. `force: true` on a `git` database lets the cloud data service admit a push that is not a
+  fast-forward. The functions `databaseTypeOf(entry, host)`, `isGlobalDatabase(entry)` and
+  `isForceDatabase(entry)` read these keys. The cli, a test and the daemon open `sqlite`, `postgres`
   and `git`.
 
 ```json

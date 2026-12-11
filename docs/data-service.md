@@ -76,7 +76,9 @@ The four git routes above serve `repo.git`, in the folder of the database. Each 
 
 The service key and the user token are the same two headers as on the SQL route. The admin door (Doors) takes both services, the list and the drop. Only smart HTTP is served: any other path or `service` is refused. Protocol v2 is used for a fetch only when the `Git-Protocol` header is exactly `version=2`.
 
-Each request starts one `git upload-pack --stateless-rpc` or `git receive-pack --stateless-rpc` with a fixed argument list, no shell input, an environment built from nothing (no system or user config, an empty `HOME`), and a kernel data limit (`ulimit -d`). The service writes the repo config; every setting is also given on each start, so no hook runs, no alternates are used, objects are checked (`fsckObjects`), a force push is refused, and a fetch gets only objects that a ref reaches.
+Each request starts one `git upload-pack --stateless-rpc` or `git receive-pack --stateless-rpc` with a fixed argument list, no shell input, an environment built from nothing (no system or user config, an empty `HOME`), and a kernel data limit (`ulimit -d`). The service writes the repo config; every setting is also given on each start, so no hook runs, no alternates are used, objects are checked (`fsckObjects`), a push that is not a fast-forward is refused, and a fetch gets only objects that a ref reaches.
+
+A database with `force: true` in `data.json` admits a push that is not a fast-forward. A client that passes a lease, `--force-with-lease=<ref>:<value>`, stops before the push when the head moved. The service cannot tell a push with `-f` from a lease, because git sends the current head as the old value with both. So the lease is a rule of the client, not of the service.
 
 | Limit                     | Value                                                                                       | Setting                        |
 | ------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------ |

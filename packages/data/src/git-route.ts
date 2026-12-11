@@ -48,7 +48,14 @@ export type GitDeps = {
 
 type Service = 'git-upload-pack' | 'git-receive-pack';
 // home is the folder of the git database: the quota and the one writer are counted there, over its repos.
-type Call = GitCall & { req: Request; service: Service; deps: GitDeps; home: string };
+// force: the database admits a push that is not a fast-forward (the key force of its declaration).
+type Call = GitCall & {
+  req: Request;
+  service: Service;
+  deps: GitDeps;
+  home: string;
+  force: boolean;
+};
 const MAX_HEAD = 1024 * 1024;
 const pkt = (text: string) => (text.length + 4).toString(16).padStart(4, '0') + text;
 
@@ -131,7 +138,15 @@ const receive = async (c: Call) => {
   if (refs === undefined || refs + createsOf(commands) > MAX_REFS)
     throw tooLarge(`over ${MAX_REFS} refs in one repo`);
   const max = `receive.maxInputSize=${Math.min(c.deps.pushBytes, room)}`;
-  await pipeGit(c, ['-c', max, 'receive-pack', '--stateless-rpc', '.'], { ...out, input, head });
+  // The setting of each git start refuses a push that is not a fast-forward. A database with force
+  // admits it. The lease stays with the client: git sends the advertised head as the old value of each
+  // command, with a lease and with -f alike.
+  const force = c.force ? ['-c', 'receive.denyNonFastForwards=false'] : [];
+  await pipeGit(c, ['-c', max, ...force, 'receive-pack', '--stateless-rpc', '.'], {
+    ...out,
+    input,
+    head,
+  });
 };
 
 // A pack can end larger than its input, so the quota is read once more. That is a warning only.
@@ -162,7 +177,7 @@ const answer =
     const name = String(req.params['name']);
     const service = res.locals['gitService'] as Service;
     // First the name: a database that git does not serve is 404, with or without a token.
-    declaredGit(deps.file, key, name);
+    const entry = declaredGit(deps.file, key, name);
     // The name is an own git database now, so the system door cannot come here.
     if (door.kind === 'system') throw kit.fail('FORBIDDEN', 'git needs a token');
     // A repo name that is not a plain folder name is refused with no record.
@@ -179,7 +194,17 @@ const answer =
     });
     deps.deleting.guard(door.sub);
     const start = { ...ready, ...(service === 'git-upload-pack' && protocolOf(req)) };
-    const call = { req, res, start, repo, home, service, deps, log: deps.log };
+    const call = {
+      req,
+      res,
+      start,
+      repo,
+      home,
+      service,
+      deps,
+      log: deps.log,
+      force: kit.isForceDatabase(entry),
+    };
     await holdSlot(res, async () => {
       const free = deps.slots.take(ext);
       try {

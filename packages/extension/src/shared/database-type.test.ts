@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DatabasesSchema } from '../manifest/share.schema.js';
-import { databaseTypeOf, isGlobalDatabase, type Agentage } from './declared.js';
+import { databaseTypeOf, isForceDatabase, isGlobalDatabase, type Agentage } from './declared.js';
 import { resolveShared } from './resolve-shared.js';
 
 const parse = (entry: unknown) => DatabasesSchema.safeParse({ main: entry }).success;
@@ -14,6 +14,8 @@ describe('database type and global in the schema', () => {
       { global: true },
       { global: false, share: 'read' },
       { share: 'write', global: true, type: 'postgres' },
+      { type: 'git', force: true },
+      { type: { local: 'sqlite', cloud: 'git' }, force: false },
     ])
       expect(parse(entry)).toBe(true);
   });
@@ -26,6 +28,7 @@ describe('database type and global in the schema', () => {
       { type: { local: 'sqlite', cloud: 'git', extra: 'git' } },
       { global: 'yes' },
       { other: 1 },
+      { force: 'yes' },
     ])
       expect(parse(entry)).toBe(false);
   });
@@ -46,6 +49,19 @@ describe('isGlobalDatabase', () => {
     expect(isGlobalDatabase({ global: true, share: 'read' })).toBe(true);
     expect(isGlobalDatabase({ global: false })).toBe(false);
     expect(isGlobalDatabase({})).toBe(false);
+  });
+});
+
+describe('isForceDatabase', () => {
+  it('is true for force on a git database of the cloud, and for nothing else', () => {
+    expect(isForceDatabase({ type: 'git', force: true })).toBe(true);
+    expect(isForceDatabase({ type: { local: 'sqlite', cloud: 'git' }, force: true })).toBe(true);
+    expect(isForceDatabase({ type: 'git' })).toBe(false);
+    expect(isForceDatabase({ type: 'git', force: false })).toBe(false);
+    // The key counts for git only.
+    expect(isForceDatabase({ force: true })).toBe(false);
+    expect(isForceDatabase({ type: 'postgres', force: true })).toBe(false);
+    expect(isForceDatabase({ type: { local: 'git', cloud: 'postgres' }, force: true })).toBe(false);
   });
 });
 

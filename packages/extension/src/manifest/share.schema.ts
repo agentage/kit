@@ -48,6 +48,8 @@ export const DatabaseSchema = z.strictObject({
   share: z.enum(['read', 'write']).optional(),
   type: DatabaseTypesSchema.optional(),
   global: z.boolean().optional(),
+  // A git database whose head a push replaces: the data service admits a push that is not a fast-forward.
+  force: z.boolean().optional(),
 });
 
 export const DatabasesSchema = z.record(DatabaseNameSchema, DatabaseSchema);

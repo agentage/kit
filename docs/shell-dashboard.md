@@ -98,6 +98,8 @@ a host. With zero extensions the shell shows a welcome page; signed out, its own
 | Right panel, its toggle and "+"                         | shell frame; shown only when the open app has a `PanelTab` type   |
 | Inbox, Automations, Extensions market, Account, Logs    | extensions: `inbox`, `factory`, `market`, `account`, `logs`       |
 
+Demo mode is on when the server writes `<meta name="agentage-demo">` into the page, or on a loopback
+origin (`localhost`, `127.0.0.1`, `[::1]`) with `?demo=1`. Any other origin ignores `?demo=1`.
 In the demo, `?scenario=full|preinstalled|empty|signed-out` picks the state; `preinstalled` has only
 the extensions a host installs with the shell (inbox, factory, market, account). The demo layer
 sends the same session and discovery data a real host sends.

@@ -67,7 +67,7 @@ const buildVendor = async (out, tmp) => {
 const LIB_IMPORT = /'@agentage\/components\/([a-z-]+)'/g;
 const RELATIVE = /(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+\.js)["']/g;
 
-// The components subpaths the shell and the app kit import (the kit's Split is in the vendor bundle).
+// The components subpaths the shell and the app kit import.
 const libUsed = async () => {
   const names = new Set();
   for (const dir of [
@@ -134,10 +134,8 @@ export const buildShell = async ({
     external: EXTERNALS,
     plugins: [appAsKit],
   });
-  const { SPLIT_PREPAINT } = await import('@agentage/app');
   const page = (await readFile(join(pkgDir, 'src/index.html'), 'utf8'))
     .replace('%VERSION%', await readShellVersion())
-    .replace('%SPLIT_PREPAINT%', SPLIT_PREPAINT)
     .replace('%ENTRY%', name);
   await writeFile(join(out, html), withCsp(page));
 };

@@ -1,41 +1,30 @@
 import type { PanelTabSpec } from '@agentage/app';
-import { Bell, Info, PanelRight, ScanSearch, X } from 'lucide-react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import { Bell, Info, PanelRight, X } from 'lucide-react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { focusSoon } from './focus.js';
-import type { NavRow, RightTab } from './frame.types.js';
+import type { RightTab } from './frame.types.js';
 import type { RightTabs } from './use-right-tabs.js';
 
 const I = { className: 'i', 'aria-hidden': true } as const;
-export const KEY_ICON = { details: Info, inspect: ScanSearch, inbox: Bell } as const;
-
 export type TabTypes = ReadonlyMap<string, PanelTabSpec>;
 
-export const iconOf = (t: RightTab, rows: NavRow[], types?: TabTypes): ReactNode => {
-  if (t.kind === 'app') return rows.find((r) => r.id === t.app)?.icon;
-  if (t.kind === 'typed') return types?.get(`${t.app}:${t.type}`)?.icon ?? <PanelRight {...I} />;
-  const Icon = KEY_ICON[t.kind];
-  return <Icon {...I} />;
+// The shell draws the icon of its Inbox and of the built-in Details type.
+export const iconOf = (t: RightTab, types?: TabTypes): ReactNode => {
+  if (t.kind === 'inbox') return <Bell {...I} />;
+  if (t.type === 'details') return <Info {...I} />;
+  return types?.get(`${t.app}:${t.type}`)?.icon ?? <PanelRight {...I} />;
 };
-
-export const appTab = (row: Pick<NavRow, 'id' | 'title'>): RightTab => ({
-  id: `app:${row.id}`,
-  kind: 'app',
-  title: row.title,
-  app: row.id,
-});
 
 export const tabId = (t: RightTab) => `rtab-${t.id.replace(/[^a-z0-9-]/gi, '-')}`;
 
 // The tab strip (WAI tabs, automatic activation): one Tab stop, arrows, Home, End, Delete closes.
-export const TabStrip = ({
-  tabs,
-  rows,
-  types,
-}: {
-  tabs: RightTabs;
-  rows: NavRow[];
-  types?: TabTypes;
-}) => {
+export const TabStrip = ({ tabs, types }: { tabs: RightTabs; types?: TabTypes }) => {
+  const strip = useRef<HTMLDivElement>(null);
+  // The strip scrolls; the active tab is always in view.
+  useEffect(() => {
+    const el = strip.current?.querySelector<HTMLElement>('[data-active]');
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [tabs.active, tabs.tabs.length]);
   const focusTab = (t: RightTab | undefined) =>
     t && requestAnimationFrame(() => document.getElementById(tabId(t))?.focus());
   const onKey = (e: KeyboardEvent, i: number) => {
@@ -58,10 +47,10 @@ export const TabStrip = ({
     const next = list[i + 1] ?? list[i - 1];
     tabs.close(list[i]!.id);
     if (next) focusTab(next);
-    else focusSoon('.chead [aria-label="Show side panel"]');
+    else focusSoon('.chead [aria-label="Show right panel"]');
   };
   return (
-    <div className="tabs" role="tablist" aria-label="Side panel tabs">
+    <div className="tabs" role="tablist" aria-label="Right panel tabs" ref={strip}>
       {tabs.tabs.map((t, i) => {
         const on = t.id === tabs.active;
         return (
@@ -79,7 +68,7 @@ export const TabStrip = ({
             onClick={() => tabs.select(t.id)}
             onKeyDown={(e) => onKey(e, i)}
           >
-            {iconOf(t, rows, types)}
+            {iconOf(t, types)}
             <span className="lbl">{t.title}</span>
             {/* Mouse only: the keyboard closes the focused tab with Delete (aria-keyshortcuts). */}
             <span

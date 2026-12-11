@@ -13,6 +13,7 @@ interface Props {
   route: AppRoute;
   store: StateStore;
   regions: RegionHost;
+  onEnd?: () => void;
 }
 
 const noAdapter = (session: Session) =>
@@ -21,7 +22,7 @@ const noAdapter = (session: Session) =>
     : 'the host session could not be read';
 
 // The open app in `main`: import its entry, its css, then the root; an import error is a card.
-export const AppPage = ({ row, session, deps, shell, route, store, regions }: Props) => {
+export const AppPage = ({ row, session, deps, shell, route, store, regions, onEnd }: Props) => {
   const loaded = useAppModule(row.app.entry, deps);
   useAppCss(row.id, row.app.css);
   const { id, version } = row;
@@ -45,6 +46,7 @@ export const AppPage = ({ row, session, deps, shell, route, store, regions }: Pr
       route={route}
       store={store}
       regions={regions}
+      onEnd={onEnd}
     />
   );
 };

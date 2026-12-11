@@ -73,8 +73,26 @@ export const reconcile = (
   return restore(park(s, gone, parked), live, parked);
 };
 
+// The title of a tab the URL opens: the type title, and the last part of the key.
+const titleOf = (spec: PanelTabSpec, key: string) =>
+  key ? `${spec.title}: ${key.split('/').pop()}` : spec.title;
+
+// A pending `?tab=` (a reload, Back) opens once the open app registers its type.
+const usePending = (tabs: RightTabs, types: ReadonlyMap<string, PanelTabSpec>, app?: string) => {
+  const { pending, setPending, add } = tabs;
+  useEffect(() => {
+    if (!pending || pending === 'inbox' || !app) return;
+    const [type = '', ...rest] = pending.split(':');
+    const spec = types.get(typeKeyOf({ app, type }));
+    if (!spec) return;
+    const key = rest.join(':');
+    setPending(null);
+    add(typedTab({ app, type, key, title: titleOf(spec, key) }), false);
+  }, [pending, types, app]); // eslint-disable-line react-hooks/exhaustive-deps
+};
+
 // Binds the port calls to the strip and keeps typed tabs in step with the registered types.
-export const useTypedTabs = (tabs: RightTabs, store: PanelTabs) => {
+export const useTypedTabs = (tabs: RightTabs, store: PanelTabs, app?: string) => {
   const types = useSyncExternalStore(store.subscribe, store.types, store.types);
   const latest = useRef(tabs);
   const parked = useRef(new Map<string, Parked>());
@@ -98,5 +116,6 @@ export const useTypedTabs = (tabs: RightTabs, store: PanelTabs) => {
     const next = reconcile({ tabs: list, active, open }, types, parked.current);
     if (next) latest.current.apply(next);
   }, [types]);
+  usePending(tabs, types, app);
   return types;
 };

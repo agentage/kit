@@ -10,9 +10,9 @@ const lab = (page: Page, op: string) => page.request.post(`/__lab/${op}`);
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test('an app page: rows, the user, api, notify, the details aside', async ({ page }) => {
+test('an app page: rows, the user, api, notify, the Details tab', async ({ page }) => {
   await page.goto('/probe');
-  const nav = page.locator('[data-region="nav"]');
+  const nav = page.locator('#nav');
   await expect(nav.getByRole('link', { name: 'Probe' }).locator('svg.lucide-radar')).toBeVisible();
   await expect(main(page).getByRole('heading', { name: 'Probe' })).toBeVisible();
   await expect(main(page)).toContainText('User Alex Doe');
@@ -20,15 +20,15 @@ test('an app page: rows, the user, api, notify, the details aside', async ({ pag
   await expect(main(page)).toContainText('pong hi');
   await main(page).getByRole('button', { name: 'Notify' }).click();
   await expect(page.getByRole('status')).toContainText('Notified');
-  await expect(page.locator('.inbox .pill')).toHaveText('1');
+  await expect(page.locator('.inbox .pill')).toHaveText('1 unread');
   await main(page).getByRole('button', { name: 'Details' }).click();
-  await expect(page).toHaveURL(/\?details=1$/);
-  await expect(page.locator('[data-region="aside"]')).toContainText('probe details');
+  await expect(page).toHaveURL(/\?tab=details$/);
+  await expect(page.locator('#aside .rtyped')).toContainText('probe details');
   await page.screenshot({ path: `${SHOTS}app-probe-details-1280.png` });
-  await expect(main(page)).toContainText('At /?details=1');
-  await page.goto('/probe/runs/7?details=1');
-  await expect(page.locator('[data-region="aside"]')).toContainText('probe details');
-  await expect(main(page)).toContainText('At /runs/7?details=1');
+  await expect(main(page)).toContainText('At /?tab=details');
+  await page.goto('/probe/runs/7?tab=details');
+  await expect(page.locator('#aside .rtyped')).toContainText('probe details');
+  await expect(main(page)).toContainText('At /runs/7?tab=details');
 });
 
 test('a throwing app is a card in main; the nav still works; back and forward', async ({
@@ -49,7 +49,7 @@ test('an unknown page is "not found" inside the frame (404)', async ({ page }) =
   const res = await page.goto('/nope/x');
   expect(res?.status()).toBe(404);
   await expect(main(page)).toContainText('Not found');
-  await expect(page.locator('[data-region="nav"]')).toBeVisible();
+  await expect(page.locator('#nav')).toBeVisible();
 });
 
 test('a new build of the open app is live with no reload and keeps state(key)', async ({

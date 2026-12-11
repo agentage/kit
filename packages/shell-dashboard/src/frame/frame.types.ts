@@ -9,7 +9,11 @@ export interface NavRow {
   // The extension state: `failed` shows a red dot; `at` is a relative time at the right.
   state?: 'running' | 'stopped' | 'failed';
   at?: string;
+  // The items under the row: the ones the extension declares, or the open app's pages.
+  items?: NavItemView[];
 }
+
+export type NavItemView = PageItem & { icon?: ReactNode };
 
 export interface Account {
   // The name, else the email, else the user id; null when signed out.
@@ -23,14 +27,6 @@ export interface Account {
   signIn?: string;
   // The session's sign-out action; it takes the place of the account extension's Sign out link.
   onSignOut?: () => void;
-}
-
-export interface AsideState {
-  title: string;
-  // The reserved key; `inbox` hides the app's aside content.
-  key?: string;
-  // Called by the close button and Escape.
-  onClose: () => void;
 }
 
 export interface Command {
@@ -49,22 +45,13 @@ export interface PageItem {
   current?: boolean;
 }
 
-// The open app's titled nav list: one row per item, below the app rows.
-export interface NavSectionView {
-  title: string;
-  items: (PageItem & { icon: ReactNode; meta?: string; depth?: number })[];
-}
-
-export type RightTabKind = 'details' | 'inspect' | 'inbox' | 'app' | 'typed';
-
-// One tab of the right panel: an aside key (the app's aside region), an app panel or a typed tab.
+// One tab of the right panel: the shell's Inbox or a tab of an app's `PanelTab` type.
 export interface RightTab {
   id: string;
-  kind: RightTabKind;
+  kind: 'inbox' | 'typed';
   title: string;
-  // The app id of an `app` or `typed` tab.
+  // The app id, the `PanelTab` type and the key of a `typed` tab.
   app?: string;
-  // The `PanelTab` type and the key of a `typed` tab.
   type?: string;
   key?: string;
 }
@@ -77,9 +64,8 @@ export interface ShellExtras {
   hostKind?: 'local' | 'cloud';
   states?: Record<string, { state: NonNullable<NavRow['state']>; at?: string }>;
   notices?: { app: string; text: string; kind?: 'info' | 'ok' | 'error' }[];
-  tabs?: RightTab[];
-  // The body of an `app` tab; without it the tab shows a short placeholder.
-  panel?: (app: string) => ReactNode;
+  // The right panel tab to open on a first load with no `?tab=` (a URL value, as `details`).
+  tab?: string;
   usage?: UsageData;
 }
 
@@ -89,10 +75,4 @@ export interface UsageData {
   // Calls per day, Monday first.
   days: { day: string; calls: number }[];
   byApp: { app: string; calls: number; tokens: string }[];
-}
-
-// The bottom slot bar: the title and count the app gives; the shell adds no content.
-export interface BottomState {
-  title: string;
-  count?: number;
 }

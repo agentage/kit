@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { AccountPopover, type AccountPopoverProps } from './account-popover.js';
-import type { NavRow, NavSectionView } from './frame.types.js';
-import { AppRow, GroupHead, SectionGroup, Tip, addIcon, type Go } from './left-rows.js';
+import type { RegionName } from '@agentage/app';
+import { AppRow, useAppsOpen } from './app-rows.js';
+import type { NavRow } from './frame.types.js';
+import { GroupHead, Tip, addIcon, type Go } from './left-rows.js';
 import { HostSelect } from './host-select.js';
 import { focusSoon } from './focus.js';
 import { Logo } from './logo.js';
@@ -24,13 +26,12 @@ const I = { className: 'i', 'aria-hidden': true } as const;
 
 interface Props {
   rows: NavRow[];
-  section: NavSectionView | null;
+  regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
   account: AccountPopoverProps;
   unread: number;
   state: FrameState;
   onNavigate: (href: string) => void;
   onInbox: () => void;
-  onSide: (row: NavRow) => void;
   onSettings: (section?: string) => void;
   // Desktop mode only: the host select right of the logo.
   host: boolean;
@@ -56,9 +57,10 @@ const Action = ({
   </button>
 );
 
-// The left card: the header (host, history), then nav, apps, the open app's section, the account foot.
-export const LeftPanel = ({ rows, section, account, unread, state, host, ...on }: Props) => {
+// The left card: the header (host, history), then nav, apps with their items, the app's nav, the foot.
+export const LeftPanel = ({ rows, regionRef, account, unread, state, host, ...on }: Props) => {
   const [appsOpen, setAppsOpen] = useState(true);
+  const items = useAppsOpen();
   const go: Go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
       return;
@@ -70,7 +72,7 @@ export const LeftPanel = ({ rows, section, account, unread, state, host, ...on }
   const open = (href: string) => (on.onNavigate(href), focusSoon('#main'));
   const has = (id: string) => rows.some((r) => r.id === id);
   return (
-    <nav className="side panel" data-region="nav" id="nav" aria-label="Primary">
+    <nav className="side panel" id="nav" aria-label="Primary">
       <div className="lhead">
         <div className="lhost" data-shell-area="host">
           <span className="brand" title="agentage">
@@ -139,9 +141,18 @@ export const LeftPanel = ({ rows, section, account, unread, state, host, ...on }
               />
             }
           />
-          {appsOpen && rows.map((r) => <AppRow key={r.id} row={r} go={go} onSide={on.onSide} />)}
+          {appsOpen &&
+            rows.map((r) => (
+              <AppRow
+                key={r.id}
+                row={r}
+                go={go}
+                open={items.isOpen(r)}
+                onOpen={(on) => items.set(r, on)}
+              />
+            ))}
         </div>
-        {section && <SectionGroup section={section} go={go} />}
+        <div className="lgroup lapp" data-region="nav" ref={regionRef('nav')} />
       </div>
       <div className="foot" data-shell-area="account">
         <div className="acctslot" data-region="account">

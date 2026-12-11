@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawLabels } from './regions-labels.js';
 
-// `main` is the app root (the default children); the other five are `Region` names.
-const REGIONS = ['lead', 'actions', 'side', 'main', 'aside', 'bottom'] as const;
+// `main` is the app root (the default children); the other four are `Region` names.
+const REGIONS = ['lead', 'side', 'nav', 'main', 'bottom'] as const;
 const has = (sel: string) => !!document.querySelector(sel);
 const DATA = {
   setPages: () => has('.chead button.ttl'),
-  setMenu: () => has('[data-api="setMenu"]'),
-  setNavSection: () => has('[data-api="setNavSection"]'),
-  setBottomBar: () => has('section.bottom:not([hidden])'),
+  setActions: () => has('[data-api="setActions"]'),
   // Filled when the open app registered one, open or not.
   Popup: () => has('.app[data-popups]'),
   PanelTab: () => has('.app[data-tab-types]'),
 };
 
+// The bottom section holds the shell's bar: it is filled while the app's Region shows it.
 const filled = (name: string) => {
+  if (name === 'bottom') return has('section.bottom:not([hidden])');
   const el = document.querySelector(`[data-region="${name}"]`);
   return !!el && el.childNodes.length > 0;
 };

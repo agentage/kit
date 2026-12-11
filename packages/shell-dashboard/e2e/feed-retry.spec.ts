@@ -7,7 +7,7 @@ test('the feed answers 502 once, the shell reconnects and hears a later event', 
   page,
 }) => {
   const lab = (op: string) => page.request.post(`/__lab/${op}`);
-  const nav = page.locator('[data-region="nav"]');
+  const nav = page.locator('#nav');
   await lab('deny-feed/1');
   const reopened = page.waitForResponse(
     (r) => r.url().endsWith('/shell/events') && r.status() === 200

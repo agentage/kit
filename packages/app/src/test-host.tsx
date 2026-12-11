@@ -3,16 +3,14 @@ import { createRoot, type Root } from 'react-dom/client';
 import type {
   AppContextValue,
   AppRoute,
+  ActionItem,
   AppUser,
-  AsideKey,
-  BottomBar,
   HostAdapter,
   HostInfo,
   Notice,
-  MenuEntry,
-  NavSection,
   PageLink,
   RegionHost,
+  RegionInfo,
   RegionName,
   StateStore,
 } from './app.types.js';
@@ -28,17 +26,15 @@ export interface TestCall {
   body?: unknown;
 }
 
-// What a test reads back after the app ran: notices, api calls, the aside and pages it asked for.
+// What a test reads back after the app ran: notices, api calls, the pages it went to and what it set.
 export interface TestRecord extends SlotRecord {
   notices: Notice[];
   calls: TestCall[];
-  aside: AsideKey | null;
   pages: string[];
-  pageLinks: PageLink[];
-  menu: MenuEntry[] | null;
-  navSection: NavSection | null;
-  navGroups: NavSection[] | null;
-  bottomBar: BottomBar | null;
+  pageLinks: PageLink[] | null;
+  actions: ActionItem[] | null;
+  // The bar of a mounted `<Region name="bottom">`; null while none is mounted.
+  bottom: RegionInfo | null;
 }
 
 export interface TestHostProps {
@@ -56,7 +52,7 @@ export interface TestHostProps {
   route?: AppRoute;
 }
 
-const REGIONS: RegionName[] = ['lead', 'actions', 'side', 'aside', 'bottom'];
+const REGIONS: RegionName[] = ['lead', 'side', 'nav', 'bottom'];
 const TEST_USER: AppUser = { id: 'u-test', name: 'Test User' };
 const NO_SCOPES: string[] = [];
 const TEST_AT: HostInfo = { kind: 'local', url: 'http://127.0.0.1:4243' };
@@ -66,13 +62,10 @@ const echo = (call: TestCall): unknown => ({ path: call.path });
 export const createTestRecord = (): TestRecord => ({
   notices: [],
   calls: [],
-  aside: null,
   pages: [],
-  pageLinks: [],
-  menu: null,
-  navSection: null,
-  navGroups: null,
-  bottomBar: null,
+  pageLinks: null,
+  actions: null,
+  bottom: null,
   popup: null,
   tabs: [],
 });
@@ -94,29 +87,36 @@ const testRequest =
 const testShell = (record: TestRecord, slots: TestSlots): AppContextValue['shell'] => ({
   ...slots.port,
   notify: (n) => void record.notices.push(n),
-  openAside: (key) => void (record.aside = key),
-  closeAside: () => void (record.aside = null),
   navigate: (page) => void record.pages.push(page),
   setPages: (pages) => void (record.pageLinks = pages),
-  setMenu: (items) => void (record.menu = items),
-  setNavSection: (section) => void (record.navSection = section),
-  setNav: (groups) => void (record.navGroups = groups),
-  setBottomBar: (bar) => void (record.bottomBar = bar),
+  setActions: (items) => void (record.actions = items),
 });
 
+// The bottom bar is the info of the last mounted bottom Region; it goes when that one unmounts.
+const register =
+  (record: TestRecord): RegionHost['register'] =>
+  (name, info) => {
+    if (name !== 'bottom') return () => undefined;
+    const own = { ...info };
+    record.bottom = own;
+    return () => void (record.bottom === own && (record.bottom = null));
+  };
+
 const useRegionHost = (
-  slots: TestSlots
+  slots: TestSlots,
+  record: TestRecord
 ): [RegionHost, (name: RegionName) => (el: HTMLElement | null) => void] => {
   const [nodes] = useState(() => new Map<RegionName, HTMLElement>());
   const [listeners] = useState(() => new Set<() => void>());
   const host = useMemo<RegionHost>(
     () => ({
       node: (name) => nodes.get(name) ?? null,
+      register: register(record),
       subscribe: (fn) => (listeners.add(fn), () => void listeners.delete(fn)),
       popups: slots.popups,
       tabs: slots.tabs,
     }),
-    [nodes, listeners, slots]
+    [nodes, listeners, slots, record]
   );
   const ref = (name: RegionName) => (el: HTMLElement | null) => {
     if (el) nodes.set(name, el);
@@ -126,12 +126,12 @@ const useRegionHost = (
   return [host, ref];
 };
 
-// A small shell for unit tests of an app: the six regions, the open popup and tabs as divs.
+// A small shell for unit tests of an app: main and the four regions, the open popup and tabs as divs.
 export const TestHost = (props: TestHostProps) => {
   const [record] = useState(() => props.record ?? createTestRecord());
   const [store] = useState(() => props.store ?? createStateStore());
   const [slots] = useState(() => createTestSlots(props.id, record));
-  const [regions, regionRef] = useRegionHost(slots);
+  const [regions, regionRef] = useRegionHost(slots, record);
   const { id, user = TEST_USER, scopes = NO_SCOPES, reply = echo, route = HOME } = props;
   const { version = '0.0.0', at = TEST_AT } = props;
   const value = useMemo<AppContextValue>(
@@ -158,7 +158,7 @@ export const TestHost = (props: TestHostProps) => {
 
 export type MountOptions = Omit<TestHostProps, 'children' | 'id' | 'record'> & { id?: string };
 
-// record: what the app did (api calls, notices, pages); el: the element that holds it.
+// record: what the app did (api calls, notices, pages, what it set); el: the element that holds it.
 export interface Mounted {
   record: TestRecord;
   el: HTMLElement;

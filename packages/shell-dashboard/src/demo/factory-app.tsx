@@ -31,7 +31,13 @@ const COLS: [string, [string, string][]][] = [
 // A small board: each card is a task of the code factory.
 export const FactoryApp = () => {
   const shell = useAppShell();
-  useEffect(() => shell.setPages([{ title: 'Board', path: '' }]), [shell]);
+  useEffect(() =>
+    shell.setPages([
+      { title: 'Board', path: '' },
+      { title: 'Runs', path: 'runs' },
+      { title: 'Failed', path: 'failed' },
+    ])
+  );
   return (
     <div className="demo-page">
       <div className="board">

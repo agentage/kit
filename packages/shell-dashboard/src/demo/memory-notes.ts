@@ -1,5 +1,3 @@
-import type { NavItem } from '@agentage/app';
-
 export interface Note {
   updated: string;
   size: string;
@@ -157,12 +155,11 @@ export const outlineOf = (body: string): { level: number; text: string }[] =>
     .filter((m): m is RegExpExecArray => !!m)
     .map((m) => ({ level: m[1]!.length, text: m[2]! }));
 
-// Recent notes for the shell nav section, with a relative time at the right.
-export const RECENT: NavItem[] = Object.entries(NOTES)
+// The newest notes for the app's list in the left panel.
+export const RECENT: { title: string; path: string; meta: string }[] = Object.entries(NOTES)
   .slice(0, 10)
   .map(([path, n]) => ({
     title: path.split('/').at(-1)!,
     path,
-    icon: 'file-text',
     meta: n.updated.replace(' ago', ''),
   }));

@@ -2,7 +2,7 @@ import type { ShellPort } from '@agentage/app';
 import type { AppBarsStore } from './chrome/app-bars.js';
 import type { ShellRegions } from './frame/regions.js';
 import type { Notices } from './notices/notices.js';
-import { navigate, pageHref, setAside, type RouteHost } from './route/router.js';
+import { navigate, pageHref, type RouteHost } from './route/router.js';
 
 export interface PortsFactory {
   // One stable port per app id, so an app's context does not change on a shell render.
@@ -10,6 +10,8 @@ export interface PortsFactory {
   // Rebinds the host the bare navigation of the primary row reads (D5): the ports stay stable
   // while the ids and the primary of the host change.
   setHost(host: () => RouteHost | undefined): void;
+  // The app closed: the shell clears all it set (its popup, tabs and regions go with their components).
+  clear(id: string): void;
 }
 
 // The app of the primary extension (D5) navigates bare: `navigate(page)` goes to `/${page}`,
@@ -29,14 +31,9 @@ export const createPorts = (
     if (known) return known;
     const port: ShellPort = {
       notify: (n) => notices.push(id, n),
-      openAside: (key) => setAside(key),
-      closeAside: () => setAside(null),
       navigate: (page) => navigate(pageHref(id, page, latest.host())),
       setPages: (pages) => bars.setPages(id, pages),
-      setMenu: (items) => bars.setMenu(id, items),
-      setNavSection: (section) => bars.setSection(id, section),
-      setNav: (groups) => bars.setNav(id, groups),
-      setBottomBar: (bar) => bars.setBottom(id, bar),
+      setActions: (items) => bars.setActions(id, items),
       openPopup: (popup) => frame?.popups.open(`${id}:${popup}`),
       closePopup: () => {
         const open = frame?.popups.current();
@@ -51,6 +48,7 @@ export const createPorts = (
   factory.setHost = (next) => {
     latest.host = next;
   };
+  factory.clear = (id) => bars.clear(id);
   return factory;
 };
 

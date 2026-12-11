@@ -14,13 +14,17 @@ type Try = [string, (port: ShellPort) => void];
 const TRIES: Try[] = [
   ['Open popup "Rename note"', (s) => s.openPopup('rename')],
   ['Open popup "Note info"', (s) => s.openPopup('info')],
+  ['Open tab "Details"', (s) => s.openTab('details')],
   ['Open tab "History"', (s) => s.openTab('history')],
   ['Open tab "Backlinks"', (s) => s.openTab('backlinks')],
   ['Close popup', (s) => s.closePopup()],
 ];
 
+// The demo Memory listens: it hides its `nav` region, so the box shows empty.
+export const NAV_OVERRIDE_EVENT = 'agentage-demo-nav';
+
 // Demo only: the borders switch and the public port calls of the open app, above every popup.
-export const ReviewBar = ({ port }: { port: ShellPort | null }) => {
+export const ReviewBar = ({ port, onSide }: { port: ShellPort | null; onSide: () => void }) => {
   const on = document.documentElement.classList.contains('regions');
   return createPortal(
     <div className="review-bar" data-review="">
@@ -41,6 +45,13 @@ export const ReviewBar = ({ port }: { port: ShellPort | null }) => {
             {label}
           </DropdownMenuItem>
         ))}
+        <DropdownMenuItem onClick={onSide}>Toggle side pane</DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={!port}
+          onClick={() => window.dispatchEvent(new Event(NAV_OVERRIDE_EVENT))}
+        >
+          Toggle nav region
+        </DropdownMenuItem>
       </DropdownMenu>
     </div>,
     document.body

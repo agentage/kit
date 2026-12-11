@@ -398,6 +398,11 @@ nav.side .sep {
 .sidepane[hidden] {
   display: none;
 }
+@media (min-width: 760px) {
+  :root.sph .sidepane {
+    display: none;
+  }
+}
 .sidepane .rc {
   flex: 1;
   min-height: 0;
@@ -598,6 +603,15 @@ tbody tr:last-child {
   font-size: var(--text-meta);
   font-weight: var(--weight-strong);
 }
+.bhead .btitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bhead > .ib {
+  margin-right: -10px;
+}
 .bhead:hover {
   background: var(--color-accent);
   @apply on-accent;
@@ -673,11 +687,6 @@ aside.insp .sep {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.abody {
-  flex: 1;
-  overflow: auto;
-  padding: 14px 16px;
 }
 dl {
   margin: 0;
@@ -851,8 +860,22 @@ dd {
 }
 /* mobile */
 @media (max-width: 759px) {
+  /* On a phone the side pane is a drawer over the page, opened by the same toggle. */
+  .split {
+    position: relative;
+  }
   .sidepane {
-    width: min(var(--side-w), 45vw);
+    display: none;
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 8;
+    width: min(var(--side-w), 85%);
+    padding-right: 0;
+    background: var(--card-bg);
+    box-shadow: var(--shadow-pop);
+  }
+  .sidepane.drawer:not([hidden]) {
+    display: flex;
   }
   .sidepane .sep {
     display: none;

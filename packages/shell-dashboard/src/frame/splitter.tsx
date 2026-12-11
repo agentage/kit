@@ -111,7 +111,7 @@ export const ASIDE_SPLIT = {
   min: 360,
   max: () => Math.max(360, Math.round(window.innerWidth * 0.7)),
   sign: -1,
-  label: 'Resize side panel',
+  label: 'Resize right panel',
 } as const satisfies SplitterSpec;
 
 export const SIDE_SPLIT = {

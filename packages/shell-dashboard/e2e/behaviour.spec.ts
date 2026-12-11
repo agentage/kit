@@ -26,7 +26,7 @@ test.describe('desktop', () => {
 
   test('regions carry the prototype names; color-scheme dark', async ({ page }) => {
     await page.goto('/fixture.html');
-    for (const r of ['nav', 'account', 'main', 'actions', 'aside', 'bottom', 'side'])
+    for (const r of ['account', 'main', 'nav', 'bottom', 'side'])
       await expect(page.locator(`[data-region="${r}"]`)).toHaveCount(1);
     const scheme = await page.evaluate(() => getComputedStyle(document.body).colorScheme);
     expect(scheme).toBe('dark');
@@ -68,10 +68,10 @@ test.describe('desktop', () => {
     await expect(list).toBeHidden();
   });
 
-  test('the aside opens with its own splitter', async ({ page }) => {
-    await page.goto('/fixture.html?aside=1');
-    await expect(page.locator('[data-region="aside"]')).toBeVisible();
-    await expect(page.getByRole('separator', { name: 'Resize aside' })).toBeVisible();
+  test('the right panel opens from ?tab=inbox with its own splitter', async ({ page }) => {
+    await page.goto('/fixture.html?tab=inbox');
+    await expect(page.getByRole('complementary', { name: 'Right panel' })).toBeVisible();
+    await expect(page.getByRole('separator', { name: 'Resize right panel' })).toBeVisible();
   });
 });
 

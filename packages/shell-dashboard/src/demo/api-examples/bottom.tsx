@@ -1,10 +1,10 @@
 import { Region } from '@agentage/app';
 
-// Rows of the bottom panel; it shows only with a bottom bar (setBottomBar).
-export const Bottom = ({ lines }: { lines: string[] }) => (
-  <Region name="bottom">
-    {lines.map((line) => (
-      <p key={line}>{line}</p>
+// The bottom panel: the shell draws the bar from title and count; it shows while this is mounted.
+export const Activity = ({ lines }: { lines: string[] }) => (
+  <Region name="bottom" title="Activity" count={lines.length}>
+    {lines.map((l) => (
+      <p key={l}>{l}</p>
     ))}
   </Region>
 );

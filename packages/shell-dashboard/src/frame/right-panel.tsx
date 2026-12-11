@@ -1,58 +1,39 @@
-import type { RegionName } from '@agentage/app';
+import type { PanelTabs } from '@agentage/shell-core';
 import { Maximize2, Minimize2, PanelRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { focusSoon } from './focus.js';
-import type { NavRow, RightTab } from './frame.types.js';
 import { Tip } from './left-rows.js';
 import { ASIDE_SPLIT, Splitter } from './splitter.js';
 import { TabRow } from './tab-row.js';
-import { tabId } from './tab-strip.js';
-import type { PanelTabs } from '@agentage/shell-core';
-import { keyOf, type RightTabs } from './use-right-tabs.js';
+import { tabId, type TabTypes } from './tab-strip.js';
+import type { RightTabs } from './use-right-tabs.js';
 import { asTyped } from './use-typed-tabs.js';
-import type { TabTypes } from './tab-strip.js';
 import { WindowBox } from './window-box.js';
 
-export { appTab } from './tab-strip.js';
-
 const I = { className: 'i', 'aria-hidden': true } as const;
-const NO_ASIDE = 'No details for this page';
+export const SHOW_RIGHT = '.chead [aria-label="Show right panel"]';
+export const HIDE_RIGHT = 'aside [aria-label="Hide right panel"]';
 
 interface Props {
   tabs: RightTabs;
-  rows: NavRow[];
-  regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
-  panel?: (app: string) => ReactNode;
   typed: PanelTabs;
   types: TabTypes;
   app?: string;
+  // The shell's Inbox body, drawn while the Inbox tab is active.
+  inbox?: ReactNode;
 }
 
-const AppTabBody = ({ tab, panel }: { tab: RightTab; panel?: (app: string) => ReactNode }) => (
-  <div className="rapp" data-app-tab={tab.app}>
-    {panel?.(tab.app ?? '') ?? (
-      <p className="muted rplace">{tab.title} shows here when the app gives a side panel view.</p>
-    )}
-  </div>
-);
-
-// The right card: tabs over one tab panel; one aside region node stays mounted for the app's aside.
-export const RightPanel = ({ tabs, rows, regionRef, panel, typed, types, app }: Props) => {
+// The right card: tabs over one tab panel; each open typed tab has its own body node.
+export const RightPanel = ({ tabs, typed, types, app, inbox }: Props) => {
   const cur = tabs.current;
   const full = tabs.mode === 'full';
-  const hide = () => (tabs.closePanel(), focusSoon('.chead [aria-label="Show side panel"]'));
+  const hide = () => (tabs.closePanel(), focusSoon(SHOW_RIGHT));
   return (
-    <aside
-      className="insp panel"
-      data-aside-key={keyOf(cur) ?? undefined}
-      id="aside"
-      aria-label="Side panel"
-    >
+    <aside className="insp panel" id="aside" aria-label="Right panel">
       <Splitter {...ASIDE_SPLIT} />
       <div className="rhead phead">
         <TabRow
           tabs={tabs}
-          rows={rows}
           types={types}
           app={app}
           onType={(type) => app && typed.openTab(app, type)}
@@ -63,7 +44,7 @@ export const RightPanel = ({ tabs, rows, regionRef, panel, typed, types, app }: 
             icon={full ? <Minimize2 {...I} /> : <Maximize2 {...I} />}
             onClick={() => tabs.setMode(full ? 'split' : 'full')}
           />
-          <Tip label="Hide side panel" icon={<PanelRight {...I} />} onClick={hide} />
+          <Tip label="Hide right panel" icon={<PanelRight {...I} />} onClick={hide} />
         </div>
         <WindowBox />
       </div>
@@ -73,16 +54,7 @@ export const RightPanel = ({ tabs, rows, regionRef, panel, typed, types, app }: 
         role="tabpanel"
         aria-labelledby={cur ? tabId(cur) : undefined}
       >
-        <div
-          className="abody"
-          data-region="aside"
-          ref={regionRef('aside')}
-          hidden={cur?.kind === 'app' || cur?.kind === 'typed'}
-        />
-        {(cur?.kind === 'details' || cur?.kind === 'inspect') && (
-          <p className="muted rplace noaside">{NO_ASIDE}</p>
-        )}
-        {cur?.kind === 'app' && <AppTabBody tab={cur} panel={panel} />}
+        {cur?.kind === 'inbox' && <div className="rinbox">{inbox}</div>}
         {tabs.tabs
           .filter((t) => t.kind === 'typed')
           .map((t) => (

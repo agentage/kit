@@ -4,11 +4,10 @@
 html.regions
   :is(
     [data-region='lead'],
-    [data-region='actions'],
     [data-region='side'],
+    [data-region='nav'],
     [data-region='main'],
     [data-region='bottom'],
-    [data-region='aside'],
     [data-api]
   ) {
   outline: 2px solid var(--color-primary);

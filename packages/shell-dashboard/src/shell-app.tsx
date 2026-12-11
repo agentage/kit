@@ -10,7 +10,7 @@ import {
   replacePath,
   safePath,
   safeSignIn,
-  setAside,
+  setTab,
   signOut,
   unreadOf,
   useAppBars,
@@ -19,15 +19,13 @@ import {
   useRoute,
   type ShellDeps,
 } from '@agentage/shell-core';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Frame } from './frame/frame.js';
 import type { Account, ShellExtras } from './frame/frame.types.js';
 import { InboxBody, Toasts } from './notices/notice-list.js';
-import { navSectionView } from './route/nav-section.js';
 import { pageItems } from './route/page-items.js';
 import { appRows, navRowsOf, type AppExtension } from './route/nav-rows.js';
 import { NoExtensions, NotFound, Removed } from './route/pages.js';
-import { ReviewBar } from './frame/review-bar.js';
 
 // The account extension's routes; with no `account` app the menu items stay hidden.
 const accountLinks = (rows: AppExtension[]): Account['links'] =>
@@ -65,7 +63,8 @@ export const ShellApp = ({
   const label = user ? (user.name ?? user.email ?? user.id) : null;
   const signIn = user ? undefined : safeSignIn(session?.signIn, location.origin);
   const out = user ? safePath(session?.signOut, location.origin) : undefined;
-  const inboxOpen = route.aside === 'inbox';
+  const inboxOpen = route.tab === 'inbox';
+  const bottom = useSyncExternalStore(regions.subscribe, () => regions.info('bottom'));
   useEffect(() => {
     if (inboxOpen) notices.markAllRead();
   }, [inboxOpen, notices]);
@@ -92,6 +91,7 @@ export const ShellApp = ({
         route={route.app}
         store={store}
         regions={regions}
+        onEnd={() => shellFor.clear(row.id)}
       />
     );
   else if (row || !discovery) page = null;
@@ -102,7 +102,7 @@ export const ShellApp = ({
   return (
     <Toasts notices={notices}>
       <Frame
-        rows={navRowsOf(rows, route.id, extras?.states)}
+        rows={navRowsOf(rows, { id: route.id, page: route.page, pages: own.pages }, extras?.states)}
         account={{
           label,
           initials: initials(label),
@@ -115,22 +115,20 @@ export const ShellApp = ({
         version={version}
         title={title}
         pages={pageItems(route.id, route.page, own.pages)}
-        menu={own.menu}
-        section={row ? navSectionView(route.id, route.page, own.section) : null}
-        bottom={row ? own.bottom : null}
+        actions={own.actions}
+        bottom={row ? bottom : undefined}
         unread={unreadOf(list)}
-        asideKey={route.aside}
-        onAside={setAside}
+        tab={route.tab}
+        setTab={setTab}
         extras={extras}
         hostKind={session?.host?.kind}
         regionRef={regions.ref}
         slots={regions}
         onNavigate={navigate}
-        onDetails={row ? () => setAside('details') : undefined}
+        inbox={<InboxBody notices={notices} />}
+        reviewPort={row ? shellFor(row.id) : null}
       >
         {page}
-        {inboxOpen && <InboxBody regions={regions} notices={notices} />}
-        {extras?.demo && <ReviewBar port={row ? shellFor(row.id) : null} />}
       </Frame>
     </Toasts>
   );

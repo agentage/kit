@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
+import { RoutedFrame } from '../test-support/routed-frame.js';
 import { createRegionHost, type ShellRegions } from '@agentage/shell-core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Frame, type FrameProps } from './frame.js';
+import type { FrameProps } from './frame.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -14,8 +15,8 @@ const mount = async (slots: ShellRegions) => {
     account: { label: 'Alex Doe', initials: 'AD' },
     version: '0.1.0',
     title: 'Factory',
-    asideKey: null,
-    onAside: () => undefined,
+    tab: null,
+    setTab: vi.fn(),
     regionRef: slots.ref,
     slots,
     onNavigate: vi.fn(),
@@ -23,7 +24,7 @@ const mount = async (slots: ShellRegions) => {
   };
   const el = document.body.appendChild(document.createElement('div'));
   root = createRoot(el);
-  await act(async () => root?.render(<Frame {...props} />));
+  await act(async () => root?.render(<RoutedFrame {...props} />));
   return el;
 };
 const dialogs = () => [...document.querySelectorAll('[role="dialog"]')];
@@ -35,6 +36,7 @@ const tabs = () =>
   );
 
 afterEach(() => {
+  history.replaceState(null, '', '/');
   act(() => root?.unmount());
   document.body.innerHTML = '';
 });

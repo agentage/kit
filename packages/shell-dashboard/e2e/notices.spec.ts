@@ -48,20 +48,18 @@ for (const width of [1280, 400]) {
   });
 }
 
-test('the open app lists its nav section below the app rows; axe 0', async ({ page }) => {
-  await page.goto('/probe/work');
-  const group = page.getByRole('group', { name: 'Memories' });
-  await expect(group.getByRole('link')).toHaveText(['personal', 'work', 'agentage']);
-  await expect(group.getByRole('link', { name: 'work' })).toHaveAttribute('aria-current', 'page');
+test('the open app with two pages lists them under its row; the nav region shows; axe 0', async ({
+  page,
+}) => {
+  await page.goto('/probe/runs');
+  const nav = page.locator('#nav');
+  await expect(nav.getByRole('link', { name: 'Probe' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
   expect(await axe(page)).toEqual([]);
-  await group.getByRole('link', { name: 'agentage' }).click();
-  await expect(page).toHaveURL(/\/probe\/agentage$/);
-  await expect(group.getByRole('link', { name: 'agentage' })).toHaveAttribute(
-    'aria-current',
-    'page'
-  );
+  await nav.getByRole('link', { name: 'Probe', exact: true }).press('ArrowLeft');
+  await expect(nav.getByRole('link', { name: 'Runs' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Fixture' }).click();
-  await expect(page.getByRole('group')).toHaveCount(0);
+  await expect(page.locator('[data-region="nav"]')).toBeEmpty();
 });
 
 test.describe('CLS with the app bars', () => {
@@ -83,7 +81,10 @@ test.describe('CLS with the app bars', () => {
     test(`a cold /probe fills the title menu and bottom bar with CLS 0 (bottom ${open ? 'open' : 'closed'})`, async ({
       page,
     }) => {
-      await page.addInitScript((o) => localStorage.setItem('ag.bot.open', o ? '1' : '0'), open);
+      await page.addInitScript(
+        (o) => localStorage.setItem('ag.bot.open.probe', o ? '1' : '0'),
+        open
+      );
       await page.goto('/probe');
       await expect(page.locator('[data-region="bottom"] .bhead')).toContainText('Probe log');
       await expect(page.getByRole('button', { name: 'Probe, pages' })).toBeVisible();

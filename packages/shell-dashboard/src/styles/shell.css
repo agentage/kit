@@ -56,9 +56,6 @@
   .acct.pending .av {
     visibility: hidden;
   }
-  [data-aside-key='inbox'] .abody > :not([data-inbox]) {
-    display: none;
-  }
   .approot {
     flex: 1;
     min-height: 0;

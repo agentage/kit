@@ -23,11 +23,10 @@
         if (b) d.style.setProperty('--bot-h', b + 'px');
         if (t) d.style.setProperty('--side-w', t + 'px');
         if (L.getItem('ag.navh') === '1') d.classList.add('nh');
-        if (L.getItem('ag.bot.open') === '1') d.classList.add('bo');
+        if (L.getItem('ag.sidepane') === '0') d.classList.add('sph');
+        var id = location.pathname.split('/')[1];
+        if (id && L.getItem('ag.bot.open.' + id) === '1') d.classList.add('bo');
       } catch (e) {}
-    </script>
-    <script>
-      %SPLIT_PREPAINT%
     </script>
     <script type="importmap">
       {

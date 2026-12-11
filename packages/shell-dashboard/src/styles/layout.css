@@ -106,9 +106,17 @@ textarea,
   height: var(--ib-sm);
 }
 .ib:hover,
-.ib[aria-expanded='true'] {
+.ib[aria-expanded='true'],
+.ib[aria-pressed='true'] {
   background: var(--hover-bg);
   color: var(--color-foreground);
+}
+.ib[aria-pressed='true'] .i {
+  color: var(--color-primary);
+}
+.ib[aria-disabled='true'] {
+  opacity: 0.5;
+  pointer-events: none;
 }
 
 /* One row: the left app rows; every list in the frame uses it. */
@@ -341,6 +349,7 @@ aside.insp > .rz-v {
 .chead .lgrp,
 .chead .lead,
 .navshow,
+.sidetog,
 .tmore,
 .tools,
 .agrp,
@@ -367,8 +376,16 @@ aside.insp > .rz-v {
 .rhead > .ricons {
   padding-right: var(--row-mx);
 }
-.navshow {
+.navshow,
+.sidetog {
   padding-left: var(--row-mx);
+}
+.navshow + .sidetog {
+  padding-left: 0;
+}
+/* The side pane toggle shows only while the app fills the pane (side-pane.tsx sets data-side). */
+.center:not([data-side]) .sidetog {
+  display: none;
 }
 .chead .lgrp {
   flex: 1;
@@ -386,7 +403,9 @@ aside.insp > .rz-v {
   gap: 2px;
   padding-left: var(--body-pad);
 }
-.navshow + .lead {
+.navshow + .lead,
+.center[data-side] .sidetog + .lead,
+.navshow + .sidetog + .lead {
   padding-left: 0;
 }
 /* Empty, it stays a thin box, so the title text still starts at the body inset (the title pads 8px). */
@@ -394,7 +413,9 @@ aside.insp > .rz-v {
   display: flex;
   padding-left: calc(var(--body-pad) - var(--box-gap) - 8px);
 }
-.navshow + .lead:empty {
+.navshow + .lead:empty,
+.center[data-side] .sidetog + .lead:empty,
+.navshow + .sidetog + .lead:empty {
   display: none;
 }
 /* Crumbs and title read as one line: one size and font; crumbs muted, the current page foreground. */
@@ -526,13 +547,39 @@ nav.side .mid {
 /* The actions stay while their menu is open, so Escape can give focus back to the trigger. */
 .lrow:hover .racts,
 .lrow:focus-within .racts,
-.lrow:has([aria-expanded='true']) .racts {
+.lrow:has(.racts [aria-expanded='true']) .racts {
   visibility: visible;
 }
 .lrow:hover .rstat:has(+ .racts),
 .lrow:focus-within .rstat:has(+ .racts),
-.lrow:has([aria-expanded='true']) .rstat {
+.lrow:has(.racts [aria-expanded='true']) .rstat {
   visibility: hidden;
+}
+/* An app row with items: the chevron sits left of the status slot. */
+.lrow[data-items] > .row {
+  padding-right: calc(2 * var(--ib-sm) + var(--row-px));
+}
+.achev {
+  position: absolute;
+  top: calc((var(--row-h) - var(--ib-sm)) / 2);
+  right: calc(var(--row-mx) + 3px + var(--ib-sm));
+  color: var(--color-muted-foreground);
+}
+.achev[aria-expanded='true'] {
+  background: none;
+}
+.achev:hover {
+  background: var(--hover-bg);
+}
+.achev .chev {
+  transition: transform 0.12s;
+}
+.achev[aria-expanded='true'] .chev {
+  transform: rotate(90deg);
+}
+/* The app's own list (`Region name="nav"`): a box only while it has content. */
+.lapp:empty {
+  display: none;
 }
 .sdot {
   width: 7px;
@@ -717,12 +764,14 @@ nav.side .acct .av {
 }
 
 /* right */
+/* The strip scrolls sideways (no bar); a tab never gets narrower than an icon and a short title. */
 .tabs {
   min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--ib-gap);
-  overflow: hidden;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .tab {
   display: flex;
@@ -730,7 +779,7 @@ nav.side .acct .av {
   gap: 6px;
   height: var(--ib);
   max-width: 180px;
-  min-width: 72px;
+  min-width: 96px;
   flex: 0 1 auto;
   border-radius: var(--row-r);
   padding: 0 2px 0 8px;
@@ -772,22 +821,21 @@ nav.side .acct .av {
   display: flex;
   flex-direction: column;
 }
-.rbody .abody {
-  padding: 0;
-  overflow: auto;
-}
-.rbody .abody:empty,
-.rbody .abody[hidden] {
-  display: none;
-}
 .rapp {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.rtyped {
+/* Tab bodies sit on the panel: a library surface on bg-background takes the panel colour. */
+.rtyped,
+.rinbox {
+  --color-background: var(--card-bg);
   overflow: auto;
+}
+.rinbox {
+  flex: 1;
+  min-height: 0;
 }
 .rtyped[hidden] {
   display: none;
@@ -904,8 +952,4 @@ nav.side .acct .av {
 }
 main:focus {
   outline: none;
-}
-/* The Details tab of an app with no aside says so. */
-.abody:not(:empty) ~ .noaside {
-  display: none;
 }

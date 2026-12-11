@@ -22,12 +22,12 @@ for (const width of [1280, 400]) {
       expect(new URL(page.url()).pathname).toBe('/platform/1');
     });
 
-    test('the aside closes with Escape; axe 0 while open', async ({ page }) => {
-      await page.goto('/fixture.html?aside=1');
-      const aside = page.locator('[data-region="aside"]');
-      await expect(aside).toBeVisible();
+    test('the right panel closes with its Hide button; axe 0 while open', async ({ page }) => {
+      await page.goto('/fixture.html?tab=inbox');
+      const panel = page.getByRole('complementary', { name: 'Right panel' });
+      await expect(panel).toBeVisible();
       expect(await axe(page)).toEqual([]);
-      await page.keyboard.press('Escape');
+      await panel.getByRole('button', { name: 'Hide right panel' }).click();
       await expect.poll(() => new URL(page.url()).search).toBe('');
     });
 
@@ -38,8 +38,8 @@ for (const width of [1280, 400]) {
       await page.goto('/');
       await expect(page.locator('[data-page="empty"]')).toContainText('No extensions');
       // No built-in nav row: the left menu comes only from extensions.
-      await expect(page.locator('[data-region="nav"] .mid > .row:not(.search)')).toHaveCount(0);
-      await expect(page.locator('[data-region="nav"] .mid')).not.toContainText('Inbox');
+      await expect(page.locator('#nav .mid > .row:not(.search)')).toHaveCount(0);
+      await expect(page.locator('#nav .mid')).not.toContainText('Inbox');
       expect(await axe(page)).toEqual([]);
     });
   });

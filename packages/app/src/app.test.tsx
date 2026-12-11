@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AppBoundary,
   createStateStore,
+  PanelTab,
   Region,
   useAppHost,
   useAppShell,
@@ -54,13 +55,14 @@ const Sample = () => {
       </button>
       <output>{pong}</output>
       <button onClick={() => shell.notify({ text: 'hi', kind: 'ok' })}>Notify</button>
-      <button onClick={() => shell.openAside('details')}>Details</button>
-      <Region name="aside">
+      <button onClick={() => shell.openTab('details')}>Details</button>
+      <Region name="side">
         <Details />
       </Region>
-      <Region name="actions">
+      <Region name="lead">
         <span data-testid="title">Probe</span>
       </Region>
+      <PanelTab type="details">{() => <p data-testid="tab">details tab</p>}</PanelTab>
     </div>
   );
 };
@@ -80,10 +82,10 @@ describe('an app in the test host', () => {
       </TestHost>
     );
     await flush();
-    expect(el.querySelector('[data-region="actions"] [data-testid="title"]')?.textContent).toBe(
+    expect(el.querySelector('[data-region="lead"] [data-testid="title"]')?.textContent).toBe(
       'Probe'
     );
-    expect(el.querySelector('[data-region="aside"]')?.textContent).toBe('Test User: ');
+    expect(el.querySelector('[data-region="side"]')?.textContent).toBe('Test User: ');
     await click(el, 'Ping');
     await flush();
     expect(el.querySelector('output')?.textContent).toBe('/echo?msg=hi');
@@ -92,7 +94,8 @@ describe('an app in the test host', () => {
     await click(el, 'Notify');
     await click(el, 'Details');
     expect(record.notices).toEqual([{ text: 'hi', kind: 'ok' }]);
-    expect(record.aside).toBe('details');
+    expect(record.tabs).toEqual([{ type: 'details', key: '', title: 'Details' }]);
+    expect(el.querySelector('[data-panel-tab="details"]')?.textContent).toBe('details tab');
   });
 
   it('keeps state(key) across a remount and shares it with a Region', async () => {
@@ -140,14 +143,14 @@ describe('an app in the test host', () => {
     const el = await mount(
       <TestHost id="probe">
         <p data-testid="main">main ok</p>
-        <Region name="aside">
+        <Region name="side">
           <Boom />
         </Region>
       </TestHost>
     );
     await flush();
     expect(el.querySelector('[data-testid="main"]')?.textContent).toBe('main ok');
-    expect(el.querySelector('[data-error-card="probe aside"]')?.textContent).toContain(
+    expect(el.querySelector('[data-error-card="probe side"]')?.textContent).toContain(
       'aside broke'
     );
     spy.mockRestore();

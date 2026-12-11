@@ -1,18 +1,21 @@
-import type { MenuEntry, RegionName } from '@agentage/app';
-import { DropdownMenu, DropdownMenuItem } from '@agentage/components/dropdown-menu';
+import type { ActionItem, RegionName } from '@agentage/app';
+import { Tooltip } from '@agentage/components/tooltip';
 import {
   BookOpen,
   CircleHelp,
-  Ellipsis,
   Keyboard,
   PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   PanelRight,
   Share2,
 } from 'lucide-react';
-import type { RefObject } from 'react';
+import { useRef, type RefObject } from 'react';
+import { ActionsBar } from './actions-bar.js';
 import type { PageItem } from './frame.types.js';
-import { Tip } from './left-rows.js';
+import { TIP_DELAY, Tip } from './left-rows.js';
 import { Menu, MenuItem } from './menu.js';
+import type { SidePaneState } from './side-pane.js';
 import { TitleMenu } from './title-menu.js';
 import { WindowBox } from './window-box.js';
 
@@ -22,9 +25,10 @@ const DOCS = 'https://agentage.io/docs';
 interface Props {
   title: string;
   pages: PageItem[];
-  menu: MenuEntry[];
+  actions: ActionItem[];
   navHidden: boolean;
   rightOpen: boolean;
+  side: SidePaneState;
   group: RefObject<HTMLDivElement | null>;
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
   onShowNav: () => void;
@@ -35,61 +39,67 @@ interface Props {
 
 const copy = () => void navigator.clipboard?.writeText(location.href);
 
-// The center header: show-nav, lead, title, the app's "..." menu; then actions, tools, the window buttons.
-export const CenterHeader = ({ group, ...p }: Props) => (
-  <div className="chead phead">
-    <div className="lgrp" ref={group}>
-      {p.navHidden && (
-        <div className="navshow" data-shell-area="show nav">
-          <Tip label="Show sidebar" icon={<PanelLeft {...I} />} onClick={p.onShowNav} />
-        </div>
-      )}
-      <div className="lead" data-region="lead" ref={p.regionRef('lead')} />
-      <TitleMenu title={p.title} pages={p.pages} onNavigate={p.onNavigate} />
-      {p.menu.length > 0 && (
-        <div className="tmore" data-api="setMenu">
-          <DropdownMenu
-            align="start"
-            trigger={
-              <button className="ib" aria-label={`${p.title}, more`}>
-                <Ellipsis {...I} />
-              </button>
-            }
-          >
-            {p.menu.map((m) => (
-              <DropdownMenuItem key={m.label} disabled={m.disabled} onClick={m.onSelect}>
-                {m.icon}
-                <span className="lbl">{m.label}</span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenu>
-        </div>
-      )}
-    </div>
-    <div className="agrp" data-region="actions" ref={p.regionRef('actions')} />
-    <div className="tools" data-shell-area="tools">
-      <span className="vdiv" aria-hidden="true" />
-      <Tip label="Share" icon={<Share2 {...I} />} onClick={copy} />
-      <Menu
-        label="Help"
-        trigger={(t) => (
-          <button className="ib" aria-label="Help" {...t}>
-            <CircleHelp {...I} />
-          </button>
-        )}
+// The shell's toggle of the `side` pane; it shows only while the app fills the pane.
+const SideToggle = ({ side }: { side: SidePaneState }) => (
+  <div className="sidetog" data-shell-area="side pane">
+    <Tooltip content={side.shown ? 'Hide side pane' : 'Show side pane'} delayMs={TIP_DELAY}>
+      <button
+        className="ib"
+        aria-label={side.shown ? 'Hide side pane' : 'Show side pane'}
+        aria-expanded={side.shown}
+        aria-controls="sidepane"
+        onClick={side.toggle}
       >
-        <MenuItem icon={<Keyboard {...I} />} label="Keyboard shortcuts" onClick={p.onShortcuts} />
-        <MenuItem
-          icon={<BookOpen {...I} />}
-          label="Documentation"
-          hint={<span className="sr-only">, opens in a new window</span>}
-          onClick={() => void window.open(DOCS, '_blank', 'noopener')}
-        />
-      </Menu>
-      {!p.rightOpen && (
-        <Tip label="Show side panel" icon={<PanelRight {...I} />} onClick={p.onToggleRight} />
-      )}
-    </div>
-    <WindowBox />
+        {side.shown ? <PanelLeftClose {...I} /> : <PanelLeftOpen {...I} />}
+      </button>
+    </Tooltip>
   </div>
 );
+
+const Help = ({ onShortcuts }: { onShortcuts: () => void }) => (
+  <Menu
+    label="Help"
+    trigger={(t) => (
+      <button className="ib" aria-label="Help" {...t}>
+        <CircleHelp {...I} />
+      </button>
+    )}
+  >
+    <MenuItem icon={<Keyboard {...I} />} label="Keyboard shortcuts" onClick={onShortcuts} />
+    <MenuItem
+      icon={<BookOpen {...I} />}
+      label="Documentation"
+      hint={<span className="sr-only">, opens in a new window</span>}
+      onClick={() => void window.open(DOCS, '_blank', 'noopener')}
+    />
+  </Menu>
+);
+
+// The center header: show-nav, the side pane toggle, lead, title; then the page commands, tools, window.
+export const CenterHeader = ({ group, ...p }: Props) => {
+  const head = useRef<HTMLDivElement>(null);
+  return (
+    <div className="chead phead" ref={head}>
+      <div className="lgrp" ref={group}>
+        {p.navHidden && (
+          <div className="navshow" data-shell-area="show nav">
+            <Tip label="Show sidebar" icon={<PanelLeft {...I} />} onClick={p.onShowNav} />
+          </div>
+        )}
+        <SideToggle side={p.side} />
+        <div className="lead" data-region="lead" ref={p.regionRef('lead')} />
+        <TitleMenu title={p.title} pages={p.pages} onNavigate={p.onNavigate} />
+      </div>
+      <ActionsBar items={p.actions} title={p.title} head={head} />
+      <div className="tools" data-shell-area="tools">
+        <span className="vdiv" aria-hidden="true" />
+        <Tip label="Share" icon={<Share2 {...I} />} onClick={copy} />
+        <Help onShortcuts={p.onShortcuts} />
+        {!p.rightOpen && (
+          <Tip label="Show right panel" icon={<PanelRight {...I} />} onClick={p.onToggleRight} />
+        )}
+      </div>
+      <WindowBox />
+    </div>
+  );
+};

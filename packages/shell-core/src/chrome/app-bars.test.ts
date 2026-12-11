@@ -1,8 +1,11 @@
+import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppBars } from './app-bars.js';
 
+const icon = () => createElement('svg', { className: 'i' });
+
 describe('app bars', () => {
-  it('an equal page list changes nothing and tells nobody', () => {
+  it('an equal page list changes nothing and tells nobody; null clears it', () => {
     const bars = createAppBars();
     const listener = vi.fn();
     bars.subscribe(listener);
@@ -13,57 +16,52 @@ describe('app bars', () => {
     expect(bars.snapshot()).toBe(first);
     bars.setPages('memory', [{ title: 'All memories', path: '' }]);
     expect(listener).toHaveBeenCalledTimes(2);
+    bars.setPages('memory', null);
+    expect(bars.snapshot().get('memory')?.pages).toEqual([]);
   });
 
-  it('keeps a nav section per app; an equal one changes nothing, null clears it', () => {
+  it('actions called on every render with new closures and icons change nothing', () => {
     const bars = createAppBars();
     const listener = vi.fn();
     bars.subscribe(listener);
-    const make = () => ({ title: 'Memories', items: [{ title: 'a', path: 'a', icon: 'folder' }] });
-    bars.setSection('memory', make());
-    const first = bars.snapshot();
-    bars.setSection('memory', make());
-    expect(bars.snapshot()).toBe(first);
+    const first = vi.fn();
+    const later = vi.fn();
+    bars.setActions('memory', [{ label: 'Copy', icon: icon(), onSelect: first, pinned: true }]);
+    bars.setActions('memory', [{ label: 'Copy', icon: icon(), onSelect: later, pinned: true }]);
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(first.get('memory')?.section?.title).toBe('Memories');
-    expect(first.get('other')?.section).toBeUndefined();
-    bars.setSection('memory', { title: 'Memories', items: [{ title: 'b', path: 'a' }] });
-    expect(listener).toHaveBeenCalledTimes(2);
-    bars.setSection('memory', null);
-    expect(bars.snapshot().get('memory')?.section).toBeNull();
-    bars.setSection('memory', null);
-    expect(listener).toHaveBeenCalledTimes(3);
+    bars.snapshot().get('memory')?.actions?.[0]?.onSelect();
+    expect(later).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
   });
 
-  it('keeps the menu per app; the same items change nothing, null clears it', () => {
+  it('a change of pinned, pressed, disabled or the icon tells the shell; null clears', () => {
     const bars = createAppBars();
     const listener = vi.fn();
     bars.subscribe(listener);
     const onSelect = () => undefined;
-    bars.setMenu('memory', [{ label: 'Copy path', onSelect }]);
-    bars.setMenu('memory', [{ label: 'Copy path', onSelect }]);
-    expect(listener).toHaveBeenCalledTimes(1);
-    bars.setMenu('memory', [{ label: 'Copy path', onSelect, disabled: true }]);
-    expect(listener).toHaveBeenCalledTimes(2);
-    bars.setMenu('memory', null);
-    expect(bars.snapshot().get('memory')?.menu).toBeNull();
+    bars.setActions('memory', [{ label: 'Wrap', onSelect, pinned: true, pressed: false }]);
+    bars.setActions('memory', [{ label: 'Wrap', onSelect, pinned: true, pressed: true }]);
+    bars.setActions('memory', [{ label: 'Wrap', onSelect, pinned: false, pressed: true }]);
+    bars.setActions('memory', [{ label: 'Wrap', onSelect, disabled: true, pressed: true }]);
+    bars.setActions('memory', [
+      { label: 'Wrap', onSelect, disabled: true, pressed: true, icon: icon() },
+    ]);
+    expect(listener).toHaveBeenCalledTimes(5);
+    bars.setActions('memory', null);
+    expect(bars.snapshot().get('memory')?.actions).toBeNull();
   });
 
-  it('keeps the nav groups per app; equal groups change nothing, null clears them', () => {
+  it('clear drops all an app set and leaves the others', () => {
     const bars = createAppBars();
+    bars.setPages('memory', [{ title: 'Files', path: '' }]);
+    bars.setActions('memory', [{ label: 'Copy', onSelect: () => undefined }]);
+    bars.setPages('logs', [{ title: 'All', path: '' }]);
     const listener = vi.fn();
     bars.subscribe(listener);
-    const make = () => [{ title: 'Guides', items: [{ title: 'a', path: 'a' }] }];
-    bars.setNav('docs', make());
-    const first = bars.snapshot();
-    bars.setNav('docs', make());
-    expect(bars.snapshot()).toBe(first);
+    bars.clear('memory');
+    expect(bars.snapshot().has('memory')).toBe(false);
+    expect(bars.snapshot().get('logs')?.pages).toHaveLength(1);
+    bars.clear('memory');
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(first.get('docs')?.nav?.[0]?.title).toBe('Guides');
-    expect(first.get('other')?.nav).toBeUndefined();
-    bars.setNav('docs', [{ title: 'Guides', items: [{ title: 'b', path: 'a' }] }]);
-    expect(listener).toHaveBeenCalledTimes(2);
-    bars.setNav('docs', null);
-    expect(bars.snapshot().get('docs')?.nav).toBeNull();
   });
 });

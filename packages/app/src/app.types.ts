@@ -1,12 +1,9 @@
 import type { ReactNode } from 'react';
 
 // The contract between an app and the shell that mounts it; the shell fills it, the app reads it.
-// `lead` is the left of the actions bar (back, tree toggle, breadcrumb); `actions` the right group.
-// The page itself is the app root (`main`); the shell owns the inbox and the notices.
-export type RegionName = 'lead' | 'actions' | 'side' | 'aside' | 'bottom';
-
-// The aside opens only with a reserved key; the shell puts it in the URL (`?details=1`).
-export type AsideKey = 'inspect' | 'details' | 'inbox';
+// The page is the app root (`main`); `lead` sits left of the title, `side` left of the page, `nav`
+// in the left panel and `bottom` under the page. Everything an app gives lives while it is open.
+export type RegionName = 'lead' | 'side' | 'nav' | 'bottom';
 
 export type NoticeKind = 'info' | 'ok' | 'error';
 
@@ -21,23 +18,16 @@ export interface AppUser {
   email?: string;
 }
 
-// What the shell does for an app: notices, the aside and its own pages.
+// What the shell does for an app. Each set call is safe on every render; the shell clears all of
+// them, and closes the app's popup and tabs, when the app closes.
 export interface ShellPort {
   notify: (notice: Notice) => void;
-  openAside: (key: AsideKey) => void;
-  closeAside: () => void;
   // A page of the app: `navigate('runs/7')` goes to `/{id}/runs/7`.
   navigate: (page: string) => void;
-  // The app's pages: the actions bar title becomes a menu of them ("Overview ⌄").
-  setPages: (pages: PageLink[]) => void;
-  // The items of the "..." menu next to the title; null or none hides the "..." button.
-  setMenu: (items: MenuEntry[] | null) => void;
-  // A titled list of items in the nav panel below the app rows; null removes it.
-  setNavSection: (section: NavSection | null) => void;
-  // The left navbar of a docs shell: groups of links; null removes it.
-  setNav: (groups: NavSection[] | null) => void;
-  // The bottom bar: the app gives its title and count; null hides the bottom region.
-  setBottomBar: (bar: BottomBar | null) => void;
+  // The app's pages: the title becomes a menu of them; null removes them.
+  setPages: (pages: PageLink[] | null) => void;
+  // The page commands: pinned ones are buttons in the header, the rest are in "..."; null hides both.
+  setActions: (items: ActionItem[] | null) => void;
   // Opens the app's `<Popup id>`; the open popup of any app or of the shell closes first.
   openPopup: (id: string) => void;
   // Closes the open popup when it is one of this app's.
@@ -50,7 +40,6 @@ export interface ShellPort {
 
 export type PopupSize = 'sm' | 'md' | 'lg';
 
-// What the shell keeps of a mounted `<Popup>`; the key is `{app id}:{popup id}`.
 export interface PopupSpec {
   title: string;
   size: PopupSize;
@@ -76,12 +65,14 @@ export interface PanelTabNode {
   node: HTMLElement;
 }
 
-// One item of the app's "..." menu; the shell draws it and closes the menu after `onSelect`.
-export interface MenuEntry {
+// One page command; `pinned` shows it as an icon button (label = tooltip), `pressed` makes it a toggle.
+export interface ActionItem {
   label: string;
   icon?: ReactNode;
   onSelect: () => void;
   disabled?: boolean;
+  pinned?: boolean;
+  pressed?: boolean;
 }
 
 // One page of an app: `path` is relative to `/{id}/` ('' is the app root).
@@ -90,27 +81,13 @@ export interface PageLink {
   path: string;
 }
 
-// One item of the nav section: `path` is as in `PageLink`; `icon` is a nav icon name (default folder).
-export interface NavItem {
-  title: string;
-  path: string;
-  icon?: string;
-  // A short right-aligned hint (a relative time, a count) and the indent of a tree row.
-  meta?: string;
-  depth?: number;
-}
-
-export interface NavSection {
-  title: string;
-  items: NavItem[];
-}
-
-export interface BottomBar {
-  title: string;
+// What a mounted `Region` tells the shell: the bottom region names its bar.
+export interface RegionInfo {
+  title?: string;
   count?: number;
 }
 
-// Where the app is: `/{id}/runs/7?details=1` -> `{ path: 'runs/7', query: { details: '1' } }`.
+// Where the app is: `/{id}/runs/7?tab=details` -> `{ path: 'runs/7', query: { tab: 'details' } }`.
 export interface AppRoute {
   path: string;
   query: Readonly<Record<string, string>>;
@@ -165,9 +142,10 @@ export interface StateStore {
   subscribe: (key: string, listener: () => void) => () => void;
 }
 
-// The region nodes of the frame; an app renders into them through `Region`.
+// The region nodes of the frame; an app renders into them through `Region`, which registers itself.
 export interface RegionHost {
   node: (name: RegionName) => HTMLElement | null;
+  register: (name: RegionName, info: RegionInfo) => () => void;
   subscribe: (listener: () => void) => () => void;
   popups: PopupHost;
   tabs: PanelTabHost;

@@ -8,7 +8,13 @@ const icon = (I: typeof Bell) => createElement(I, { className: 'i', 'aria-hidden
 
 // Ctrl+K (K13): go to each app, then the frame's own toggles; a toggle shows only when it applies.
 export const frameCommands = (
-  p: FrameProps & { onInbox?: () => void; onSettings: () => void; onToggleRight: () => void },
+  p: FrameProps & {
+    onInbox?: () => void;
+    onDetails?: () => void;
+    onSettings: () => void;
+    onToggleRight: () => void;
+    onToggleBottom?: () => void;
+  },
   state: FrameState
 ): Command[] => {
   const go = p.rows.map((r) => ({
@@ -24,15 +30,15 @@ export const frameCommands = (
     { id: 'toggle-nav', label: 'Toggle sidebar', icon: icon(PanelLeft), run: state.toggleNav },
     {
       id: 'toggle-right',
-      label: 'Toggle side panel',
+      label: 'Toggle right panel',
       icon: icon(PanelRight),
       run: p.onToggleRight,
     },
-    !!p.bottom && {
+    !!p.onToggleBottom && {
       id: 'toggle-bottom',
       label: 'Toggle bottom panel',
       icon: icon(PanelBottom),
-      run: () => state.setBottomOpen(!state.bottomOpen),
+      run: p.onToggleBottom,
     },
     !!p.onDetails && {
       id: 'toggle-details',

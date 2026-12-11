@@ -8,7 +8,7 @@ import {
   type ShellPort,
   type StateStore,
 } from '@agentage/app';
-import { useEffect, useMemo, type ComponentType } from 'react';
+import { useEffect, useMemo, useRef, type ComponentType } from 'react';
 
 interface Props {
   id: string;
@@ -20,6 +20,8 @@ interface Props {
   route: AppRoute;
   store: StateStore;
   regions: RegionHost;
+  // Runs when this build of the app leaves (close, another app, a new build, a crash).
+  onEnd?: () => void;
 }
 
 export const ErrorCard = ({ title, message }: { title: string; message: string }) => (
@@ -28,20 +30,32 @@ export const ErrorCard = ({ title, message }: { title: string; message: string }
   </div>
 );
 
+// Inside the boundary: it ends with the app tree, so a crash or a new build clears too.
+const Lifetime = ({ onEnd }: { onEnd?: () => void }) => {
+  const latest = useRef(onEnd);
+  useEffect(() => {
+    latest.current = onEnd;
+  });
+  useEffect(() => () => latest.current?.(), []);
+  return null;
+};
+
 // A new entry remounts the root (boundary keyed by the build); the shared store keeps state(key).
-export const AppRoot = ({ id, title, entry, App, host, shell, route, store, regions }: Props) => {
+export const AppRoot = ({
+  id,
+  title,
+  entry,
+  App,
+  host,
+  shell,
+  route,
+  store,
+  regions,
+  onEnd,
+}: Props) => {
   const value = useMemo<AppContextValue>(
     () => ({ id, route, host, shell, store, regions }),
     [id, route, host, shell, store, regions]
-  );
-  // The menu, the section and the nav groups belong to the open app: they go when it unmounts or another opens.
-  useEffect(
-    () => () => {
-      shell.setNavSection(null);
-      shell.setMenu(null);
-      shell.setNav(null);
-    },
-    [shell]
   );
   return (
     <AppContext.Provider value={value}>
@@ -53,6 +67,7 @@ export const AppRoot = ({ id, title, entry, App, host, shell, route, store, regi
         <div className="approot" data-app={id} data-entry={entry}>
           <App />
         </div>
+        <Lifetime onEnd={onEnd} />
       </AppBoundary>
     </AppContext.Provider>
   );

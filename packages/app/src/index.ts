@@ -4,16 +4,15 @@ export type {
   AppRoute,
   AppShell,
   AppUser,
-  AsideKey,
   HostAdapter,
-  BottomBar,
   ExtensionInfo,
   HostInfo,
   HostKind,
-  MenuEntry,
+  ActionItem,
   Notice,
   NoticeKind,
   RegionHost,
+  RegionInfo,
   RegionName,
   PageLink,
   PanelTabHost,
@@ -23,8 +22,6 @@ export type {
   PopupHost,
   PopupSize,
   PopupSpec,
-  NavItem,
-  NavSection,
   ShellPort,
   StateStore,
 } from './app.types.js';
@@ -33,14 +30,5 @@ export { AppBoundary } from './boundary.js';
 export { AppContext, useAppHost, useAppShell } from './context.js';
 export { PanelTab, type PanelTabProps } from './panel-tab.js';
 export { Popup, type PopupProps } from './popup.js';
-export { Region } from './region.js';
-export {
-  Split,
-  SPLIT_PREPAINT,
-  splitKey,
-  splitVar,
-  useSplit,
-  type SplitApi,
-  type SplitProps,
-} from './split.js';
+export { Region, type RegionProps } from './region.js';
 export { createStateStore, useAppState } from './state-store.js';

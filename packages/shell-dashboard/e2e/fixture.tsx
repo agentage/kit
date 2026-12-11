@@ -2,7 +2,7 @@
 import { Box, Brain, Cloud, List, Store } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { Frame } from '../src/frame/frame.js';
-import { createRegionHost, shellVersion } from '@agentage/shell-core';
+import { createRegionHost, setTab, shellVersion, useRoute } from '@agentage/shell-core';
 
 const ICON = { className: 'i', 'aria-hidden': true } as const;
 // One row per installed extension with `agentage.app`; the shell has no rows of its own.
@@ -21,10 +21,9 @@ const PAGES = ['Overview', 'Last 24 h', 'Last 7 d'].map((title, i) => ({
 }));
 
 const regions = createRegionHost();
-const params = new URLSearchParams(location.search);
 const go = (href: string) => history.pushState(null, '', href);
 
-createRoot(document.getElementById('root')!).render(
+const Fixture = () => (
   <Frame
     rows={ROWS.map(([id, title, icon]) => ({
       id,
@@ -39,12 +38,14 @@ createRoot(document.getElementById('root')!).render(
     pages={PAGES}
     unread={3}
     bottom={{ title: 'Log tail', count: 2 }}
-    asideKey={params.has('aside') ? 'details' : null}
-    onAside={(k) => !k && go('/fixture.html')}
+    tab={useRoute().tab}
+    setTab={setTab}
     regionRef={regions.ref}
+    slots={regions}
     onNavigate={go}
-    onDetails={() => undefined}
   >
     <div className="scroll" data-page="platform" />
   </Frame>
 );
+
+createRoot(document.getElementById('root')!).render(<Fixture />);

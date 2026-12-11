@@ -1,7 +1,7 @@
 // Review mode: one name label per region, data API box and shell area, drawn in a fixed layer.
 const BOXES = '[data-region], [data-shell-area], [data-api]';
 // Test hooks of the shell, not areas an app fills.
-const HOOKS = new Set(['nav', 'account', 'mobile-header']);
+const HOOKS = new Set(['account', 'mobile-header']);
 const H = 11;
 const INSET = 2;
 
@@ -13,7 +13,8 @@ interface Spot {
 
 export const labelOf = (el: HTMLElement): string => {
   const { region, api, shellArea } = el.dataset;
-  if (region) return `region: ${region}${el.childNodes.length ? '' : ' (empty)'}`;
+  const empty = region === 'bottom' ? el.hidden : !el.childNodes.length;
+  if (region) return `region: ${region}${empty ? ' (empty)' : ''}`;
   return api ? `api: ${api}` : `shell: ${shellArea}`;
 };
 

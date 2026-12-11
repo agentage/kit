@@ -2,7 +2,8 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Frame, type FrameProps } from './frame.js';
+import type { FrameProps } from './frame.js';
+import { RoutedFrame } from '../test-support/routed-frame.js';
 import { createRegionHost } from '@agentage/shell-core';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -14,8 +15,8 @@ const mount = async (over: Partial<FrameProps> = {}) => {
     account: { label: 'Alex Doe', initials: 'AD' },
     version: '0.1.0',
     title: 'Memory',
-    asideKey: null,
-    onAside: () => undefined,
+    tab: null,
+    setTab: vi.fn(),
     regionRef: createRegionHost().ref,
     onNavigate: vi.fn(),
     children: <p>app</p>,
@@ -24,7 +25,7 @@ const mount = async (over: Partial<FrameProps> = {}) => {
   const el = document.createElement('div');
   document.body.append(el);
   root = createRoot(el);
-  await act(async () => root?.render(<Frame {...props} />));
+  await act(async () => root?.render(<RoutedFrame {...props} />));
   return { el, props };
 };
 const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = document) =>
@@ -42,6 +43,7 @@ beforeEach(() => {
   window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as typeof window.matchMedia;
 });
 afterEach(() => {
+  history.replaceState(null, '', '/');
   act(() => root?.unmount());
   document.body.innerHTML = '';
 });
@@ -65,18 +67,24 @@ describe('Frame slots', () => {
     expect(m.props.onNavigate).toHaveBeenCalledWith('/memory/activity');
   });
 
-  it('the lead slot sits left of the title in the actions bar', async () => {
+  it('the lead slot sits left of the title, after the side pane toggle', async () => {
     const { el } = await mount();
-    const lgrp = el.querySelector('.abar .lgrp')!;
-    expect(lgrp.firstElementChild?.getAttribute('data-region')).toBe('lead');
+    const kids = [...el.querySelector('.chead .lgrp')!.children];
+    const at = (sel: string) => kids.findIndex((k) => k.matches(sel));
+    expect(at('.sidetog')).toBeLessThan(at('[data-region="lead"]'));
+    expect(at('[data-region="lead"]')).toBeLessThan(
+      at('.ttl, .tmore, .ttl-wrap, [data-shell-area="title"]')
+    );
   });
 
-  it('closing the last tab of the right panel closes it and clears the aside key', async () => {
-    const { el, props } = await mount({ asideKey: 'details', onAside: vi.fn() });
+  it('closing the last tab of the right panel closes it and clears the tab key', async () => {
+    const setTab = vi.fn();
+    history.replaceState(null, '', '/?tab=inbox');
+    const { el } = await mount({ setTab });
     expect(el.querySelector('.app')?.classList.contains('r-open')).toBe(true);
     await click(el.querySelector('.tab[aria-selected="true"] .tabx'));
     expect(el.querySelector('.app')?.classList.contains('r-open')).toBe(false);
-    expect(props.onAside).toHaveBeenLastCalledWith(null);
+    expect(setTab).toHaveBeenLastCalledWith(null, true);
   });
 
   it('the account popover lists Sign out only when the route exists', async () => {
@@ -97,20 +105,20 @@ describe('Frame slots', () => {
     expect(menuItems()).toContain('Command list');
   });
 
-  it('the command list adds Open inbox, Toggle bottom panel and Toggle details', async () => {
-    const onDetails = vi.fn();
-    await mount({ onDetails, bottom: { title: 'Activity' } });
+  it('the command list adds Open inbox and Toggle bottom panel while a bottom region shows', async () => {
+    await mount({ bottom: { title: 'Activity' } });
     await press('k', { ctrlKey: true });
     const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
     expect(options).toEqual([
       'Go to Memory',
       'Open inbox',
+      'Open settings',
       'Toggle sidebar',
+      'Toggle right panel',
       'Toggle bottom panel',
-      'Toggle details',
     ]);
-    await click(document.querySelectorAll('[role="option"]')[4]);
-    expect(onDetails).toHaveBeenCalled();
+    await click(document.querySelectorAll('[role="option"]')[5]);
+    expect(document.documentElement.classList.contains('bo')).toBe(true);
   });
 
   it('the "..." button shows only with menu items; a pick runs onSelect and closes the menu', async () => {
@@ -118,11 +126,11 @@ describe('Frame slots', () => {
     expect(none.el.querySelector('[aria-label="Memory, more"]')).toBeNull();
     act(() => root?.unmount());
     const onSelect = vi.fn();
-    const menu = [
+    const actions = [
       { label: 'Copy path', onSelect },
       { label: 'Soon', disabled: true, onSelect },
     ];
-    const m = await mount({ menu });
+    const m = await mount({ actions });
     await click(m.el.querySelector('[aria-label="Memory, more"]'));
     expect(menuItems()).toEqual(['Copy path', 'Soon']);
     await click(document.querySelectorAll('[role="menuitem"]')[1]);

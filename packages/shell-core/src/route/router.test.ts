@@ -1,33 +1,33 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { navigate, pageHref, parseRoute, setAside, viewOf } from './router.js';
+import { navigate, pageHref, parseRoute, setTab, viewOf } from './router.js';
 
 describe('router', () => {
-  it('parses the id, the page and the reserved aside key', () => {
+  it('parses the id, the page and the tab key', () => {
     expect(parseRoute('/', '')).toEqual({
       id: '',
       page: '',
-      aside: null,
+      tab: null,
       app: { path: '', query: {} },
     });
-    expect(parseRoute('/probe/home/x', '?details=1&tab=2')).toEqual({
+    expect(parseRoute('/probe/home/x', '?tab=history:a/b.md&q=2')).toEqual({
       id: 'probe',
       page: 'home/x',
-      aside: 'details',
-      app: { path: 'home/x', query: { details: '1', tab: '2' } },
+      tab: 'history:a/b.md',
+      app: { path: 'home/x', query: { tab: 'history:a/b.md', q: '2' } },
     });
-    expect(parseRoute('/probe', '?details=0&other=1').aside).toBeNull();
-    expect(parseRoute('/probe', '?inbox=1').aside).toBe('inbox');
+    expect(parseRoute('/probe', '?tab=&other=1').tab).toBeNull();
+    expect(parseRoute('/probe', '?tab=inbox').tab).toBe('inbox');
   });
 
   it('a host with a primary: a path of no other row is a page of the primary, / included (D5)', () => {
     const host = { ids: ['a', 'b'], primary: 'a' };
     expect(viewOf(parseRoute('/connect', ''), host)).toMatchObject({ id: 'a', page: 'connect' });
-    expect(viewOf(parseRoute('/', '?details=1'), host)).toMatchObject({
+    expect(viewOf(parseRoute('/', '?tab=details'), host)).toMatchObject({
       id: 'a',
       page: '',
-      aside: 'details',
-      app: { path: '', query: { details: '1' } },
+      tab: 'details',
+      app: { path: '', query: { tab: 'details' } },
     });
     expect(viewOf(parseRoute('/docs/connect', ''), host)).toMatchObject({
       id: 'a',
@@ -71,20 +71,24 @@ describe('router', () => {
     expect(raw).toMatchObject({ id: 'connect', page: '' });
   });
 
-  it('pushes a path, sets and clears the aside key and keeps other query values', () => {
-    navigate('/probe/home?tab=2');
+  it('pushes a path; the tab key pushes or replaces, keeps other values and skips no change', () => {
+    navigate('/probe/home?q=2');
     expect(location.pathname).toBe('/probe/home');
     const length = history.length;
-    navigate('/probe/home?tab=2');
+    navigate('/probe/home?q=2');
     expect(history.length).toBe(length);
-    setAside('details');
-    expect(location.search).toBe('?tab=2&details=1');
-    setAside('inspect');
-    expect(location.search).toBe('?tab=2&inspect=1');
-    setAside(null);
-    expect(location.search).toBe('?tab=2');
+    setTab('details', true);
+    expect(location.search).toBe('?q=2&tab=details');
+    expect(history.length).toBe(length + 1);
+    setTab('details', true);
+    expect(history.length).toBe(length + 1);
+    setTab('history:a.md');
+    expect(location.search).toBe('?q=2&tab=history%3Aa.md');
+    expect(history.length).toBe(length + 1);
+    setTab(null);
+    expect(location.search).toBe('?q=2');
     navigate('/fixture');
-    setAside(null);
+    setTab(null);
     expect(location.search).toBe('');
   });
 });

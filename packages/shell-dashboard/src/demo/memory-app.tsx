@@ -1,11 +1,12 @@
-import { Region, useAppShell } from '@agentage/app';
+import { PanelTab, Region, useAppShell } from '@agentage/app';
 import { Markdown } from '@agentage/components/markdown';
-import { Copy, FileText, History, Info, PenLine } from 'lucide-react';
+import { Copy, FileText, History, Info, PenLine, Star } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MemoryDetails } from './memory-details.js';
+import { MemoryRecent, useNavShown } from './memory-recent.js';
 import { MemoryPopups } from './memory-popups.js';
 import { MemoryTabs } from './memory-tabs.js';
-import { FOLDERS, NOTES, RECENT } from './memory-notes.js';
+import { FOLDERS, NOTES } from './memory-notes.js';
 import { Crumbs, FolderPage, GraphPage } from './memory-pages.js';
 import { MemoryTree } from './memory-tree.js';
 
@@ -50,19 +51,34 @@ export const MemoryApp = () => {
   }, [path]);
   const nav = { base: `/${shell.id}`, onOpen: (p: string) => shell.navigate(p) };
   const graph = shell.route.path === 'graph';
+  const [starred, setStarred] = useState(false);
+  const navShown = useNavShown();
+  // The setters are safe on every render: the shell keeps equal values and the newest handlers.
   useEffect(() => {
-    shell.setNavSection({ title: 'Recent', items: RECENT });
     shell.setPages([
       { title: 'Files', path: '' },
       { title: 'Graph', path: 'graph' },
     ]);
-    return () => shell.setNavSection(null);
-  }, [shell]);
-  useEffect(() => {
-    const copyPath = () => void navigator.clipboard?.writeText(path);
-    shell.setMenu([
-      { label: 'Copy path', icon: <Copy {...I} />, onSelect: copyPath },
-      { label: 'Show details', icon: <Info {...I} />, onSelect: () => shell.openAside('details') },
+    shell.setActions([
+      {
+        label: 'Details',
+        icon: <Info {...I} />,
+        pinned: true,
+        onSelect: () => shell.openTab('details'),
+      },
+      {
+        label: 'Star note',
+        icon: <Star {...I} />,
+        pinned: true,
+        pressed: starred,
+        onSelect: () => setStarred(!starred),
+      },
+      {
+        label: 'Copy path',
+        icon: <Copy {...I} />,
+        pinned: true,
+        onSelect: () => void navigator.clipboard?.writeText(path),
+      },
       { label: 'Rename note', icon: <PenLine {...I} />, onSelect: () => shell.openPopup('rename') },
       { label: 'Note info', icon: <FileText {...I} />, onSelect: () => shell.openPopup('info') },
       {
@@ -71,8 +87,7 @@ export const MemoryApp = () => {
         onSelect: () => shell.openTab('history', { key: path, title: `History: ${nameOf(path)}` }),
       },
     ]);
-    return () => shell.setMenu(null);
-  }, [shell, path]);
+  });
   return (
     <>
       <Region name="side">
@@ -83,9 +98,14 @@ export const MemoryApp = () => {
       </Region>
       <MemoryPopups path={path} note={note} />
       <MemoryTabs path={path} onOpen={(p) => shell.navigate(p)} />
-      <Region name="aside">
-        <MemoryDetails path={path} note={note} active={active} onHeading={jump} />
-      </Region>
+      <PanelTab type="details">
+        {() => <MemoryDetails path={path} note={note} active={active} onHeading={jump} />}
+      </PanelTab>
+      {navShown && (
+        <Region name="nav">
+          <MemoryRecent current={path} onOpen={(p) => shell.navigate(p)} />
+        </Region>
+      )}
       {graph ? (
         <GraphPage {...nav} />
       ) : note ? (

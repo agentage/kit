@@ -1,18 +1,31 @@
 import type { Discovery, Session } from '@agentage/shell-core';
 import type { ShellExtras } from '../frame/frame.types.js';
 
-const app = (id: string, title: string, icon: string, order: number) => ({
+type Nav = { title: string; path: string; icon?: string }[];
+
+const app = (id: string, title: string, icon: string, order: number, nav?: Nav) => ({
   id,
   version: id === 'memory' ? '0.2.0' : '0.1.4',
-  app: { title, icon, order, entry: `demo:${id}` },
+  app: { title, icon, order, entry: `demo:${id}`, ...(nav && { nav }) },
 });
+
+// The items each extension declares under its row (agentage.app.nav in its package).
+const MEMORY_NAV: Nav = [
+  { title: 'Files', path: '', icon: 'folder' },
+  { title: 'Graph', path: 'graph', icon: 'network' },
+];
+const FACTORY_NAV: Nav = [
+  { title: 'Board', path: '' },
+  { title: 'Runs', path: 'runs' },
+  { title: 'Failed', path: 'failed' },
+];
 
 export const DEMO_DISCOVERY: Discovery = {
   host: 'demo',
   extensions: [
-    app('memory', 'Memory', 'brain', 1),
+    app('memory', 'Memory', 'brain', 1, MEMORY_NAV),
     app('logs', 'Logs', 'list', 2),
-    app('factory', 'Factory', 'zap', 3),
+    app('factory', 'Factory', 'zap', 3, FACTORY_NAV),
     app('market', 'Market', 'store', 4),
     app('cloud', 'Cloud', 'cloud', 5),
     app('account', 'Account', 'users', 6),
@@ -26,7 +39,7 @@ export const DEMO_SESSION: Session = {
   host: { kind: 'local' },
 };
 
-export const demoExtras = (): Omit<ShellExtras, 'panel'> => ({
+export const demoExtras = (): ShellExtras => ({
   demo: true,
   plan: 'Pro',
   userId: DEMO_USER_ID,
@@ -44,10 +57,7 @@ export const demoExtras = (): Omit<ShellExtras, 'panel'> => ({
     { app: 'memory', text: 'Synced 12 notes from the cloud host', kind: 'ok' },
     { app: 'factory', text: 'The nightly build failed on step 3', kind: 'error' },
   ],
-  tabs: [
-    { id: 'details', kind: 'details', title: 'Details' },
-    { id: 'app:logs', kind: 'app', title: 'Logs', app: 'logs' },
-  ],
+  tab: 'details',
   usage: {
     percent: 18,
     resets: 'Monday 00:00 UTC',

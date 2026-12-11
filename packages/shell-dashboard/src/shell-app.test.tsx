@@ -58,7 +58,7 @@ afterEach(() => {
 describe('ShellApp', () => {
   it('lists the app rows by order with their icons, and the signed-in user', async () => {
     await start('/');
-    const rows = [...el().querySelectorAll('[data-region="nav"] a.row')].slice(0, 3);
+    const rows = [...el().querySelectorAll('#nav a.row:not([data-depth])')].slice(0, 3);
     expect(rows.map((r) => r.textContent)).toEqual(['Probe', 'Fixture', 'Throws']);
     expect(rows[0]?.querySelector('[data-icon="radar"]')).not.toBeNull();
     expect(el().querySelector('[data-region="account"]')?.textContent).toContain(
@@ -125,7 +125,7 @@ describe('ShellApp', () => {
     }
   });
 
-  it('mounts the app with its css; api, notify and the details aside work', async () => {
+  it('mounts the app with its css; api, notify and the Details tab work', async () => {
     await start('/probe');
     expect(main().textContent).toContain('Probe one');
     expect(main().textContent).toContain('At /?');
@@ -143,15 +143,16 @@ describe('ShellApp', () => {
     expect(main().querySelector('output')?.textContent).toBe('/api/probe/echo');
     await click('Notify');
     expect(document.querySelector('[data-slot="toast"]')?.textContent).toContain('Notified');
-    expect(el().querySelector('.inbox .pill')?.textContent).toBe('1');
+    expect(el().querySelector('.inbox .pill')?.textContent).toBe('1 unread');
     await click('Details');
-    expect(location.search).toBe('?details=1');
-    expect(main().textContent).toContain('At /?details=1');
+    expect(location.search).toBe('?tab=details');
+    expect(main().textContent).toContain('At /?tab=details');
     const aside = el().querySelector('#aside')!;
     expect(aside.textContent).toContain('probe details');
-    expect(el().querySelector('.app')?.classList.contains('aside-open')).toBe(true);
+    expect(aside.querySelector('.tab[aria-selected="true"]')?.textContent).toBe('Details');
+    expect(el().querySelector('.app')?.classList.contains('r-open')).toBe(true);
     await act(async () =>
-      aside.querySelector<HTMLButtonElement>('[aria-label="Close aside"]')?.click()
+      aside.querySelector<HTMLButtonElement>('[aria-label="Hide right panel"]')?.click()
     );
     expect(location.search).toBe('');
   });
@@ -214,7 +215,7 @@ describe('ShellApp', () => {
     expect(main().textContent).toContain('Fixture was removed');
   });
 
-  it('a session event reloads the user; the inbox lists notices in the aside', async () => {
+  it('a session event reloads the user; the inbox lists notices in the right panel', async () => {
     await start('/probe');
     host.state.session = {
       user: { id: 'u1', email: 'e@x.test', name: 'Alex Doe' },
@@ -225,11 +226,9 @@ describe('ShellApp', () => {
     expect(el().querySelector('[data-region="account"]')?.textContent).toContain('Alex Doe');
     await click('Notify');
     await act(async () => el().querySelector<HTMLButtonElement>('button.inbox')?.click());
-    expect(location.search).toBe('?inbox=1');
-    expect(el().querySelector('#aside')?.getAttribute('data-aside-key')).toBe('inbox');
-    expect(el().querySelector('[data-region="aside"] [data-inbox]')?.textContent).toContain(
-      'Notified'
-    );
+    expect(location.search).toBe('?tab=inbox');
+    expect(el().querySelector('#aside .tab[aria-selected="true"]')?.textContent).toBe('Inbox');
+    expect(el().querySelector('#aside .rinbox [data-inbox]')?.textContent).toContain('Notified');
   });
 
   it('a reconnected feed fetches discovery and session again', async () => {

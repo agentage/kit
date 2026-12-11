@@ -19,11 +19,11 @@ import {
   type Session,
   type ShellDeps,
 } from '@agentage/shell-core';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DocsFrame } from './frame/docs-frame.js';
 import { Account } from './frame/account.js';
 import { AppSwitcher } from './frame/app-switcher.js';
-import { NavList } from './frame/nav-list.js';
+import { DocsActions } from './frame/docs-actions.js';
 import { SectionLinks } from './frame/section-links.js';
 import { TopBar } from './frame/top-bar.js';
 import { Toasts } from './notices/toasts.js';
@@ -90,6 +90,7 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
         route={route.app}
         store={store}
         regions={regions}
+        onEnd={() => shellFor.clear(row.id)}
       />
     );
   else if (row || !discovery) page = null;
@@ -98,11 +99,11 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
   else page = rows.length ? null : <NoExtensions />;
 
   const query = route.app.query['q'] ?? '';
-  const groups = row ? own.nav : null;
+  const nav = useSyncExternalStore(regions.subscribe, () => !!regions.info('nav'));
   const switchRows = rows.map((r) => ({ id: r.id, title: r.app.title }));
   // The href of a page of the open app (D5): bare on the primary row where the host serves it.
   const hrefOfPage = (page: string) => pageHref(row?.id ?? route.id, page, host ?? undefined);
-  const top = ({ menu, actions }: { menu: ReactNode; actions: ReactNode }) => (
+  const top = ({ menu }: { menu: ReactNode }) => (
     <TopBar
       title={row?.app.title ?? null}
       home={row ? (bare ? '/' : `/${row.id}`) : first ? `/${first.id}` : '/'}
@@ -114,7 +115,7 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
           onOpen={(path) => navigate(hrefOfPage(path))}
         />
       }
-      actions={actions}
+      actions={<DocsActions items={(row && own.actions) || []} />}
       menu={menu}
       query={query}
       account={<Account {...accountOf(session, deps, reloadSession)} />}
@@ -128,19 +129,7 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
         switcher={
           <AppSwitcher rows={switchRows} current={route.id} onOpen={(id) => navigate(`/${id}`)} />
         }
-        list={
-          row &&
-          groups && (
-            <NavList
-              href={hrefOfPage}
-              groups={groups}
-              page={route.page}
-              query={query}
-              onNavigate={navigate}
-            />
-          )
-        }
-        navEmpty={rows.length < 2 && !groups?.length}
+        navEmpty={rows.length < 2 && !nav}
         pageKey={`${route.id}/${route.page}`}
         regionRef={regions.ref}
       >

@@ -1,7 +1,6 @@
-import type { NoticeKind, RegionHost } from '@agentage/app';
+import type { NoticeKind } from '@agentage/app';
 import { ToastProvider, useToast } from '@agentage/components/toast';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { NOTICE_LIFE_MS, unreadOf, type Notices } from '@agentage/shell-core';
 
 // The components toast variants: ok is success, error is destructive.
@@ -37,17 +36,11 @@ const KIND_LABEL = { ok: 'Done', error: 'Error', info: 'Info' } as const;
 const time = (at: number) =>
   new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-// `?inbox=1`: the history in the aside, unread first marked; opening it clears the count.
-export const InboxBody = ({ regions, notices }: { regions: RegionHost; notices: Notices }) => {
+// `?tab=inbox`: the history in the Inbox tab, unread first marked; opening it clears the count.
+export const InboxBody = ({ notices }: { notices: Notices }) => {
   const list = useSyncExternalStore(notices.subscribe, notices.list, notices.list);
-  const node = useSyncExternalStore(
-    regions.subscribe,
-    () => regions.node('aside'),
-    () => null
-  );
   const unread = unreadOf(list);
-  if (!node) return null;
-  return createPortal(
+  return (
     <div data-inbox="">
       <div className="ntools">
         <span>{unread ? `${unread} unread` : list.length ? 'All read' : 'All caught up'}</span>
@@ -69,7 +62,6 @@ export const InboxBody = ({ regions, notices }: { regions: RegionHost; notices: 
           </div>
         </div>
       ))}
-    </div>,
-    node
+    </div>
   );
 };

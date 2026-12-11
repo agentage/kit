@@ -8,6 +8,8 @@ const host = (res: Response, seen: { path?: string; init?: RequestInit } = {}): 
   version: '1.0.0',
   user: null,
   scopes: [],
+  signIn: () => undefined,
+  signOut: async () => undefined,
   request: async (_id, path, init) => {
     Object.assign(seen, { path, init });
     return res;

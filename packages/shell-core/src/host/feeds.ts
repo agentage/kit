@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { openFeed } from './feed-source.js';
 import type { AppEvent, Discovery, Session, ShellDeps } from './host.types.js';
 import { readSession } from './session-read.js';
+import { useSessionWatch } from './session-watch.js';
 
 const DISCOVERY_URL = '/.well-known/agentage-host.json';
 const SESSION_URL = '/shell/session';
@@ -52,21 +53,26 @@ export const useHostFeeds = (deps: ShellDeps) => {
     [deps]
   );
   // Three failed reads (auth down is 503) keep the last good session: never signed out, never local.
+  // An equal answer keeps the last object, so the app adapters and their api stay the same.
   const loadSession = useCallback(
     () =>
-      void readSession(() => getJson<Session>(deps, SESSION_URL), deps.wait).then((s) =>
-        setSession((last) => s ?? last ?? { user: null, host: null })
+      readSession(() => getJson<Session>(deps, SESSION_URL), deps.wait).then((s) =>
+        setSession((last) => {
+          const next = s ?? last ?? { user: null, host: null };
+          return last && JSON.stringify(last) === JSON.stringify(next) ? last : next;
+        })
       ),
     [deps]
   );
+  useSessionWatch(loadSession);
   useEffect(() => {
     loadDiscovery();
-    loadSession();
+    void loadSession();
     return openFeed(deps.events, EVENTS_URL, (source) => {
       // A (re)connected feed may have missed events, e.g. across a daemon restart.
-      source.addEventListener('open', () => (loadDiscovery(), loadSession()));
+      source.addEventListener('open', () => (loadDiscovery(), void loadSession()));
       source.addEventListener('extensions', loadDiscovery);
-      source.addEventListener('session', loadSession);
+      source.addEventListener('session', () => void loadSession());
       source.addEventListener('app', (e) => {
         const ev = parse(e);
         if (ev) setDiscovery((d) => d && withApp(d, ev));

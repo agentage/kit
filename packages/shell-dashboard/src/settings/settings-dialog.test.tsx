@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createRegionHost } from '@agentage/shell-core';
+import { createRegionHost, createView } from '@agentage/shell-core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +27,7 @@ const mount = async (rows: NavRow[]) => {
     tab: null,
     setTab: vi.fn(),
     regionRef: slots.ref,
+    view: createView('web'),
     slots,
     onNavigate: vi.fn(),
     children: <p>app</p>,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Region, useAppShell } from '@agentage/app';
-import type { Discovery, Session } from '@agentage/shell-core';
+import { createView, type Discovery, type Session } from '@agentage/shell-core';
 import { fakeHost } from '@agentage/shell-core/test-support';
 import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -77,7 +77,7 @@ const start = async (
   for (const [url, mod] of Object.entries(apps)) host.modules.set(url, mod);
   const div = document.body.appendChild(document.createElement('div'));
   root = createRoot(div);
-  await act(async () => root?.render(<ShellApp deps={host.deps} />));
+  await act(async () => root?.render(<ShellApp deps={host.deps} view={createView('web')} />));
   await flush();
   await flush();
   return host;

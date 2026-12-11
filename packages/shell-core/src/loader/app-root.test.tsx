@@ -18,6 +18,7 @@ const root = (entry: string, onEnd: () => void) => (
     entry={entry}
     App={() => null}
     host={{} as never}
+    view={{} as never}
     shell={{} as ShellPort}
     route={{ path: '', query: {} }}
     store={{} as never}

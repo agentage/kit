@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import type { ShellDeps } from '@agentage/shell-core';
+import { createView, platformOf, type ShellDeps } from '@agentage/shell-core';
 import { ShellApp } from './shell-app.js';
 
 const deps: ShellDeps = {
@@ -9,4 +9,4 @@ const deps: ShellDeps = {
 };
 
 const root = document.getElementById('root');
-if (root) createRoot(root).render(<ShellApp deps={deps} />);
+if (root) createRoot(root).render(<ShellApp deps={deps} view={createView(platformOf())} />);

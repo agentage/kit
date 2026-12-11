@@ -2,7 +2,7 @@
 import { Box, Brain, Cloud, List, Store } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { Frame } from '../src/frame/frame.js';
-import { createRegionHost, setTab, shellVersion, useRoute } from '@agentage/shell-core';
+import { createRegionHost, setTab, shellVersion, useRoute, createView } from '@agentage/shell-core';
 
 const ICON = { className: 'i', 'aria-hidden': true } as const;
 // One row per installed extension with `agentage.app`; the shell has no rows of its own.
@@ -42,6 +42,7 @@ const Fixture = () => (
     tab={useRoute().tab}
     setTab={setTab}
     regionRef={regions.ref}
+    view={createView('web')}
     slots={regions}
     onNavigate={go}
   >

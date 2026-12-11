@@ -6,8 +6,6 @@ export type {
   AppUser,
   HostAdapter,
   ExtensionInfo,
-  HostInfo,
-  HostKind,
   ActionItem,
   Notice,
   NoticeKind,
@@ -25,6 +23,14 @@ export type {
   ShellPort,
   StateStore,
 } from './app.types.js';
+export {
+  hostKindOf,
+  type HostInfo,
+  type HostKind,
+  type Layout,
+  type Platform,
+  type ViewSource,
+} from './host.js';
 export { AppApiError, checkApiPath, newAgcid } from './api.js';
 export { AppBoundary } from './boundary.js';
 export { AppContext, useAppHost, useAppShell } from './context.js';

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { HostInfo, Layout, Platform, ViewSource } from './host.js';
 
 // The contract between an app and the shell that mounts it; the shell fills it, the app reads it.
 // The page is the app root (`main`); `lead` sits left of the title, `side` left of the page, `nav`
@@ -98,36 +99,37 @@ export interface AppShell extends ShellPort {
   route: AppRoute;
 }
 
-// C7: where the app runs; `url` is the host's origin.
-export type HostKind = 'cloud' | 'local' | 'desktop';
-
-export interface HostInfo {
-  kind: HostKind;
-  url: string;
-}
-
 export interface ExtensionInfo {
   id: string;
   version: string;
 }
 
-// One per host kind: local (the daemon), desktop and cloud. `path` is already checked.
-export interface HostAdapter {
-  kind: HostKind;
-  url: string;
+// The shell's seam to one host for one app (local or cloud; hybrid uses local). `path` is checked.
+export interface HostAdapter extends HostInfo {
   // The version of the extension this adapter is bound to.
   version: string;
   user: AppUser | null;
   scopes: string[];
+  // A 401 answer makes the shell read the session again before the app gets the Response.
   request: (id: string, path: string, init: RequestInit) => Promise<Response>;
+  signIn: () => void;
+  signOut: () => Promise<void>;
 }
 
 export interface AppHost {
   id: string;
   extension: ExtensionInfo;
   host: HostInfo;
+  platform: Platform;
+  // Live: the component renders again when the window crosses 1100 px or 760 px.
+  layout: Layout;
   user: AppUser | null;
+  // A hint only: a cloud host sends none ([]), so call the api and let it decide.
   scopes: string[];
+  // Signed out: the host's sign-in page, back to this page. Signed in: the shell reads the session.
+  signIn: () => void;
+  // Ends the session where the host has a sign-out (none on a local host); then the sign-in screen.
+  signOut: () => Promise<void>;
   // A call to the app's own extension api: `api('/echo')` -> `/api/{id}/echo`, the envelope data.
   api: <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
   // The same call, the Response as it came (status, headers, body), with no throw on an error status.
@@ -170,6 +172,7 @@ export interface AppContextValue {
   route: AppRoute;
   shell: ShellPort;
   host: HostAdapter;
+  view: ViewSource;
   store: StateStore;
   regions: RegionHost;
 }

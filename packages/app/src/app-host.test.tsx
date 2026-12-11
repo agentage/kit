@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AppHost } from './app.types.js';
 import { useAppHost } from './index.js';
-import { TestHost } from './test-host.js';
+import { createTestRecord, TestHost } from './test-host.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 declare global {
@@ -55,5 +55,40 @@ describe('useAppHost C7', () => {
     const host = await read();
     expect(host.host.kind).toBe('local');
     expect(host.extension.version).toBe('0.0.0');
+  });
+
+  it('gives platform, layout, user and scopes; defaults web, wide and the test user', async () => {
+    const host = await read();
+    expect([host.platform, host.layout, host.user?.id]).toEqual(['web', 'wide', 'u-test']);
+    const set = await read({ platform: 'desktop', layout: 'phone', user: null, scopes: ['a'] });
+    expect([set.platform, set.layout, set.user, set.scopes]).toEqual([
+      'desktop',
+      'phone',
+      null,
+      ['a'],
+    ]);
+  });
+
+  it('signIn and signOut go to the shell; the test record lists them in order', async () => {
+    const record = createTestRecord();
+    const host = await read({ record });
+    host.signIn();
+    await host.signOut();
+    expect(record.auth).toEqual(['signIn', 'signOut']);
+  });
+
+  it('layout is live: a new layout renders the app again with it', async () => {
+    const seen: string[] = [];
+    const Probe = () => (seen.push(useAppHost().layout), null);
+    const tree = (layout: 'wide' | 'narrow') => (
+      <TestHost id="probe" layout={layout}>
+        <Probe />
+      </TestHost>
+    );
+    root = createRoot(document.body.appendChild(document.createElement('div')));
+    await act(async () => root?.render(tree('wide')));
+    await act(async () => root?.render(tree('narrow')));
+    expect(seen.at(0)).toBe('wide');
+    expect(seen.at(-1)).toBe('narrow');
   });
 });

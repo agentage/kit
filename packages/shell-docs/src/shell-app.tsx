@@ -1,4 +1,4 @@
-import { createStateStore } from '@agentage/app';
+import { createStateStore, type ViewSource } from '@agentage/app';
 import {
   AppPage,
   appRows,
@@ -8,15 +8,13 @@ import {
   createRegionHost,
   navigate,
   replacePath,
-  safePath,
-  safeSignIn,
-  signOut,
   useAppBars,
   useHostFeeds,
   useRoute,
+  useSessionAccess,
   pageHref,
   viewOf,
-  type Session,
+  type SessionAccess,
   type ShellDeps,
 } from '@agentage/shell-core';
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -31,25 +29,21 @@ import { NoExtensions, NotFound, Removed } from './route/pages.js';
 import { setQuery } from './route/search.js';
 import { activeTab } from './route/tabs.js';
 
-const accountOf = (session: Session | null, deps: ShellDeps, reload: () => void) => {
-  const user = session?.user ?? null;
-  const label = user ? (user.name ?? user.email ?? user.id) : null;
-  const out = user ? safePath(session?.signOut, location.origin) : undefined;
-  return {
-    label,
-    pending: !session,
-    signIn: user ? undefined : safeSignIn(session?.signIn, location.origin),
-    onSignOut: out ? () => signOut(deps, out, reload) : undefined,
-  };
-};
+const accountOf = ({ label, state, signIn, signOut, auth }: SessionAccess) => ({
+  label,
+  pending: state === 'pending',
+  signIn,
+  onSignOut: signOut ? () => void auth.signOut() : undefined,
+});
 
 // The docs shell: a top bar with section links, actions and search, then the open app in the frame.
-export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
+export const ShellApp = ({ deps, view }: { deps: ShellDeps; view: ViewSource }) => {
   const [regions] = useState(createRegionHost);
   const [store] = useState(createStateStore);
   const [notices] = useState(() => createNotices());
   const [bars] = useState(createAppBars);
   const { discovery, session, seen, reloadSession } = useHostFeeds(deps);
+  const access = useSessionAccess(deps, session, reloadSession);
   // The ids of the rows and the primary (D5) turn the raw path into the route of the host.
   const host = useMemo(
     () => discovery && { ids: discovery.extensions.map((e) => e.id), primary: discovery.primary },
@@ -84,7 +78,8 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
       <AppPage
         key={row.id}
         row={row}
-        session={session}
+        access={access}
+        view={view}
         deps={deps}
         shell={shellFor(row.id)}
         route={route.app}
@@ -118,7 +113,7 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
       actions={<DocsActions items={(row && own.actions) || []} />}
       menu={menu}
       query={query}
-      account={<Account {...accountOf(session, deps, reloadSession)} />}
+      account={<Account {...accountOf(access)} />}
       onQuery={setQuery}
     />
   );

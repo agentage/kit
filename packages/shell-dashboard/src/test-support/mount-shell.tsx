@@ -1,3 +1,4 @@
+import { createView } from '@agentage/shell-core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { vi } from 'vitest';
@@ -23,7 +24,9 @@ export const mountShell = () => {
     const div = Object.assign(document.createElement('div'), { id: 'host' });
     document.body.append(div);
     root = createRoot(div);
-    await act(async () => root?.render(<ShellApp deps={host.deps} version="0.1.0" />));
+    await act(async () =>
+      root?.render(<ShellApp deps={host.deps} version="0.1.0" view={createView('web')} />)
+    );
     await flush();
     await flush();
   };

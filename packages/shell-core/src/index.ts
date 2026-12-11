@@ -42,6 +42,14 @@ export {
 } from './route/router.js';
 export { createPorts, type PortsFactory, initials } from './shell-ports.js';
 export { useHostFeeds } from './host/feeds.js';
-export { safePath, safeSignIn } from './host/safe-sign-in.js';
+export { returnHere, safePath, safeSignIn } from './host/safe-sign-in.js';
+export {
+  appUserOf,
+  oneReadPerBurst,
+  useSessionAccess,
+  type SessionAccess,
+  type ShellAuth,
+} from './host/session-access.js';
+export { createView, layoutOf, NARROW, PHONE, platformOf } from './frame/view.js';
 export { signOut } from './host/sign-out.js';
 export { appRows, type AppExtension } from './host/app-rows.js';

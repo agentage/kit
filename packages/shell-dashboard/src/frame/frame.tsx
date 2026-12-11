@@ -1,6 +1,6 @@
-import type { ActionItem, RegionInfo, RegionName } from '@agentage/app';
+import type { ActionItem, HostKind, RegionInfo, RegionName, ViewSource } from '@agentage/app';
 import type { ShellRegions } from '@agentage/shell-core';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
 import { BottomPanel, useBottomOpen } from './bottom-panel.js';
 import { CenterHeader } from './center-header.js';
@@ -42,8 +42,10 @@ export interface FrameProps {
   // The installed apps and versions, listed in the account popover.
   apps?: { id: string; version: string }[];
   extras?: ShellExtras;
-  // The session's host kind (`local`, `cloud`), shown by the desktop host select.
-  hostKind?: string;
+  // The session's host kind, shown by the desktop host select; null while unknown.
+  hostKind?: HostKind | null;
+  // The platform and the live layout of this page.
+  view: ViewSource;
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
   // The popups and typed tabs the apps register; tests may leave them out.
   slots?: Pick<ShellRegions, 'popups' | 'tabs'>;
@@ -65,7 +67,7 @@ export const Frame = (p: FrameProps) => {
   const { tabs } = right;
   const side = useSidePane();
   const [bottomOpen, setBottomOpen] = useBottomOpen(app ?? '');
-  const narrow = useNarrow(() => tabs.open && tabs.closePanel(false));
+  const narrow = useNarrow(p.view, () => tabs.open && tabs.closePanel(false));
   const commands = frameCommands(
     {
       ...p,
@@ -76,8 +78,7 @@ export const Frame = (p: FrameProps) => {
     },
     state
   );
-  const [desktop] = useState(() => document.documentElement.classList.contains('desktop'));
-  useEffect(() => initHost(p.hostKind ?? x.hostKind, x.demo), [p.hostKind, x.hostKind, x.demo]);
+  useEffect(() => initHost(p.hostKind ?? null, x.pickHost), [p.hostKind, x.pickHost]);
   return (
     <>
       <a className="skip" href="#main">
@@ -108,7 +109,7 @@ export const Frame = (p: FrameProps) => {
           state={state}
           onNavigate={p.onNavigate}
           onSettings={(s) => setSettings(s ?? FIRST_SECTION)}
-          host={desktop}
+          platform={p.view.platform}
         />
         <div className="center panel">
           <CenterHeader

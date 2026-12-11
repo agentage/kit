@@ -1,32 +1,23 @@
 import type { ExtensionInfo, HostAdapter } from '@agentage/app';
-import { createCloudHost } from './cloud-host.js';
-import type { Session } from './host.types.js';
-import { createLocalHost, localAt } from './local-host.js';
+import { boundRequest, localScopes } from './local-host.js';
+import type { SessionAccess } from './session-access.js';
 
-// One adapter for each kind the program names in /shell/session (J.4.5 row 6).
-const ADAPTERS = {
-  local: (ext, session, fetchImpl, origin) =>
-    createLocalHost(ext, session.user, fetchImpl, localAt(origin)),
-  cloud: (ext, session, fetchImpl, origin) => createCloudHost(ext, session.user, fetchImpl, origin),
-} satisfies Record<
-  string,
-  (ext: ExtensionInfo, session: Session, fetchImpl: typeof fetch, origin: string) => HostAdapter
->;
-
-export type AdapterKind = keyof typeof ADAPTERS;
-
-// The kind of the session, or null: a failed read or an unknown kind never falls back to local.
-export const adapterKindOf = (session: Session): AdapterKind | null => {
-  const kind = session.host?.kind;
-  return kind === 'local' || kind === 'cloud' ? kind : null;
-};
-
+// One adapter for each host kind (J.4.5 row 6); the page holds no token on any of them.
+// Local and hybrid: the daemon proxies `/api/{id}/*`, every verb of the own extension.
+// Cloud: the program swaps the session cookie for a token; no scope hint, so the api decides.
 export const adapterFor = (
-  ext: ExtensionInfo,
-  session: Session,
+  { id, version }: ExtensionInfo,
+  { kind, user, auth }: Pick<SessionAccess, 'kind' | 'user' | 'auth'>,
   fetchImpl: typeof fetch,
-  origin = globalThis.location.origin
-): HostAdapter | null => {
-  const kind = adapterKindOf(session);
-  return kind && ADAPTERS[kind](ext, session, fetchImpl, origin);
-};
+  url = globalThis.location.origin
+): HostAdapter | null =>
+  kind && {
+    kind,
+    url,
+    version,
+    user,
+    scopes: kind === 'cloud' ? [] : localScopes(id),
+    request: boundRequest(id, fetchImpl, auth.expired),
+    signIn: auth.signIn,
+    signOut: auth.signOut,
+  };

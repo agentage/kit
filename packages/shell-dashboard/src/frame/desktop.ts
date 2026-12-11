@@ -1,16 +1,12 @@
+import type { Platform } from '@agentage/app';
 import { readStore, writeStore } from '../lib/storage.js';
 
 export const ZOOMS = [90, 100, 110, 125] as const;
 export type Zoom = (typeof ZOOMS)[number];
 
-// The desktop app's user agent, or `?desktop=1` to see the same frame in a browser.
-export const applyDesktopMode = (): boolean => {
-  const forced = new URLSearchParams(location.search).get('desktop') === '1';
-  const on = forced || navigator.userAgent.includes('agentage-desktop');
-  document.documentElement.classList.toggle('desktop', on);
-  document.documentElement.classList.toggle('desktop-sim', forced);
-  return on;
-};
+// The `desktop` class turns on the drag regions, the reserve and the window buttons box (CSS).
+export const applyPlatform = (platform: Platform): void =>
+  void document.documentElement.classList.toggle('desktop', platform === 'desktop');
 
 export const readZoom = (): Zoom => {
   const n = Number(readStore('ag.zoom'));

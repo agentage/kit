@@ -7,6 +7,7 @@ import {
   type RegionHost,
   type ShellPort,
   type StateStore,
+  type ViewSource,
 } from '@agentage/app';
 import { useEffect, useMemo, useRef, type ComponentType } from 'react';
 
@@ -16,6 +17,7 @@ interface Props {
   entry: string;
   App: ComponentType;
   host: HostAdapter;
+  view: ViewSource;
   shell: ShellPort;
   route: AppRoute;
   store: StateStore;
@@ -47,6 +49,7 @@ export const AppRoot = ({
   entry,
   App,
   host,
+  view,
   shell,
   route,
   store,
@@ -54,8 +57,8 @@ export const AppRoot = ({
   onEnd,
 }: Props) => {
   const value = useMemo<AppContextValue>(
-    () => ({ id, route, host, shell, store, regions }),
-    [id, route, host, shell, store, regions]
+    () => ({ id, route, host, view, shell, store, regions }),
+    [id, route, host, view, shell, store, regions]
   );
   return (
     <AppContext.Provider value={value}>

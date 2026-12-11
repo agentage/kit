@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { RoutedFrame } from '../test-support/routed-frame.js';
-import { createRegionHost, type ShellRegions } from '@agentage/shell-core';
+import { createRegionHost, type ShellRegions, createView } from '@agentage/shell-core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,7 @@ const mount = async (slots: ShellRegions) => {
     tab: null,
     setTab: vi.fn(),
     regionRef: slots.ref,
+    view: createView('web'),
     slots,
     onNavigate: vi.fn(),
     children: <p>app</p>,

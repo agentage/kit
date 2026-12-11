@@ -22,6 +22,12 @@ const stored = () => {
   }
 };
 
+// The demo sign-in link stands in for the auth page: its `next` on this origin is where it returns.
+const returnOf = (url: URL): string | null => {
+  const next = url.searchParams.get('next');
+  return next && URL.canParse(next) && new URL(next).origin === url.origin ? next : null;
+};
+
 // `?scenario=` is read once, kept for this tab and dropped from the URL; later reads use the kept value.
 export const applyScenario = (): Scenario => {
   const url = new URL(location.href);
@@ -29,7 +35,7 @@ export const applyScenario = (): Scenario => {
   if (url.searchParams.has('scenario')) {
     if (flag) setScenario(flag);
     url.searchParams.delete('scenario');
-    history.replaceState(history.state, '', url);
+    history.replaceState(history.state, '', returnOf(url) ?? url);
   }
   return currentScenario();
 };

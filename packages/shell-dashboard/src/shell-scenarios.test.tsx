@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Discovery, Session } from '@agentage/shell-core';
+import { createView, type Discovery, type Session } from '@agentage/shell-core';
 import { ShellApp } from './shell-app.js';
 import { DOC, Probe, fakeHost } from '@agentage/shell-core/test-support';
 
@@ -36,7 +36,9 @@ const start = async (doc: Discovery, session: Session | null, path = '/', hang =
   const div = document.createElement('div');
   document.body.append(div);
   root = createRoot(div);
-  await act(async () => root?.render(<ShellApp deps={deps} version="0.1.0" />));
+  await act(async () =>
+    root?.render(<ShellApp deps={deps} version="0.1.0" view={createView('web')} />)
+  );
   await flush();
   await flush();
 };

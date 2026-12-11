@@ -1,25 +1,28 @@
+import type { HostKind } from '@agentage/app';
 import { useSyncExternalStore } from 'react';
 
-export type Host = 'local' | 'cloud';
-export const HOST_LABEL: Record<Host, string> = { local: 'Local', cloud: 'Cloud' };
+export const HOST_LABEL: Record<HostKind, string> = {
+  local: 'Local',
+  cloud: 'Cloud',
+  hybrid: 'Hybrid',
+};
 
-let current: Host = 'local';
-let demo = false;
+let current: HostKind = 'local';
+let picker: ((kind: HostKind) => void) | undefined;
 const subs = new Set<() => void>();
 
-// The session's host kind and demo flag, set once by the frame; unknown kinds show as Local.
-export const initHost = (kind: string | undefined, isDemo: boolean | undefined) => {
-  current = kind === 'cloud' ? 'cloud' : 'local';
-  demo = !!isDemo;
+// The session's host kind, set by the frame; with none yet the select shows Local, the first host.
+export const initHost = (kind: HostKind | null, pick?: (kind: HostKind) => void) => {
+  current = kind ?? 'local';
+  picker = pick;
   subs.forEach((f) => f());
 };
 
-// The desktop app intercepts this navigation and switches the host; demo mode keeps it in the page.
-export const pickHost = (h: Host) => {
-  if (h === current) return;
-  if (!demo) return location.assign(`${location.origin}/__desktop/host/${h}`);
-  current = h;
-  subs.forEach((f) => f());
+// The desktop app intercepts this navigation and switches the host; the demo picks in the page.
+export const pickHost = (h: HostKind) => {
+  if (h === current || h === 'hybrid') return;
+  if (picker) return picker(h);
+  location.assign(`${location.origin}/__desktop/host/${h}`);
 };
 
 const subscribe = (f: () => void) => (subs.add(f), () => void subs.delete(f));

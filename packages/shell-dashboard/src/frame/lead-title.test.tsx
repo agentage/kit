@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Frame } from './frame.js';
-import { createRegionHost } from '@agentage/shell-core';
+import { createRegionHost, createView } from '@agentage/shell-core';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -22,6 +22,7 @@ const mount = async () => {
         tab={null}
         setTab={() => undefined}
         regionRef={createRegionHost().ref}
+        view={createView('web')}
         onNavigate={vi.fn()}
       >
         <p>app</p>

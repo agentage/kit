@@ -1,20 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import type { ViewSource } from '@agentage/app';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
-// Below this many CSS px the open right panel overlays the center instead of taking its width.
-export const NARROW = 1100;
-
-const zoomOf = () =>
-  Number(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1;
-const isNarrow = () => window.innerWidth / zoomOf() < NARROW;
-
-// True while the window (after the interface zoom) is narrow; `onNarrow` runs when it becomes so after a resize.
-export const useNarrow = (onNarrow: () => void) => {
-  const [narrow, setNarrow] = useState(isNarrow);
-  useEffect(() => {
-    const on = () => setNarrow(isNarrow());
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, []);
+// True while the layout is narrow or phone; `onNarrow` runs when it becomes so after a resize.
+export const useNarrow = (view: ViewSource, onNarrow: () => void) => {
+  const narrow = useSyncExternalStore(view.subscribe, view.layout) !== 'wide';
   const cb = useRef(onNarrow);
   const first = useRef(true);
   useEffect(() => {

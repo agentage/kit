@@ -1,3 +1,4 @@
+import type { HostKind } from '@agentage/app';
 import type { ReactNode } from 'react';
 
 export interface NavRow {
@@ -60,8 +61,8 @@ export interface RightTab {
 
 // What the host gives beyond discovery and session; demo mode fills it.
 export interface ShellExtras {
-  demo?: boolean;
-  hostKind?: 'local' | 'cloud';
+  // Demo mode: the host select picks in the page, not through the desktop app.
+  pickHost?: (kind: HostKind) => void;
   states?: Record<string, { state: NonNullable<NavRow['state']>; at?: string }>;
   // The right panel tab to open on a first load with no `?tab=` (a URL value, as `details`).
   tab?: string;

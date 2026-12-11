@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FrameProps } from './frame.js';
 import { RoutedFrame } from '../test-support/routed-frame.js';
-import { createRegionHost } from '@agentage/shell-core';
+import { createRegionHost, createView } from '@agentage/shell-core';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -20,6 +20,7 @@ const mount = async (over: Partial<FrameProps> = {}) => {
     tab: null,
     setTab: vi.fn(),
     regionRef: slots.ref,
+    view: createView('web'),
     slots,
     onNavigate: vi.fn(),
     children: <p>app</p>,

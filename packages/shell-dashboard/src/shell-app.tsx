@@ -1,4 +1,4 @@
-import { createStateStore } from '@agentage/app';
+import { createStateStore, type ViewSource } from '@agentage/app';
 import {
   AppPage,
   createAppBars,
@@ -8,13 +8,11 @@ import {
   initials,
   navigate,
   replacePath,
-  safePath,
-  safeSignIn,
   setTab,
-  signOut,
   useAppBars,
   useHostFeeds,
   useRoute,
+  useSessionAccess,
   type ShellDeps,
 } from '@agentage/shell-core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -30,10 +28,12 @@ import { SignInScreen } from './frame/sign-in-screen.js';
 export const ShellApp = ({
   deps,
   version,
+  view,
   extras,
 }: {
   deps: ShellDeps;
   version: string;
+  view: ViewSource;
   extras?: ShellExtras;
 }) => {
   const [regions] = useState(createRegionHost);
@@ -46,14 +46,12 @@ export const ShellApp = ({
   const rows = appRows(discovery);
   const row = rows.find((r) => r.id === route.id);
   const own = useAppBars(bars, row?.id ?? '');
-  const user = session?.user ?? null;
-  const label = user ? (user.name ?? user.email ?? user.id) : null;
-  const signIn = user ? undefined : safeSignIn(session?.signIn, location.origin);
-  const out = user ? safePath(session?.signOut, location.origin) : undefined;
+  const signed = useSessionAccess(deps, session, reloadSession);
+  const { label, signIn, signOut: out } = signed;
   const bottom = useSyncExternalStore(regions.subscribe, () => regions.info('bottom'));
 
   const first = rows[0];
-  const access = !session ? 'pending' : user ? 'in' : 'out';
+  const access = signed.state;
   const toFirst = !!first && !route.id && !!discovery && access === 'in';
   useEffect(() => {
     if (toFirst) replacePath(`/${first.id}${location.search}`);
@@ -71,14 +69,20 @@ export const ShellApp = ({
   // The app waits for the session: its adapter follows the host kind.
   if (access === 'out')
     page = (
-      <SignInScreen href={signIn} kind={session?.host?.kind ?? null} origin={location.origin} />
+      <SignInScreen
+        href={signIn}
+        kind={signed.kind}
+        failed={!session?.host}
+        origin={location.origin}
+      />
     );
   else if (row && session)
     page = (
       <AppPage
         key={row.id}
         row={row}
-        session={session}
+        access={signed}
+        view={view}
         deps={deps}
         shell={shellFor(row.id)}
         route={route.app}
@@ -110,7 +114,7 @@ export const ShellApp = ({
           initials: initials(label),
           pending: !session,
           ...(signIn && { signIn }),
-          ...(out && { onSignOut: () => signOut(deps, out, reloadSession) }),
+          ...(out && { onSignOut: () => void signed.auth.signOut() }),
         }}
         apps={rows.map((r) => ({ id: r.id, version: r.version }))}
         version={version}
@@ -121,7 +125,8 @@ export const ShellApp = ({
         tab={route.tab}
         setTab={setTab}
         extras={extras}
-        hostKind={session?.host?.kind}
+        hostKind={signed.kind}
+        view={view}
         regionRef={regions.ref}
         slots={regions}
         onNavigate={navigate}

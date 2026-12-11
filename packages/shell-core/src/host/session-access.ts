@@ -1,0 +1,99 @@
+import { hostKindOf, type AppUser, type HostKind } from '@agentage/app';
+import { useMemo } from 'react';
+import type { Session, SessionUser, ShellDeps } from './host.types.js';
+import { returnHere, safePath, safeSignIn } from './safe-sign-in.js';
+import { signOut } from './sign-out.js';
+
+// After a session read for a 401, more 401s within this time read nothing: one read per burst.
+export const EXPIRED_QUIET_MS = 10_000;
+
+export interface ShellAuth {
+  signIn: () => void;
+  signOut: () => Promise<void>;
+  // An api answered 401: read the session again, one read for a burst; resolves when read.
+  expired: () => Promise<void>;
+}
+
+// The session as the shell uses it: read once here, for the account area and every app adapter.
+export interface SessionAccess {
+  session: Session | null;
+  state: 'pending' | 'in' | 'out';
+  kind: HostKind | null;
+  user: AppUser | null;
+  // The name, else the email, else the user id; null when signed out.
+  label: string | null;
+  // Signed out: the checked sign-in link, back to this page. Signed in: the checked sign-out path.
+  signIn?: string;
+  signOut?: string;
+  auth: ShellAuth;
+}
+
+export const appUserOf = (user: SessionUser | null | undefined): AppUser | null =>
+  user
+    ? {
+        id: user.id,
+        ...(user.email ? { email: user.email } : {}),
+        ...(user.name ? { name: user.name } : {}),
+      }
+    : null;
+
+// A running read is joined; a finished one shuts the door for `quietMs`.
+export const oneReadPerBurst = (
+  read: () => Promise<void>,
+  quietMs = EXPIRED_QUIET_MS,
+  now = Date.now
+): (() => Promise<void>) => {
+  let running: Promise<void> | null = null;
+  let done = -Infinity;
+  return () => {
+    if (running) return running;
+    if (now() - done < quietMs) return Promise.resolve();
+    running = read().finally(() => ((done = now()), (running = null)));
+    return running;
+  };
+};
+
+const linksOf = (session: Session | null, user: AppUser | null) => {
+  const { origin, href } = location;
+  const link = user ? undefined : safeSignIn(session?.signIn, origin);
+  return {
+    signIn: link && returnHere(link, href),
+    signOut: user ? safePath(session?.signOut, origin) : undefined,
+  };
+};
+
+const useShellAuth = (
+  deps: ShellDeps,
+  links: { signIn?: string; signOut?: string },
+  reload: () => Promise<void>
+): ShellAuth => {
+  const expired = useMemo(() => oneReadPerBurst(reload), [reload]);
+  const { signIn, signOut: out } = links;
+  return useMemo(
+    () => ({
+      signIn: () => (signIn ? location.assign(signIn) : void expired()),
+      signOut: () => (out ? signOut(deps, out, reload) : Promise.resolve()),
+      expired,
+    }),
+    [signIn, out, deps, reload, expired]
+  );
+};
+
+export const useSessionAccess = (
+  deps: ShellDeps,
+  session: Session | null,
+  reload: () => Promise<void>
+): SessionAccess => {
+  const user = useMemo(() => appUserOf(session?.user), [session]);
+  const links = linksOf(session, user);
+  const auth = useShellAuth(deps, links, reload);
+  return {
+    session,
+    state: !session ? 'pending' : user ? 'in' : 'out',
+    kind: hostKindOf(session?.host?.kind),
+    user,
+    label: user ? (user.name ?? user.email ?? user.id) : null,
+    ...links,
+    auth,
+  };
+};

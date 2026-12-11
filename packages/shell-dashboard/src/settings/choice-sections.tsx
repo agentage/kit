@@ -1,7 +1,8 @@
 import { RadioGroup, RadioGroupItem } from '@agentage/components/radio-group';
 import { useState } from 'react';
 import { ZOOMS, applyZoom, readZoom, type Zoom } from '../frame/desktop.js';
-import { pickHost, useHost, type Host } from '../frame/host-state.js';
+import type { HostKind } from '@agentage/app';
+import { pickHost, useHost } from '../frame/host-state.js';
 import { KeyList } from '../frame/shortcuts-dialog.js';
 
 const Head = ({ title, note }: { title: string; note: string }) => (
@@ -51,7 +52,7 @@ export const HostsSection = () => {
         className="choices"
         aria-label="Host"
         value={host}
-        onValueChange={(v) => v !== 'hybrid' && pickHost(v as Host)}
+        onValueChange={(v) => pickHost(v as HostKind)}
       >
         <RadioGroupItem value="local">Local (this machine)</RadioGroupItem>
         <RadioGroupItem value="cloud">Cloud</RadioGroupItem>

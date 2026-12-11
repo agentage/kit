@@ -20,7 +20,7 @@ export const HostSelect = () => {
     >
       <MenuItem label="Local" checked={host === 'local'} onClick={() => pickHost('local')} />
       <MenuItem label="Cloud" checked={host === 'cloud'} onClick={() => pickHost('cloud')} />
-      <MenuItem label="Hybrid" checked={false} disabled hint={soon} />
+      <MenuItem label="Hybrid" checked={host === 'hybrid'} disabled hint={soon} />
     </Menu>
   );
 };

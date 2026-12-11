@@ -1,5 +1,6 @@
 import type { Discovery, Session } from '@agentage/shell-core';
 import type { ShellExtras } from '../frame/frame.types.js';
+import { pickDemoHost } from './demo-host.js';
 import type { Scenario } from './demo-scenario.js';
 
 type Nav = { title: string; path: string; icon?: string }[];
@@ -54,18 +55,18 @@ export const DEMO_SESSION: Session = {
   signOut: DEMO_SIGN_OUT,
 };
 
-// A host that sends no user: the sign-in link signs the demo user in again (the `full` scenario).
+// A host that sends no user: the sign-in link signs the demo user in again (the `full` scenario);
+// `next` is where it returns, as on the auth page, so the shell can set it to the open page.
 export const DEMO_SIGNED_OUT: Session = {
   user: null,
   host: { kind: 'local' },
-  signIn: '/?scenario=full',
+  signIn: `/?scenario=full&next=${encodeURIComponent(`${globalThis.location?.origin}/`)}`,
 };
 
 export const DEMO_EMPTY: Discovery = { host: 'demo', extensions: [] };
 
 const demoExtrasFull = (): ShellExtras => ({
-  demo: true,
-  hostKind: 'local',
+  pickHost: pickDemoHost,
   states: {
     memory: { state: 'running' },
     logs: { state: 'running', at: '1m' },
@@ -80,4 +81,4 @@ const demoExtrasFull = (): ShellExtras => ({
 
 // The empty and signed-out scenarios have no app state to show.
 export const demoExtras = (scenario: Scenario = 'full'): ShellExtras =>
-  scenario === 'full' ? demoExtrasFull() : { demo: true, hostKind: 'local' };
+  scenario === 'full' ? demoExtrasFull() : { pickHost: pickDemoHost };

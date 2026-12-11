@@ -2,7 +2,7 @@ import { Kbd } from '@agentage/components/kbd';
 import { ArrowLeft, ArrowRight, PanelLeft, Search, Server, Settings } from 'lucide-react';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { AccountPopover, type AccountPopoverProps } from './account-popover.js';
-import type { RegionName } from '@agentage/app';
+import type { Platform, RegionName } from '@agentage/app';
 import { AppRow, useAppsOpen } from './app-rows.js';
 import type { NavRow } from './frame.types.js';
 import { GroupHead, Tip, type Go } from './left-rows.js';
@@ -23,8 +23,8 @@ interface Props {
   state: FrameState;
   onNavigate: (href: string) => void;
   onSettings: (section?: string) => void;
-  // Desktop mode only: the host select right of the logo.
-  host: boolean;
+  // The host select right of the logo shows on the desktop platform only.
+  platform: Platform;
 }
 
 const Action = ({
@@ -48,7 +48,7 @@ const Action = ({
 );
 
 // The left card: the header (host, history), Search, pinned rows, apps with their items, the app's nav, the foot.
-export const LeftPanel = ({ access, rows, regionRef, account, state, host, ...on }: Props) => {
+export const LeftPanel = ({ access, rows, regionRef, account, state, platform, ...on }: Props) => {
   const out = access === 'out';
   const [appsOpen, setAppsOpen] = useState(true);
   const items = useAppsOpen();
@@ -76,7 +76,7 @@ export const LeftPanel = ({ access, rows, regionRef, account, state, host, ...on
           <span className="brand" title="agentage">
             <Logo />
           </span>
-          {host && <HostSelect />}
+          {platform === 'desktop' && <HostSelect />}
         </div>
         <div className="ngrp" data-shell-area="history">
           <Tip label="Back" icon={<ArrowLeft {...I} />} onClick={() => history.back()} />

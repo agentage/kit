@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RoutedFrame } from '../test-support/routed-frame.js';
-import { createRegionHost } from '@agentage/shell-core';
+import { createRegionHost, createView } from '@agentage/shell-core';
 import type { FrameProps } from './frame.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -19,6 +19,7 @@ const mount = async (over: Partial<FrameProps> = {}) => {
     tab: null,
     setTab: vi.fn(),
     regionRef: regions.ref,
+    view: createView('web'),
     onNavigate: vi.fn(),
     children: <p>app</p>,
     ...over,
@@ -79,5 +80,13 @@ describe('Frame areas', () => {
     expect(rows.map((r) => r.querySelector('.lbl')?.textContent)).toEqual(['Search']);
     expect(el.querySelector('[data-shell-area="nav"]')).toBeNull();
     expect(el.querySelector('[data-region="notices"]')).toBeNull();
+  });
+
+  it('the host select shows on the desktop platform only, with the session host kind', async () => {
+    const select = (el: Element) => el.querySelector('[data-shell-area="host"] .hostbtn');
+    expect(select(await mount())).toBeNull();
+    act(() => root?.unmount());
+    const desk = await mount({ view: createView('desktop'), hostKind: 'hybrid' });
+    expect(select(desk)?.getAttribute('aria-label')).toBe('Host: Hybrid');
   });
 });

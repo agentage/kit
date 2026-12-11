@@ -1,5 +1,6 @@
 import type { ShellPort } from '@agentage/app';
 import type { AppBarsStore } from './chrome/app-bars.js';
+import type { ShellRegions } from './frame/regions.js';
 import type { Notices } from './notices/notices.js';
 import { navigate, pageHref, setAside, type RouteHost } from './route/router.js';
 
@@ -14,10 +15,12 @@ export interface PortsFactory {
 // The app of the primary extension (D5) navigates bare: `navigate(page)` goes to `/${page}`,
 // `/` on ''. The href is bare only where the host serves it bare; every other page of that row,
 // and every page of another row, keeps the row form.
+// `frame` gives popups and typed tabs; a shell without them ignores those calls.
 export const createPorts = (
   notices: Notices,
   bars: AppBarsStore,
-  host: () => RouteHost | undefined = () => undefined
+  host: () => RouteHost | undefined = () => undefined,
+  frame?: Pick<ShellRegions, 'popups' | 'tabs'>
 ): PortsFactory => {
   const ports = new Map<string, ShellPort>();
   const latest = { host };
@@ -34,6 +37,13 @@ export const createPorts = (
       setNavSection: (section) => bars.setSection(id, section),
       setNav: (groups) => bars.setNav(id, groups),
       setBottomBar: (bar) => bars.setBottom(id, bar),
+      openPopup: (popup) => frame?.popups.open(`${id}:${popup}`),
+      closePopup: () => {
+        const open = frame?.popups.current();
+        if (open?.startsWith(`${id}:`)) frame?.popups.close(open);
+      },
+      openTab: (type, options) => frame?.tabs.openTab(id, type, options),
+      closeTab: (type, key) => frame?.tabs.closeTab(id, type, key),
     };
     ports.set(id, port);
     return port;

@@ -71,7 +71,7 @@ export const ShellApp = ({ deps }: { deps: ShellDeps }) => {
   }, [toFirst, first?.id]);
   // The app of the primary row navigates bare (D5): `/page`, `/` on its home. The ports stay one
   // per app id while the host changes: the shell rebinds the host the ports read.
-  const [shellFor] = useState(() => createPorts(notices, bars, () => host ?? undefined));
+  const [shellFor] = useState(() => createPorts(notices, bars, () => host ?? undefined, regions));
   useEffect(() => {
     shellFor.setHost(() => host ?? undefined);
   }, [host, shellFor]);

@@ -8,7 +8,16 @@ export type {
   SessionUser,
   ShellDeps,
 } from './host/host.types.js';
-export { createRegionHost } from './frame/regions.js';
+export { createRegionHost, type ShellRegions } from './frame/regions.js';
+export { createPopups, SHELL_POPUP, type Popups } from './chrome/popups.js';
+export {
+  createPanelTabs,
+  typedTabId,
+  typeKeyOf,
+  type PanelTabs,
+  type TabStrip,
+  type TypedTab,
+} from './chrome/panel-tabs.js';
 export { AppPage } from './loader/app-page.js';
 export { shellVersion } from './version.js';
 export { createAppBars, useAppBars, type AppBarsStore } from './chrome/app-bars.js';

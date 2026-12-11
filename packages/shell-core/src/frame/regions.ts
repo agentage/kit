@@ -1,9 +1,15 @@
 import type { RegionHost, RegionName } from '@agentage/app';
+import { createPanelTabs, type PanelTabs } from '../chrome/panel-tabs.js';
+import { createPopups, type Popups } from '../chrome/popups.js';
 
-// The frame's region nodes; apps reach them through Region (a portal), the shell through the refs.
-export const createRegionHost = (): RegionHost & {
+export type ShellRegions = RegionHost & {
   ref: (name: RegionName) => (el: HTMLElement | null) => void;
-} => {
+  popups: Popups;
+  tabs: PanelTabs;
+};
+
+// The frame's region nodes, popups and typed tabs; apps reach them through Region, Popup, PanelTab.
+export const createRegionHost = (): ShellRegions => {
   const nodes = new Map<RegionName, HTMLElement>();
   const listeners = new Set<() => void>();
   const refs = new Map<RegionName, (el: HTMLElement | null) => void>();
@@ -22,5 +28,7 @@ export const createRegionHost = (): RegionHost & {
     node: (name) => nodes.get(name) ?? null,
     subscribe: (fn) => (listeners.add(fn), () => void listeners.delete(fn)),
     ref,
+    popups: createPopups(),
+    tabs: createPanelTabs(),
   };
 };

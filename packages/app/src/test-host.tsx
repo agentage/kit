@@ -14,9 +14,9 @@ import {
   type TestCall,
   type TestRecord,
 } from './test-parts.js';
-import { createTestSlots, TestSlotNodes } from './test-slots.js';
+import { createTestSlots, TestSlotNodes, type TestTab } from './test-slots.js';
 
-export { createTestRecord, type TestCall, type TestRecord };
+export { createTestRecord, type TestCall, type TestRecord, type TestTab };
 
 export interface TestHostProps {
   id: string;

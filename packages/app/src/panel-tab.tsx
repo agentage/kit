@@ -8,15 +8,20 @@ import { useAppContext } from './context.js';
 type Body = (tab: { key: string; title: string }) => ReactNode;
 
 // `details` is built in: the shell gives its title and icon. Any other type names its own.
-export type PanelTabProps =
+export type PanelTabProps<T extends string = string> =
   | { type: 'details'; title?: never; icon?: never; children: Body }
-  | { type: string; title: string; icon?: ReactNode; children: Body };
+  | {
+      type: T & (T extends 'details' ? never : unknown);
+      title: string;
+      icon?: ReactNode;
+      children: Body;
+    };
 
 const DETAILS_TITLE = 'Details';
 const NONE: readonly PanelTabNode[] = [];
 
 // A type of right panel tab: while the app is mounted the shell lists it in New tab and opens it.
-export const PanelTab = ({ type, title, icon, children }: PanelTabProps) => {
+export const PanelTab = <T extends string>({ type, title, icon, children }: PanelTabProps<T>) => {
   const { id, regions } = useAppContext();
   const key = `${id}:${type}`;
   const name = type === 'details' ? DETAILS_TITLE : (title ?? type);

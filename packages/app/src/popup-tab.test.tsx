@@ -84,3 +84,22 @@ describe('Popup and PanelTab in TestHost', () => {
     expect(document.querySelector('[data-panel-tab]')).toBeNull();
   });
 });
+
+describe('PanelTab props', () => {
+  it('details takes no title or icon; any other type needs a title', () => {
+    const body = () => null;
+    const ok = [
+      <PanelTab key="d" type="details">
+        {body}
+      </PanelTab>,
+      <PanelTab key="h" type="history" title="History">
+        {body}
+      </PanelTab>,
+    ];
+    // @ts-expect-error the shell names the details tab
+    const titled = <PanelTab type="details" title="X" children={body} />;
+    // @ts-expect-error a tab type of the app names itself
+    const untitled = <PanelTab type="history" children={body} />;
+    expect([...ok, titled, untitled]).toHaveLength(4);
+  });
+});

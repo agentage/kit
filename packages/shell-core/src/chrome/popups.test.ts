@@ -114,4 +114,18 @@ describe('panel tabs', () => {
     t.ref(a)(null);
     expect(t.nodes('memory:history').map((n) => n.key)).toEqual(['b.md']);
   });
+
+  it('a tab opened again under the same key shows its new title', async () => {
+    const t = createPanelTabs();
+    const a = { app: 'memory', type: 'history', key: 'a.md', title: 'History: a' };
+    const el = document.createElement('div');
+    t.ref(a)(el);
+    t.ref(a)(null);
+    t.ref({ ...a, title: 'History: renamed' })(el);
+    expect(t.nodes('memory:history').map((n) => n.title)).toEqual(['History: renamed']);
+    const set = t.ref({ ...a, title: 'History: again' });
+    expect(t.ref({ ...a, title: 'History: again' })).toBe(set);
+    await Promise.resolve();
+    expect(t.nodes('memory:history').map((n) => n.title)).toEqual(['History: again']);
+  });
 });

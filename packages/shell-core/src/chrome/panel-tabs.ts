@@ -20,8 +20,9 @@ export const typedTabId = (t: TypedTab) => `ext:${typeKeyOf(t)}:${t.key}`;
 // The tab types the mounted apps registered and the body node of each open typed tab.
 export const createPanelTabs = () => {
   let types: ReadonlyMap<string, PanelTabSpec> = new Map();
-  const nodes = new Map<string, { tab: TypedTab; el: HTMLElement }>();
-  const refs = new Map<string, (el: HTMLElement | null) => void>();
+  type Entry = { tab: TypedTab; set: (el: HTMLElement | null) => void };
+  const nodes = new Map<string, { entry: Entry; el: HTMLElement }>();
+  const entries = new Map<string, Entry>();
   const listeners = new Set<() => void>();
   let cache = new Map<string, readonly PanelTabNode[]>();
   let strip: TabStrip | null = null;
@@ -34,15 +35,28 @@ export const createPanelTabs = () => {
   };
   const read = (key: string): readonly PanelTabNode[] =>
     [...nodes.values()]
-      .filter(({ tab }) => typeKeyOf(tab) === key)
-      .map(({ tab, el }) => ({ key: tab.key, title: tab.title, node: el }));
+      .filter(({ entry }) => typeKeyOf(entry.tab) === key)
+      .map(({ entry: { tab }, el }) => ({ key: tab.key, title: tab.title, node: el }));
+  // One stable setter per mounted tab; the newest title wins, and a detached tab leaves no entry.
   const ref = (tab: TypedTab) => {
     const id = typedTabId(tab);
-    const set =
-      refs.get(id) ??
-      ((el: HTMLElement | null) => (el ? nodes.set(id, { tab, el }) : nodes.delete(id), emit()));
-    refs.set(id, set);
-    return set;
+    const known = entries.get(id);
+    if (known) {
+      const renamed = known.tab.title !== tab.title;
+      known.tab = tab;
+      if (renamed && nodes.has(id)) queueMicrotask(emit);
+      return known.set;
+    }
+    const entry: Entry = {
+      tab,
+      set: (el) => {
+        if (el) nodes.set(id, { entry, el });
+        else if (nodes.get(id)?.entry === entry) (nodes.delete(id), entries.delete(id));
+        emit();
+      },
+    };
+    entries.set(id, entry);
+    return entry.set;
   };
   return {
     register: (key: string, spec: PanelTabSpec) => {

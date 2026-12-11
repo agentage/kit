@@ -29,6 +29,9 @@
   --ib: 28px;
   --ib-sm: 24px;
   --ib-gap: 4px;
+  /* One gap between neighbor area boxes (the panel gap plus its two borders is the same 8px) and the air inside a stacked left box. */
+  --box-gap: 8px;
+  --box-pad: 3px;
   --inset: calc(var(--row-mx) + var(--row-px));
   --body-pad: var(--inset);
   --r-card: 10px;
@@ -297,27 +300,32 @@ aside.insp > .rz-v {
 .sidepane > .rz-v {
   top: 0;
   bottom: 0;
-  right: -1px;
+  right: calc(var(--box-gap) / 2 - 1px);
   background: var(--line);
 }
+/* The pane keeps --side-w and the drag base; its right padding is the gap, so main does not move. */
 .sidepane {
   border-right: 0;
+  padding-right: var(--box-gap);
+}
+.bottom {
+  margin-top: var(--box-gap);
 }
 .bottom > .rz-h {
   left: 0;
   right: 0;
-  top: -1px;
+  top: calc(-1 * var(--box-gap) / 2 - 1px);
 }
 
 /* One header row for the three panels. Every area box spans from the panel's inner edge to the next box
-   (one --ib-gap) and is one control high; the first and last box keep the row inset as their own padding. */
+   (one --box-gap) and is one control high; the first and last box keep the row inset as their own padding. */
 .phead,
 .lhead {
   height: var(--head-h);
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--ib-gap);
+  gap: var(--box-gap);
   min-width: 0;
   padding: 0;
 }
@@ -361,6 +369,7 @@ aside.insp > .rz-v {
 }
 .chead .lgrp {
   flex: 1;
+  gap: var(--box-gap);
 }
 .rtabs {
   flex: 1;
@@ -380,7 +389,7 @@ aside.insp > .rz-v {
 /* Empty, it stays a thin box, so the title text still starts at the body inset (the title pads 8px). */
 .chead .lead:empty {
   display: flex;
-  padding-left: calc(var(--body-pad) - var(--ib-gap) - 8px);
+  padding-left: calc(var(--body-pad) - var(--box-gap) - 8px);
 }
 .navshow + .lead:empty {
   display: none;
@@ -437,21 +446,16 @@ aside.insp > .rz-v {
 
 /* left: the nav, apps and app section boxes span the panel; their rows keep the row inset */
 nav.side .mid {
-  padding: 0 0 8px;
-  gap: var(--row-stack);
+  padding: 0 0 var(--box-gap);
+  gap: var(--box-gap);
 }
-/* The 2px top lives inside the box, so every panel body starts at the header's bottom edge. */
-.lnav {
-  display: flex;
-  flex-direction: column;
-  gap: var(--row-stack);
-  padding-top: 2px;
-}
+/* The padding lives inside each box, so every panel body starts at the header's bottom edge. */
+.lnav,
 .lgroup {
-  margin-top: 12px;
   display: flex;
   flex-direction: column;
   gap: var(--row-stack);
+  padding: var(--box-pad) 0;
 }
 .ghead {
   display: flex;

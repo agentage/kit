@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RightTab } from './frame.types.js';
 
-export const INBOX: RightTab = { id: 'inbox', kind: 'inbox', title: 'Inbox' };
-
 export type RightMode = 'split' | 'full';
 
-// The URL value of a tab (`?tab=`): `inbox`, `{type}` or `{type}:{key}`.
-export const urlOf = (t: RightTab): string =>
-  t.kind === 'inbox' ? 'inbox' : t.key ? `${t.type}:${t.key}` : (t.type ?? '');
+// The URL value of a tab (`?tab=`): `{type}` or `{type}:{key}`.
+export const urlOf = (t: RightTab): string => (t.key ? `${t.type}:${t.key}` : (t.type ?? ''));
 
 // The strip as one value: what `apply` sets when typed tabs leave or come back.
 export interface Strip {
@@ -61,7 +58,7 @@ export const useRightTabs = (input: Input) => {
   };
   const fromUrl = (tab: string | null) => {
     if (tab === null) return open && (setOpen(false), setMode('split'));
-    const hit = tabs.find((t) => urlOf(t) === tab) ?? (tab === 'inbox' ? INBOX : null);
+    const hit = tabs.find((t) => urlOf(t) === tab);
     if (hit) show(hit, false);
     else setPending(tab);
   };

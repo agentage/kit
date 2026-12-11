@@ -10,6 +10,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | null = null;
 const mount = async (over: Partial<FrameProps> = {}) => {
+  const slots = createRegionHost();
+  slots.tabs.register('memory:history', { title: 'History' });
   const props: FrameProps = {
     rows: [{ id: 'memory', title: 'Memory', href: '/memory', icon: null, current: true }],
     account: { label: 'Alex Doe', initials: 'AD' },
@@ -17,7 +19,8 @@ const mount = async (over: Partial<FrameProps> = {}) => {
     title: 'Memory',
     tab: null,
     setTab: vi.fn(),
-    regionRef: createRegionHost().ref,
+    regionRef: slots.ref,
+    slots,
     onNavigate: vi.fn(),
     children: <p>app</p>,
     ...over,
@@ -79,7 +82,7 @@ describe('Frame slots', () => {
 
   it('closing the last tab of the right panel closes it and clears the tab key', async () => {
     const setTab = vi.fn();
-    history.replaceState(null, '', '/?tab=inbox');
+    history.replaceState(null, '', '/?tab=history');
     const { el } = await mount({ setTab });
     expect(el.querySelector('.app')?.classList.contains('r-open')).toBe(true);
     await click(el.querySelector('.tab[aria-selected="true"] .tabx'));
@@ -105,19 +108,18 @@ describe('Frame slots', () => {
     expect(menuItems()).toContain('Command list');
   });
 
-  it('the command list adds Open inbox and Toggle bottom panel while a bottom region shows', async () => {
+  it('the command list adds Toggle right panel with a tab type and Toggle bottom panel with a bottom region', async () => {
     await mount({ bottom: { title: 'Activity' } });
     await press('k', { ctrlKey: true });
     const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
     expect(options).toEqual([
       'Go to Memory',
-      'Open inbox',
       'Open settings',
       'Toggle sidebar',
       'Toggle right panel',
       'Toggle bottom panel',
     ]);
-    await click(document.querySelectorAll('[role="option"]')[5]);
+    await click(document.querySelectorAll('[role="option"]')[4]);
     expect(document.documentElement.classList.contains('bo')).toBe(true);
   });
 

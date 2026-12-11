@@ -20,7 +20,6 @@ test('an app page: rows, the user, api, notify, the Details tab', async ({ page 
   await expect(main(page)).toContainText('pong hi');
   await main(page).getByRole('button', { name: 'Notify' }).click();
   await expect(page.getByRole('status')).toContainText('Notified');
-  await expect(page.locator('.inbox .pill')).toHaveText('1 unread');
   await main(page).getByRole('button', { name: 'Details' }).click();
   await expect(page).toHaveURL(/\?tab=details$/);
   await expect(page.locator('#aside .rtyped')).toContainText('probe details');

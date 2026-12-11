@@ -11,6 +11,10 @@ export interface NavRow {
   at?: string;
   // The items under the row: the ones the extension declares, or the open app's pages.
   items?: NavItemView[];
+  // `agentage.app.pinned`: listed in the first group, above Apps.
+  pinned?: boolean;
+  // `agentage.app.settings`: the app's settings page, an entry in the settings dialog.
+  settings?: { title: string; href: string };
 }
 
 export type NavItemView = PageItem & { icon?: ReactNode };
@@ -45,10 +49,10 @@ export interface PageItem {
   current?: boolean;
 }
 
-// One tab of the right panel: the shell's Inbox or a tab of an app's `PanelTab` type.
+// One tab of the right panel: a tab of an app's `PanelTab` type.
 export interface RightTab {
   id: string;
-  kind: 'inbox' | 'typed';
+  kind: 'typed';
   title: string;
   // The app id, the `PanelTab` type and the key of a `typed` tab.
   app?: string;

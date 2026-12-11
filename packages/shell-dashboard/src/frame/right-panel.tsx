@@ -1,6 +1,5 @@
 import type { PanelTabs } from '@agentage/shell-core';
 import { Maximize2, Minimize2, PanelRight } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { focusSoon } from './focus.js';
 import { Tip } from './left-rows.js';
 import { ASIDE_SPLIT, Splitter } from './splitter.js';
@@ -19,12 +18,10 @@ interface Props {
   typed: PanelTabs;
   types: TabTypes;
   app?: string;
-  // The shell's Inbox body, drawn while the Inbox tab is active.
-  inbox?: ReactNode;
 }
 
 // The right card: tabs over one tab panel; each open typed tab has its own body node.
-export const RightPanel = ({ tabs, typed, types, app, inbox }: Props) => {
+export const RightPanel = ({ tabs, typed, types, app }: Props) => {
   const cur = tabs.current;
   const full = tabs.mode === 'full';
   const hide = () => (tabs.closePanel(), focusSoon(SHOW_RIGHT));
@@ -54,18 +51,15 @@ export const RightPanel = ({ tabs, typed, types, app, inbox }: Props) => {
         role="tabpanel"
         aria-labelledby={cur ? tabId(cur) : undefined}
       >
-        {cur?.kind === 'inbox' && <div className="rinbox">{inbox}</div>}
-        {tabs.tabs
-          .filter((t) => t.kind === 'typed')
-          .map((t) => (
-            <div
-              key={t.id}
-              className="rapp rtyped"
-              data-api="<PanelTab>"
-              hidden={t.id !== cur?.id}
-              ref={typed.ref(asTyped(t))}
-            />
-          ))}
+        {tabs.tabs.map((t) => (
+          <div
+            key={t.id}
+            className="rapp rtyped"
+            data-api="<PanelTab>"
+            hidden={t.id !== cur?.id}
+            ref={typed.ref(asTyped(t))}
+          />
+        ))}
       </div>
     </aside>
   );

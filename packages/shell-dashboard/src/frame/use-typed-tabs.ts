@@ -81,7 +81,7 @@ const titleOf = (spec: PanelTabSpec, key: string) =>
 const usePending = (tabs: RightTabs, types: ReadonlyMap<string, PanelTabSpec>, app?: string) => {
   const { pending, setPending, add } = tabs;
   useEffect(() => {
-    if (!pending || pending === 'inbox' || !app) return;
+    if (!pending || !app) return;
     const [type = '', ...rest] = pending.split(':');
     const spec = types.get(typeKeyOf({ app, type }));
     if (!spec) return;

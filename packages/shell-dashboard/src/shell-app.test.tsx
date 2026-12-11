@@ -146,7 +146,6 @@ describe('ShellApp', () => {
     expect(main().querySelector('output')?.textContent).toBe('/api/probe/echo');
     await click('Notify');
     expect(document.querySelector('[data-slot="toast"]')?.textContent).toContain('Notified');
-    expect(el().querySelector('.inbox .pill')?.textContent).toBe('1 unread');
     await click('Details');
     expect(location.search).toBe('?tab=details');
     expect(main().textContent).toContain('At /?tab=details');
@@ -218,7 +217,7 @@ describe('ShellApp', () => {
     expect(main().textContent).toContain('Fixture was removed');
   });
 
-  it('a session event reloads the user; the inbox lists notices in the right panel', async () => {
+  it('a session event reloads the user', async () => {
     await start('/probe');
     host.state.session = {
       user: { id: 'u1', email: 'e@x.test', name: 'Alex Doe' },
@@ -227,11 +226,6 @@ describe('ShellApp', () => {
     await act(async () => host.emit('session'));
     await flush();
     expect(el().querySelector('[data-region="account"]')?.textContent).toContain('Alex Doe');
-    await click('Notify');
-    await act(async () => el().querySelector<HTMLButtonElement>('button.inbox')?.click());
-    expect(location.search).toBe('?tab=inbox');
-    expect(el().querySelector('#aside .tab[aria-selected="true"]')?.textContent).toBe('Inbox');
-    expect(el().querySelector('#aside .rinbox [data-inbox]')?.textContent).toContain('Notified');
   });
 
   it('a reconnected feed fetches discovery and session again', async () => {

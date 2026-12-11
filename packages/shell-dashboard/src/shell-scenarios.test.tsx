@@ -12,7 +12,9 @@ let root: Root | null = null;
 const flush = () => act(async () => new Promise((done) => setTimeout(done, 0)));
 const page = (name: string) => document.querySelector(`[data-page="${name}"]`);
 const rowLabels = () =>
-  [...document.querySelectorAll('[data-shell-area="nav"] > .row .lbl')].map((l) => l.textContent);
+  [...document.querySelectorAll('[data-shell-area="search"] > .row .lbl')].map(
+    (l) => l.textContent
+  );
 
 const IN: Session = { user: { id: 'u1' }, host: { kind: 'local' } };
 const EMPTY: Discovery = { ...DOC, extensions: [] };
@@ -68,20 +70,32 @@ describe('the shell with no extension', () => {
     expect(location.pathname).toBe('/');
   });
 
-  it.each([
-    ['/market', 'Extensions market is not installed', 'agentage extension install market'],
-    ['/factory', 'Automations is not installed', 'agentage extension install factory'],
-  ])('%s with no such extension is a shell page with the install command', async (path, h, cmd) => {
-    await start(EMPTY, IN, path);
-    expect(page('not-installed')?.textContent).toContain(h);
-    expect(page('not-installed')?.textContent).toContain(cmd);
-    expect(page('not-found')).toBeNull();
+  it('the welcome page gives the first install command with a copy button', async () => {
+    await start(EMPTY, IN);
+    expect(page('welcome')?.querySelector('code')?.textContent).toBe(
+      'agentage extension install market'
+    );
+    const copy = [...(page('welcome')?.querySelectorAll('button') ?? [])].map(
+      (b) => b.getAttribute('aria-label') ?? b.textContent
+    );
+    expect(copy.join()).toContain('Copy install command');
   });
 
-  it('keeps every shell row and offers Install extension', async () => {
+  it.each(['/market', '/factory', '/inbox'])(
+    '%s with no such extension is the plain Not found page',
+    async (path) => {
+      await start(EMPTY, IN, path);
+      expect(page('not-found')).not.toBeNull();
+      expect(page('not-installed')).toBeNull();
+    }
+  );
+
+  it('the left panel has Search only, no shell rows, no right panel toggle', async () => {
     await start(EMPTY, IN);
-    expect(rowLabels()).toEqual(['Search', 'Inbox', 'Automations', 'Extensions market']);
-    expect(document.querySelector('[aria-label="Install extension"]')).not.toBeNull();
+    expect(rowLabels()).toEqual(['Search']);
+    expect(document.querySelector('[aria-label="Install extension"]')).toBeNull();
+    expect(document.querySelector('[data-shell-area="pinned"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Show right panel"]')).toBeNull();
   });
 
   it('an unknown path is still Not found', async () => {
@@ -93,7 +107,7 @@ describe('the shell with no extension', () => {
 describe('the shell signed out', () => {
   const OUT: Session = { user: null, host: { kind: 'local' }, signIn: '/shell/sign-in' };
 
-  it('shows the sign-in page with the safe link, focus on it, no apps and no inbox', async () => {
+  it('shows the sign-in page with the safe link, focus on it, no apps', async () => {
     await start(DOC, OUT, '/probe');
     const link = page('sign-in')?.querySelector('a');
     expect(link?.getAttribute('href')).toBe('/shell/sign-in');

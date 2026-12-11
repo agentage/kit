@@ -242,40 +242,6 @@ nav.side .sep {
   padding: 0 5px;
   color: var(--color-muted-foreground);
 }
-.pill {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--r-card);
-  background: var(--color-primary);
-  color: var(--color-background);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-strong);
-  display: grid;
-  place-items: center;
-}
-.pill[hidden] {
-  display: none;
-}
-.bellwrap {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-.dot {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  box-shadow: 0 0 0 2px var(--color-background);
-  display: none;
-}
-.dot.on {
-  display: block;
-}
 .sect {
   padding: 12px 18px 4px;
   font-size: var(--text-meta);
@@ -701,39 +667,6 @@ dt {
 dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.nitem {
-  display: flex;
-  gap: 10px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--color-border);
-}
-.nitem .nd {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  margin-top: 6px;
-  flex: none;
-}
-.nitem.read .nd {
-  background: var(--color-accent);
-}
-.nitem b {
-  display: block;
-  font-weight: var(--weight-strong);
-  font-size: var(--text-row);
-}
-.nitem span {
-  font-size: var(--text-meta);
-  color: var(--color-muted-foreground);
-}
-.ntools {
-  display: flex;
-  align-items: center;
-  margin-bottom: 4px;
-  font-size: var(--text-meta);
-  color: var(--color-muted-foreground);
 }
 
 /* toasts + palette */

@@ -66,22 +66,28 @@ describe('Frame', () => {
     expect(el.querySelector('[aria-current="page"]')?.textContent).toBe('Probe');
   });
 
-  it('no built-in app row: with no extension the nav box keeps every shell row', async () => {
-    const { el } = await mount({ rows: [], unread: 2 });
-    const rows = [...el.querySelectorAll('[data-shell-area="nav"] > .row')];
-    expect(rows.map((r) => r.querySelector('.lbl')?.textContent)).toEqual([
-      'Search',
-      'Inbox',
-      'Automations',
-      'Extensions market',
-    ]);
-    expect(el.querySelector('button.inbox .pill')?.textContent).toBe('2 unread');
-    expect(el.querySelector('[data-shell-area="apps"] .lrow')).toBeNull();
+  it('no built-in app row: with no extension the left panel has Search and an empty Apps group', async () => {
+    const { el } = await mount({ rows: [] });
+    const rows = [...el.querySelectorAll('[data-shell-area="search"] > .row')];
+    expect(rows.map((r) => r.querySelector('.lbl')?.textContent)).toEqual(['Search']);
+    expect(el.querySelector('[data-shell-area="apps"] .gempty')?.textContent).toBe(
+      'No extensions installed'
+    );
+    expect(el.querySelector('[data-shell-area="pinned"]')).toBeNull();
+    expect(el.querySelector('[aria-label="Install extension"]')).toBeNull();
   });
 
-  it('the inbox button has no count with 0 notices', async () => {
-    const { el } = await mount({ unread: 0 });
-    expect(el.querySelector('button.inbox')?.textContent).toBe('Inbox');
+  it('pinned rows come first, in their own group above Apps', async () => {
+    const rows = [
+      { id: 'probe', title: 'Probe', href: '/probe', icon: null },
+      { id: 'inbox', title: 'Inbox', href: '/inbox', icon: null, pinned: true },
+    ];
+    const { el } = await mount({ rows });
+    const labels = (area: string) =>
+      [...el.querySelectorAll(`[data-shell-area="${area}"] .lrow .lbl`)].map((l) => l.textContent);
+    expect(labels('pinned')).toEqual(['Inbox']);
+    expect(labels('apps')).toEqual(['Probe']);
+    expect(el.querySelector('[data-shell-area="pinned"] .ghead')).toBeNull();
   });
 
   it('a nav row navigates without a page load', async () => {
@@ -120,14 +126,7 @@ describe('Frame', () => {
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.getAttribute('aria-label')).toBe('Command list');
     const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
-    expect(options).toEqual([
-      'Go to Probe',
-      'Go to Fixture',
-      'Open inbox',
-      'Open settings',
-      'Toggle sidebar',
-      'Toggle right panel',
-    ]);
+    expect(options).toEqual(['Go to Probe', 'Go to Fixture', 'Open settings', 'Toggle sidebar']);
     await act(async () =>
       document.querySelectorAll<HTMLButtonElement>('[role="option"]')[1]?.click()
     );
@@ -153,8 +152,10 @@ describe('Frame', () => {
 
   it('the right panel splitter grows to the left; drag follows the pointer', async () => {
     const setTab = vi.fn();
-    history.replaceState(null, '', '/?tab=inbox');
-    const { el } = await mount({ setTab });
+    history.replaceState(null, '', '/?tab=history');
+    const slots = createRegionHost();
+    slots.tabs.register('probe:history', { title: 'History' });
+    const { el } = await mount({ setTab, slots });
     expect(el.querySelector('.app')?.classList.contains('r-open')).toBe(true);
     const sep = el.querySelector<HTMLElement>('[aria-label="Resize right panel"]')!;
     await press('ArrowLeft', { shiftKey: true }, sep);

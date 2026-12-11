@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 for (const width of [1280, 1024, 400]) {
   for (const nav of ['open', 'collapsed']) {
-    for (const url of ['/fixture.html', '/fixture.html?tab=inbox']) {
+    for (const url of ['/fixture.html', '/fixture.html?tab=history']) {
       test(`no sideways overflow at ${width} px, sidebar ${nav}, ${url}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
         await page.addInitScript(

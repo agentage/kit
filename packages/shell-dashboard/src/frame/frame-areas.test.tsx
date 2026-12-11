@@ -48,7 +48,7 @@ describe('Frame areas', () => {
     expect(names(el)).toEqual([
       'shell: host',
       'shell: history',
-      'shell: nav',
+      'shell: search',
       'shell: apps',
       'region: nav (empty)',
       'shell: account',
@@ -67,16 +67,11 @@ describe('Frame areas', () => {
     ]);
   });
 
-  it('one nav box holds Search, Inbox and the shell rows; Inbox is shell code, not a region', async () => {
-    const el = await mount({ unread: 2 });
-    const rows = [...el.querySelectorAll('[data-shell-area="nav"] > .row')];
-    expect(rows.map((r) => r.querySelector('.lbl')?.textContent)).toEqual([
-      'Search',
-      'Inbox',
-      'Automations',
-      'Extensions market',
-    ]);
-    expect(el.querySelector('button.inbox .pill')?.textContent).toBe('2 unread');
+  it('the search box holds Search only; the shell has no Inbox and no shell rows', async () => {
+    const el = await mount();
+    const rows = [...el.querySelectorAll('[data-shell-area="search"] > .row')];
+    expect(rows.map((r) => r.querySelector('.lbl')?.textContent)).toEqual(['Search']);
+    expect(el.querySelector('[data-shell-area="nav"]')).toBeNull();
     expect(el.querySelector('[data-region="notices"]')).toBeNull();
   });
 });

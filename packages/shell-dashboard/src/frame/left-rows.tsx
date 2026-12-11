@@ -1,8 +1,7 @@
 import { Tooltip } from '@agentage/components/tooltip';
-import { ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 
-const I = { className: 'i', 'aria-hidden': true } as const;
 // One tooltip delay for every icon button of the frame.
 export const TIP_DELAY = 500;
 export type Go = (e: MouseEvent<HTMLAnchorElement>, href: string) => void;
@@ -40,20 +39,15 @@ export const GroupHead = ({
   title,
   open,
   onToggle,
-  action,
 }: {
   title: string;
   open: boolean;
   onToggle: () => void;
-  action?: ReactNode;
 }) => (
   <div className="ghead">
     <button className="gtitle" aria-expanded={open} onClick={onToggle}>
       {title}
       <ChevronRight className="i chev" aria-hidden="true" />
     </button>
-    {action && <span className="gact">{action}</span>}
   </div>
 );
-
-export const addIcon = <Plus {...I} />;

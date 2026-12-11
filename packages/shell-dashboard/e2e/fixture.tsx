@@ -21,6 +21,8 @@ const PAGES = ['Overview', 'Last 24 h', 'Last 7 d'].map((title, i) => ({
 }));
 
 const regions = createRegionHost();
+// One tab type, so `?tab=history` opens the right panel (the shell has no tab of its own).
+regions.tabs.register('platform:history', { title: 'History' });
 const go = (href: string) => history.pushState(null, '', href);
 
 const Fixture = () => (
@@ -36,7 +38,6 @@ const Fixture = () => (
     version={shellVersion()}
     title="Overview"
     pages={PAGES}
-    unread={3}
     bottom={{ title: 'Log tail', count: 2 }}
     tab={useRoute().tab}
     setTab={setTab}

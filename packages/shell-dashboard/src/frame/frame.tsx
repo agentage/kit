@@ -37,7 +37,6 @@ export interface FrameProps {
   // The `?tab=` of the URL and its writer; the right panel tabs follow it both ways.
   tab: string | null;
   setTab: (tab: string | null, push?: boolean) => void;
-  unread?: number;
   // The bar of the mounted `<Region name="bottom">`; none hides the bottom panel.
   bottom?: RegionInfo;
   // The installed apps and versions, listed in the account popover.
@@ -49,8 +48,6 @@ export interface FrameProps {
   // The popups and typed tabs the apps register; tests may leave them out.
   slots?: Pick<ShellRegions, 'popups' | 'tabs'>;
   onNavigate: (href: string) => void;
-  // The shell's Inbox body, drawn in the Inbox tab.
-  inbox?: ReactNode;
   // Demo: the port of the open app for the review bar.
   reviewPort?: ShellPort | null;
   children: ReactNode;
@@ -74,7 +71,6 @@ export const Frame = (p: FrameProps) => {
   const commands = frameCommands(
     {
       ...p,
-      onInbox: locked ? undefined : right.onInbox,
       onDetails: right.onDetails,
       onSettings: () => setSettings('account'),
       onToggleRight: locked ? undefined : right.toggleRight,
@@ -103,9 +99,7 @@ export const Frame = (p: FrameProps) => {
           account={p.account}
           version={p.version}
           apps={p.apps ?? []}
-          unread={p.unread ?? 0}
           onMenu={state.toggleNav}
-          onInbox={locked ? undefined : right.onInbox}
           onPalette={() => state.setPalette(true)}
           onNavigate={p.onNavigate}
         />
@@ -122,10 +116,8 @@ export const Frame = (p: FrameProps) => {
             onNavigate: p.onNavigate,
           }}
           access={p.access}
-          unread={p.unread ?? 0}
           state={state}
           onNavigate={p.onNavigate}
-          onInbox={right.onInbox}
           onSettings={(s) => setSettings(s ?? 'account')}
           host={desktop}
         />
@@ -167,9 +159,7 @@ export const Frame = (p: FrameProps) => {
             regionRef={p.regionRef}
           />
         </div>
-        {!locked && (
-          <RightPanel tabs={tabs} typed={typed} types={right.types} app={app} inbox={p.inbox} />
-        )}
+        {!locked && <RightPanel tabs={tabs} typed={typed} types={right.types} app={app} />}
       </div>
       <div className="desk-reserve" aria-hidden="true" />
       <button

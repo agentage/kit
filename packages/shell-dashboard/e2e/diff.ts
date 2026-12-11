@@ -38,6 +38,6 @@ export const CONTENT = [
   '.bhead .err',
 ].join(', ');
 export const CHROME_ONLY = `${CONTENT} { visibility: hidden !important; }`;
-// The prototype's Inbox nav row: the shell has no built-in nav row (its inbox is in the foot).
+// The prototype's Inbox nav row: the shell has no built-in nav row and no Inbox.
 export const NOT_CHROME = '.sect, #recent, #inboxBtn { display: none !important; }';
 export const NO_SWITCHER = '#sw { display: none !important; }';

@@ -38,6 +38,11 @@ const itemsOf = (x: AppExtension, here: Here): NavItemView[] | undefined => {
   }));
 };
 
+const settingsOf = ({ id, app }: AppExtension) => {
+  const path = app.settings?.path.replace(/^\/+|\/+$/g, '') ?? '';
+  return { title: app.settings?.title ?? app.title, href: `/${id}${path && `/${path}`}` };
+};
+
 export const navRowsOf = (
   rows: AppExtension[],
   here: Here,
@@ -51,4 +56,6 @@ export const navRowsOf = (
     current: x.id === here.id,
     icon: <AppIcon name={x.app.icon} />,
     items: itemsOf(x, here),
+    ...(x.app.pinned && { pinned: true }),
+    ...(x.app.settings && { settings: settingsOf(x) }),
   }));

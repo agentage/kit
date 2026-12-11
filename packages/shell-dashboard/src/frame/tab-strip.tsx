@@ -1,5 +1,5 @@
 import type { PanelTabSpec } from '@agentage/app';
-import { Bell, Info, PanelRight, X } from 'lucide-react';
+import { Info, PanelRight, X } from 'lucide-react';
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { focusSoon } from './focus.js';
 import type { RightTab } from './frame.types.js';
@@ -8,9 +8,8 @@ import type { RightTabs } from './use-right-tabs.js';
 const I = { className: 'i', 'aria-hidden': true } as const;
 export type TabTypes = ReadonlyMap<string, PanelTabSpec>;
 
-// The shell draws the icon of its Inbox and of the built-in Details type.
+// The shell draws the icon of the built-in Details type.
 export const iconOf = (t: RightTab, types?: TabTypes): ReactNode => {
-  if (t.kind === 'inbox') return <Bell {...I} />;
   if (t.type === 'details') return <Info {...I} />;
   return types?.get(`${t.app}:${t.type}`)?.icon ?? <PanelRight {...I} />;
 };

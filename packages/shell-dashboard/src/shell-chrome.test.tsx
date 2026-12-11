@@ -6,8 +6,6 @@ import { mountShell } from './test-support/mount-shell.js';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 let shell = mountShell();
-const pill = () => shell.el().querySelector<HTMLElement>('.inbox .pill')!;
-const inbox = () => shell.el().querySelector('#aside .rinbox [data-inbox]');
 const toasts = () => [...document.querySelectorAll('[data-slot="toast"]')];
 
 beforeEach(() => {
@@ -19,33 +17,17 @@ afterEach(() => {
 });
 
 describe('shell chrome', () => {
-  it('a toast leaves after 5 s; the inbox keeps the notice; opening it clears the count', async () => {
+  it('a toast leaves after 5 s; the shell keeps no inbox, count or history', async () => {
     await shell.start('/probe');
     vi.useFakeTimers();
     await shell.click('Notify');
     await shell.click('Fail');
     expect(toasts()).toHaveLength(2);
-    expect(pill().textContent).toBe('2 unread');
     await act(async () => vi.advanceTimersByTime(5001));
     expect(toasts()).toHaveLength(0);
-    expect(pill().hidden).toBe(false);
     vi.useRealTimers();
-    await act(async () => shell.el().querySelector<HTMLButtonElement>('button.inbox')?.click());
-    expect(location.search).toBe('?tab=inbox');
-    expect(inbox()?.textContent).toContain('Notified');
-    expect(inbox()?.textContent).toContain('Failed');
-    expect(inbox()?.querySelectorAll('time')).toHaveLength(2);
-    expect(shell.el().querySelector('.inbox .pill')).toBeNull();
-  });
-
-  it('a notice that comes while the inbox is open is unread until Mark all read', async () => {
-    await shell.start('/probe?tab=inbox');
-    await shell.click('Notify');
-    expect(pill().textContent).toBe('1 unread');
-    expect(inbox()?.textContent).toContain('1 unread');
-    await shell.click('Mark all read', inbox()!);
-    expect(shell.el().querySelector('.inbox .pill')).toBeNull();
-    expect(inbox()?.querySelector('.nitem.read')).not.toBeNull();
+    expect(shell.el().querySelector('.inbox, .pill, [data-inbox]')).toBeNull();
+    expect(shell.el().textContent).not.toContain('Inbox');
   });
 
   it('toast colours come from the components variants by kind', async () => {

@@ -68,8 +68,8 @@ test.describe('desktop', () => {
     await expect(list).toBeHidden();
   });
 
-  test('the right panel opens from ?tab=inbox with its own splitter', async ({ page }) => {
-    await page.goto('/fixture.html?tab=inbox');
+  test('the right panel opens from ?tab=history with its own splitter', async ({ page }) => {
+    await page.goto('/fixture.html?tab=history');
     await expect(page.getByRole('complementary', { name: 'Right panel' })).toBeVisible();
     await expect(page.getByRole('separator', { name: 'Resize right panel' })).toBeVisible();
   });

@@ -23,7 +23,7 @@ for (const width of [1280, 400]) {
     });
 
     test('the right panel closes with its Hide button; axe 0 while open', async ({ page }) => {
-      await page.goto('/fixture.html?tab=inbox');
+      await page.goto('/fixture.html?tab=history');
       const panel = page.getByRole('complementary', { name: 'Right panel' });
       await expect(panel).toBeVisible();
       expect(await axe(page)).toEqual([]);
@@ -40,6 +40,7 @@ for (const width of [1280, 400]) {
       // No built-in nav row: the left menu comes only from extensions.
       await expect(page.locator('#nav .mid > .row:not(.search)')).toHaveCount(0);
       await expect(page.locator('#nav .mid')).not.toContainText('Inbox');
+      await expect(page.getByRole('button', { name: 'Show right panel' })).toHaveCount(0);
       expect(await axe(page)).toEqual([]);
     });
   });

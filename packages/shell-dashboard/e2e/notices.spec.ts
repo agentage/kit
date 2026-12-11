@@ -14,7 +14,9 @@ for (const width of [1280, 400]) {
   test.describe(`notices at ${width} px`, () => {
     test.use({ viewport: { width, height: 800 } });
 
-    test('one toast per kind, axe 0; the inbox keeps them after 5 s', async ({ page }) => {
+    test('one toast per kind, axe 0; they leave after 5 s and no inbox keeps them', async ({
+      page,
+    }) => {
       await page.goto('/probe');
       for (const name of ['Notify', 'Say ok', 'Say error'])
         await main(page).getByRole('button', { name, exact: true }).click();
@@ -23,16 +25,7 @@ for (const width of [1280, 400]) {
       await page.screenshot({ path: `${SHOTS}toasts-${width}.png` });
       expect(await axe(page)).toEqual([]);
       await expect(toasts).toHaveCount(0, { timeout: 7000 });
-      const inboxBtn =
-        width < 760
-          ? page.locator('[data-region="mobile-header"]').getByRole('button', { name: 'Inbox' })
-          : page.locator('button.inbox');
-      await inboxBtn.click();
-      const inbox = page.locator('[data-inbox]');
-      for (const t of ['Notified', 'Saved', 'Broke']) await expect(inbox).toContainText(t);
-      await expect(page.locator('.inbox .pill')).toBeHidden();
-      await page.screenshot({ path: `${SHOTS}inbox-${width}.png` });
-      expect(await axe(page)).toEqual([]);
+      await expect(page.getByRole('button', { name: 'Inbox' })).toHaveCount(0);
     });
 
     test('the title page menu of the open app, axe 0 while open', async ({ page }) => {

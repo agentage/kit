@@ -1,21 +1,11 @@
 import { Kbd } from '@agentage/components/kbd';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Bell,
-  Blocks,
-  PanelLeft,
-  Search,
-  Server,
-  Settings,
-  Workflow,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, PanelLeft, Search, Server, Settings } from 'lucide-react';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { AccountPopover, type AccountPopoverProps } from './account-popover.js';
 import type { RegionName } from '@agentage/app';
 import { AppRow, useAppsOpen } from './app-rows.js';
 import type { NavRow } from './frame.types.js';
-import { GroupHead, Tip, addIcon, type Go } from './left-rows.js';
+import { GroupHead, Tip, type Go } from './left-rows.js';
 import { HostSelect } from './host-select.js';
 import { focusSoon } from './focus.js';
 import { Logo } from './logo.js';
@@ -30,10 +20,8 @@ interface Props {
   rows: NavRow[];
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
   account: AccountPopoverProps;
-  unread: number;
   state: FrameState;
   onNavigate: (href: string) => void;
-  onInbox: () => void;
   onSettings: (section?: string) => void;
   // Desktop mode only: the host select right of the logo.
   host: boolean;
@@ -59,17 +47,8 @@ const Action = ({
   </button>
 );
 
-// The left card: the header (host, history), then nav, apps with their items, the app's nav, the foot.
-export const LeftPanel = ({
-  access,
-  rows,
-  regionRef,
-  account,
-  unread,
-  state,
-  host,
-  ...on
-}: Props) => {
+// The left card: the header (host, history), Search, pinned rows, apps with their items, the app's nav, the foot.
+export const LeftPanel = ({ access, rows, regionRef, account, state, host, ...on }: Props) => {
   const out = access === 'out';
   const [appsOpen, setAppsOpen] = useState(true);
   const items = useAppsOpen();
@@ -80,8 +59,11 @@ export const LeftPanel = ({
     state.setDrawer(false);
     on.onNavigate(href);
   };
-  // A button is not a link: after it navigates, focus goes to the page, never to body.
-  const open = (href: string) => (on.onNavigate(href), focusSoon('#main'));
+  const pinned = rows.filter((r) => r.pinned);
+  const apps = rows.filter((r) => !r.pinned);
+  const appRow = (r: NavRow) => (
+    <AppRow key={r.id} row={r} go={go} open={items.isOpen(r)} onOpen={(v) => items.set(r, v)} />
+  );
   return (
     <nav
       className="side panel"
@@ -107,7 +89,7 @@ export const LeftPanel = ({
         </div>
       </div>
       <div className="mid">
-        <div className="lnav" data-shell-area="nav">
+        <div className="lnav" data-shell-area="search">
           <Action
             icon={<Search {...I} />}
             label="Search"
@@ -115,56 +97,17 @@ export const LeftPanel = ({
             hint={<Kbd>Ctrl K</Kbd>}
             onClick={() => state.setPalette(true)}
           />
-          {!out && (
-            <>
-              <Action
-                icon={<Bell {...I} />}
-                label="Inbox"
-                className="row inbox"
-                hint={
-                  unread ? (
-                    <span className="pill">
-                      {unread}
-                      <span className="sr-only"> unread</span>
-                    </span>
-                  ) : undefined
-                }
-                onClick={on.onInbox}
-              />
-              <Action
-                icon={<Workflow {...I} />}
-                label="Automations"
-                onClick={() => open('/factory')}
-              />
-              <Action
-                icon={<Blocks {...I} />}
-                label="Extensions market"
-                onClick={() => open('/market')}
-              />
-            </>
-          )}
         </div>
+        {!out && pinned.length > 0 && (
+          <div className="lgroup" data-shell-area="pinned" role="group" aria-label="Pinned">
+            {pinned.map(appRow)}
+          </div>
+        )}
         {!out && (
           <div className="lgroup" data-shell-area="apps" role="group" aria-label="Apps">
-            <GroupHead
-              title="Apps"
-              open={appsOpen}
-              onToggle={() => setAppsOpen(!appsOpen)}
-              action={
-                <Tip label="Install extension" icon={addIcon} onClick={() => open('/market')} />
-              }
-            />
-            {appsOpen && !rows.length && <p className="gempty">No extensions installed</p>}
-            {appsOpen &&
-              rows.map((r) => (
-                <AppRow
-                  key={r.id}
-                  row={r}
-                  go={go}
-                  open={items.isOpen(r)}
-                  onOpen={(on) => items.set(r, on)}
-                />
-              ))}
+            <GroupHead title="Apps" open={appsOpen} onToggle={() => setAppsOpen(!appsOpen)} />
+            {appsOpen && !apps.length && <p className="gempty">No extensions installed</p>}
+            {appsOpen && apps.map(appRow)}
           </div>
         )}
         <div className="lgroup lapp" data-region="nav" ref={regionRef('nav')} />

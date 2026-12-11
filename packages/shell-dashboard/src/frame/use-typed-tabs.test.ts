@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { RightTab } from './frame.types.js';
 import { reconcile, typedTab, type Parked } from './use-typed-tabs.js';
 
-const details: RightTab = { id: 'inbox', kind: 'inbox', title: 'Inbox' };
+const details: RightTab = typedTab({ app: 'logs', type: 'details', key: '', title: 'Details' });
 const hist = typedTab({ app: 'memory', type: 'history', key: 'a.md', title: 'History: a' });
 const links = typedTab({ app: 'memory', type: 'backlinks', key: '', title: 'Backlinks' });
+const LOGS = ['logs:details', { title: 'Details' }] as const;
 const both = new Map([
+  LOGS,
   ['memory:history', { title: 'History' }],
   ['memory:backlinks', { title: 'Backlinks' }],
 ]);
-const none = new Map();
+const none = new Map([LOGS]);
 
 describe('typed tabs follow the registered types', () => {
   it('parks the tabs of a type that leaves and selects a neighbor', () => {
@@ -17,7 +19,7 @@ describe('typed tabs follow the registered types', () => {
     const s = { tabs: [details, hist, links], active: hist.id, open: true };
     expect(reconcile(s, both, parked)).toBeNull();
     const next = reconcile(s, none, parked);
-    expect(next).toEqual({ tabs: [details], active: 'inbox', open: true });
+    expect(next).toEqual({ tabs: [details], active: details.id, open: true });
     expect(parked.get('memory')).toEqual({ tabs: [hist, links], active: hist.id });
   });
 
@@ -42,10 +44,14 @@ describe('typed tabs follow the registered types', () => {
 
   it('a tab of a closed panel comes back without opening the panel', () => {
     const parked = new Map<string, Parked>();
-    const left = reconcile({ tabs: [details, hist], active: 'inbox', open: false }, none, parked)!;
+    const left = reconcile(
+      { tabs: [details, hist], active: details.id, open: false },
+      none,
+      parked
+    )!;
     expect(reconcile(left, both, parked)).toEqual({
       tabs: [details, hist],
-      active: 'inbox',
+      active: details.id,
       open: false,
     });
   });

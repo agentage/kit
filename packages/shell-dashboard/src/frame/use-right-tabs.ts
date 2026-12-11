@@ -10,7 +10,16 @@ export const ASIDE_TITLE: Record<AsideKey, string> = {
 
 export type RightMode = 'split' | 'full';
 
-const keyOf = (t: RightTab | undefined): AsideKey | null => (t && t.kind !== 'app' ? t.kind : null);
+const ASIDE_KINDS = new Set<string>(['details', 'inspect', 'inbox']);
+export const keyOf = (t: RightTab | null | undefined): AsideKey | null =>
+  t && ASIDE_KINDS.has(t.kind) ? (t.kind as AsideKey) : null;
+
+// The strip as one value: what `apply` sets when typed tabs leave or come back.
+export interface Strip {
+  tabs: RightTab[];
+  active: string;
+  open: boolean;
+}
 
 export const asideTab = (key: AsideKey): RightTab => ({
   id: key,
@@ -75,12 +84,23 @@ export const useRightTabs = ({ aside, setAside, initial = [] }: Input) => {
     setAside(null);
   };
 
-  const close = (id: string) => {
-    const i = tabs.findIndex((t) => t.id === id);
-    const list = tabs.filter((t) => t.id !== id);
+  const closeWhere = (gone: (t: RightTab) => boolean) => {
+    const i = Math.max(
+      0,
+      tabs.findIndex((t) => t.id === active)
+    );
+    const list = tabs.filter((t) => !gone(t));
     setTabs(list);
     if (!list.length) return closePanel();
-    if (id === active) select((list[i] ?? list[i - 1] ?? list[0]!).id, list);
+    if (!list.some((t) => t.id === active)) select((list[i] ?? list.at(-1)!).id, list);
+  };
+  const close = (id: string) => closeWhere((t) => t.id === id);
+
+  const apply = (s: Strip) => {
+    setTabs(s.tabs);
+    setActive(s.active);
+    setOpen(s.open);
+    setAside(s.open ? keyOf(s.tabs.find((t) => t.id === s.active)) : null);
   };
 
   const toggle = (fallback: RightTab) => {
@@ -91,7 +111,21 @@ export const useRightTabs = ({ aside, setAside, initial = [] }: Input) => {
   };
 
   const current = tabs.find((t) => t.id === active) ?? null;
-  return { tabs, active, current, open, mode, setMode, select, add, close, closePanel, toggle };
+  return {
+    tabs,
+    active,
+    current,
+    open,
+    mode,
+    setMode,
+    select,
+    add,
+    close,
+    closeWhere,
+    apply,
+    closePanel,
+    toggle,
+  };
 };
 
 export type RightTabs = ReturnType<typeof useRightTabs>;

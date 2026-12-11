@@ -55,15 +55,18 @@ export interface NavSectionView {
   items: (PageItem & { icon: ReactNode; meta?: string; depth?: number })[];
 }
 
-export type RightTabKind = 'details' | 'inspect' | 'inbox' | 'app';
+export type RightTabKind = 'details' | 'inspect' | 'inbox' | 'app' | 'typed';
 
-// One tab of the right panel: an aside key (the app's aside region) or an app panel.
+// One tab of the right panel: an aside key (the app's aside region), an app panel or a typed tab.
 export interface RightTab {
   id: string;
   kind: RightTabKind;
   title: string;
-  // The app id of an `app` tab.
+  // The app id of an `app` or `typed` tab.
   app?: string;
+  // The `PanelTab` type and the key of a `typed` tab.
+  type?: string;
+  key?: string;
 }
 
 // What the host gives beyond discovery and session; demo mode fills all of it.

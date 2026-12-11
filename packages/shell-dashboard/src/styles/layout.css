@@ -786,6 +786,12 @@ nav.side .acct .av {
   display: flex;
   flex-direction: column;
 }
+.rtyped {
+  overflow: auto;
+}
+.rtyped[hidden] {
+  display: none;
+}
 .rplace {
   margin: 0;
   padding: var(--body-pad);

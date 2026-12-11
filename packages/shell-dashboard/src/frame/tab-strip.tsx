@@ -1,4 +1,5 @@
-import { Bell, Info, ScanSearch, X } from 'lucide-react';
+import type { PanelTabSpec } from '@agentage/app';
+import { Bell, Info, PanelRight, ScanSearch, X } from 'lucide-react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { focusSoon } from './focus.js';
 import type { NavRow, RightTab } from './frame.types.js';
@@ -7,8 +8,11 @@ import type { RightTabs } from './use-right-tabs.js';
 const I = { className: 'i', 'aria-hidden': true } as const;
 export const KEY_ICON = { details: Info, inspect: ScanSearch, inbox: Bell } as const;
 
-export const iconOf = (t: RightTab, rows: NavRow[]): ReactNode => {
+export type TabTypes = ReadonlyMap<string, PanelTabSpec>;
+
+export const iconOf = (t: RightTab, rows: NavRow[], types?: TabTypes): ReactNode => {
   if (t.kind === 'app') return rows.find((r) => r.id === t.app)?.icon;
+  if (t.kind === 'typed') return types?.get(`${t.app}:${t.type}`)?.icon ?? <PanelRight {...I} />;
   const Icon = KEY_ICON[t.kind];
   return <Icon {...I} />;
 };
@@ -23,7 +27,15 @@ export const appTab = (row: Pick<NavRow, 'id' | 'title'>): RightTab => ({
 export const tabId = (t: RightTab) => `rtab-${t.id.replace(/[^a-z0-9-]/gi, '-')}`;
 
 // The tab strip (WAI tabs, automatic activation): one Tab stop, arrows, Home, End, Delete closes.
-export const TabStrip = ({ tabs, rows }: { tabs: RightTabs; rows: NavRow[] }) => {
+export const TabStrip = ({
+  tabs,
+  rows,
+  types,
+}: {
+  tabs: RightTabs;
+  rows: NavRow[];
+  types?: TabTypes;
+}) => {
   const focusTab = (t: RightTab | undefined) =>
     t && requestAnimationFrame(() => document.getElementById(tabId(t))?.focus());
   const onKey = (e: KeyboardEvent, i: number) => {
@@ -67,7 +79,7 @@ export const TabStrip = ({ tabs, rows }: { tabs: RightTabs; rows: NavRow[] }) =>
             onClick={() => tabs.select(t.id)}
             onKeyDown={(e) => onKey(e, i)}
           >
-            {iconOf(t, rows)}
+            {iconOf(t, rows, types)}
             <span className="lbl">{t.title}</span>
             {/* Mouse only: the keyboard closes the focused tab with Delete (aria-keyshortcuts). */}
             <span

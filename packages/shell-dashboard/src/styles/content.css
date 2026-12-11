@@ -156,6 +156,11 @@ body.drag-se * {
   flex: 1;
   min-height: 0;
 }
+/* An app popup: the body scrolls, with the inset of the title (the components DialogFooter bleeds over it). */
+.dlg.popup .dlg-body {
+  padding: var(--inset);
+  overflow: auto;
+}
 .sgrid {
   display: grid;
   grid-template-columns: 232px 1fr;

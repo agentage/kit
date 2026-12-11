@@ -1,11 +1,11 @@
 import type { AsideKey, MenuEntry, RegionName } from '@agentage/app';
+import type { ShellRegions } from '@agentage/shell-core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
-import { SettingsDialog } from '../settings/settings-dialog.js';
 import { BottomPanel } from './bottom-panel.js';
 import { CenterHeader } from './center-header.js';
-import { CommandList } from './command-list.js';
 import { frameCommands } from './commands.js';
+import { FrameDialogs, KEYS, PALETTE, settingsOf, useFramePopups } from './dialogs.js';
 import type {
   Account,
   BottomState,
@@ -22,9 +22,9 @@ import { useFrameState } from './use-frame-state.js';
 import { useNarrow } from './use-narrow.js';
 import { focusSoon } from './focus.js';
 import { initHost } from './host-state.js';
-import { ShortcutsDialog } from './shortcuts-dialog.js';
 import { useLeadWatch } from './use-lead-watch.js';
 import { asideTab, useRightTabs } from './use-right-tabs.js';
+import { useTypedTabs } from './use-typed-tabs.js';
 
 export interface FrameProps {
   rows: NavRow[];
@@ -50,6 +50,8 @@ export interface FrameProps {
   // The session's host kind (`local`, `cloud`), shown by the desktop host select.
   hostKind?: string;
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
+  // The popups and typed tabs the apps register; tests may leave them out.
+  slots?: Pick<ShellRegions, 'popups' | 'tabs'>;
   onNavigate: (href: string) => void;
   // The open app has a details aside: the command list gets "Toggle details".
   onDetails?: () => void;
@@ -58,12 +60,14 @@ export interface FrameProps {
 
 // Three cards on the window: left (nav), center (the open app), right (tabs over the aside).
 export const Frame = (p: FrameProps) => {
-  const state = useFrameState();
-  const [settings, setSettings] = useState<string | null>(null);
+  const { popups, typed, section, setSettings, count } = useFramePopups(p.slots);
+  const state = useFrameState(popups, PALETTE);
   const group = useRef<HTMLDivElement>(null);
   useLeadWatch(group);
   useEffect(() => void (document.title = `${p.title} - agentage`), [p.title]);
   const tabs = useRightTabs({ aside: p.asideKey, setAside: p.onAside, initial: p.extras?.tabs });
+  const types = useTypedTabs(tabs, typed);
+  const app = p.rows.find((r) => r.current)?.id;
   const narrow = useNarrow(() => tabs.open && tabs.closePanel());
   const onInbox = () => tabs.add(asideTab('inbox'));
   const fallback = asideTab(p.onDetails ? 'details' : 'inbox');
@@ -87,7 +91,6 @@ export const Frame = (p: FrameProps) => {
   );
   const [desktop] = useState(() => document.documentElement.classList.contains('desktop'));
   useEffect(() => initHost(p.hostKind ?? x.hostKind, x.demo), [p.hostKind, x.hostKind, x.demo]);
-  const [keys, setKeys] = useState(false);
   const apps = p.apps ?? [];
   return (
     <>
@@ -101,6 +104,8 @@ export const Frame = (p: FrameProps) => {
           tabs.open && tabs.mode === 'full' && 'r-full',
           narrow && 'narrow'
         )}
+        data-popups={count || undefined}
+        data-tab-types={types.size || undefined}
       >
         <MobileHeader
           account={p.account}
@@ -147,7 +152,7 @@ export const Frame = (p: FrameProps) => {
             )}
             onNavigate={p.onNavigate}
             onToggleRight={toggleRight}
-            onShortcuts={() => setKeys(true)}
+            onShortcuts={() => popups.open(KEYS)}
           />
           <h1 className="sr-only">{p.title}</h1>
           <div className="split">
@@ -163,7 +168,15 @@ export const Frame = (p: FrameProps) => {
             regionRef={p.regionRef}
           />
         </div>
-        <RightPanel tabs={tabs} rows={p.rows} regionRef={p.regionRef} panel={x.panel} />
+        <RightPanel
+          tabs={tabs}
+          rows={p.rows}
+          regionRef={p.regionRef}
+          panel={x.panel}
+          typed={typed}
+          types={types}
+          app={app}
+        />
       </div>
       <div className="desk-reserve" aria-hidden="true" />
       <button
@@ -172,21 +185,12 @@ export const Frame = (p: FrameProps) => {
         tabIndex={-1}
         onClick={() => state.setDrawer(false)}
       />
-      <CommandList open={state.palette} onOpenChange={state.setPalette} commands={commands} />
-      <ShortcutsDialog open={keys} onClose={() => setKeys(false)} />
-      <SettingsDialog
-        section={settings}
+      <FrameDialogs
+        popups={popups}
+        commands={commands}
+        section={section}
         onSection={setSettings}
-        name={p.account.label ?? 'Not signed in'}
-        userId={x.userId}
-        plan={x.plan}
-        usage={x.usage}
-        extensions={p.rows.map((r) => ({
-          id: r.id,
-          title: r.title,
-          version: apps.find((a) => a.id === r.id)?.version ?? '',
-          state: r.state,
-        }))}
+        settings={settingsOf(p)}
       />
     </>
   );

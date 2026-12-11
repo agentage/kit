@@ -27,6 +27,7 @@ import { navSectionView } from './route/nav-section.js';
 import { pageItems } from './route/page-items.js';
 import { appRows, navRowsOf, type AppExtension } from './route/nav-rows.js';
 import { NoExtensions, NotFound, Removed } from './route/pages.js';
+import { ReviewBar } from './frame/review-bar.js';
 
 // The account extension's routes; with no `account` app the menu items stay hidden.
 const accountLinks = (rows: AppExtension[]): Account['links'] =>
@@ -53,7 +54,7 @@ export const ShellApp = ({
     return n;
   });
   const [bars] = useState(createAppBars);
-  const [shellFor] = useState(() => createPorts(notices, bars));
+  const [shellFor] = useState(() => createPorts(notices, bars, undefined, regions));
   const list = useNotices(notices);
   const { discovery, session, seen, reloadSession } = useHostFeeds(deps);
   const route = useRoute();
@@ -123,11 +124,13 @@ export const ShellApp = ({
         extras={extras}
         hostKind={session?.host?.kind}
         regionRef={regions.ref}
+        slots={regions}
         onNavigate={navigate}
         onDetails={row ? () => setAside('details') : undefined}
       >
         {page}
         {inboxOpen && <InboxBody regions={regions} notices={notices} />}
+        {extras?.demo && <ReviewBar port={row ? shellFor(row.id) : null} />}
       </Frame>
     </Toasts>
   );

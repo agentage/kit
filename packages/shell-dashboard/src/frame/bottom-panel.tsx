@@ -2,6 +2,7 @@ import type { RegionInfo, RegionName } from '@agentage/app';
 import { ChevronUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { readStore, writeStore } from '../lib/storage.js';
+import { IconButton } from '@agentage/components/icon-button';
 import { Tooltip } from '@agentage/components/tooltip';
 import { TIP_DELAY } from './left-rows.js';
 import { BOTTOM_SPLIT, Splitter } from './splitter.js';
@@ -49,9 +50,14 @@ export const BottomPanel = ({ info, open, onOpen, regionRef }: Props) => {
         {!!info?.count && <span className="err">{info.count}</span>}
         <span className="sp" />
         <Tooltip content={label} delayMs={TIP_DELAY}>
-          <button className="ib" aria-label={label} aria-expanded={open} onClick={toggle}>
-            <ChevronUp {...I} />
-          </button>
+          <IconButton
+            className="ib"
+            label={label}
+            icon={<ChevronUp {...I} />}
+            tooltip={false}
+            aria-expanded={open}
+            onClick={toggle}
+          />
         </Tooltip>
       </div>
       <div className="logs" ref={regionRef('bottom')} hidden={!open} />

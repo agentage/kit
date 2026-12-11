@@ -1,4 +1,5 @@
 import type { ActionItem, RegionName } from '@agentage/app';
+import { IconButton } from '@agentage/components/icon-button';
 import { Tooltip } from '@agentage/components/tooltip';
 import {
   BookOpen,
@@ -46,15 +47,15 @@ const copy = () => void navigator.clipboard?.writeText(location.href);
 const SideToggle = ({ side }: { side: SidePaneState }) => (
   <div className="sidetog" data-shell-area="side pane">
     <Tooltip content={side.shown ? 'Hide side pane' : 'Show side pane'} delayMs={TIP_DELAY}>
-      <button
+      <IconButton
         className="ib"
-        aria-label={side.shown ? 'Hide side pane' : 'Show side pane'}
+        label={side.shown ? 'Hide side pane' : 'Show side pane'}
+        icon={side.shown ? <PanelLeftClose {...I} /> : <PanelLeftOpen {...I} />}
+        tooltip={false}
         aria-expanded={side.shown}
         aria-controls="sidepane"
         onClick={side.toggle}
-      >
-        {side.shown ? <PanelLeftClose {...I} /> : <PanelLeftOpen {...I} />}
-      </button>
+      />
     </Tooltip>
   </div>
 );

@@ -1,0 +1,7 @@
+{
+  "agentage": {
+    "id": "inbox",
+    "parts": { "app": true },
+    "app": { "title": "Inbox", "icon": "bell", "order": 10, "pinned": true }
+  }
+}

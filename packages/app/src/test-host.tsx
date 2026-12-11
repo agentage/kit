@@ -55,7 +55,7 @@ export interface TestHostProps {
   route?: AppRoute;
 }
 
-const REGIONS: RegionName[] = ['lead', 'actions', 'aside', 'notices', 'bottom', 'side'];
+const REGIONS: RegionName[] = ['lead', 'actions', 'side', 'aside', 'bottom'];
 const TEST_USER: AppUser = { id: 'u-test', name: 'Test User' };
 const NO_SCOPES: string[] = [];
 const TEST_AT: HostInfo = { kind: 'local', url: 'http://127.0.0.1:4243' };

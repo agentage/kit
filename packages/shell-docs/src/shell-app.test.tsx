@@ -320,8 +320,7 @@ describe('page states', () => {
 describe('regions', () => {
   it('wires every region node; aside and lead hold what the app gave', async () => {
     await start('/a', doc('a'));
-    for (const name of ['lead', 'aside', 'notices', 'bottom'])
-      expect(region(name), name).not.toBeNull();
+    for (const name of ['lead', 'aside', 'bottom']) expect(region(name), name).not.toBeNull();
     expect(region('aside')?.textContent).toBe('aside text');
     expect(region('lead')?.textContent).toBe('lead text');
   });

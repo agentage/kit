@@ -16,8 +16,7 @@ What the app gives the shell, through `@agentage/extension/app`:
 - `setPages(pages)`: the section tabs. The active tab is the longest page path above the open page.
 - `setNav(groups)`: the left navbar, groups of links (`path` is relative to `/{id}/`).
 - `Region` names `side` (above the nav list), `lead` (a thin row above the content), `actions`
-  (the right side of the top bar; hidden under 640 px), `aside` (the right column), `notices` and
-  `bottom`.
+  (the right side of the top bar; hidden under 640 px), `aside` (the right column) and `bottom`.
 - The search field writes `?q=`; the shell filters the nav items by title, the app may filter its own content.
 
 The shell shares its host, loader, router and notices code with the dashboard shell through the

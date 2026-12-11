@@ -57,7 +57,6 @@ describe('Frame', () => {
     for (const r of [
       'mobile-header',
       'nav',
-      'notices',
       'account',
       'main',
       'actions',
@@ -66,7 +65,7 @@ describe('Frame', () => {
       'side',
     ])
       expect(el.querySelector(`[data-region="${r}"]`), r).not.toBeNull();
-    for (const r of ['lead', 'actions', 'aside', 'notices', 'bottom', 'side'] as const)
+    for (const r of ['lead', 'actions', 'side', 'aside', 'bottom'] as const)
       expect(regions.node(r), r).not.toBeNull();
     expect(el.querySelector('[data-region="account"]')?.textContent).toContain('shell 0.1.0');
     expect(el.querySelector('[aria-current="page"]')?.textContent).toBe('Probe');
@@ -76,14 +75,14 @@ describe('Frame', () => {
     const { el } = await mount({ rows: [], unread: 2 });
     const rows = [...el.querySelectorAll('[data-region="nav"] .mid .row')];
     expect(rows.map((r) => r.getAttribute('title'))).toEqual(['Search']);
-    const inbox = el.querySelector('.foot [data-region="notices"] button');
+    const inbox = el.querySelector('.foot button.inbox');
     expect(inbox?.getAttribute('aria-label')).toBe('Inbox, 2 notices');
     expect(inbox?.querySelector('.pill')?.textContent).toBe('2');
   });
 
   it('the inbox button is labelled "Inbox" with 0 notices', async () => {
     const { el } = await mount({ unread: 0 });
-    const inbox = el.querySelector('[data-region="notices"] button');
+    const inbox = el.querySelector('button.inbox');
     expect(inbox?.getAttribute('aria-label')).toBe('Inbox');
   });
 

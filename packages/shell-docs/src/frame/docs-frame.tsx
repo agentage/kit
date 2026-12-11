@@ -107,7 +107,6 @@ export const DocsFrame = ({
           <div className="docs-bottom" data-region="bottom" ref={regionRef('bottom')} />
         </div>
       </div>
-      <div data-region="notices" ref={regionRef('notices')} hidden />
     </div>
   );
 };

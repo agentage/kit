@@ -148,17 +148,17 @@ An extension can declare items under its row in the manifest, so they show befor
 
 #### Migration
 
-| Before                                                        | Now                                                                        |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `<Region name="actions">` with buttons                        | `setActions([{ label, icon, pinned: true, onSelect }])`                    |
-| `setMenu([...])`                                              | `setActions([...])` (items without `pinned` go in "...")                   |
-| `<Region name="aside">` and `openAside('details')`            | `<PanelTab type="details">{() => ...}</PanelTab>` and `openTab('details')` |
-| `closeAside()`                                                | `closeTab('details')`                                                      |
-| `?details=1`, `?inbox=1`                                      | `?tab=details`, `?tab=inbox`                                               |
-| `setNavSection({ title, items })`                             | `<Region name="nav">` with a `NavTree`, or `agentage.app.nav` items        |
-| `setBottomBar({ title, count })` and `<Region name="bottom">` | `<Region name="bottom" title count>`                                       |
-| `Split`, `useSplit`                                           | `<Region name="side">`; the shell owns the splitter and the toggle         |
-| An effect that returns `() => setX(null)`                     | Nothing: the shell clears on unmount                                       |
+| Before                                             | Now                                                                        |
+| -------------------------------------------------- | -------------------------------------------------------------------------- |
+| `<Region name="actions">` with buttons             | `setActions([{ label, icon, pinned: true, onSelect }])`                    |
+| `setMenu([...])`                                   | `setActions([...])` (items without `pinned` go in "...")                   |
+| `<Region name="aside">` and `openAside('details')` | `<PanelTab type="details">{() => ...}</PanelTab>` and `openTab('details')` |
+| `closeAside()`                                     | `closeTab('details')`                                                      |
+| `?details=1`, `?inbox=1`                           | `?tab=details`, `?tab=inbox`                                               |
+| `setNavSection({ title, items })`                  | `<Region name="nav">` with a `NavTree`, or `agentage.app.nav` items        |
+| `<Region name="bottom">` with a separate bar call  | `<Region name="bottom" title count>`                                       |
+| `Split`, `useSplit`                                | `<Region name="side">`; the shell owns the splitter and the toggle         |
+| An effect that returns `() => setX(null)`          | Nothing: the shell clears on unmount                                       |
 
 ## 5. Share types
 

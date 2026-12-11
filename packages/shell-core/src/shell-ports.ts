@@ -30,6 +30,7 @@ export const createPorts = (
       closeAside: () => setAside(null),
       navigate: (page) => navigate(pageHref(id, page, latest.host())),
       setPages: (pages) => bars.setPages(id, pages),
+      setMenu: (items) => bars.setMenu(id, items),
       setNavSection: (section) => bars.setSection(id, section),
       setNav: (groups) => bars.setNav(id, groups),
       setBottomBar: (bar) => bars.setBottom(id, bar),

@@ -1,17 +1,31 @@
-import type { BottomBar, NavSection, PageLink } from '@agentage/app';
+import type { BottomBar, MenuEntry, NavSection, PageLink } from '@agentage/app';
 import { useSyncExternalStore } from 'react';
 
 interface AppBars {
   pages: PageLink[];
   bottom: BottomBar | null;
+  menu: MenuEntry[] | null;
   section: NavSection | null;
   nav: NavSection[] | null;
 }
 
-const NONE: AppBars = { pages: [], bottom: null, section: null, nav: null };
+const NONE: AppBars = { pages: [], bottom: null, menu: null, section: null, nav: null };
 
 const same = (a: PageLink[], b: PageLink[]) =>
   a.length === b.length && a.every((p, i) => p.title === b[i]?.title && p.path === b[i]?.path);
+
+const sameMenu = (a: MenuEntry[] | null, b: MenuEntry[] | null) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.length === b.length &&
+    a.every(
+      (x, i) =>
+        x.label === b[i]?.label &&
+        x.icon === b[i]?.icon &&
+        x.onSelect === b[i]?.onSelect &&
+        x.disabled === b[i]?.disabled
+    ));
 
 const sameSection = (a: NavSection | null, b: NavSection | null) =>
   a === b ||
@@ -41,6 +55,9 @@ export const createAppBars = () => {
   return {
     setPages: (id: string, pages: PageLink[]) => {
       if (!same(byId.get(id)?.pages ?? NONE.pages, pages)) set(id, { pages });
+    },
+    setMenu: (id: string, menu: MenuEntry[] | null) => {
+      if (!sameMenu(byId.get(id)?.menu ?? null, menu)) set(id, { menu });
     },
     setSection: (id: string, section: NavSection | null) => {
       if (!sameSection(byId.get(id)?.section ?? null, section)) set(id, { section });

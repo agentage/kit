@@ -10,6 +10,7 @@ export type {
   ExtensionInfo,
   HostInfo,
   HostKind,
+  MenuEntry,
   Notice,
   NoticeKind,
   RegionHost,

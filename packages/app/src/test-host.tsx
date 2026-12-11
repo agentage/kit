@@ -9,6 +9,7 @@ import type {
   HostAdapter,
   HostInfo,
   Notice,
+  MenuEntry,
   NavSection,
   PageLink,
   RegionHost,
@@ -33,6 +34,7 @@ export interface TestRecord {
   aside: AsideKey | null;
   pages: string[];
   pageLinks: PageLink[];
+  menu: MenuEntry[] | null;
   navSection: NavSection | null;
   navGroups: NavSection[] | null;
   bottomBar: BottomBar | null;
@@ -66,6 +68,7 @@ export const createTestRecord = (): TestRecord => ({
   aside: null,
   pages: [],
   pageLinks: [],
+  menu: null,
   navSection: null,
   navGroups: null,
   bottomBar: null,
@@ -91,6 +94,7 @@ const testShell = (record: TestRecord): AppContextValue['shell'] => ({
   closeAside: () => void (record.aside = null),
   navigate: (page) => void record.pages.push(page),
   setPages: (pages) => void (record.pageLinks = pages),
+  setMenu: (items) => void (record.menu = items),
   setNavSection: (section) => void (record.navSection = section),
   setNav: (groups) => void (record.navGroups = groups),
   setBottomBar: (bar) => void (record.bottomBar = bar),

@@ -1,7 +1,8 @@
+import type { ReactNode } from 'react';
+
 // The contract between an app and the shell that mounts it; the shell fills it, the app reads it.
-// `lead` is the left of the actions bar (back, tree toggle, breadcrumb); `actions` the right group;
-// `menu` takes `role="menuitem"` buttons for the title's "..." menu.
-export type RegionName = 'lead' | 'actions' | 'aside' | 'notices' | 'bottom' | 'side' | 'menu';
+// `lead` is the left of the actions bar (back, tree toggle, breadcrumb); `actions` the right group.
+export type RegionName = 'lead' | 'actions' | 'aside' | 'notices' | 'bottom' | 'side';
 
 // The aside opens only with a reserved key; the shell puts it in the URL (`?details=1`).
 export type AsideKey = 'inspect' | 'details' | 'inbox';
@@ -28,12 +29,22 @@ export interface ShellPort {
   navigate: (page: string) => void;
   // The app's pages: the actions bar title becomes a menu of them ("Overview ⌄").
   setPages: (pages: PageLink[]) => void;
+  // The items of the "..." menu next to the title; null or none hides the "..." button.
+  setMenu: (items: MenuEntry[] | null) => void;
   // A titled list of items in the nav panel below the app rows; null removes it.
   setNavSection: (section: NavSection | null) => void;
   // The left navbar of a docs shell: groups of links; null removes it.
   setNav: (groups: NavSection[] | null) => void;
   // The bottom bar: the app gives its title and count; null hides the bottom region.
   setBottomBar: (bar: BottomBar | null) => void;
+}
+
+// One item of the app's "..." menu; the shell draws it and closes the menu after `onSelect`.
+export interface MenuEntry {
+  label: string;
+  icon?: ReactNode;
+  onSelect: () => void;
+  disabled?: boolean;
 }
 
 // One page of an app: `path` is relative to `/{id}/` ('' is the app root).

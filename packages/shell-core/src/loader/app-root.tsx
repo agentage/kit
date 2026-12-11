@@ -34,10 +34,11 @@ export const AppRoot = ({ id, title, entry, App, host, shell, route, store, regi
     () => ({ id, route, host, shell, store, regions }),
     [id, route, host, shell, store, regions]
   );
-  // The section and the nav groups belong to the open app: they go when it unmounts or another opens.
+  // The menu, the section and the nav groups belong to the open app: they go when it unmounts or another opens.
   useEffect(
     () => () => {
       shell.setNavSection(null);
+      shell.setMenu(null);
       shell.setNav(null);
     },
     [shell]

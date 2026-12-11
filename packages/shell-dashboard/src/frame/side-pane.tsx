@@ -6,7 +6,7 @@ import { focusSoon } from './focus.js';
 import { SIDE_SPLIT, Splitter } from './splitter.js';
 
 const MOBILE = '(max-width: 759px)';
-export const SIDE_TOGGLE = '.chead .sidetog button';
+const SIDE_TOGGLE = '.chead .sidetog button';
 const FOCUSABLE = 'a[href], button, input, [tabindex="0"]';
 
 const onResize = (cb: () => void) => (

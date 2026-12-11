@@ -5,7 +5,7 @@ import { returnHere, safePath, safeSignIn } from './safe-sign-in.js';
 import { signOut } from './sign-out.js';
 
 // After a session read for a 401, more 401s within this time read nothing: one read per burst.
-export const EXPIRED_QUIET_MS = 1_500;
+const EXPIRED_QUIET_MS = 1_500;
 
 export interface ShellAuth {
   signIn: () => void;

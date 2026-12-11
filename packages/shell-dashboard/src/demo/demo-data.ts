@@ -38,7 +38,7 @@ export const DEMO_DISCOVERY: Discovery = {
 };
 
 // The extensions a host installs with the shell (demo data, not a manifest field).
-export const PREINSTALLED = ['inbox', 'factory', 'market', 'account'];
+const PREINSTALLED = ['inbox', 'factory', 'market', 'account'];
 
 export const DEMO_PREINSTALLED: Discovery = {
   host: 'demo',

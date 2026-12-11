@@ -12,7 +12,7 @@ export type PanelTabProps =
   | { type: 'details'; title?: never; icon?: never; children: Body }
   | { type: string; title: string; icon?: ReactNode; children: Body };
 
-export const DETAILS_TITLE = 'Details';
+const DETAILS_TITLE = 'Details';
 const NONE: readonly PanelTabNode[] = [];
 
 // A type of right panel tab: while the app is mounted the shell lists it in New tab and opens it.

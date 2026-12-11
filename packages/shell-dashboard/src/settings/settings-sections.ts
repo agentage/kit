@@ -16,7 +16,7 @@ export interface ExtensionSettings {
 }
 
 // The shell's own sections, in groups; a separator between groups.
-export const SETTINGS_GROUPS: SettingsSection[][] = [
+const SETTINGS_GROUPS: SettingsSection[][] = [
   [
     { id: 'appearance', title: 'Appearance', icon: Palette },
     { id: 'keys', title: 'Keyboard shortcuts', icon: Keyboard },

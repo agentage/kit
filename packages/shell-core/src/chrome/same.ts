@@ -10,7 +10,7 @@ const shallow = (a: Record<string, unknown>, b: Record<string, unknown>) => {
 };
 
 // An icon written inline is a new element on each render: equal by type, key and plain props.
-export const sameIcon = (a: ReactNode, b: ReactNode) =>
+const sameIcon = (a: ReactNode, b: ReactNode) =>
   a === b ||
   (isValidElement(a) &&
     isValidElement(b) &&

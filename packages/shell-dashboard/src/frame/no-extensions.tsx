@@ -5,7 +5,7 @@ import { Puzzle } from 'lucide-react';
 import { DOCS } from './links.js';
 
 // The first extension to install: the market lists and installs the others.
-export const FIRST_INSTALL = 'agentage extension install market';
+const FIRST_INSTALL = 'agentage extension install market';
 
 // The shell's own home with no extension: the install command, and one way to learn.
 export const NoExtensions = () => (

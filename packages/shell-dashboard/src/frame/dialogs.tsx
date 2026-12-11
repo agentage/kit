@@ -31,7 +31,7 @@ const SIZES: Record<PopupSize, RectOptions> = {
   lg: rect(800, 560, 560, 360),
 };
 
-export const useOpenPopup = (popups: Popups) =>
+const useOpenPopup = (popups: Popups) =>
   useSyncExternalStore(popups.subscribe, popups.current, popups.current);
 
 // The open app popup in the settings frame; the app's body comes in as a portal.

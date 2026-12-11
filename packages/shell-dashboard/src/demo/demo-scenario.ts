@@ -1,7 +1,7 @@
 export type Scenario = 'full' | 'preinstalled' | 'empty' | 'signed-out';
 
 // Picked by URL only: `?scenario=full|preinstalled|empty|signed-out`.
-export const SCENARIOS: Scenario[] = ['full', 'preinstalled', 'empty', 'signed-out'];
+const SCENARIOS: Scenario[] = ['full', 'preinstalled', 'empty', 'signed-out'];
 
 const KEY = 'ag.scenario';
 const asScenario = (v: string | null): Scenario | null => SCENARIOS.find((s) => s === v) ?? null;

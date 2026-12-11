@@ -1,7 +1,7 @@
 /* The three-card layout. Every zone takes its sizes from these variables; the left app rows are the baseline. */
 :root {
   --nav-full: 300px;
-  --aside-w: 40vw;
+  --aside-w: clamp(360px, 30vw, 520px);
   --gap: 6px;
   /* rows: nav, tree, settings sections, menus, tabs, fields */
   --row-h: 30px;
@@ -9,9 +9,11 @@
   --row-px: 10px;
   --row-mx: 8px;
   --row-gap: 10px;
-  --row-r: var(--radius-lg);
+  --row-r: 7px;
   --row-stack: 1px;
   --icon: 16px;
+  --icon-sm: 14px;
+  --stroke: 1.75px;
   /* text */
   --text-row: 13.5px;
   --text-meta: 12px;
@@ -19,21 +21,32 @@
   --text-h1: 22px;
   --text-h2: 18px;
   --text-h3: 15px;
+  --text-kbd: 11px;
+  --weight-normal: 400;
+  --weight-strong: 600;
   /* chrome */
   --head-h: 44px;
   --ib: 28px;
+  --ib-sm: 24px;
   --ib-gap: 4px;
   --inset: calc(var(--row-mx) + var(--row-px));
   --body-pad: var(--inset);
-  --pop-r: var(--radius-lg);
-  --dlg-r: 12px;
+  --r-card: 10px;
+  --r-pill: 999px;
+  --pop-r: var(--row-r);
+  --dlg-r: var(--r-card);
+  --shadow-pop: var(--shadow-popover);
   --pop-pad: 4px;
   --card-bg: var(--color-sidebar);
   --window-bg: var(--color-background);
   --line: var(--color-border);
   --hover-bg: var(--color-accent);
+  /* chips, kbd, table heads, popovers */
+  --surface-2: var(--color-popover);
   --reserve-w: 110px;
   --reserve-h: 44px;
+  /* the space between the last header control and the window buttons */
+  --reserve-gap: 8px;
   --z: 1;
 }
 /* Chrome text is not selectable (menus and dialogs are portals on body); real content is. */
@@ -52,11 +65,6 @@ textarea,
   -webkit-user-select: text;
   user-select: text;
 }
-.row,
-.smain tbody tr,
-.md-body tbody tr {
-  cursor: default;
-}
 .contents {
   display: contents;
 }
@@ -66,6 +74,13 @@ textarea,
 .i {
   width: var(--icon);
   height: var(--icon);
+  stroke-width: var(--stroke);
+}
+/* the one small icon: chevrons and close x */
+.i.sm,
+.chev {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 .meta {
   font-size: var(--text-meta);
@@ -77,16 +92,17 @@ textarea,
   font-size: var(--text-meta);
 }
 
-/* One icon button: size, radius, hover, cursor. */
-.ib,
-.ib.sm {
+/* One icon button: 28px in headers, 24px nested in rows and fields. */
+.ib {
   width: var(--ib);
   height: var(--ib);
   border-radius: var(--row-r);
-  cursor: default;
+}
+.ib.sm {
+  width: var(--ib-sm);
+  height: var(--ib-sm);
 }
 .ib:hover,
-.ib[aria-pressed='true'],
 .ib[aria-expanded='true'] {
   background: var(--hover-bg);
   color: var(--color-foreground);
@@ -101,12 +117,32 @@ textarea,
   font-size: var(--text-row);
   border-radius: var(--row-r);
 }
-.row:focus-visible,
-.mi:focus-visible,
-.tabbtn:focus-visible,
-.ib:focus-visible {
+/* One focus ring for every control of the frame. */
+:is(
+  .row,
+  .mi,
+  .tab,
+  .ib,
+  .toc button,
+  .md-body a,
+  .linkbtn,
+  .hostbtn,
+  .acct,
+  .clink,
+  .gtitle,
+  .skip,
+  .gnode
+):focus-visible {
   outline: 2px solid var(--color-ring);
   outline-offset: -2px;
+}
+/* Text colour: nav lists (app rows, tree, settings sections, outline) rest muted and turn
+   foreground on hover and when current; menu and command list items are foreground. */
+.row:hover .meta,
+.row[aria-current] .meta,
+.lrow:hover .meta,
+.lrow:has([aria-current]) .meta {
+  color: var(--color-foreground);
 }
 .row > .kbd,
 .row > kbd,
@@ -119,8 +155,8 @@ textarea,
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 9px;
-  font-size: 11px;
+  border-radius: var(--r-pill);
+  font-size: var(--text-meta);
   display: grid;
   place-items: center;
   background: var(--color-primary);
@@ -157,6 +193,7 @@ textarea,
   flex: 1;
   min-width: 0;
   width: 100%;
+  height: 100%;
   background: none;
   border: 0;
   outline: none;
@@ -172,8 +209,6 @@ textarea,
   margin-right: 4px;
 }
 .field .fend {
-  width: 22px;
-  height: 22px;
   margin-left: auto;
 }
 
@@ -191,7 +226,7 @@ textarea,
     position: relative;
     background: var(--card-bg);
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--r-card);
     min-width: 0;
     min-height: 0;
   }
@@ -204,13 +239,13 @@ textarea,
   }
   .app > .center.panel {
     flex: 1;
-    min-width: 380px;
+    min-width: 480px;
     overflow: hidden;
   }
   .app > aside.insp.panel {
     display: none;
     flex: 0 1 var(--aside-w);
-    min-width: 420px;
+    min-width: 360px;
     visibility: visible;
     flex-direction: column;
   }
@@ -219,6 +254,19 @@ textarea,
   }
   .app.r-full > aside.insp.panel {
     flex: 1;
+  }
+  /* A narrow window: the open right panel overlays the center instead of taking its width. */
+  .app.narrow:not(.r-full) > aside.insp.panel {
+    position: absolute;
+    top: var(--gap);
+    right: var(--gap);
+    bottom: var(--gap);
+    width: min(var(--aside-w), calc(100% - 2 * var(--gap)));
+    z-index: 20;
+    box-shadow: var(--shadow-pop);
+  }
+  .app.narrow {
+    position: relative;
   }
   .app.r-full > nav.side.panel,
   .app.r-full > .center.panel,
@@ -287,7 +335,8 @@ aside.insp > .rz-v {
   padding-left: var(--row-mx);
 }
 .rhead {
-  padding: 0 var(--row-mx);
+  /* the first icon lines up with the body text inset below */
+  padding: 0 var(--row-mx) 0 calc(var(--body-pad) - (var(--ib) - var(--icon)) / 2);
 }
 .chead .lgrp {
   flex: 1;
@@ -313,9 +362,8 @@ aside.insp > .rz-v {
   height: var(--ib);
   border-radius: var(--row-r);
   font-size: var(--text-row);
-  font-weight: 500;
+  font-weight: var(--weight-strong);
   color: var(--color-foreground);
-  cursor: default;
 }
 .chead .ttl .i {
   width: 14px;
@@ -389,9 +437,10 @@ nav.side .mid {
   font-size: var(--text-meta);
   color: var(--color-muted-foreground);
 }
+.gtitle {
+  min-height: var(--ib-sm);
+}
 .gtitle .chev {
-  width: 12px;
-  height: 12px;
   opacity: 0;
   transition: transform 0.12s;
 }
@@ -405,10 +454,6 @@ nav.side .mid {
   margin-left: auto;
   visibility: hidden;
 }
-.ghead .ib {
-  width: 22px;
-  height: 22px;
-}
 .ghead:hover .gact,
 .ghead:focus-within .gact {
   visibility: visible;
@@ -419,21 +464,17 @@ nav.side .mid {
   flex-direction: column;
 }
 .lrow > .row {
-  padding-right: 72px;
+  padding-right: calc(var(--ib-sm) + var(--row-px));
 }
 .rslot {
   position: absolute;
-  right: calc(var(--row-mx) + 1px);
+  right: calc(var(--row-mx) + 3px);
   top: 0;
   height: var(--row-h);
-  width: calc(2 * var(--ib) + var(--ib-gap));
+  width: var(--ib-sm);
   display: grid;
   align-items: center;
-  justify-items: end;
-}
-.rslot .ib {
-  width: 24px;
-  height: 24px;
+  justify-items: center;
 }
 .rstat,
 .racts {
@@ -442,25 +483,33 @@ nav.side .mid {
   align-items: center;
   gap: 2px;
 }
-.rstat {
-  padding-right: calc(var(--row-px) - 1px);
-}
 .racts {
   visibility: hidden;
 }
+/* The actions stay while their menu is open, so Escape can give focus back to the trigger. */
 .lrow:hover .racts,
-.lrow:focus-within .racts {
+.lrow:focus-within .racts,
+.lrow:has([aria-expanded='true']) .racts {
   visibility: visible;
 }
 .lrow:hover .rstat:has(+ .racts),
-.lrow:focus-within .rstat:has(+ .racts) {
+.lrow:focus-within .rstat:has(+ .racts),
+.lrow:has([aria-expanded='true']) .rstat {
   visibility: hidden;
 }
 .sdot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  margin-right: 4px;
+}
+.sdot.running {
+  background: var(--color-success);
+}
+.sdot.failed {
+  background: var(--color-destructive);
+}
+.sdot.stopped {
+  background: var(--color-muted-foreground);
 }
 .sdot.ok {
   background: var(--color-success);
@@ -477,8 +526,8 @@ nav.side .foot {
   gap: var(--ib-gap);
   padding: 0 var(--row-mx);
 }
-.apwrap {
-  position: relative;
+.acctslot,
+.acctslot > .mwrap {
   flex: 1;
   min-width: 0;
 }
@@ -488,8 +537,13 @@ nav.side .acct {
   gap: 8px;
   font-size: var(--text-row);
 }
+nav.side .acct .who b {
+  font-size: var(--text-row);
+  font-weight: var(--weight-strong);
+}
 nav.side .acct .who span {
   font-size: var(--text-meta);
+  color: var(--color-muted-foreground);
 }
 nav.side .acct .av {
   width: 22px;
@@ -498,10 +552,10 @@ nav.side .acct .av {
 
 /* One popover and menu look: the shell's own popovers and the library menus (overrides.css). */
 .pop {
-  background: var(--color-popover);
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--pop-r);
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-pop);
   padding: var(--pop-pad);
   z-index: 40;
 }
@@ -510,9 +564,8 @@ nav.side .acct .av {
   border-top: 1px solid var(--line);
   margin: var(--pop-pad) 0;
 }
-.apop {
-  position: absolute;
-  left: 0;
+.mwrap > .pop.apop {
+  top: auto;
   bottom: calc(100% + 8px);
   width: 300px;
 }
@@ -525,7 +578,10 @@ nav.side .acct .av {
 .av.lg {
   width: 32px;
   height: 32px;
-  font-size: 12px;
+  font-size: var(--text-meta);
+}
+.apname b {
+  font-weight: var(--weight-strong);
 }
 .apwho {
   min-width: 0;
@@ -558,41 +614,23 @@ nav.side .acct .av {
   padding: 0 var(--row-px);
   border-radius: var(--row-r);
   font-size: var(--text-row);
-  cursor: default;
 }
 .mi .lbl {
   flex: 1;
 }
-.mi:hover:not(:disabled),
-.mi[aria-expanded='true'] {
+.mi {
+  color: var(--color-foreground);
+}
+.mi:hover,
+.mi:focus-visible {
   background: var(--hover-bg);
 }
-.mi:disabled {
+.mi[aria-disabled='true'] {
   color: var(--color-muted-foreground);
 }
 .soon {
   font-size: var(--text-meta);
   color: var(--color-muted-foreground);
-}
-.subwrap {
-  position: relative;
-}
-.flyout {
-  position: absolute;
-  left: calc(100% + var(--pop-pad) + 2px);
-  top: calc(-1 * var(--pop-pad) - 1px);
-  min-width: 200px;
-}
-.mrow {
-  display: flex;
-  align-items: center;
-  height: var(--row-h);
-  padding: 0 var(--row-px);
-  font-size: var(--text-meta);
-  color: var(--color-muted-foreground);
-}
-.hostsel {
-  position: relative;
 }
 .hostbtn {
   display: flex;
@@ -603,21 +641,35 @@ nav.side .acct .av {
   border-radius: var(--row-r);
   border: 1px solid var(--line);
   font-size: var(--text-meta);
-  cursor: default;
 }
 .hostbtn:hover,
 .hostbtn[aria-expanded='true'] {
   background: var(--hover-bg);
 }
-.hostbtn .i {
-  width: 14px;
-  height: 14px;
+.mwrap {
+  position: relative;
 }
-.hostpop {
+.mwrap > .pop {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 4px);
   left: 0;
-  width: 200px;
+  min-width: 200px;
+}
+.mwrap > .pop[hidden] {
+  display: none;
+}
+.tools .mwrap > .pop {
+  left: auto;
+  right: 0;
+}
+.mlist {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+/* The title's "..." shows only when the open app gives it items. */
+.tmore:has(.mlist:empty) {
+  display: none;
 }
 
 /* right */
@@ -631,12 +683,14 @@ nav.side .acct .av {
 .tab {
   display: flex;
   align-items: center;
+  gap: 6px;
   height: var(--ib);
   max-width: 180px;
   min-width: 72px;
   flex: 0 1 auto;
   border-radius: var(--row-r);
   padding: 0 2px 0 8px;
+  font-size: var(--text-row);
   color: var(--color-muted-foreground);
 }
 .tab:hover,
@@ -644,20 +698,13 @@ nav.side .acct .av {
   background: var(--hover-bg);
   color: var(--color-foreground);
 }
-.tab[data-active] .i:first-child {
+/* current: the leading icon in the accent; the close x stays muted */
+.tab[data-active] > .i:first-child {
   color: var(--color-primary);
 }
-.tabbtn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
+.tab .lbl {
   flex: 1;
-  height: 100%;
-  font-size: var(--text-row);
-  cursor: default;
-}
-.tabbtn .lbl {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -665,17 +712,15 @@ nav.side .acct .av {
 .tabx {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-md);
+  width: var(--ib-sm);
+  height: var(--ib-sm);
+  border-radius: var(--row-r);
   flex: none;
-}
-.tabx .i {
-  width: 13px;
-  height: 13px;
+  color: var(--color-muted-foreground);
 }
 .tabx:hover {
   background: var(--card-bg);
+  color: var(--color-foreground);
 }
 .rbody {
   flex: 1;
@@ -719,8 +764,7 @@ nav.side .acct .av {
   font-size: var(--text-meta);
   color: var(--color-primary);
   padding: 2px 6px;
-  border-radius: var(--radius-md);
-  cursor: default;
+  border-radius: var(--row-r);
 }
 .linkbtn:hover:not(:disabled) {
   background: var(--hover-bg);
@@ -739,7 +783,7 @@ nav.side .acct .av {
 }
 .nitem b {
   font-size: var(--text-row);
-  font-weight: 500;
+  font-weight: var(--weight-strong);
 }
 .nitem span {
   font-size: var(--text-meta);
@@ -775,5 +819,32 @@ nav.side .acct .av {
 /* The right edge of the header under the reserve: window px, so divide by the zoom. */
 :root.desktop .rhead,
 :root.desktop .app:not(.r-open) .chead {
-  padding-right: calc(var(--reserve-w) / var(--z) - var(--gap));
+  padding-right: calc(var(--reserve-w) / var(--z) - var(--gap) + var(--reserve-gap));
+}
+
+/* Skip link: the first Tab stop, shown only while focused. */
+.skip {
+  position: fixed;
+  top: var(--gap);
+  left: var(--gap);
+  z-index: 200;
+  padding: 0 var(--row-px);
+  height: var(--row-h);
+  display: flex;
+  align-items: center;
+  border-radius: var(--row-r);
+  background: var(--surface-2);
+  color: var(--color-foreground);
+  font-size: var(--text-row);
+  transform: translateY(-200%);
+}
+.skip:focus {
+  transform: none;
+}
+main:focus {
+  outline: none;
+}
+/* The Details tab of an app with no aside says so. */
+.abody:not(:empty) ~ .noaside {
+  display: none;
 }

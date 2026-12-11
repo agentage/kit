@@ -4,10 +4,8 @@ import {
   Blocks,
   KeyRound,
   type LucideIcon,
-  Monitor,
   Palette,
   Server,
-  Shield,
   User,
 } from 'lucide-react';
 
@@ -27,13 +25,11 @@ export const SETTINGS_GROUPS: SettingsSection[][] = [
   [
     { id: 'appearance', title: 'Appearance', icon: Palette },
     { id: 'notifications', title: 'Notifications', icon: Bell },
-    { id: 'privacy', title: 'Privacy', icon: Shield },
   ],
   [
     { id: 'extensions', title: 'Extensions', icon: Blocks },
     { id: 'hosts', title: 'Hosts', icon: Server },
   ],
-  [{ id: 'desktop', title: 'Desktop app', icon: Monitor }],
 ];
 
 export const filterGroups = (query: string): SettingsSection[][] => {

@@ -6,6 +6,7 @@ import {
 import type { AsideKey, RegionName } from '@agentage/app';
 import {
   Bell,
+  Check,
   ChevronsDown,
   Info,
   Maximize2,
@@ -15,7 +16,8 @@ import {
   ScanSearch,
   X,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { focusSoon } from './focus.js';
 import type { NavRow, RightTab } from './frame.types.js';
 import { Tip } from './left-rows.js';
 import { ASIDE_SPLIT, Splitter } from './splitter.js';
@@ -53,10 +55,76 @@ const AppTabBody = ({ tab, panel }: { tab: RightTab; panel?: (app: string) => Re
   </div>
 );
 
-// The right card: browser-like tabs; one aside region node stays mounted for the app's aside.
+const tabId = (t: RightTab) => `rtab-${t.id.replace(/[^a-z0-9-]/gi, '-')}`;
+const NO_ASIDE = 'No details for this page';
+
+// The tab strip (WAI tabs, automatic activation): one Tab stop, arrows, Home, End, Delete closes.
+const TabStrip = ({ tabs, rows }: { tabs: RightTabs; rows: NavRow[] }) => {
+  const focusTab = (t: RightTab | undefined) =>
+    t && requestAnimationFrame(() => document.getElementById(tabId(t))?.focus());
+  const onKey = (e: KeyboardEvent, i: number) => {
+    const list = tabs.tabs;
+    const to = (n: number) => {
+      const t = list[(n + list.length) % list.length]!;
+      tabs.select(t.id);
+      focusTab(t);
+    };
+    if (e.key === 'ArrowRight') to(i + 1);
+    else if (e.key === 'ArrowLeft') to(i - 1);
+    else if (e.key === 'Home') to(0);
+    else if (e.key === 'End') to(list.length - 1);
+    else if (e.key === 'Delete') closeAt(i);
+    else return;
+    e.preventDefault();
+  };
+  const closeAt = (i: number) => {
+    const list = tabs.tabs;
+    const next = list[i + 1] ?? list[i - 1];
+    tabs.close(list[i]!.id);
+    if (next) focusTab(next);
+    else focusSoon('.chead [aria-label="Show side panel"]');
+  };
+  return (
+    <div className="tabs" role="tablist" aria-label="Side panel tabs">
+      {tabs.tabs.map((t, i) => {
+        const on = t.id === tabs.active;
+        return (
+          <button
+            key={t.id}
+            id={tabId(t)}
+            role="tab"
+            className="tab"
+            aria-selected={on}
+            aria-controls="rpanel"
+            aria-keyshortcuts="Delete"
+            tabIndex={on ? 0 : -1}
+            data-active={on || undefined}
+            title={t.title}
+            onClick={() => tabs.select(t.id)}
+            onKeyDown={(e) => onKey(e, i)}
+          >
+            {iconOf(t, rows)}
+            <span className="lbl">{t.title}</span>
+            {/* Mouse only: the keyboard closes the focused tab with Delete (aria-keyshortcuts). */}
+            <span
+              className="tabx"
+              aria-hidden="true"
+              onClick={(e) => (e.stopPropagation(), closeAt(i))}
+            >
+              <X className="i sm" />
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+// The right card: tabs over one tab panel; one aside region node stays mounted for the app's aside.
 export const RightPanel = ({ tabs, rows, regionRef, panel }: Props) => {
   const cur = tabs.current;
   const full = tabs.mode === 'full';
+  const hide = () => (tabs.closePanel(), focusSoon('.chead [aria-label="Show side panel"]'));
   return (
     <aside
       className="insp panel"
@@ -70,48 +138,31 @@ export const RightPanel = ({ tabs, rows, regionRef, panel }: Props) => {
         <DropdownMenu
           align="start"
           trigger={
-            <button className="ib" aria-label="All tabs" title="All tabs">
+            <button className="ib" aria-label="All tabs">
               <ChevronsDown {...I} />
             </button>
           }
         >
           {tabs.tabs.map((t) => (
-            <DropdownMenuItem key={t.id} onClick={() => tabs.select(t.id)}>
+            <DropdownMenuItem
+              key={t.id}
+              aria-current={t.id === tabs.active ? 'true' : undefined}
+              onClick={() => tabs.select(t.id)}
+            >
               {iconOf(t, rows)}
-              {t.title}
+              <span className="lbl">{t.title}</span>
+              <Check
+                className={`i mcheck${t.id === tabs.active ? '' : ' off'}`}
+                aria-hidden="true"
+              />
             </DropdownMenuItem>
           ))}
-          {tabs.tabs.length > 0 && <DropdownMenuSeparator />}
-          <DropdownMenuItem onClick={tabs.closePanel}>Close all tabs</DropdownMenuItem>
         </DropdownMenu>
-        <div className="tabs" role="tablist" aria-label="Side panel tabs">
-          {tabs.tabs.map((t) => (
-            <div className="tab" key={t.id} data-active={t.id === tabs.active || undefined}>
-              <button
-                role="tab"
-                className="tabbtn"
-                aria-selected={t.id === tabs.active}
-                title={t.title}
-                onClick={() => tabs.select(t.id)}
-              >
-                {iconOf(t, rows)}
-                <span className="lbl">{t.title}</span>
-              </button>
-              <button
-                className="tabx"
-                aria-label={`Close ${t.title}`}
-                title="Close tab"
-                onClick={() => tabs.close(t.id)}
-              >
-                <X {...I} />
-              </button>
-            </div>
-          ))}
-        </div>
+        <TabStrip tabs={tabs} rows={rows} />
         <DropdownMenu
           align="start"
           trigger={
-            <button className="ib" aria-label="New tab" title="New tab">
+            <button className="ib" aria-label="New tab">
               <Plus {...I} />
             </button>
           }
@@ -139,19 +190,21 @@ export const RightPanel = ({ tabs, rows, regionRef, panel }: Props) => {
           <Tip
             label={full ? 'Restore' : 'Expand'}
             icon={full ? <Minimize2 {...I} /> : <Maximize2 {...I} />}
-            pressed={full}
             onClick={() => tabs.setMode(full ? 'split' : 'full')}
           />
-          <Tip
-            label="Hide side panel"
-            icon={<PanelRight {...I} />}
-            pressed
-            onClick={tabs.closePanel}
-          />
+          <Tip label="Hide side panel" icon={<PanelRight {...I} />} onClick={hide} />
         </div>
       </div>
-      <div className="rbody">
+      <div
+        className="rbody"
+        id="rpanel"
+        role="tabpanel"
+        aria-labelledby={cur ? tabId(cur) : undefined}
+      >
         <div className="abody" ref={regionRef('aside')} hidden={cur?.kind === 'app'} />
+        {(cur?.kind === 'details' || cur?.kind === 'inspect') && (
+          <p className="muted rplace noaside">{NO_ASIDE}</p>
+        )}
         {cur?.kind === 'app' && <AppTabBody tab={cur} panel={panel} />}
       </div>
     </aside>

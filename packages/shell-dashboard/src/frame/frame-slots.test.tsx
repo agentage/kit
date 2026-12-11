@@ -74,7 +74,7 @@ describe('Frame slots', () => {
   it('closing the last tab of the right panel closes it and clears the aside key', async () => {
     const { el, props } = await mount({ asideKey: 'details', onAside: vi.fn() });
     expect(el.querySelector('.app')?.classList.contains('r-open')).toBe(true);
-    await click(el.querySelector('[aria-label="Close Details"]'));
+    await click(el.querySelector('.tab[aria-selected="true"] .tabx'));
     expect(el.querySelector('.app')?.classList.contains('r-open')).toBe(false);
     expect(props.onAside).toHaveBeenLastCalledWith(null);
   });

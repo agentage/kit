@@ -1,13 +1,6 @@
 import { DropdownMenu, DropdownMenuItem } from '@agentage/components/dropdown-menu';
 import { Tooltip } from '@agentage/components/tooltip';
-import {
-  ChevronRight,
-  Ellipsis,
-  Link,
-  PanelRight,
-  Plus,
-  SquareArrowOutUpRight,
-} from 'lucide-react';
+import { ChevronRight, Ellipsis, Link, PanelRight, Plus } from 'lucide-react';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import type { NavRow, NavSectionView } from './frame.types.js';
 
@@ -57,24 +50,22 @@ export const GroupHead = ({
   </div>
 );
 
+const STATE_LABEL = { running: 'Running', failed: 'Failed', stopped: 'Stopped' } as const;
+
+// The status column of the Apps group: a state dot only.
 const Status = ({ row }: { row: NavRow }) =>
-  row.state === 'failed' ? (
-    <span className="sdot bad" role="img" aria-label="Failed" />
-  ) : row.at ? (
-    <span className="meta">{row.at}</span>
-  ) : row.state === 'running' ? (
-    <span className="sdot ok" role="img" aria-label="Running" />
+  row.state ? (
+    <span className={`sdot ${row.state}`} role="img" aria-label={STATE_LABEL[row.state]} />
   ) : null;
 
 interface AppRowProps {
   row: NavRow;
   go: Go;
   onSide: (row: NavRow) => void;
-  onNavigate: (href: string) => void;
 }
 
 // One app row; on hover the status slot swaps to the actions (same width: no shift).
-export const AppRow = ({ row, go, onSide, onNavigate }: AppRowProps) => (
+export const AppRow = ({ row, go, onSide }: AppRowProps) => (
   <div className="lrow" data-state={row.state}>
     <a
       className="row"
@@ -94,15 +85,11 @@ export const AppRow = ({ row, go, onSide, onNavigate }: AppRowProps) => (
         <DropdownMenu
           align="end"
           trigger={
-            <button className="ib" aria-label={`${row.title} actions`} title="More">
+            <button className="ib sm" aria-label={`${row.title} actions`}>
               <Ellipsis {...I} />
             </button>
           }
         >
-          <DropdownMenuItem onClick={() => onNavigate(row.href)}>
-            <SquareArrowOutUpRight {...I} />
-            Open
-          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onSide(row)}>
             <PanelRight {...I} />
             Open in side panel
@@ -114,7 +101,6 @@ export const AppRow = ({ row, go, onSide, onNavigate }: AppRowProps) => (
             Copy link
           </DropdownMenuItem>
         </DropdownMenu>
-        <Tip label="Open in side panel" icon={<PanelRight {...I} />} onClick={() => onSide(row)} />
       </span>
     </span>
   </div>

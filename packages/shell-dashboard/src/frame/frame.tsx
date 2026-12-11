@@ -20,6 +20,10 @@ import { RightPanel, appTab } from './right-panel.js';
 import { SidePane } from './side-pane.js';
 import { BOTTOM_SPLIT, Splitter } from './splitter.js';
 import { useFrameState } from './use-frame-state.js';
+import { useNarrow } from './use-narrow.js';
+import { focusSoon } from './focus.js';
+import { initHost } from './host-state.js';
+import { ShortcutsDialog } from './shortcuts-dialog.js';
 import { useLeadWatch } from './use-lead-watch.js';
 import { asideTab, useRightTabs } from './use-right-tabs.js';
 
@@ -59,20 +63,43 @@ export const Frame = (p: FrameProps) => {
   useLeadWatch(group);
   useEffect(() => void (document.title = `${p.title} - agentage`), [p.title]);
   const tabs = useRightTabs({ aside: p.asideKey, setAside: p.onAside, initial: p.extras?.tabs });
+  const narrow = useNarrow(() => tabs.open && tabs.closePanel());
   const onInbox = () => tabs.add(asideTab('inbox'));
   const fallback = asideTab(p.onDetails ? 'details' : 'inbox');
-  const toggleRight = () => tabs.toggle(fallback);
+  const toggleRight = () => {
+    const opening = !tabs.open;
+    tabs.toggle(fallback);
+    focusSoon(
+      opening ? 'aside [aria-label="Hide side panel"]' : '.chead [aria-label="Show side panel"]'
+    );
+  };
+  const x = p.extras ?? {};
   const commands = frameCommands(
-    { ...p, onInbox, onDetails: p.onDetails && (() => tabs.add(asideTab('details'))) },
+    {
+      ...p,
+      onInbox,
+      onDetails: p.onDetails && (() => tabs.add(asideTab('details'))),
+      onSettings: () => setSettings('account'),
+      onToggleRight: toggleRight,
+    },
     state
   );
-  const x = p.extras ?? {};
   const [desktop] = useState(() => document.documentElement.classList.contains('desktop'));
+  useEffect(() => initHost(p.hostKind ?? x.hostKind, x.demo), [p.hostKind, x.hostKind, x.demo]);
+  const [keys, setKeys] = useState(false);
   const apps = p.apps ?? [];
   return (
     <>
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
       <div
-        className={cn('app', tabs.open && 'r-open', tabs.open && tabs.mode === 'full' && 'r-full')}
+        className={cn(
+          'app',
+          tabs.open && 'r-open',
+          tabs.open && tabs.mode === 'full' && 'r-full',
+          narrow && 'narrow'
+        )}
       >
         <MobileHeader
           account={p.account}
@@ -90,7 +117,6 @@ export const Frame = (p: FrameProps) => {
           account={{
             account: p.account,
             version: p.version,
-            apps,
             plan: x.plan,
             userId: x.userId,
             onUsage: () => setSettings('usage'),
@@ -104,7 +130,7 @@ export const Frame = (p: FrameProps) => {
           onInbox={onInbox}
           onSide={(r) => tabs.add(appTab(r))}
           onSettings={(s) => setSettings(s ?? 'account')}
-          host={desktop ? { kind: p.hostKind ?? x.hostKind, demo: x.demo } : null}
+          host={desktop}
         />
         <div className="center panel">
           <CenterHeader
@@ -114,14 +140,18 @@ export const Frame = (p: FrameProps) => {
             rightOpen={tabs.open}
             group={group}
             regionRef={p.regionRef}
-            onShowNav={() => state.setNavHidden(false)}
+            onShowNav={() => (
+              state.setNavHidden(false),
+              focusSoon('nav [aria-label="Hide sidebar"]')
+            )}
             onNavigate={p.onNavigate}
             onToggleRight={toggleRight}
-            onHelp={() => state.setPalette(true)}
+            onShortcuts={() => setKeys(true)}
           />
+          <h1 className="sr-only">{p.title}</h1>
           <div className="split">
             <SidePane regionRef={p.regionRef} />
-            <main data-region="main" aria-label={p.title}>
+            <main data-region="main" id="main" tabIndex={-1} aria-label={p.title}>
               {p.children}
             </main>
           </div>
@@ -155,6 +185,7 @@ export const Frame = (p: FrameProps) => {
         onClick={() => state.setDrawer(false)}
       />
       <CommandList open={state.palette} onOpenChange={state.setPalette} commands={commands} />
+      <ShortcutsDialog open={keys} onClose={() => setKeys(false)} />
       <SettingsDialog
         section={settings}
         onSection={setSettings}

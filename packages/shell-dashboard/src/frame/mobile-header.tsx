@@ -17,7 +17,7 @@ interface Props {
 
 // Shown below 760 px instead of the docked nav; the nav opens as a drawer.
 export const MobileHeader = ({ account, version, apps, unread, ...on }: Props) => (
-  <header className="mh" data-region="mobile-header">
+  <header className="mh" data-region="mobile-header" aria-label="Top bar">
     <IconButton
       className="ib rounded-lg"
       icon={<Menu className="i" aria-hidden="true" />}

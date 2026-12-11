@@ -11,6 +11,19 @@ interface Props {
   children: ReactNode;
 }
 
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled), select, textarea, [tabindex]:not([tabindex="-1"])';
+
+const trap = (e: KeyboardEvent, box: HTMLElement) => {
+  const all = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent);
+  const first = all[0];
+  const last = all.at(-1);
+  if (!first || !last) return;
+  const here = document.activeElement;
+  if (e.shiftKey && (here === first || here === box)) (e.preventDefault(), last.focus());
+  else if (!e.shiftKey && here === last) (e.preventDefault(), first.focus());
+};
+
 const EDGES: Edge[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 
 // A modal moved by its header and resized by its edges; the library Dialog fixes its size.
@@ -21,10 +34,20 @@ export const DialogShell = ({ open, title, onClose, className, children }: Props
     if (!open) return;
     const back = document.activeElement as HTMLElement | null;
     panel.current?.focus();
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), onClose());
+    // The page behind is inert while the dialog is open; Tab cycles inside the dialog.
+    const layer = panel.current?.closest('.dlg-layer');
+    const behind = [...document.body.children].filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && el !== layer && !el.inert
+    );
+    behind.forEach((el) => (el.inert = true));
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return void (e.preventDefault(), onClose());
+      if (e.key === 'Tab' && panel.current) trap(e, panel.current);
+    };
     document.addEventListener('keydown', key);
     return () => {
       document.removeEventListener('keydown', key);
+      behind.forEach((el) => (el.inert = false));
       back?.focus?.();
     };
   }, [open, onClose]);

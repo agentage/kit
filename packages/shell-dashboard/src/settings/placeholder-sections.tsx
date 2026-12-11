@@ -55,10 +55,6 @@ export const placeholderSection = (id: string, who: Who): ReactNode => {
       return (
         <Only title="Tokens" note="Tokens for agents and scripts. Not built in this preview." />
       );
-    case 'appearance':
-      return (
-        <Only title="Appearance" note="One dark theme. Interface zoom is in the account menu." />
-      );
     case 'notifications':
       return (
         <div className="sbody">
@@ -67,19 +63,7 @@ export const placeholderSection = (id: string, who: Who): ReactNode => {
           <Toggle label="Mark the inbox read when it opens" on />
         </div>
       );
-    case 'privacy':
-      return <Only title="Privacy" note="Your data stays on the host you pick. No settings yet." />;
-    case 'hosts':
-      return (
-        <div className="sbody">
-          <Head title="Hosts" note="Where your extensions run." />
-          <Toggle label="Local (this machine)" on />
-          <Toggle label="Cloud" />
-        </div>
-      );
     default:
-      return (
-        <Only title="Desktop app" note="The desktop app opens this same page in its own window." />
-      );
+      return null;
   }
 };

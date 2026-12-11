@@ -5,9 +5,9 @@ import {
   ArrowRight,
   Bell,
   Blocks,
-  MonitorSmartphone,
   PanelLeft,
   Search,
+  Server,
   Settings,
   Workflow,
 } from 'lucide-react';
@@ -16,6 +16,7 @@ import { AccountPopover, type AccountPopoverProps } from './account-popover.js';
 import type { NavRow, NavSectionView } from './frame.types.js';
 import { AppRow, GroupHead, SectionGroup, Tip, addIcon, type Go } from './left-rows.js';
 import { HostSelect } from './host-select.js';
+import { focusSoon } from './focus.js';
 import { Logo } from './logo.js';
 import { NAV_SPLIT, Splitter } from './splitter.js';
 import type { FrameState } from './use-frame-state.js';
@@ -34,7 +35,7 @@ interface Props {
   onSide: (row: NavRow) => void;
   onSettings: (section?: string) => void;
   // Desktop mode only: the host select right of the logo.
-  host: { kind?: string; demo?: boolean } | null;
+  host: boolean;
 }
 
 const Action = ({
@@ -83,11 +84,15 @@ export const LeftPanel = ({
         <span className="brand" title="agentage">
           <Logo />
         </span>
-        {host && <HostSelect kind={host.kind} demo={host.demo} />}
+        {host && <HostSelect />}
         <span className="sp" />
         <Tip label="Back" icon={<ArrowLeft {...I} />} onClick={() => history.back()} />
         <Tip label="Forward" icon={<ArrowRight {...I} />} onClick={() => history.forward()} />
-        <Tip label="Hide sidebar" icon={<PanelLeft {...I} />} onClick={state.toggleNav} />
+        <Tip
+          label="Hide sidebar"
+          icon={<PanelLeft {...I} />}
+          onClick={() => (state.toggleNav(), focusSoon('.chead [aria-label="Show sidebar"]'))}
+        />
       </div>
       <div className="mid">
         <Action
@@ -101,7 +106,14 @@ export const LeftPanel = ({
           <Action
             icon={<Bell {...I} />}
             label="Inbox"
-            hint={unread ? <span className="pill">{unread}</span> : undefined}
+            hint={
+              unread ? (
+                <span className="pill">
+                  {unread}
+                  <span className="sr-only"> unread</span>
+                </span>
+              ) : undefined
+            }
             onClick={on.onInbox}
           />
         </div>
@@ -132,10 +144,7 @@ export const LeftPanel = ({
               />
             }
           />
-          {appsOpen &&
-            rows.map((r) => (
-              <AppRow key={r.id} row={r} go={go} onSide={on.onSide} onNavigate={on.onNavigate} />
-            ))}
+          {appsOpen && rows.map((r) => <AppRow key={r.id} row={r} go={go} onSide={on.onSide} />)}
         </div>
         {section && <SectionGroup section={section} go={go} />}
       </div>
@@ -143,11 +152,7 @@ export const LeftPanel = ({
         <div className="acctslot" data-region="account">
           <AccountPopover {...account} />
         </div>
-        <Tip
-          label="Devices"
-          icon={<MonitorSmartphone {...I} />}
-          onClick={() => on.onSettings('hosts')}
-        />
+        <Tip label="Hosts" icon={<Server {...I} />} onClick={() => on.onSettings('hosts')} />
         <Tip label="Settings" icon={<Settings {...I} />} onClick={() => on.onSettings()} />
       </div>
       <Splitter {...NAV_SPLIT} />

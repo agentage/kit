@@ -32,6 +32,8 @@ export const Toasts = ({ notices, children }: { notices: Notices; children: Reac
   </ToastProvider>
 );
 
+const KIND_LABEL = { ok: 'Done', error: 'Error', info: 'Info' } as const;
+
 const time = (at: number) =>
   new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -49,13 +51,16 @@ export const InboxBody = ({ regions, notices }: { regions: RegionHost; notices: 
     <div data-inbox="">
       <div className="ntools">
         <span>{unread ? `${unread} unread` : list.length ? 'All read' : 'All caught up'}</span>
-        <button className="linkbtn" disabled={!unread} onClick={notices.markAllRead}>
-          Mark all read
-        </button>
+        {unread > 0 && (
+          <button className="linkbtn" onClick={notices.markAllRead}>
+            Mark all read
+          </button>
+        )}
       </div>
       {list.map((n) => (
         <div key={n.key} className={n.read ? 'nitem read' : 'nitem'} data-kind={n.kind ?? 'info'}>
-          <span className="nd" />
+          <span className="nd" aria-hidden="true" />
+          <span className="sr-only">{KIND_LABEL[n.kind ?? 'info']}: </span>
           <div>
             <b>{n.text}</b>
             <span>

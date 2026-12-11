@@ -23,4 +23,5 @@ export const applyZoom = (z: Zoom): void => {
   root.style.setProperty('zoom', String(z / 100));
   root.style.setProperty('--z', String(z / 100));
   writeStore('ag.zoom', String(z));
+  window.dispatchEvent(new Event('resize'));
 };

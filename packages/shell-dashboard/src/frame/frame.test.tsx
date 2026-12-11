@@ -199,9 +199,6 @@ describe('Frame', () => {
 
   it('signed out, the account names the setup command', async () => {
     const { el } = await mount({ account: { label: null, initials: '?' } });
-    expect(el.querySelector('.acct')?.getAttribute('title')).toBe(
-      'Not signed in, run agentage setup'
-    );
     expect(el.querySelector('[data-region="account"]')?.textContent).toContain(
       'Not signed in, run agentage setup'
     );

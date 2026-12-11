@@ -1,4 +1,4 @@
-import { Bell, PanelBottom, PanelLeft, PanelRight } from 'lucide-react';
+import { Bell, Info, PanelBottom, PanelLeft, PanelRight, Settings } from 'lucide-react';
 import { createElement } from 'react';
 import type { FrameProps } from './frame.js';
 import type { Command } from './frame.types.js';
@@ -8,7 +8,7 @@ const icon = (I: typeof Bell) => createElement(I, { className: 'i', 'aria-hidden
 
 // Ctrl+K (K13): go to each app, then the frame's own toggles; a toggle shows only when it applies.
 export const frameCommands = (
-  p: FrameProps & { onInbox?: () => void },
+  p: FrameProps & { onInbox?: () => void; onSettings: () => void; onToggleRight: () => void },
   state: FrameState
 ): Command[] => {
   const go = p.rows.map((r) => ({
@@ -20,7 +20,14 @@ export const frameCommands = (
   }));
   const toggles: (Command | false)[] = [
     !!p.onInbox && { id: 'inbox', label: 'Open inbox', icon: icon(Bell), run: p.onInbox },
+    { id: 'settings', label: 'Open settings', icon: icon(Settings), run: p.onSettings },
     { id: 'toggle-nav', label: 'Toggle sidebar', icon: icon(PanelLeft), run: state.toggleNav },
+    {
+      id: 'toggle-right',
+      label: 'Toggle side panel',
+      icon: icon(PanelRight),
+      run: p.onToggleRight,
+    },
     !!p.bottom && {
       id: 'toggle-bottom',
       label: 'Toggle bottom panel',
@@ -30,7 +37,7 @@ export const frameCommands = (
     !!p.onDetails && {
       id: 'toggle-details',
       label: 'Toggle details',
-      icon: icon(PanelRight),
+      icon: icon(Info),
       run: p.onDetails,
     },
   ];

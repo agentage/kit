@@ -170,6 +170,7 @@ export const GraphPage = (nav: Nav) => {
           const l = label(n);
           return (
             <PageLink key={n.path} path={n.path} {...nav} className="gnode">
+              <circle className="hit" cx={n.x} cy={n.y} r={12} />
               <circle cx={n.x} cy={n.y} r={n.dir ? 6 : 4} className={n.dir ? 'dir' : undefined} />
               <text x={l.x} y={l.y} textAnchor={l.anchor}>
                 {name(n.path)}

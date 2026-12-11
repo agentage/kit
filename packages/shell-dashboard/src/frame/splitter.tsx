@@ -106,10 +106,10 @@ export const NAV_SPLIT = {
 export const ASIDE_SPLIT = {
   cssVar: '--aside-w',
   storeKey: 'ag.aside',
-  fallback: 576,
-  // The desktop reserve takes 252px of the header: below 420 the tabs get no room.
-  min: 420,
-  max: () => Math.max(420, Math.round(window.innerWidth * 0.7)),
+  // The default is clamp(360px, 30vw, 520px) in layout.css; a stored width wins.
+  fallback: 440,
+  min: 360,
+  max: () => Math.max(360, Math.round(window.innerWidth * 0.7)),
   sign: -1,
   label: 'Resize side panel',
 } as const satisfies SplitterSpec;

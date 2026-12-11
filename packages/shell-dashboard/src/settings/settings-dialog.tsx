@@ -2,6 +2,7 @@ import { DialogShell } from './dialog-shell.js';
 import { Search } from 'lucide-react';
 import { Fragment, useCallback, useState } from 'react';
 import type { UsageData } from '../frame/frame.types.js';
+import { AppearanceSection, HostsSection } from './choice-sections.js';
 import { ExtensionsSection, type ExtensionItem } from './extensions-section.js';
 import { placeholderSection } from './placeholder-sections.js';
 import { filterGroups } from './settings-sections.js';
@@ -21,12 +22,21 @@ interface Props {
 const Body = ({ id, ...p }: Omit<Props, 'section' | 'onSection'> & { id: string }) => {
   if (id === 'usage') return <UsageSection usage={p.usage} plan={p.plan} />;
   if (id === 'extensions') return <ExtensionsSection items={p.extensions} />;
+  if (id === 'appearance') return <AppearanceSection />;
+  if (id === 'hosts') return <HostsSection />;
   return placeholderSection(id, { name: p.name, userId: p.userId });
 };
 
 // The settings dialog: search and grouped sections on the left, the chosen section on the right.
 export const SettingsDialog = ({ section, onSection, ...p }: Props) => {
   const [query, setQuery] = useState('');
+  const open = section !== null;
+  const [wasOpen, setWasOpen] = useState(open);
+  // Each open starts with the full list.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setQuery('');
+  }
   const groups = filterGroups(query);
   const close = useCallback(() => onSection(null), [onSection]);
   return (

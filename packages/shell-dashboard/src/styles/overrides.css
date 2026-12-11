@@ -72,15 +72,15 @@
 [data-slot='chip'] {
   height: 20px;
   padding: 0 8px;
-  border-radius: 999px;
-  font-size: 11.5px;
+  border-radius: var(--r-pill);
+  font-size: var(--text-meta);
 }
 
 /* tooltips: one look */
 [role='tooltip'] {
   font-size: var(--text-meta);
   padding: 3px 8px;
-  border-radius: var(--radius-md);
+  border-radius: var(--row-r);
 }
 
 /* the command list: the settings dialog box, row-size input, items and group labels like the nav */
@@ -90,7 +90,7 @@
   background: var(--card-bg);
   border: 1px solid var(--line);
   border-radius: var(--dlg-r);
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-pop);
 }
 .cmdk > div:first-child {
   height: auto;
@@ -99,7 +99,7 @@
   border-color: var(--line);
 }
 .cmdk > div:first-child input {
-  height: 22px;
+  height: var(--ib-sm);
   font-size: var(--text-row);
 }
 .cmdk [role='listbox'] {
@@ -119,7 +119,7 @@
   margin: 0 var(--row-mx);
   padding: 0 var(--row-px);
   font-size: var(--text-meta);
-  font-weight: 400;
+  font-weight: var(--weight-normal);
   color: var(--color-muted-foreground);
 }
 .cmdk [data-slot='command-item'] {
@@ -156,8 +156,112 @@
   [role='menuitem'],
   [role='menuitemradio'],
   [role='menuitemcheckbox'],
+  [role='treeitem'],
+  [role='radio'],
   input[type='checkbox'],
   label:has(input[type='checkbox'])
 ):not(:disabled, [aria-disabled='true'], [data-disabled]) {
   cursor: pointer;
+}
+
+/* Library icons: one stroke width with the shell icons. */
+svg.lucide,
+svg[stroke='currentColor'] {
+  stroke-width: var(--stroke);
+}
+/* One weight for bold text, kbd and the markdown h4. */
+b,
+strong {
+  font-weight: var(--weight-strong);
+}
+[data-slot='kbd'],
+kbd {
+  font-size: var(--text-kbd);
+  font-weight: var(--weight-normal);
+  border-radius: var(--row-r);
+  background: var(--surface-2);
+}
+.md-body [data-slot='markdown'] h4 {
+  font-size: var(--text-row);
+  font-weight: var(--weight-strong);
+}
+.md-body [data-slot='markdown'] :not(pre) > code {
+  border-radius: var(--row-r);
+}
+.md-body [data-slot='markdown'] .font-mono.text-xs {
+  font-size: var(--text-meta);
+}
+.choices label {
+  font-size: var(--text-row);
+}
+[aria-label='Copy code'] {
+  width: var(--ib-sm);
+  height: var(--ib-sm);
+  border-radius: var(--row-r);
+}
+.demo-page [data-slot='button'] {
+  min-height: var(--ib-sm);
+  font-size: var(--text-meta);
+  border-radius: var(--row-r);
+}
+
+/* Targets of at least 24 by 24 CSS px. */
+[data-slot='copy-button'] {
+  min-width: var(--ib-sm);
+  min-height: var(--ib-sm);
+  border-radius: var(--row-r);
+}
+.smain [role='switch'],
+.choices [role='radio'] {
+  position: relative;
+}
+.smain [role='switch']::after,
+.choices [role='radio']::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+/* Code text uses the foreground colour. */
+.md-body :is(pre, pre code) {
+  color: var(--color-foreground);
+}
+
+/* No motion for people who ask for less. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Library small icons and glyphs: the one small icon size and stroke. */
+svg.size-3,
+svg.size-3\.5 {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--stroke);
+}
+[data-slot='button'] {
+  font-weight: var(--weight-strong);
+  border-radius: var(--row-r);
+}
+[data-slot='input'],
+.sfield input {
+  border-radius: var(--row-r);
+}
+[aria-label='Copy code'] svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+/* The library Dialog (keyboard shortcuts): the shell heading size and icon stroke. */
+[data-slot='dialog-content'] h2 {
+  font-size: var(--text-head);
+  font-weight: var(--weight-strong);
+}
+svg.stroke-2 {
+  stroke-width: var(--stroke);
 }

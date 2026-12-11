@@ -1,6 +1,6 @@
 import { Region, useAppShell } from '@agentage/app';
 import { Markdown } from '@agentage/components/markdown';
-import { Ellipsis, Info, Search } from 'lucide-react';
+import { Copy, Info } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MemoryDetails } from './memory-details.js';
 import { FOLDERS, NOTES, RECENT } from './memory-notes.js';
@@ -39,8 +39,15 @@ export const MemoryApp = () => {
   const note = NOTES[path];
   const box = useRef<HTMLDivElement>(null);
   const { active, jump } = useActiveHeading(box, path);
+  // Library gap: markdown task checkboxes have no label; name each by its item text.
+  useEffect(() => {
+    for (const cb of box.current?.querySelectorAll<HTMLInputElement>('li > input[type=checkbox]') ??
+      [])
+      cb.setAttribute('aria-label', cb.parentElement?.textContent?.trim() ?? 'Task');
+  }, [path]);
   const nav = { base: `/${shell.id}`, onOpen: (p: string) => shell.navigate(p) };
   const graph = shell.route.path === 'graph';
+  const copyPath = () => void navigator.clipboard?.writeText(path);
   useEffect(() => {
     shell.setNavSection({ title: 'Recent', items: RECENT });
     shell.setPages([
@@ -57,20 +64,19 @@ export const MemoryApp = () => {
       <Region name="lead">
         <Crumbs path={graph ? 'graph' : path} {...nav} />
       </Region>
-      <Region name="actions">
-        <button className="ib" aria-label="Search notes" title="Search notes">
-          <Search {...I} />
+      <Region name="menu">
+        <button className="mi" role="menuitem" tabIndex={-1} onClick={copyPath}>
+          <Copy {...I} />
+          <span className="lbl">Copy path</span>
         </button>
         <button
-          className="ib"
-          aria-label="Details"
-          title="Details"
+          className="mi"
+          role="menuitem"
+          tabIndex={-1}
           onClick={() => shell.openAside('details')}
         >
           <Info {...I} />
-        </button>
-        <button className="ib" aria-label="Note actions" title="More">
-          <Ellipsis {...I} />
+          <span className="lbl">Show details</span>
         </button>
       </Region>
       <Region name="aside">

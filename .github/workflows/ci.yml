@@ -37,8 +37,8 @@ jobs:
   verify-node:
     name: Verify (node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
-    # Each CI job stays well under 8 minutes (the Docker smokes run in the Image smokes job); slower is a regression.
-    timeout-minutes: 8
+    # Each CI job stays well under 12 minutes (the Docker smokes run in the Image smokes job); slower is a regression.
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:

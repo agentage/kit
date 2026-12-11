@@ -4,8 +4,8 @@ The short form is the [package README](../packages/shell-dashboard/README.md). P
 to `packages/shell-dashboard/`.
 
 The dashboard shell: one static folder that a host serves at `/`. It is the frame of the accepted
-prototype (variant B; a copy is `e2e/prototype/index.html`) in React 19, styled by Tailwind v4 with the
-`@agentage/components` token files (no `base.css`) and the prototype CSS as a `components` layer.
+three-panel layout in React 19, styled by Tailwind v4 with the `@agentage/components` token files
+(no `base.css`) and the frame CSS as a `components` layer.
 
 It is published on npm (`files`: `dist`). The app host program (`@agentage/apphost`) depends on it
 and serves this package on both kinds: the daemon, and a cloud host whose `installation.json` names it.
@@ -129,7 +129,6 @@ shows only while it is open.
   `src/styles/shell.css`), dark; nothing overrides it. `frame.css` reads only the token names
   (`--color-background`, `--color-card`, `--color-accent` = hover surface,
   `--color-primary` = amber).
-  The prototype copy uses the same Default dark values, so the pixel diff compares layout.
 - No layout shift: the pre-paint script in `index.html` sets `--nav-full`, `--aside-w`, `--bot-h`
   and the `nh` (nav hidden), `sph` (side pane hidden) and `bo` (bottom open) classes from
   `localStorage` (`ag.nav`, `ag.side`, `ag.aside`, `ag.bot`, `ag.navh`, `ag.sidepane`,
@@ -163,10 +162,8 @@ name outside it shows `box`.
 ## Tests
 
 `npm run test:e2e -w @agentage/shell-dashboard` builds `dist-e2e/` with a fixture page (the frame
-filled like the prototype) and three lab apps (`e2e/apps/`: probe, fixture with a side list, throws)
-behind a stand-in of the daemon routes (`e2e/lab-daemon.mjs`). It serves the fixture beside a copy of
-the prototype (`e2e/prototype/index.html`, a neutral account name), and checks at 1280 and 400 px: the pixel difference, axe WCAG A and AA,
+filled like a real host) and three lab apps (`e2e/apps/`: probe, fixture with a side list, throws)
+behind a stand-in of the daemon routes (`e2e/lab-daemon.mjs`). It checks at 1280 and 400 px: axe WCAG A and AA,
 CLS 0 after a reload, the keys and the phone layout; then the apps: api, notify, the Details tab, an error
-card, not found (404), a live rebuild with state kept and no page reload, remove and add, app panes
-kept across a reload. Screenshots and `diff-<width>.json` land in
+card, not found (404), a live rebuild with state kept and no page reload, remove and add. Screenshots land in
 `shots/`.

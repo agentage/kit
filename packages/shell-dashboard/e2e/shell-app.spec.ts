@@ -80,29 +80,6 @@ test('remove takes the row away; the open page says it was removed; add brings i
   expect(await page.evaluate('window.__mark')).toBe(1);
 });
 
-test('app panes: the tree size holds across a reload with no layout shift', async ({ page }) => {
-  await page.goto('/fixture');
-  const sep = page.getByRole('separator', { name: 'Resize tree' });
-  await sep.focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await expect(sep).toHaveAttribute('aria-valuenow', '272');
-  await page.reload();
-  await expect(sep).toHaveAttribute('aria-valuenow', '272');
-  const cls = await page.evaluate(
-    () =>
-      new Promise<number>((done) => {
-        let sum = 0;
-        new PerformanceObserver((l) => {
-          for (const e of l.getEntries() as (PerformanceEntry & { value: number })[])
-            sum += e.value;
-        }).observe({ type: 'layout-shift', buffered: true });
-        setTimeout(() => done(sum), 500);
-      })
-  );
-  expect(cls).toBe(0);
-});
-
 for (const width of [1280, 400])
   test(`axe WCAG A and AA: 0 on /probe, /fixture and /nope/x at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

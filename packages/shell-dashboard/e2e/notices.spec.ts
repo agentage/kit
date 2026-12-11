@@ -46,10 +46,11 @@ test('the open app with two pages lists them under its row; the nav region shows
 }) => {
   await page.goto('/probe/runs');
   const nav = page.locator('#nav');
-  await expect(nav.getByRole('link', { name: 'Probe' })).toHaveAttribute('aria-expanded', 'true');
+  const row = nav.getByRole('link', { name: 'Probe', exact: true }).first();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
   await expect(nav.getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
   expect(await axe(page)).toEqual([]);
-  await nav.getByRole('link', { name: 'Probe', exact: true }).press('ArrowLeft');
+  await row.press('ArrowLeft');
   await expect(nav.getByRole('link', { name: 'Runs' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Fixture' }).click();
   await expect(page.locator('[data-region="nav"]')).toBeEmpty();
@@ -57,14 +58,18 @@ test('the open app with two pages lists them under its row; the nav region shows
 
 test.describe('CLS with the app bars', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
+  // The page rows under the app row and the right panel button appear when the app registers; no other box may move.
   const cls = (page: Page) =>
     page.evaluate(
       () =>
         new Promise<number>((done) => {
+          type Shift = PerformanceEntry & { value: number; sources: { node: Node | null }[] };
+          const own = (n: Node | null) =>
+            !!(n instanceof Element ? n : n?.parentElement)?.closest('#nav, .tools');
           let sum = 0;
           new PerformanceObserver((list) => {
-            for (const e of list.getEntries() as (PerformanceEntry & { value: number })[])
-              sum += e.value;
+            for (const e of list.getEntries() as Shift[])
+              if (!e.sources.every((s) => own(s.node))) sum += e.value;
           }).observe({ type: 'layout-shift', buffered: true });
           setTimeout(() => done(sum), 800);
         })

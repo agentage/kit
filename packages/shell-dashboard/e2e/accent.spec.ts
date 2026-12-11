@@ -28,11 +28,17 @@ const hovered = async (page: Page, url: string, selector: string) => {
 test.use({ viewport: { width: 1280, height: 800 } });
 
 test('a hovered nav row with its shortcut: axe 0', async ({ page }) => {
-  expect(await hovered(page, '/probe', '[data-region="nav"] .row.search')).toEqual([]);
+  expect(await hovered(page, '/probe', '[data-shell-area="search"] .row.field')).toEqual([]);
 });
 
+// Only a signed-in cloud host has an account button that can hover; the daemon shows plain text.
 test('the hovered account row with its muted version: axe 0', async ({ page }) => {
-  expect(await hovered(page, '/probe', '[data-region="nav"] .acct')).toEqual([]);
+  await page.request.post('/__lab/session/cloud');
+  try {
+    expect(await hovered(page, '/probe', '[data-region="account"] button.acct')).toEqual([]);
+  } finally {
+    await page.request.post('/__lab/session/in');
+  }
 });
 
 test('the hovered bottom header with its error count: axe 0', async ({ page }) => {
@@ -45,7 +51,7 @@ test('the hovered bottom header with its error count: axe 0', async ({ page }) =
 
 test('the selected nav row: axe 0', async ({ page }) => {
   await page.goto('/probe');
-  const row = '[data-region="nav"] .row[aria-current="page"]';
+  const row = '#nav .row[aria-current="page"]';
   await expect(page.locator(row)).toHaveCount(1);
   await expect(page.locator(row)).toHaveCSS('--color-muted-foreground', /color-mix/);
   expect(await axe(page, row)).toEqual([]);

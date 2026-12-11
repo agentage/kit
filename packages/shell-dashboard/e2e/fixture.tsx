@@ -1,4 +1,4 @@
-// The frame (chrome only) with rows as discovery gives them, to compare beside the prototype.
+// The frame (chrome only) with rows as discovery gives them.
 import { Box, Brain, Cloud, List, Store } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { Frame } from '../src/frame/frame.js';

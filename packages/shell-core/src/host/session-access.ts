@@ -5,7 +5,7 @@ import { returnHere, safePath, safeSignIn } from './safe-sign-in.js';
 import { signOut } from './sign-out.js';
 
 // After a session read for a 401, more 401s within this time read nothing: one read per burst.
-export const EXPIRED_QUIET_MS = 10_000;
+export const EXPIRED_QUIET_MS = 1_500;
 
 export interface ShellAuth {
   signIn: () => void;
@@ -53,29 +53,32 @@ export const oneReadPerBurst = (
   };
 };
 
+// `base` is the checked link as the host sent it; `signIn` returns to the page open now.
 const linksOf = (session: Session | null, user: AppUser | null) => {
   const { origin, href } = location;
-  const link = user ? undefined : safeSignIn(session?.signIn, origin);
+  const base = user ? undefined : safeSignIn(session?.signIn, origin);
   return {
-    signIn: link && returnHere(link, href),
+    base,
+    signIn: base && returnHere(base, href),
     signOut: user ? safePath(session?.signOut, origin) : undefined,
   };
 };
 
 const useShellAuth = (
   deps: ShellDeps,
-  links: { signIn?: string; signOut?: string },
+  links: { base?: string; signOut?: string },
   reload: () => Promise<void>
 ): ShellAuth => {
   const expired = useMemo(() => oneReadPerBurst(reload), [reload]);
-  const { signIn, signOut: out } = links;
+  const { base, signOut: out } = links;
+  // Keyed on the host's link, not on this page: a route change keeps the adapters.
   return useMemo(
     () => ({
-      signIn: () => (signIn ? location.assign(signIn) : void expired()),
+      signIn: () => (base ? location.assign(returnHere(base, location.href)) : void expired()),
       signOut: () => (out ? signOut(deps, out, reload) : Promise.resolve()),
       expired,
     }),
-    [signIn, out, deps, reload, expired]
+    [base, out, deps, reload, expired]
   );
 };
 
@@ -85,8 +88,8 @@ export const useSessionAccess = (
   reload: () => Promise<void>
 ): SessionAccess => {
   const user = useMemo(() => appUserOf(session?.user), [session]);
-  const links = linksOf(session, user);
-  const auth = useShellAuth(deps, links, reload);
+  const { base, ...links } = linksOf(session, user);
+  const auth = useShellAuth(deps, { base, signOut: links.signOut }, reload);
   return {
     session,
     state: !session ? 'pending' : user ? 'in' : 'out',

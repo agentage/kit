@@ -48,9 +48,11 @@ const start = async (status = 200) => {
   const host = fakeHost(structuredClone(DOC), CLOUD);
   host.modules.set('/app/probe/app-1.js', Caller);
   const inner = host.deps.fetch;
-  const api = { status };
+  const api = { status, authDown: false };
   const fetch = vi.fn((async (input, init) => {
     if (String(input) === '/shell/sign-out') host.state.session = OUT;
+    if (String(input) === '/shell/session' && api.authDown)
+      return new Response('', { status: 503 });
     if (String(input) !== '/api/probe/x') return inner(input, init);
     return new Response('{"success":false,"error":{"code":"NO"}}', { status: api.status });
   }) as typeof globalThis.fetch);
@@ -110,6 +112,18 @@ describe('the shell handles a 401 of an app api', () => {
     await flush();
     expect(reads() - before).toBe(1);
     expect(app()).not.toBeNull();
+  });
+
+  it('a re-read that fails (auth down, 503) is not a sign-out: the app gets the 401', async () => {
+    const { host, api, reads } = await start(401);
+    host.state.session = OUT;
+    api.authDown = true;
+    const before = reads();
+    await click('One');
+    await flush();
+    expect(reads() - before).toBeGreaterThan(0);
+    expect(app()?.querySelector('output')?.textContent).toBe('401');
+    expect(signInPage()).toBeNull();
   });
 
   it('403 and 503 are app errors: no session read, no sign-out', async () => {

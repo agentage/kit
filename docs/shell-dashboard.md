@@ -30,18 +30,30 @@ The host serves `dist/*` at `/shell/*` (one mapping, `shellFileOf` in `scripts/b
 
 ## Regions
 
-`data-region` names from the prototype: `mobile-header`, `nav`, `notices`, `account`, `main`,
-`actions`, `lead`, `bottom`, `side`, `aside`. Apps reach `lead`, `actions`, `aside`, `notices`,
-`bottom` and `side` through `Region` of `@agentage/extension/app`. The "..." menu next to the title
-is not a region: an app gives its items with `setMenu` and the shell draws them. The table "Fill the
-shell" in `docs/build-an-extension.md` lists what goes where. Review mode (`?regions=1`) outlines the
-regions and shell areas and labels the open popup `api: setMenu`.
+Apps fill five regions through `Region` of `@agentage/extension/app`: `lead`, `actions`, `side`,
+`aside` and `bottom`. The app root is `main` (`data-region="main"`). The data APIs `setPages`,
+`setMenu`, `setNavSection` and `setBottomBar` give the shell data that it draws. The shell keeps
+`data-region` on `nav`, `account` and `mobile-header` as test hooks only. The table "Fill the shell"
+in `docs/build-an-extension.md` lists what goes where and has the grid of the three panels.
+
+Review mode (`?regions=1`) draws an outline on each box of the grid: solid for a region or a data
+API box (`data-region`, `data-api`), dashed for a shell area (`data-shell-area`). A fixed layer gives
+each box one label, and a label never covers another label. The legend at the bottom right of the
+center panel lists the regions and the data APIs, each filled or empty. Review mode moves nothing.
+
+The grid rules (`src/styles/layout.css`): each panel has one header row and one body. Every area box
+spans from the panel's inner edge to the next box, with one gap (`--ib-gap`) in a row. The header
+boxes are one control high (`--ib`), on the same band in all three panels. The first and last box of
+a header row keep the row inset as their own padding, so the controls do not move. In the desktop
+app, the `window` box holds the place of the window buttons, which the desktop draws in a native
+view at the top right.
 
 ## Nav and empty main
 
-- No built-in nav row: the left menu holds Search and one row per installed app (`agentage.app` in
-  the extension's `package.json`). The inbox is a bell button in the nav foot, beside the account
-  menu (region `notices`; on a phone, the bell in `mobile-header`).
+- No built-in nav row: the `nav` box holds Search, Inbox and the shell rows (Automations,
+  Extensions market); the `apps` box holds one row per installed app (`agentage.app` in the
+  extension's `package.json`). The Inbox row is shell code, not a region (on a phone, the bell in
+  `mobile-header`).
 - `/` opens the first nav row (lowest `order`) with the path replaced, so Back works. With no app
   row, `main` shows the components empty state: "No extensions" with the install command. The
   shell does not check access: a first row the user may not use shows its own app error card.
@@ -85,7 +97,7 @@ while an app puts content in it through `Region name="side"`; the shell puts not
 | `src/host/feeds.ts`      | `GET /.well-known/agentage-host.json` (rows with `app`) and `GET /shell/session`, again on each `/shell/events` event: `extensions`, `session`; `app { id, entry, css }` swaps the entry of one row                      |
 | `src/route/router.ts`    | `/` opens the first app, `/{id}/{page...}` an app, else "Not found"; the history API with back and forward; the aside opens with one reserved key in the query (`?details=1`, `?inspect=1`, `?inbox=1`)                  |
 | `src/loader/*`           | imports the row's hashed entry, links its css, renders the default export in `AppContext` inside an error boundary keyed by the entry: a new build remounts the root, `useAppState` values stay (one store for the page) |
-| `src/notices/*`          | `notify()` adds a toast (role `status`) for 5 s; the inbox bell in the nav foot (`notices`) counts them; `?inbox=1` lists them in the aside, alone                                                                       |
+| `src/notices/*`          | `notify()` adds a toast (role `status`) for 5 s; the Inbox row in the `nav` box counts them; `?inbox=1` lists them in the aside, alone                                                                                   |
 | `src/host/local-host.ts` | the local adapter: `/api/{id}{path}`, no token, scopes `{id}:read`, `{id}:write`, `{id}:admin`; host `kind: local`, `url` = the page origin                                                                              |
 
 The primary extension of a cloud host (D5) is a shell concern: a host with a shell names one

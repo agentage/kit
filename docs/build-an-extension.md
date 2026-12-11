@@ -101,6 +101,26 @@ Build the UI only from `@agentage/components`, by subpath (`@agentage/components
 
 The shell is the frame. The app fills named places in it with `Region` and with calls of `useAppShell()`. Write only the content. Do not write markup that the shell owns (menu items, rows, bars).
 
+The frame is a grid of three panels. Each panel has one header row and one body. The boxes of a row touch with one 4 px gap, and every row spans the panel from edge to edge. The app fills the `region` and `api` boxes. The shell owns the `shell` boxes.
+
+```text
+ left                      center                                            right
++-----------+-----------+ +------+-------+---------+     +---------+-------+ +--------+-------+--------+
+| host      | history   | | lead | title | setMenu | ... | actions | tools | | tabs   | panel | window |
++-----------+-----------+ +------+-------+---------+-----+---------+-------+ +--------+-------+--------+
+| nav                   | | side        | main                           | | aside                    |
+| (Search, Inbox, ...)  | |             | (the app root)                 | |                          |
++-----------------------+ |             |                                | |                          |
+| apps                  | |             |                                | |                          |
++-----------------------+ +-------------+--------------------------------+ |                          |
+| setNavSection         | | setBottomBar                                 | |                          |
++-----------------------+ | bottom                                       | |                          |
+| account               | +----------------------------------------------+ +--------------------------+
++-----------------------+
+```
+
+`window` is the room of the desktop window buttons (desktop only). It is the last box of the right header, or of the center header when the right panel is closed. The shell owns the Inbox row and the notices; an app sends a notice with `notify`. To see the grid on a page, open it with `?regions=1`: a solid box is a region or a data API that the app fills, a dashed box is a shell area, and the legend says which regions and data APIs the page fills.
+
 | API                                                | What goes there                                             | What the shell gives                                                                                            | What the app writes                                                                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `<Region name="lead">`                             | Back button, breadcrumb. Left of the title.                 | One row height. It clips what does not fit. The title always shows after it.                                    | Links and buttons, short.                                                                                                   |

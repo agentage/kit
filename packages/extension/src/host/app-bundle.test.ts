@@ -12,7 +12,13 @@ const APP_MANIFEST = {
   agentage: {
     ...NO_STORE_MANIFEST.agentage,
     parts: { api: true, app: true },
-    app: { title: 'Hosted', icon: 'store', order: 5 },
+    app: {
+      title: 'Hosted',
+      icon: 'store',
+      order: 5,
+      pinned: true,
+      settings: { path: 'settings' },
+    },
   },
 };
 const FILES = { entry: 'app-0123456789.js', css: 'app-abcdef0123.css' };
@@ -67,6 +73,8 @@ describe('the one container serves the app part at /app/{id}/* (C4)', () => {
       title: 'Hosted',
       icon: 'store',
       order: 5,
+      pinned: true,
+      settings: { path: 'settings' },
       entry: `/app/hosted/${FILES.entry}`,
       css: `/app/hosted/${FILES.css}`,
     });

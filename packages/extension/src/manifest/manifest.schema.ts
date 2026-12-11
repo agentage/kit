@@ -67,14 +67,22 @@ const IconNameSchema = z
   .regex(/^[a-z][a-z0-9-]*$/);
 
 // An item under the app row in the shell's Apps list: a page of the app, relative to `/{id}/`.
+const AppPathSchema = z
+  .string()
+  .max(200)
+  .regex(/^(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*)?$/)
+  .refine((p) => !p.split('/').some((s) => s === '.' || s === '..'), 'no . or .. segment');
+
 export const AppNavItemSchema = z.strictObject({
   title: z.string().min(1).max(40),
-  path: z
-    .string()
-    .max(200)
-    .regex(/^(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*)?$/)
-    .refine((p) => !p.split('/').some((s) => s === '.' || s === '..'), 'no . or .. segment'),
+  path: AppPathSchema,
   icon: IconNameSchema.optional(),
+});
+
+// The app's own settings page, relative to `/{id}/`: an entry in the shell's settings dialog.
+export const AppSettingsSchema = z.strictObject({
+  title: z.string().min(1).max(40).optional(),
+  path: AppPathSchema,
 });
 
 // The nav row of the app part; icon is a lucide icon name; nav lists items under the row.
@@ -83,6 +91,9 @@ export const AppMetaSchema = z.strictObject({
   icon: IconNameSchema.optional(),
   order: z.int().min(0).max(1000).optional(),
   nav: z.array(AppNavItemSchema).max(20).optional(),
+  // true: the shell lists the row in the first group, above Apps (a preinstalled extension).
+  pinned: z.boolean().optional(),
+  settings: AppSettingsSchema.optional(),
 });
 
 const AgentageBaseSchema = z.strictObject({

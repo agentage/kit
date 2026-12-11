@@ -4,6 +4,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuItem,
 } from '@agentage/components/dropdown-menu';
+import { IconButton } from '@agentage/components/icon-button';
 import { Ellipsis } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Tip } from './left-rows.js';
@@ -108,9 +109,14 @@ export const ActionsBar = ({ items, title }: { items: ActionItem[]; title: strin
         <DropdownMenu
           align="end"
           trigger={
-            <button className="ib" aria-label={`${title}, more`}>
-              <Ellipsis {...I} />
-            </button>
+            // The menu's trigger slot adds the open handler.
+            <IconButton
+              className="ib"
+              label={`${title}, more`}
+              icon={<Ellipsis {...I} />}
+              tooltip={false}
+              onClick={() => undefined}
+            />
           }
         >
           {menu.map((i) => (

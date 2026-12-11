@@ -257,10 +257,11 @@ svg.stroke-2 {
   stroke-width: var(--stroke);
 }
 
-/* Library icon buttons: the library 4px spacing step (the root here is 14px) and the frame focus ring. */
-[data-slot='icon-button'] {
+/* Library icon buttons (.ib: a menu trigger slot drops their data-slot): the library 4px
+   spacing step (the root here is 14px) and the frame focus ring. */
+:is([data-slot='icon-button'], .ib) {
   --spacing: 4px;
 }
-[data-slot='icon-button']:focus-visible {
+:is([data-slot='icon-button'], .ib):focus-visible {
   box-shadow: none;
 }

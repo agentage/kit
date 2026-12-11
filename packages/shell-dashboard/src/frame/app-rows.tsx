@@ -40,9 +40,13 @@ const Actions = ({ row }: { row: NavRow }) => (
   <DropdownMenu
     align="end"
     trigger={
-      <button className="ib sm" aria-label={`${row.title} actions`}>
-        <Ellipsis {...I} />
-      </button>
+      <IconButton
+        className="ib sm size-6"
+        label={`${row.title} actions`}
+        icon={<Ellipsis {...I} />}
+        tooltip={false}
+        onClick={() => undefined}
+      />
     }
   >
     <DropdownMenuItem
@@ -86,7 +90,7 @@ export const AppRow = ({ row, go, open, onOpen }: Props) => {
         </a>
         {items.length > 0 && (
           <IconButton
-            className="ib sm achev"
+            className="ib sm achev aria-expanded:bg-transparent hover:aria-expanded:bg-accent"
             size="sm"
             label={`${open ? 'Hide' : 'Show'} ${row.title} items`}
             icon={<ChevronRight className="i chev" aria-hidden="true" />}

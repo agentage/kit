@@ -1,52 +1,94 @@
-import type { RegionName } from '@agentage/app';
-import { useEffect, useState } from 'react';
-import { placeLabels } from './regions-labels.js';
+import { useEffect, useRef, useState } from 'react';
+import { drawLabels } from './regions-labels.js';
 
-type Name = RegionName | 'main' | 'setMenu';
-
-// The API regions of RegionName, the main body the shell always fills, and the setMenu data API.
-const NAMES: Name[] = ['lead', 'actions', 'side', 'main', 'bottom', 'aside', 'setMenu', 'notices'];
-
-const filled = (name: Name): boolean => {
-  if (name === 'setMenu') return !!document.querySelector('[data-shell-area="more menu"]');
-  const el = document.querySelector(`[data-region="${name}"]`);
-  return !!el && (name === 'main' || name === 'notices' || el.childNodes.length > 0);
+// `main` is the app root (the default children); the other five are `Region` names.
+const REGIONS = ['lead', 'actions', 'side', 'main', 'aside', 'bottom'] as const;
+const has = (sel: string) => !!document.querySelector(sel);
+const DATA = {
+  setPages: () => has('.chead button.ttl'),
+  setMenu: () => has('[data-api="setMenu"]'),
+  setNavSection: () => has('[data-api="setNavSection"]'),
+  setBottomBar: () => has('section.bottom:not([hidden])'),
 };
 
-const read = () => NAMES.map((n) => [n, filled(n)] as const);
+const filled = (name: string) => {
+  const el = document.querySelector(`[data-region="${name}"]`);
+  return !!el && el.childNodes.length > 0;
+};
 
-// Review mode only: which regions the open page fills, and what the two outline styles mean.
-export const RegionsLegend = () => {
-  const [rows, setRows] = useState(read);
+const read = () => ({
+  regions: REGIONS.map((n) => [n, filled(n)] as const),
+  data: Object.entries(DATA).map(([n, f]) => [n, f()] as const),
+});
+
+// Bottom right of the center card, where pages leave room; the window corner when it is hidden.
+const place = (legend: HTMLElement) => {
+  const r = document.querySelector('.center.panel')?.getBoundingClientRect();
+  const show = r && r.width > 0;
+  legend.style.setProperty('--legend-r', `${show ? innerWidth - r.right + 8 : 8}px`);
+  legend.style.setProperty('--legend-b', `${show ? innerHeight - r.bottom + 8 : 8}px`);
+};
+
+// Runs `update` once a frame after a page change, a resize or a scroll; the labels' own changes do not count.
+const useWatch = (update: () => void, own: () => (Node | null)[]) =>
   useEffect(() => {
     let frame = 0;
-    const update = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => (setRows(read()), placeLabels()));
-    };
-    update();
-    window.addEventListener('resize', update);
-    const watch = new MutationObserver(update);
-    watch.observe(document.body, { childList: true, subtree: true });
+    const soon = () => (cancelAnimationFrame(frame), (frame = requestAnimationFrame(update)));
+    const mine = (m: MutationRecord) => own().some((n) => n?.contains(m.target));
+    const watch = new MutationObserver((list) => !list.every(mine) && soon());
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    addEventListener('resize', soon);
+    addEventListener('scroll', soon, true);
+    soon();
     return () => (
       watch.disconnect(),
-      window.removeEventListener('resize', update),
+      removeEventListener('resize', soon),
+      removeEventListener('scroll', soon, true),
       cancelAnimationFrame(frame)
     );
-  }, []);
+  }, [update, own]);
+
+const Group = ({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: readonly (readonly [string, boolean])[];
+}) => (
+  <div>
+    <b>{title}</b>
+    {rows.map(([name, on]) => (
+      <span key={name} className={on ? 'on' : 'off'}>
+        <i>{name}</i>
+        {on ? 'filled' : 'empty'}
+      </span>
+    ))}
+  </div>
+);
+
+// Review mode only: what the open page fills, what the two outline styles mean, and the box labels.
+export const RegionsLegend = () => {
+  const [rows, setRows] = useState(read);
+  const legend = useRef<HTMLDivElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
+  const [own] = useState(() => () => [legend.current, layer.current]);
+  const [update] = useState(() => () => {
+    setRows(read());
+    if (layer.current) drawLabels(layer.current);
+    if (legend.current) place(legend.current);
+  });
+  useWatch(update, own);
   return (
-    <div className="regions-legend" aria-hidden="true">
-      <b>Regions on this page</b>
-      {rows.map(([name, on]) => (
-        <span key={name} className={on ? 'on' : 'off'}>
-          <i>{name}</i>
-          {on ? 'filled' : 'empty'}
-        </span>
-      ))}
-      <p>
-        <u className="k-region" /> solid: extension region. <u className="k-shell" /> dashed: shell
-        area.
-      </p>
-    </div>
+    <>
+      <div className="rl-layer" ref={layer} aria-hidden="true" />
+      <div className="regions-legend" ref={legend} aria-hidden="true">
+        <Group title="Regions" rows={rows.regions} />
+        <Group title="Data" rows={rows.data} />
+        <p>
+          <u className="k-region" /> solid: the app fills it. <u className="k-shell" /> dashed: the
+          shell owns it.
+        </p>
+      </div>
+    </>
   );
 };

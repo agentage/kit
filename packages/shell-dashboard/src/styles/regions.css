@@ -1,23 +1,6 @@
-/* Review mode (`html.regions`): outlines and name labels on every extension region and shell area.
-   Unlayered like overrides.css, so it wins over the layered frame. Outline and absolute labels only: nothing moves. */
-
-/* Fallback in a low layer: an element with no position of its own becomes the label's anchor. */
-@layer base {
-  html.regions :is([data-shell-area], [data-region='notices'] > *),
-  html.regions
-    :is(
-      [data-region='lead'],
-      [data-region='actions'],
-      [data-region='side'],
-      [data-region='main'],
-      [data-region='bottom'],
-      [data-region='aside'],
-      [data-api]
-    ) {
-    position: relative;
-  }
-}
-
+/* Review mode (`html.regions`): an outline on every extension region, data API box and shell area, and a
+   name label for each (regions-labels.ts). Unlayered like overrides.css, so it wins over the layered frame.
+   Outlines and a fixed label layer only: nothing moves. One outline offset for every box. */
 html.regions
   :is(
     [data-region='lead'],
@@ -26,96 +9,50 @@ html.regions
     [data-region='main'],
     [data-region='bottom'],
     [data-region='aside'],
-    [data-api],
-    [data-region='notices'] > *
+    [data-api]
   ) {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 html.regions [data-shell-area] {
   outline: 1px dashed var(--color-muted-foreground);
-  outline-offset: -1px;
+  outline-offset: -2px;
 }
 
-/* Labels sit at the top right and cover as little as they can. A box 32px tall or less gets the label
-   on its top edge (data-rl-edge); where an ancestor would cut that, it stays inside (data-rl-in). */
-html.regions :is([data-region], [data-api], [data-region='notices'] > *, [data-shell-area])::after {
+/* Above the panels, below popups and dialogs. */
+.rl-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rl-label {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  z-index: 60;
+  top: 0;
+  left: 0;
   padding: 0 3px;
   font: 600 9px/11px var(--font-sans, system-ui, sans-serif);
-  letter-spacing: 0;
-  text-transform: none;
-  text-align: left;
-  text-indent: 0;
   white-space: nowrap;
-  pointer-events: none;
   background: var(--color-primary);
   color: var(--color-primary-foreground);
 }
-html.regions [data-region]::after {
-  content: 'region: ' attr(data-region);
-}
-html.regions [data-region]:empty::after {
-  content: 'region: ' attr(data-region) ' (empty)';
-}
-html.regions [data-api]::after {
-  content: 'api: ' attr(data-api);
-}
-html.regions [data-region='notices']::after {
-  content: none;
-}
-html.regions [data-region='notices'] > *::after {
-  content: 'region: notices';
-}
-html.regions [data-region='nav']::after,
-html.regions [data-region='account']::after,
-html.regions [data-region='mobile-header']::after {
-  content: none;
-}
-html.regions [data-shell-area]::after {
-  content: 'shell: ' attr(data-shell-area);
+.rl-label.rl-shell {
+  font-weight: 500;
   background: color-mix(in srgb, var(--color-muted) 75%, transparent);
   color: var(--color-muted-foreground);
-  font-weight: 500;
-}
-html.regions [data-rl-edge]::after {
-  top: 0;
-  transform: translateY(-50%);
-}
-html.regions [data-rl-in]::after {
-  top: 0;
-  line-height: 10px;
-  background: color-mix(in srgb, var(--color-primary) 80%, transparent);
-}
-html.regions [data-shell-area][data-rl-in]::after {
-  background: color-mix(in srgb, var(--color-muted) 80%, transparent);
-}
-html.regions :is([data-shell-area='title'], [data-shell-area='logo + host'])::after {
-  right: auto;
-  left: 2px;
-}
-html.regions [data-shell-area='more menu']::after {
-  content: 'shell: more';
-}
-html.regions [data-shell-area='tab row']::after {
-  top: auto;
-  right: auto;
-  bottom: 2px;
-  left: 2px;
 }
 
-/* The legend: bottom left of the window, never interactive. */
+/* The legend: bottom right of the center card (regions-legend.tsx sets the two offsets), never interactive. */
 .regions-legend {
   position: fixed;
-  left: 8px;
-  bottom: 60px;
-  z-index: 1000;
+  right: var(--legend-r, 8px);
+  bottom: var(--legend-b, 8px);
+  z-index: 31;
   display: grid;
-  gap: 1px;
-  width: 224px;
+  grid-template-columns: auto auto;
+  column-gap: 16px;
+  width: max-content;
   padding: 6px 8px;
   border: 1px solid var(--color-muted-foreground);
   border-radius: 6px;
@@ -124,9 +61,15 @@ html.regions [data-shell-area='tab row']::after {
   color: var(--color-foreground);
   pointer-events: none;
 }
+.regions-legend > div {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+}
 .regions-legend span {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
 }
 .regions-legend i {
   font-style: normal;
@@ -139,6 +82,8 @@ html.regions [data-shell-area='tab row']::after {
   color: var(--color-primary);
 }
 .regions-legend p {
+  grid-column: 1 / -1;
+  white-space: nowrap;
   margin: 4px 0 0;
   color: var(--color-muted-foreground);
 }
@@ -156,5 +101,5 @@ html.regions [data-shell-area='tab row']::after {
 }
 .regions-legend .k-shell {
   outline: 1px dashed var(--color-muted-foreground);
-  outline-offset: -1px;
+  outline-offset: -2px;
 }

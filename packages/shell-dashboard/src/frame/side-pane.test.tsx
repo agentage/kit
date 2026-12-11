@@ -19,7 +19,7 @@ const mount = async () => {
   const el = document.body.appendChild(document.createElement('div'));
   root = createRoot(el);
   await act(async () => root?.render(<SidePane regionRef={regions.ref} />));
-  return { pane: el.querySelector<HTMLElement>('[data-region="side"]')!, regions };
+  return { pane: el.querySelector<HTMLElement>('.sidepane')!, regions };
 };
 
 describe('side pane', () => {

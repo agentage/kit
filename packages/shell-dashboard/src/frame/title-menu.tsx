@@ -10,12 +10,17 @@ interface Props {
 
 // The title of the actions bar; with pages it opens the page list, a check on the current page.
 export const TitleMenu = ({ title, pages, onNavigate }: Props) => {
-  if (!pages.length) return <span className="ttl">{title}</span>;
+  if (!pages.length)
+    return (
+      <span className="ttl" data-shell-area="title">
+        {title}
+      </span>
+    );
   return (
     <DropdownMenu
       align="start"
       trigger={
-        <button className="ttl" aria-label={`${title}, pages`}>
+        <button className="ttl" data-shell-area="title" aria-label={`${title}, pages`}>
           {title}
           <ChevronDown className="i" aria-hidden="true" />
         </button>

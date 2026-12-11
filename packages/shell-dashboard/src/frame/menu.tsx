@@ -111,6 +111,7 @@ export const Menu = ({
             role="menu"
             aria-label={label}
             className="mlist"
+            data-region={menuRef ? 'menu' : undefined}
             tabIndex={-1}
             ref={menuRef}
             onClick={onClick}

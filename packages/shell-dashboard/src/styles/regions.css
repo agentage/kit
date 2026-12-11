@@ -1,0 +1,148 @@
+/* Review mode (`html.regions`): outlines and name labels on every extension region and shell area.
+   Unlayered like overrides.css, so it wins over the layered frame. Outline and absolute labels only: nothing moves. */
+
+/* Fallback in a low layer: an element with no position of its own becomes the label's anchor. */
+@layer base {
+  html.regions :is([data-shell-area], [data-region='notices'] > *),
+  html.regions
+    :is(
+      [data-region='lead'],
+      [data-region='actions'],
+      [data-region='side'],
+      [data-region='main'],
+      [data-region='bottom'],
+      [data-region='aside'],
+      [data-region='menu']
+    ) {
+    position: relative;
+  }
+}
+
+html.regions
+  :is(
+    [data-region='lead'],
+    [data-region='actions'],
+    [data-region='side'],
+    [data-region='main'],
+    [data-region='bottom'],
+    [data-region='aside'],
+    [data-region='menu'],
+    [data-region='notices'] > *
+  ) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+html.regions [data-shell-area] {
+  outline: 1px dashed var(--color-muted-foreground);
+  outline-offset: -1px;
+}
+
+html.regions :is([data-region], [data-region='notices'] > *, [data-shell-area])::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 60;
+  padding: 0 4px;
+  font: 600 10px/13px var(--font-sans, system-ui, sans-serif);
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: left;
+  text-indent: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+html.regions [data-region]::after {
+  content: 'region: ' attr(data-region);
+}
+html.regions [data-region]:empty::after {
+  content: 'region: ' attr(data-region) ' (empty)';
+}
+html.regions [data-region='notices']::after {
+  content: none;
+}
+html.regions [data-region='notices'] > *::after {
+  content: 'region: notices';
+  left: auto;
+  right: 2px;
+}
+html.regions [data-region='nav']::after,
+html.regions [data-region='account']::after,
+html.regions [data-region='mobile-header']::after {
+  content: none;
+}
+
+html.regions [data-shell-area]::after {
+  content: 'shell: ' attr(data-shell-area);
+  left: auto;
+  right: 2px;
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+}
+html.regions [data-shell-area='logo + host']::after {
+  left: 2px;
+  right: auto;
+}
+html.regions :is([data-shell-area='more menu'], [data-shell-area='title'])::after {
+  left: 2px;
+  right: auto;
+}
+html.regions [data-shell-area='tab row']::after {
+  top: auto;
+  bottom: 2px;
+  left: 2px;
+  right: auto;
+}
+
+/* The legend: bottom left of the window, never interactive. */
+.regions-legend {
+  position: fixed;
+  left: 8px;
+  bottom: 60px;
+  z-index: 1000;
+  display: grid;
+  gap: 1px;
+  width: 224px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-muted-foreground);
+  border-radius: 6px;
+  font: 11px/15px var(--font-sans, system-ui, sans-serif);
+  background: var(--color-muted);
+  color: var(--color-foreground);
+  pointer-events: none;
+}
+.regions-legend span {
+  display: flex;
+  justify-content: space-between;
+}
+.regions-legend i {
+  font-style: normal;
+  font-weight: 600;
+}
+.regions-legend .off {
+  color: var(--color-muted-foreground);
+}
+.regions-legend .on {
+  color: var(--color-primary);
+}
+.regions-legend p {
+  margin: 4px 0 0;
+  color: var(--color-muted-foreground);
+}
+.regions-legend u {
+  display: inline-block;
+  width: 12px;
+  height: 8px;
+  margin-right: 3px;
+  text-decoration: none;
+  vertical-align: baseline;
+}
+.regions-legend .k-region {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.regions-legend .k-shell {
+  outline: 1px dashed var(--color-muted-foreground);
+  outline-offset: -1px;
+}

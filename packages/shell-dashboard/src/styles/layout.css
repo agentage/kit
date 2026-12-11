@@ -855,3 +855,10 @@ main:focus {
 .abody:not(:empty) ~ .noaside {
   display: none;
 }
+
+/* The back, forward and hide buttons of the logo row: one group, same gap as the row. */
+.ngrp {
+  display: flex;
+  align-items: center;
+  gap: var(--ib-gap);
+}

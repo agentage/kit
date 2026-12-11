@@ -157,7 +157,6 @@ export const Frame = (p: FrameProps) => {
           </div>
           <section
             className="bottom"
-            data-region="bottom"
             aria-label={p.bottom?.title ?? 'Bottom panel'}
             hidden={!p.bottom}
           >
@@ -172,12 +171,12 @@ export const Frame = (p: FrameProps) => {
               <span className="sp" />
               <ChevronUp className="i" aria-hidden="true" />
             </button>
-            <div className="logs" ref={p.regionRef('bottom')} />
+            <div className="logs" data-region="bottom" ref={p.regionRef('bottom')} />
           </section>
         </div>
         <RightPanel tabs={tabs} rows={p.rows} regionRef={p.regionRef} panel={x.panel} />
       </div>
-      <div className="desk-reserve" aria-hidden="true" />
+      <div className="desk-reserve" data-shell-area="window buttons" aria-hidden="true" />
       <button
         className={cn('scrim', state.drawer && 'on')}
         aria-label="Close navigation"

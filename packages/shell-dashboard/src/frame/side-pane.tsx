@@ -33,8 +33,8 @@ const useShowWhenFilled = (toRegion: (el: HTMLElement | null) => void) => {
 export const SidePane = ({ regionRef }: Props) => {
   const { pane, ref } = useShowWhenFilled(regionRef('side'));
   return (
-    <div className="sidepane" data-region="side" ref={pane} hidden>
-      <div className="rc" ref={ref} />
+    <div className="sidepane" ref={pane} hidden>
+      <div className="rc" data-region="side" ref={ref} />
       <Splitter {...SIDE_SPLIT} />
     </div>
   );

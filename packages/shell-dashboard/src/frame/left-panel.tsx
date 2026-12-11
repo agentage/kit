@@ -44,14 +44,16 @@ const Action = ({
   hint,
   onClick,
   className = 'row',
+  area,
 }: {
   icon: ReactNode;
   label: string;
   hint?: ReactNode;
   onClick: () => void;
   className?: string;
+  area?: string;
 }) => (
-  <button className={className} onClick={onClick}>
+  <button className={className} data-shell-area={area} onClick={onClick}>
     {icon}
     <span className="lbl">{label}</span>
     {hint}
@@ -80,25 +82,28 @@ export const LeftPanel = ({
   const has = (id: string) => rows.some((r) => r.id === id);
   return (
     <nav className="side panel" data-region="nav" id="nav" aria-label="Primary">
-      <div className="lhead">
+      <div className="lhead" data-shell-area="logo + host">
         <span className="brand" title="agentage">
           <Logo />
         </span>
         {host && <HostSelect />}
         <span className="sp" />
-        <Tip label="Back" icon={<ArrowLeft {...I} />} onClick={() => history.back()} />
-        <Tip label="Forward" icon={<ArrowRight {...I} />} onClick={() => history.forward()} />
-        <Tip
-          label="Hide sidebar"
-          icon={<PanelLeft {...I} />}
-          onClick={() => (state.toggleNav(), focusSoon('.chead [aria-label="Show sidebar"]'))}
-        />
+        <div className="ngrp" data-shell-area="nav buttons">
+          <Tip label="Back" icon={<ArrowLeft {...I} />} onClick={() => history.back()} />
+          <Tip label="Forward" icon={<ArrowRight {...I} />} onClick={() => history.forward()} />
+          <Tip
+            label="Hide sidebar"
+            icon={<PanelLeft {...I} />}
+            onClick={() => (state.toggleNav(), focusSoon('.chead [aria-label="Show sidebar"]'))}
+          />
+        </div>
       </div>
       <div className="mid">
         <Action
           icon={<Search {...I} />}
           label="Search"
           className="row field"
+          area="search"
           hint={<Kbd>Ctrl K</Kbd>}
           onClick={() => state.setPalette(true)}
         />
@@ -121,6 +126,7 @@ export const LeftPanel = ({
           <Action
             icon={<Workflow {...I} />}
             label="Automations"
+            area="top nav row"
             onClick={() => on.onNavigate('/factory')}
           />
         )}
@@ -128,10 +134,11 @@ export const LeftPanel = ({
           <Action
             icon={<Blocks {...I} />}
             label="Extensions market"
+            area="top nav row"
             onClick={() => on.onNavigate('/market')}
           />
         )}
-        <div className="lgroup" role="group" aria-label="Apps">
+        <div className="lgroup" data-shell-area="apps list" role="group" aria-label="Apps">
           <GroupHead
             title="Apps"
             open={appsOpen}
@@ -148,7 +155,7 @@ export const LeftPanel = ({
         </div>
         {section && <SectionGroup section={section} go={go} />}
       </div>
-      <div className="foot">
+      <div className="foot" data-shell-area="footer">
         <div className="acctslot" data-region="account">
           <AccountPopover {...account} />
         </div>

@@ -171,7 +171,7 @@ describe('Frame', () => {
 
   it('the bottom region shows only with a title and opens with its header', async () => {
     const { el } = await mount({ bottom: { title: 'Log tail', count: 2 } });
-    const bottom = el.querySelector<HTMLElement>('[data-region="bottom"]')!;
+    const bottom = el.querySelector<HTMLElement>('section.bottom')!;
     expect(bottom.hidden).toBe(false);
     expect(bottom.querySelector('.bhead')?.textContent).toBe('Log tail2');
     await act(async () => bottom.querySelector<HTMLButtonElement>('.bhead')?.click());

@@ -34,14 +34,14 @@ const copy = () => void navigator.clipboard?.writeText(location.href);
 
 // The center header: show-nav, lead slot, title and the app's "..." menu, the app's actions, the tools.
 export const CenterHeader = ({ group, ...p }: Props) => (
-  <div className="chead phead" data-region="actions">
+  <div className="chead phead">
     <div className="lgrp" ref={group}>
       {p.navHidden && (
         <Tip label="Show sidebar" icon={<PanelLeft {...I} />} onClick={p.onShowNav} />
       )}
       <div className="lead" data-region="lead" ref={p.regionRef('lead')} />
       <TitleMenu title={p.title} pages={p.pages} onNavigate={p.onNavigate} />
-      <div className="tmore">
+      <div className="tmore" data-shell-area="more menu">
         <Menu
           label={`${p.title} actions`}
           keepMounted
@@ -54,8 +54,8 @@ export const CenterHeader = ({ group, ...p }: Props) => (
         />
       </div>
     </div>
-    <div className="tools">
-      <div className="agrp" ref={p.regionRef('actions')} />
+    <div className="tools" data-shell-area="tools">
+      <div className="agrp" data-region="actions" ref={p.regionRef('actions')} />
       <span className="vdiv" aria-hidden="true" />
       <Tip label="Share" icon={<Share2 {...I} />} onClick={copy} />
       <Menu

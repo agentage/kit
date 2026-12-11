@@ -80,12 +80,12 @@ describe('shell chrome', () => {
     expect(items[0]?.getAttribute('aria-current')).toBe('page');
     await shell.click('Runs');
     expect(location.pathname).toBe('/probe/runs');
-    const bottom = shell.el().querySelector<HTMLElement>('[data-region="bottom"]')!;
+    const bottom = shell.el().querySelector<HTMLElement>('section.bottom')!;
     expect(bottom.hidden).toBe(false);
     expect(bottom.querySelector('.bhead')?.textContent).toBe('Probe log2');
     await shell.click('Fixture');
     expect(shell.el().querySelector('button.ttl')).toBeNull();
-    expect(shell.el().querySelector<HTMLElement>('[data-region="bottom"]')!.hidden).toBe(true);
+    expect(shell.el().querySelector<HTMLElement>('section.bottom')!.hidden).toBe(true);
   });
 
   it('with no extension main is the components empty state', async () => {

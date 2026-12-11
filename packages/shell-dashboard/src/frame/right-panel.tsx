@@ -85,7 +85,7 @@ const TabStrip = ({ tabs, rows }: { tabs: RightTabs; rows: NavRow[] }) => {
     else focusSoon('.chead [aria-label="Show side panel"]');
   };
   return (
-    <div className="tabs" role="tablist" aria-label="Side panel tabs">
+    <div className="tabs" data-shell-area="tabs" role="tablist" aria-label="Side panel tabs">
       {tabs.tabs.map((t, i) => {
         const on = t.id === tabs.active;
         return (
@@ -128,13 +128,12 @@ export const RightPanel = ({ tabs, rows, regionRef, panel }: Props) => {
   return (
     <aside
       className="insp panel"
-      data-region="aside"
       data-aside-key={cur && cur.kind !== 'app' ? cur.kind : undefined}
       id="aside"
       aria-label="Side panel"
     >
       <Splitter {...ASIDE_SPLIT} />
-      <div className="rhead phead">
+      <div className="rhead phead" data-shell-area="tab row">
         <DropdownMenu
           align="start"
           trigger={
@@ -186,7 +185,7 @@ export const RightPanel = ({ tabs, rows, regionRef, panel }: Props) => {
           ))}
         </DropdownMenu>
         <span className="sp" />
-        <div className="ricons">
+        <div className="ricons" data-shell-area="panel buttons">
           <Tip
             label={full ? 'Restore' : 'Expand'}
             icon={full ? <Minimize2 {...I} /> : <Maximize2 {...I} />}
@@ -201,7 +200,12 @@ export const RightPanel = ({ tabs, rows, regionRef, panel }: Props) => {
         role="tabpanel"
         aria-labelledby={cur ? tabId(cur) : undefined}
       >
-        <div className="abody" ref={regionRef('aside')} hidden={cur?.kind === 'app'} />
+        <div
+          className="abody"
+          data-region="aside"
+          ref={regionRef('aside')}
+          hidden={cur?.kind === 'app'}
+        />
         {(cur?.kind === 'details' || cur?.kind === 'inspect') && (
           <p className="muted rplace noaside">{NO_ASIDE}</p>
         )}

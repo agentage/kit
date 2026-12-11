@@ -5,6 +5,8 @@ import { demoDeps } from './demo/demo-deps.js';
 import { isDemo } from './demo/demo-mode.js';
 import { demoPanel } from './demo/demo-panel.js';
 import { applyDesktopMode, applyZoom, readZoom } from './frame/desktop.js';
+import { applyRegionsMode } from './frame/regions-mode.js';
+import { RegionsLegend } from './frame/regions-legend.js';
 import { ShellApp } from './shell-app.js';
 
 const live: ShellDeps = {
@@ -15,6 +17,7 @@ const live: ShellDeps = {
 
 applyDesktopMode();
 applyZoom(readZoom());
+const regions = applyRegionsMode();
 const demo = isDemo();
 const deps = demo ? demoDeps() : live;
 const extras = demo ? { ...demoExtras(), panel: demoPanel } : undefined;
@@ -22,3 +25,7 @@ const extras = demo ? { ...demoExtras(), panel: demoPanel } : undefined;
 const root = document.getElementById('root');
 if (root)
   createRoot(root).render(<ShellApp deps={deps} version={shellVersion()} extras={extras} />);
+if (regions) {
+  const legend = document.body.appendChild(document.createElement('div'));
+  createRoot(legend).render(<RegionsLegend />);
+}

@@ -64,7 +64,7 @@ describe('ShellApp', () => {
     expect(el().querySelector('[data-region="account"]')?.textContent).toContain(
       'lab@example.test'
     );
-    expect(el().querySelector('[data-region="actions"]')?.textContent).toContain('Probe');
+    expect(el().querySelector('.chead')?.textContent).toContain('Probe');
     await click('Fixture');
     expect(location.pathname).toBe('/fixture');
     expect(main().querySelector('h1')?.textContent).toBe('Fixture');
@@ -147,7 +147,7 @@ describe('ShellApp', () => {
     await click('Details');
     expect(location.search).toBe('?details=1');
     expect(main().textContent).toContain('At /?details=1');
-    const aside = el().querySelector('[data-region="aside"]')!;
+    const aside = el().querySelector('#aside')!;
     expect(aside.textContent).toContain('probe details');
     expect(el().querySelector('.app')?.classList.contains('aside-open')).toBe(true);
     await act(async () =>
@@ -228,9 +228,7 @@ describe('ShellApp', () => {
       el().querySelector<HTMLButtonElement>('[data-region="notices"] button')?.click()
     );
     expect(location.search).toBe('?inbox=1');
-    expect(el().querySelector('[data-region="aside"]')?.getAttribute('data-aside-key')).toBe(
-      'inbox'
-    );
+    expect(el().querySelector('#aside')?.getAttribute('data-aside-key')).toBe('inbox');
     expect(el().querySelector('[data-region="aside"] [data-inbox]')?.textContent).toContain(
       'Notified'
     );

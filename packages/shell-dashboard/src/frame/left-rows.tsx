@@ -114,7 +114,7 @@ export const SectionGroup = ({ section, go }: { section: NavSectionView; go: Go 
   const [all, setAll] = useState(false);
   const items = all ? section.items : section.items.slice(0, SHOW);
   return (
-    <div className="lgroup" role="group" aria-label={section.title}>
+    <div className="lgroup" data-shell-area="app section" role="group" aria-label={section.title}>
       <GroupHead title={section.title} open={open} onToggle={() => setOpen(!open)} />
       {open && (
         <>

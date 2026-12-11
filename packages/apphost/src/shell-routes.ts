@@ -31,9 +31,13 @@ export interface PageRule {
   // cloud host with a primary extension, D3) a name of no row that the host does not keep.
   // Else the page answers 404.
   isApp(id: string): boolean | Promise<boolean>;
-  // The request asks for a page, not a JSON answer.
-  wantsPage(req: Request): boolean;
+  // The request asks for a page (true), takes any type ('known': a page only at a known page path
+  // that names no file), or asks for something else (false).
+  wantsPage(req: Request): boolean | 'known';
 }
+
+// The last segment has an extension (`/x.md`, `/llms.txt`): a file, never a page for a loose Accept.
+const namesFile = (path: string): boolean => /\.[^/.]+$/.test(path);
 
 // The daemon: HTML before JSON in Accept (no Accept, or */*, is a page too).
 export const htmlFirst = (req: Request): boolean => req.accepts(['html', 'json']) === 'html';
@@ -43,8 +47,10 @@ const page =
   async (req, res, next) => {
     const id = req.path.split('/')[1] ?? '';
     const read = req.method === 'GET' || req.method === 'HEAD';
-    if (!read || OWN.has(id) || !wantsPage(req)) return next();
+    const asks = read && !OWN.has(id) && wantsPage(req);
+    if (!asks) return next();
     const known = id === '' || (await isApp(id));
+    if (asks === 'known' && (!known || namesFile(req.path))) return next();
     res.status(known ? 200 : 404).set('Cache-Control', 'no-cache');
     // The daemon names this path: a dot folder above it (~/.agentage) is allowed.
     res.sendFile(

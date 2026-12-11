@@ -44,11 +44,11 @@ const start = async (notesExpose: Record<string, string> = { api: 'public', app:
 };
 
 describe('a cloud host with a primary extension (D3)', () => {
-  it('the pages of the primary: 200 for an html accept, the JSON 404 for every other', async () => {
+  it('the pages of the primary: 200 for an html or any Accept, the JSON 404 for JSON asked', async () => {
     const { call, notes } = await start();
     for (const path of ['/', '/connect', '/notes', '/notes/connect', '/v1.2/page'])
       expect((await call(path, { headers: HTML })).status, path).toBe(200);
-    expect((await call('/connect')).status).toBe(404);
+    expect((await call('/connect')).status).toBe(200);
     expect((await call('/', { headers: { accept: 'application/json' } })).status).toBe(404);
     expect(notes.seen).toEqual([]);
   });

@@ -5,6 +5,7 @@ import { isAudience } from '../auth/part-auth.js';
 import { type Env } from '../runtime/build-info.js';
 import { createPartApp, type PartAppBase } from '../server/app.js';
 import { siteScriptHashes } from './inline-hashes.js';
+import { NOT_FOUND_PATHS, notFoundOf } from './not-found.js';
 import { type PagesEntry, type PagesSite } from './pages.js';
 import { typeOf } from './types.js';
 
@@ -56,13 +57,16 @@ const lookup = (site: PagesSite, path: string) => {
     : undefined;
 };
 
-export const NOT_FOUND_PAGE =
-  '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Not found</title></head><body><p>Not found</p></body></html>\n';
+export { NOT_FOUND_PAGE } from './not-found.js';
+
+// express sends a Buffer as bytes but a plain Uint8Array as JSON.
+const bytes = (body: string | Uint8Array) =>
+  typeof body === 'string' ? body : Buffer.from(body.buffer, body.byteOffset, body.length);
 
 const serve =
   (site: PagesSite): RequestHandler =>
   (req, res, next) => {
-    const found = lookup(site, req.path);
+    const found = NOT_FOUND_PATHS.has(req.path) ? undefined : lookup(site, req.path);
     if (!found) return next();
     const { entry, rest, key } = found;
     res.locals['route'] = key;
@@ -74,15 +78,16 @@ const serve =
       );
     const { type, body } = typeof entry === 'object' && 'type' in entry ? entry : { body: entry };
     res.type(type ?? typeOf(req.path)).setHeader('Cache-Control', 'no-cache');
-    // express sends a Buffer as bytes but a plain Uint8Array as JSON.
-    res.send(
-      typeof body === 'string' ? body : Buffer.from(body.buffer, body.byteOffset, body.length)
-    );
+    res.send(bytes(body));
   };
 
-const missing: RequestHandler = (_req, res) => {
-  res.status(404).type('html').send(NOT_FOUND_PAGE);
-};
+// Every unknown path, and the not-found page's own addresses: status 404, the site's page or the kit's.
+const missing =
+  (page: string | Uint8Array): RequestHandler =>
+  (_req, res) => {
+    res.status(404).type('html').set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+    res.send(bytes(page));
+  };
 
 // Everything the gateway does not reserve comes here: a site map entry (typed by its extension), or an HTML 404.
 export const createPagesApp = (options: PagesAppOptions): Express => {
@@ -109,7 +114,7 @@ export const createPagesApp = (options: PagesAppOptions): Express => {
     },
     mount: (app) => {
       app.get(/.*/, serve(site));
-      app.get(/.*/, missing);
+      app.get(/.*/, missing(notFoundOf(site)));
     },
   });
 };

@@ -95,6 +95,9 @@ The pages part maps each path to a page:
 - A key that ends in `/*` covers every path under it. The rest of the path and the query are added
   to the target URL.
 - A redirect target is an http(s) URL with a path and no query. Under a `/*` key it ends in `/`.
+- Any other path answers status 404 with a not-found page, `no-store` and `noindex`, with no work in the extension.
+  A site ships its own page as the key `/404` (a static export's `404.html` or `404/index.html`); else the kit's
+  page says "Page not found" and links to `/`. `/404` and `/404.html` answer 404 too.
 
 The ui part is a `widgets` map on [`@agentage/widget`](../packages/widget).
 

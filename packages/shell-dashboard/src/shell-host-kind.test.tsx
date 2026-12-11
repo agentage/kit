@@ -45,21 +45,21 @@ afterEach(() => {
 
 describe('the app adapter follows the session host kind', () => {
   it('kind cloud mounts the app', async () => {
-    await start({ user: null, host: { kind: 'cloud' } });
+    await start({ user: { id: 'u1' }, host: { kind: 'cloud' } });
     expect(main().querySelector('[data-app="probe"]')).not.toBeNull();
     expect(main().querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('a failed session read is a card, not a local adapter', async () => {
+  it('a failed session read is the sign-in page with an error, not a local adapter', async () => {
     await start(null);
     expect(main().querySelector('[data-app="probe"]')).toBeNull();
     expect(main().querySelector('[role="alert"]')?.textContent).toContain(
-      'the host session could not be read'
+      'The session could not be read'
     );
   });
 
   it('two failed first reads then a good one: the app mounts, no card', async () => {
-    await start({ user: null, host: { kind: 'cloud' } }, 2);
+    await start({ user: { id: 'u1' }, host: { kind: 'cloud' } }, 2);
     expect(main().querySelector('[data-app="probe"]')).not.toBeNull();
     expect(main().querySelector('[role="alert"]')).toBeNull();
   });
@@ -75,7 +75,7 @@ describe('the app adapter follows the session host kind', () => {
   });
 
   it('an unknown kind is a card that names it', async () => {
-    await start({ user: null, host: { kind: 'mainframe' } });
+    await start({ user: { id: 'u1' }, host: { kind: 'mainframe' } });
     expect(main().querySelector('[data-app="probe"]')).toBeNull();
     expect(main().querySelector('[role="alert"]')?.textContent).toContain(
       'no adapter for the host kind mainframe'

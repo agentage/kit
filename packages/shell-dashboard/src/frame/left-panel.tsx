@@ -25,6 +25,8 @@ import type { FrameState } from './use-frame-state.js';
 const I = { className: 'i', 'aria-hidden': true } as const;
 
 interface Props {
+  // `out` keeps the host, history, Search and the foot; `pending` hides the middle until the session is read.
+  access?: 'pending' | 'in' | 'out';
   rows: NavRow[];
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
   account: AccountPopoverProps;
@@ -58,7 +60,17 @@ const Action = ({
 );
 
 // The left card: the header (host, history), then nav, apps with their items, the app's nav, the foot.
-export const LeftPanel = ({ rows, regionRef, account, unread, state, host, ...on }: Props) => {
+export const LeftPanel = ({
+  access,
+  rows,
+  regionRef,
+  account,
+  unread,
+  state,
+  host,
+  ...on
+}: Props) => {
+  const out = access === 'out';
   const [appsOpen, setAppsOpen] = useState(true);
   const items = useAppsOpen();
   const go: Go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -70,9 +82,13 @@ export const LeftPanel = ({ rows, regionRef, account, unread, state, host, ...on
   };
   // A button is not a link: after it navigates, focus goes to the page, never to body.
   const open = (href: string) => (on.onNavigate(href), focusSoon('#main'));
-  const has = (id: string) => rows.some((r) => r.id === id);
   return (
-    <nav className="side panel" id="nav" aria-label="Primary">
+    <nav
+      className="side panel"
+      id="nav"
+      aria-label="Primary"
+      data-pending={access === 'pending' || undefined}
+    >
       <div className="lhead">
         <div className="lhost" data-shell-area="host">
           <span className="brand" title="agentage">
@@ -99,59 +115,58 @@ export const LeftPanel = ({ rows, regionRef, account, unread, state, host, ...on
             hint={<Kbd>Ctrl K</Kbd>}
             onClick={() => state.setPalette(true)}
           />
-          <Action
-            icon={<Bell {...I} />}
-            label="Inbox"
-            className="row inbox"
-            hint={
-              unread ? (
-                <span className="pill">
-                  {unread}
-                  <span className="sr-only"> unread</span>
-                </span>
-              ) : undefined
-            }
-            onClick={on.onInbox}
-          />
-          {has('factory') && (
-            <Action
-              icon={<Workflow {...I} />}
-              label="Automations"
-              onClick={() => open('/factory')}
-            />
-          )}
-          {has('market') && (
-            <Action
-              icon={<Blocks {...I} />}
-              label="Extensions market"
-              onClick={() => open('/market')}
-            />
+          {!out && (
+            <>
+              <Action
+                icon={<Bell {...I} />}
+                label="Inbox"
+                className="row inbox"
+                hint={
+                  unread ? (
+                    <span className="pill">
+                      {unread}
+                      <span className="sr-only"> unread</span>
+                    </span>
+                  ) : undefined
+                }
+                onClick={on.onInbox}
+              />
+              <Action
+                icon={<Workflow {...I} />}
+                label="Automations"
+                onClick={() => open('/factory')}
+              />
+              <Action
+                icon={<Blocks {...I} />}
+                label="Extensions market"
+                onClick={() => open('/market')}
+              />
+            </>
           )}
         </div>
-        <div className="lgroup" data-shell-area="apps" role="group" aria-label="Apps">
-          <GroupHead
-            title="Apps"
-            open={appsOpen}
-            onToggle={() => setAppsOpen(!appsOpen)}
-            action={
-              <Tip
-                label="Install extension"
-                icon={addIcon}
-                onClick={() => open(has('market') ? '/market' : '/')}
-              />
-            }
-          />
-          {appsOpen &&
-            rows.map((r) => (
-              <AppRow
-                key={r.id}
-                row={r}
-                go={go}
-                open={items.isOpen(r)}
-                onOpen={(on) => items.set(r, on)}
-              />
-            ))}
-        </div>
+        {!out && (
+          <div className="lgroup" data-shell-area="apps" role="group" aria-label="Apps">
+            <GroupHead
+              title="Apps"
+              open={appsOpen}
+              onToggle={() => setAppsOpen(!appsOpen)}
+              action={
+                <Tip label="Install extension" icon={addIcon} onClick={() => open('/market')} />
+              }
+            />
+            {appsOpen && !rows.length && <p className="gempty">No extensions installed</p>}
+            {appsOpen &&
+              rows.map((r) => (
+                <AppRow
+                  key={r.id}
+                  row={r}
+                  go={go}
+                  open={items.isOpen(r)}
+                  onOpen={(on) => items.set(r, on)}
+                />
+              ))}
+          </div>
+        )}
         <div className="lgroup lapp" data-region="nav" ref={regionRef('nav')} />
       </div>
       <div className="foot" data-shell-area="account">

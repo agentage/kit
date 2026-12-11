@@ -10,7 +10,8 @@ interface Props {
   apps: { id: string; version: string }[];
   unread: number;
   onMenu: () => void;
-  onInbox: () => void;
+  // Missing: no Inbox button (signed out).
+  onInbox?: () => void;
   onPalette: () => void;
   onNavigate: (href: string) => void;
 }
@@ -30,17 +31,19 @@ export const MobileHeader = ({ account, version, apps, unread, ...on }: Props) =
       onClick={on.onMenu}
     />
     <Brand />
-    <IconButton
-      className="ib rounded-lg"
-      icon={
-        <span className="bellwrap">
-          <Bell className="i" aria-hidden="true" />
-          <span className={unread ? 'dot on' : 'dot'} />
-        </span>
-      }
-      aria-label="Inbox"
-      onClick={on.onInbox}
-    />
+    {on.onInbox && (
+      <IconButton
+        className="ib rounded-lg"
+        icon={
+          <span className="bellwrap">
+            <Bell className="i" aria-hidden="true" />
+            <span className={unread ? 'dot on' : 'dot'} />
+          </span>
+        }
+        aria-label="Inbox"
+        onClick={on.onInbox}
+      />
+    )}
     <AccountMenu
       account={account}
       version={version}

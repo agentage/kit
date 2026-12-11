@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { shellVersion, type ShellDeps } from '@agentage/shell-core';
 import { demoExtras } from './demo/demo-data.js';
 import { demoDeps } from './demo/demo-deps.js';
+import { applyScenario } from './demo/demo-scenario.js';
 import { isDemo } from './demo/demo-mode.js';
 import { applyDesktopMode, applyZoom, readZoom } from './frame/desktop.js';
 import { applyRegionsMode } from './frame/regions-mode.js';
@@ -21,7 +22,7 @@ const demo = isDemo();
 // The review bar (demo) keeps a strip of the nav panel free.
 document.documentElement.classList.toggle('review-bar-on', demo);
 const deps = demo ? demoDeps() : live;
-const extras = demo ? demoExtras() : undefined;
+const extras = demo ? demoExtras(applyScenario()) : undefined;
 
 const root = document.getElementById('root');
 if (root)

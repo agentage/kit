@@ -1,5 +1,6 @@
 import type { Discovery, Session } from '@agentage/shell-core';
 import type { ShellExtras } from '../frame/frame.types.js';
+import type { Scenario } from './demo-scenario.js';
 
 type Nav = { title: string; path: string; icon?: string }[];
 
@@ -34,12 +35,24 @@ export const DEMO_DISCOVERY: Discovery = {
 
 export const DEMO_USER_ID = 'usr_demo_7f3a9c21e4b8';
 
+export const DEMO_SIGN_OUT = '/__demo/sign-out';
+
 export const DEMO_SESSION: Session = {
   user: { id: DEMO_USER_ID, name: 'Demo User', email: 'demo@example.test' },
   host: { kind: 'local' },
+  signOut: DEMO_SIGN_OUT,
 };
 
-export const demoExtras = (): ShellExtras => ({
+// A host that sends no user: the sign-in link signs the demo user in again (the `full` scenario).
+export const DEMO_SIGNED_OUT: Session = {
+  user: null,
+  host: { kind: 'local' },
+  signIn: '/?scenario=full',
+};
+
+export const DEMO_EMPTY: Discovery = { host: 'demo', extensions: [] };
+
+const demoExtrasFull = (): ShellExtras => ({
   demo: true,
   plan: 'Pro',
   userId: DEMO_USER_ID,
@@ -77,3 +90,9 @@ export const demoExtras = (): ShellExtras => ({
     ],
   },
 });
+
+// The empty and signed-out scenarios have no app state, notices or usage to show.
+export const demoExtras = (scenario: Scenario = 'full'): ShellExtras =>
+  scenario === 'full'
+    ? demoExtrasFull()
+    : { demo: true, hostKind: 'local', ...(scenario === 'empty' && { userId: DEMO_USER_ID }) };

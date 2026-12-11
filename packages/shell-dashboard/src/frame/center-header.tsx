@@ -13,6 +13,7 @@ import {
 import type { RefObject } from 'react';
 import { ActionsBar } from './actions-bar.js';
 import type { PageItem } from './frame.types.js';
+import { DOCS } from './links.js';
 import { TIP_DELAY, Tip } from './left-rows.js';
 import { Menu, MenuItem } from './menu.js';
 import type { SidePaneState } from './side-pane.js';
@@ -20,7 +21,6 @@ import { TitleMenu } from './title-menu.js';
 import { WindowBox } from './window-box.js';
 
 const I = { className: 'i', 'aria-hidden': true } as const;
-const DOCS = 'https://agentage.io/docs';
 
 interface Props {
   title: string;
@@ -33,7 +33,10 @@ interface Props {
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
   onShowNav: () => void;
   onNavigate: (href: string) => void;
-  onToggleRight: () => void;
+  // Missing: the right panel is not offered (signed out).
+  onToggleRight?: () => void;
+  // The title and pages stay out of the header (the shell's own welcome and sign-in pages).
+  bare?: boolean;
   onShortcuts: () => void;
 }
 
@@ -86,14 +89,14 @@ export const CenterHeader = ({ group, ...p }: Props) => (
       )}
       <SideToggle side={p.side} />
       <div className="lead" data-region="lead" ref={p.regionRef('lead')} />
-      <TitleMenu title={p.title} pages={p.pages} onNavigate={p.onNavigate} />
+      {!p.bare && <TitleMenu title={p.title} pages={p.pages} onNavigate={p.onNavigate} />}
     </div>
     <ActionsBar items={p.actions} title={p.title} />
     <div className="tools" data-shell-area="tools">
       <span className="vdiv" aria-hidden="true" />
       <Tip label="Share" icon={<Share2 {...I} />} onClick={copy} />
       <Help onShortcuts={p.onShortcuts} />
-      {!p.rightOpen && (
+      {!p.rightOpen && p.onToggleRight && (
         <Tip label="Show right panel" icon={<PanelRight {...I} />} onClick={p.onToggleRight} />
       )}
     </div>

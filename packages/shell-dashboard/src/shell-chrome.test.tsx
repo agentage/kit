@@ -89,6 +89,8 @@ describe('shell chrome', () => {
   it('with no extension main is the components empty state', async () => {
     shell.host.state.doc = { ...shell.host.state.doc, extensions: [] };
     await shell.start('/');
-    expect(shell.el().querySelector('[data-page="empty"]')?.textContent).toContain('No extensions');
+    expect(shell.el().querySelector('[data-page="welcome"]')?.textContent).toContain(
+      'No extensions are installed'
+    );
   });
 });

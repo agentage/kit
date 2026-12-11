@@ -12,7 +12,7 @@ export const frameCommands = (
     onInbox?: () => void;
     onDetails?: () => void;
     onSettings: () => void;
-    onToggleRight: () => void;
+    onToggleRight?: () => void;
     onToggleBottom?: () => void;
   },
   state: FrameState
@@ -28,7 +28,7 @@ export const frameCommands = (
     !!p.onInbox && { id: 'inbox', label: 'Open inbox', icon: icon(Bell), run: p.onInbox },
     { id: 'settings', label: 'Open settings', icon: icon(Settings), run: p.onSettings },
     { id: 'toggle-nav', label: 'Toggle sidebar', icon: icon(PanelLeft), run: state.toggleNav },
-    {
+    !!p.onToggleRight && {
       id: 'toggle-right',
       label: 'Toggle right panel',
       icon: icon(PanelRight),

@@ -90,4 +90,48 @@
     place-items: center;
     padding: 24px;
   }
+  .empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .signin-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    max-width: 320px;
+    text-align: center;
+  }
+  .signin-card .logo {
+    width: 40px;
+    height: 40px;
+  }
+  .signin-name {
+    margin: 0;
+    font-weight: var(--weight-strong);
+    font-size: var(--text-h3);
+  }
+  .signin-card p {
+    margin: 0;
+  }
+  .signin-card a,
+  .signin-card button {
+    margin-top: 8px;
+  }
+  .signin-error {
+    color: var(--color-destructive);
+    font-size: var(--text-kbd);
+  }
+  .gempty {
+    margin: 0 var(--row-mx);
+    padding: 4px var(--row-px);
+    color: var(--color-muted-foreground);
+    font-size: var(--text-meta);
+  }
+  nav.side[data-pending] .mid {
+    visibility: hidden;
+  }
 }

@@ -1,12 +1,25 @@
 import type { ShellPort } from '@agentage/app';
-import { DropdownMenu, DropdownMenuItem } from '@agentage/components/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuItem,
+} from '@agentage/components/dropdown-menu';
 import { ChevronUp } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { SCENARIOS, currentScenario, setScenario, type Scenario } from '../demo/demo-scenario.js';
 
 // Temporary review control: reloads the page with the regions outlines on or off.
 const toggle = (on: boolean) => {
   const url = new URL(location.href);
   url.searchParams.set('regions', on ? '0' : '1');
+  location.assign(url.href);
+};
+
+// A scenario starts from the home page: the open page may not exist in it.
+const pick = (id: Scenario) => {
+  setScenario(id);
+  const url = new URL(location.href);
+  url.pathname = '/';
   location.assign(url.href);
 };
 
@@ -31,6 +44,25 @@ export const ReviewBar = ({ port, onSide }: { port: ShellPort | null; onSide: ()
       <button type="button" role="switch" aria-checked={on} onClick={() => toggle(on)}>
         Borders: {on ? 'on' : 'off'}
       </button>
+      <DropdownMenu
+        side="top"
+        align="start"
+        trigger={
+          <button type="button">
+            Scenario <ChevronUp className="i sm" aria-hidden="true" />
+          </button>
+        }
+      >
+        {SCENARIOS.map((s) => (
+          <DropdownMenuCheckboxItem
+            key={s.id}
+            checked={s.id === currentScenario()}
+            onCheckedChange={() => pick(s.id)}
+          >
+            {s.label}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenu>
       <DropdownMenu
         side="top"
         align="start"

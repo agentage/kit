@@ -66,10 +66,15 @@ describe('Frame', () => {
     expect(el.querySelector('[aria-current="page"]')?.textContent).toBe('Probe');
   });
 
-  it('no built-in app row: with no extension the nav box has Search and Inbox only', async () => {
+  it('no built-in app row: with no extension the nav box keeps every shell row', async () => {
     const { el } = await mount({ rows: [], unread: 2 });
     const rows = [...el.querySelectorAll('[data-shell-area="nav"] > .row')];
-    expect(rows.map((r) => r.querySelector('.lbl')?.textContent)).toEqual(['Search', 'Inbox']);
+    expect(rows.map((r) => r.querySelector('.lbl')?.textContent)).toEqual([
+      'Search',
+      'Inbox',
+      'Automations',
+      'Extensions market',
+    ]);
     expect(el.querySelector('button.inbox .pill')?.textContent).toBe('2 unread');
     expect(el.querySelector('[data-shell-area="apps"] .lrow')).toBeNull();
   });

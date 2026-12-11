@@ -21,6 +21,7 @@ export const ExtensionsSection = ({ items }: { items: ExtensionItem[] }) => {
         <h3>Extensions</h3>
         <span className="muted">{items.length} installed</span>
       </div>
+      {!items.length && <p className="muted">No extensions are installed on this host.</p>}
       <ul className="extlist">
         {items.map((x) => {
           const on = !(off[x.id] ?? x.state === 'stopped');

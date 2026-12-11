@@ -78,10 +78,13 @@ describe('ShellApp', () => {
   });
 
   it('/ with no app row keeps the empty state and stays on /', async () => {
-    host = fakeHost({ ...DOC, extensions: [{ id: 'plain', version: '1.0.0' }] });
+    host = fakeHost(
+      { ...DOC, extensions: [{ id: 'plain', version: '1.0.0' }] },
+      { user: { id: 'u1' }, host: { kind: 'local' } }
+    );
     await start('/');
     expect(location.pathname).toBe('/');
-    expect(main().textContent).toContain('No extensions');
+    expect(main().textContent).toContain('No extensions are installed');
   });
 
   it('/ with a first row the user cannot use: the app card shows, the nav still works', async () => {

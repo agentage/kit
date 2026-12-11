@@ -1,5 +1,12 @@
 import type { EventSourceLike, ShellDeps } from '@agentage/shell-core';
-import { DEMO_DISCOVERY, DEMO_SESSION } from './demo-data.js';
+import {
+  DEMO_DISCOVERY,
+  DEMO_EMPTY,
+  DEMO_SESSION,
+  DEMO_SIGNED_OUT,
+  DEMO_SIGN_OUT,
+} from './demo-data.js';
+import { currentScenario, setScenario } from './demo-scenario.js';
 import { DEMO_APPS } from './demo-apps.js';
 
 const json = (body: unknown, status = 200) =>
@@ -18,8 +25,12 @@ const quiet: EventSourceLike = {
 export const demoDeps = (): ShellDeps => ({
   fetch: async (input) => {
     const url = String(input instanceof Request ? input.url : input);
-    if (url.endsWith('/.well-known/agentage-host.json')) return json(DEMO_DISCOVERY);
-    if (url.endsWith('/shell/session')) return json(DEMO_SESSION);
+    const scenario = currentScenario();
+    if (url.endsWith('/.well-known/agentage-host.json'))
+      return json(scenario === 'empty' ? DEMO_EMPTY : DEMO_DISCOVERY);
+    if (url.endsWith('/shell/session'))
+      return json(scenario === 'signed-out' ? DEMO_SIGNED_OUT : DEMO_SESSION);
+    if (url === DEMO_SIGN_OUT) return (setScenario('signed-out'), json({ success: true }));
     return json({ success: false, error: { code: 'demo', message: 'Not in the demo' } }, 404);
   },
   events: () => quiet,

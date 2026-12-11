@@ -25,7 +25,9 @@ import type { Account, ShellExtras } from './frame/frame.types.js';
 import { InboxBody, Toasts } from './notices/notice-list.js';
 import { pageItems } from './route/page-items.js';
 import { appRows, navRowsOf, type AppExtension } from './route/nav-rows.js';
-import { NoExtensions, NotFound, Removed } from './route/pages.js';
+import { NoExtensions, NotFound, NotInstalled, Removed } from './route/pages.js';
+import { SHELL_LINKS } from './route/shell-links.js';
+import { SignInScreen } from './frame/sign-in-screen.js';
 
 // The account extension's routes; with no `account` app the menu items stay hidden.
 const accountLinks = (rows: AppExtension[]): Account['links'] =>
@@ -70,17 +72,28 @@ export const ShellApp = ({
   }, [inboxOpen, notices]);
 
   const first = rows[0];
-  const toFirst = !!first && !route.id && !!discovery;
+  const access = !session ? 'pending' : user ? 'in' : 'out';
+  const toFirst = !!first && !route.id && !!discovery && access === 'in';
   useEffect(() => {
     if (toFirst) replacePath(`/${first.id}${location.search}`);
   }, [toFirst, first?.id]);
 
   const removed = !row && discovery && seen[route.id];
-  const title = row?.app.title ?? (route.id ? (removed ? removed : 'Not found') : 'Home');
+  const link = SHELL_LINKS[route.id];
+  const welcome = !route.id && !!discovery && !rows.length;
+  const title =
+    access === 'out'
+      ? 'Sign in'
+      : (row?.app.title ??
+        (route.id ? (removed ? removed : (link ?? 'Not found')) : welcome ? 'Welcome' : 'Home'));
   let page = null;
   // `/` opens the first row (lowest order) at once; a row the user may not use answers inside its own app.
   // The app waits for the session: its adapter follows the host kind.
-  if (row && session)
+  if (access === 'out')
+    page = (
+      <SignInScreen href={signIn} kind={session?.host?.kind ?? null} origin={location.origin} />
+    );
+  else if (row && session)
     page = (
       <AppPage
         key={row.id}
@@ -94,15 +107,22 @@ export const ShellApp = ({
         onEnd={() => shellFor.clear(row.id)}
       />
     );
-  else if (row || !discovery) page = null;
+  else if (row || !discovery || access === 'pending') page = null;
   else if (removed) page = <Removed title={removed} />;
+  else if (link) page = <NotInstalled id={route.id} label={link} />;
   else if (route.id) page = <NotFound path={location.pathname} />;
-  else page = rows.length ? null : <NoExtensions />;
+  else page = rows.length ? null : <NoExtensions onNavigate={navigate} />;
 
   return (
     <Toasts notices={notices}>
       <Frame
-        rows={navRowsOf(rows, { id: route.id, page: route.page, pages: own.pages }, extras?.states)}
+        access={access}
+        bare={access === 'out' || welcome}
+        rows={
+          access === 'in'
+            ? navRowsOf(rows, { id: route.id, page: route.page, pages: own.pages }, extras?.states)
+            : []
+        }
         account={{
           label,
           initials: initials(label),
@@ -114,9 +134,9 @@ export const ShellApp = ({
         apps={rows.map((r) => ({ id: r.id, version: r.version }))}
         version={version}
         title={title}
-        pages={pageItems(route.id, route.page, own.pages)}
-        actions={own.actions}
-        bottom={row ? bottom : undefined}
+        pages={access === 'in' ? pageItems(route.id, route.page, own.pages) : []}
+        actions={access === 'in' ? own.actions : null}
+        bottom={row && access === 'in' ? bottom : undefined}
         unread={unreadOf(list)}
         tab={route.tab}
         setTab={setTab}
@@ -126,7 +146,7 @@ export const ShellApp = ({
         slots={regions}
         onNavigate={navigate}
         inbox={<InboxBody notices={notices} />}
-        reviewPort={row ? shellFor(row.id) : null}
+        reviewPort={row && access === 'in' ? shellFor(row.id) : null}
       >
         {page}
       </Frame>

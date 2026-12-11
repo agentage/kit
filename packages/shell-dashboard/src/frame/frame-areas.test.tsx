@@ -74,6 +74,7 @@ describe('Frame areas', () => {
       'Search',
       'Inbox',
       'Automations',
+      'Extensions market',
     ]);
     expect(el.querySelector('button.inbox .pill')?.textContent).toBe('2 unread');
     expect(el.querySelector('[data-region="notices"]')).toBeNull();

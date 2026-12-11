@@ -20,6 +20,10 @@ import { useLeadWatch } from './use-lead-watch.js';
 import { useRightPanel } from './use-right-panel.js';
 
 export interface FrameProps {
+  // Whether the session is read, has a user (`in`) or none (`out`): out shows only the shell's own parts.
+  access?: 'pending' | 'in' | 'out';
+  // The center header shows no title menu (the welcome and sign-in pages).
+  bare?: boolean;
   rows: NavRow[];
   account: Account;
   version: string;
@@ -59,6 +63,7 @@ export const Frame = (p: FrameProps) => {
   useEffect(() => void (document.title = `${p.title} - agentage`), [p.title]);
   const app = p.rows.find((r) => r.current)?.id;
   const x = p.extras ?? {};
+  const locked = p.access === 'out';
   const right = useRightPanel({ tab: p.tab, setTab: p.setTab, seed: x.tab, typed, app });
   const { tabs } = right;
   const side = useSidePane();
@@ -67,10 +72,10 @@ export const Frame = (p: FrameProps) => {
   const commands = frameCommands(
     {
       ...p,
-      onInbox: right.onInbox,
+      onInbox: locked ? undefined : right.onInbox,
       onDetails: right.onDetails,
       onSettings: () => setSettings('account'),
-      onToggleRight: right.toggleRight,
+      onToggleRight: locked ? undefined : right.toggleRight,
       onToggleBottom: p.bottom && (() => setBottomOpen(!bottomOpen)),
     },
     state
@@ -85,8 +90,8 @@ export const Frame = (p: FrameProps) => {
       <div
         className={cn(
           'app',
-          tabs.open && 'r-open',
-          tabs.open && tabs.mode === 'full' && 'r-full',
+          tabs.open && !locked && 'r-open',
+          tabs.open && !locked && tabs.mode === 'full' && 'r-full',
           narrow && 'narrow'
         )}
         data-popups={count || undefined}
@@ -98,7 +103,7 @@ export const Frame = (p: FrameProps) => {
           apps={p.apps ?? []}
           unread={p.unread ?? 0}
           onMenu={state.toggleNav}
-          onInbox={right.onInbox}
+          onInbox={locked ? undefined : right.onInbox}
           onPalette={() => state.setPalette(true)}
           onNavigate={p.onNavigate}
         />
@@ -114,6 +119,7 @@ export const Frame = (p: FrameProps) => {
             onTokens: () => setSettings('tokens'),
             onNavigate: p.onNavigate,
           }}
+          access={p.access}
           unread={p.unread ?? 0}
           state={state}
           onNavigate={p.onNavigate}
@@ -128,6 +134,7 @@ export const Frame = (p: FrameProps) => {
             actions={p.actions ?? []}
             navHidden={state.navHidden}
             rightOpen={tabs.open}
+            bare={p.bare}
             side={side}
             group={group}
             regionRef={p.regionRef}
@@ -136,7 +143,7 @@ export const Frame = (p: FrameProps) => {
               focusSoon('nav [aria-label="Hide sidebar"]')
             )}
             onNavigate={p.onNavigate}
-            onToggleRight={right.toggleRight}
+            onToggleRight={locked ? undefined : right.toggleRight}
             onShortcuts={() => popups.open(KEYS)}
           />
           <h1 className="sr-only">{p.title}</h1>
@@ -153,7 +160,9 @@ export const Frame = (p: FrameProps) => {
             regionRef={p.regionRef}
           />
         </div>
-        <RightPanel tabs={tabs} typed={typed} types={right.types} app={app} inbox={p.inbox} />
+        {!locked && (
+          <RightPanel tabs={tabs} typed={typed} types={right.types} app={app} inbox={p.inbox} />
+        )}
       </div>
       <div className="desk-reserve" aria-hidden="true" />
       <button

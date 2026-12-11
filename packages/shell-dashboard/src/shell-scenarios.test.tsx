@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Discovery, Session } from '@agentage/shell-core';
+import { ShellApp } from './shell-app.js';
+import { DOC, Probe, fakeHost } from '@agentage/shell-core/test-support';
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+const flush = () => act(async () => new Promise((done) => setTimeout(done, 0)));
+const page = (name: string) => document.querySelector(`[data-page="${name}"]`);
+const rowLabels = () =>
+  [...document.querySelectorAll('[data-shell-area="nav"] > .row .lbl')].map((l) => l.textContent);
+
+const IN: Session = { user: { id: 'u1' }, host: { kind: 'local' } };
+const EMPTY: Discovery = { ...DOC, extensions: [] };
+
+// `session` null: /shell/session answers 503; `hang`: it never answers.
+const start = async (doc: Discovery, session: Session | null, path = '/', hang = false) => {
+  const host = fakeHost(structuredClone(doc), session ?? undefined);
+  host.modules.set('/app/probe/app-1.js', Probe);
+  const real = host.deps.fetch;
+  const deps = {
+    ...host.deps,
+    fetch: (async (input, init) => {
+      if (String(input) !== '/shell/session') return real(input, init);
+      if (hang) return new Promise<Response>(() => undefined);
+      return session === null ? new Response('down', { status: 503 }) : real(input, init);
+    }) as typeof fetch,
+  };
+  history.replaceState(null, '', path);
+  const div = document.createElement('div');
+  document.body.append(div);
+  root = createRoot(div);
+  await act(async () => root?.render(<ShellApp deps={deps} version="0.1.0" />));
+  await flush();
+  await flush();
+};
+
+beforeEach(() => {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as typeof window.matchMedia;
+});
+afterEach(() => {
+  act(() => root?.unmount());
+  document.body.innerHTML = '';
+});
+
+describe('the shell with no extension', () => {
+  it('shows the welcome page, an empty Apps line and no title menu', async () => {
+    await start(EMPTY, IN);
+    expect(page('welcome')?.textContent).toContain('Welcome to agentage');
+    expect(page('welcome')?.querySelector('a')?.getAttribute('href')).toBe(
+      'https://agentage.io/docs'
+    );
+    expect(document.querySelector('[data-shell-area="apps"]')?.textContent).toContain(
+      'No extensions installed'
+    );
+    expect(document.querySelector('[data-shell-area="title"]')).toBeNull();
+    expect(document.querySelector('[data-region="nav"]')?.childNodes.length).toBe(0);
+    expect(location.pathname).toBe('/');
+  });
+
+  it.each([
+    ['/market', 'Extensions market is not installed', 'agentage extension install market'],
+    ['/factory', 'Automations is not installed', 'agentage extension install factory'],
+  ])('%s with no such extension is a shell page with the install command', async (path, h, cmd) => {
+    await start(EMPTY, IN, path);
+    expect(page('not-installed')?.textContent).toContain(h);
+    expect(page('not-installed')?.textContent).toContain(cmd);
+    expect(page('not-found')).toBeNull();
+  });
+
+  it('keeps every shell row and offers Install extension', async () => {
+    await start(EMPTY, IN);
+    expect(rowLabels()).toEqual(['Search', 'Inbox', 'Automations', 'Extensions market']);
+    expect(document.querySelector('[aria-label="Install extension"]')).not.toBeNull();
+  });
+
+  it('an unknown path is still Not found', async () => {
+    await start(EMPTY, IN, '/nope');
+    expect(page('not-found')).not.toBeNull();
+  });
+});
+
+describe('the shell signed out', () => {
+  const OUT: Session = { user: null, host: { kind: 'local' }, signIn: '/shell/sign-in' };
+
+  it('shows the sign-in page with the safe link, focus on it, no apps and no inbox', async () => {
+    await start(DOC, OUT, '/probe');
+    const link = page('sign-in')?.querySelector('a');
+    expect(link?.getAttribute('href')).toBe('/shell/sign-in');
+    expect(document.activeElement).toBe(link);
+    expect(page('sign-in')?.textContent).toContain(`Local host, ${location.origin}`);
+    expect(document.querySelector('[data-app="probe"]')).toBeNull();
+    expect(rowLabels()).toEqual(['Search']);
+    expect(document.querySelector('[data-shell-area="apps"]')).toBeNull();
+    expect(document.querySelectorAll('h1')).toHaveLength(1);
+    expect(document.querySelector('aside')).toBeNull();
+  });
+
+  it('a signIn link that fails safeSignIn gives an error and no sign-in button', async () => {
+    await start(DOC, { ...OUT, signIn: 'javascript:alert(1)' });
+    expect(page('sign-in')?.querySelector('a')).toBeNull();
+    expect(page('sign-in')?.querySelector('[role="alert"]')?.textContent).toContain('no sign-in');
+  });
+
+  it('a session that cannot be read: an error line and Try again', async () => {
+    await start(DOC, null);
+    expect(page('sign-in')?.querySelector('[role="alert"]')?.textContent).toContain(
+      'could not be read'
+    );
+    expect(page('sign-in')?.querySelector('a')).toBeNull();
+    expect(page('sign-in')?.textContent).toContain('Try again');
+  });
+
+  it('while the session read is pending nothing is signed out yet', async () => {
+    await start(DOC, IN, '/', true);
+    expect(page('sign-in')).toBeNull();
+    expect(document.querySelector('[data-region="main"]')?.textContent).toBe('');
+    expect(document.querySelector('nav.side')?.hasAttribute('data-pending')).toBe(true);
+  });
+});

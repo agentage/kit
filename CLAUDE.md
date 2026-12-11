@@ -20,7 +20,7 @@ docker-deploy, security, backend); this file only adds what the tree does not sa
 - Kit subpaths, the core client, check report JSON, secrets: `docs/extension-package.md`.
 - Event line kinds, redaction and limits, events client: `packages/logs/README.md` (proof: `packages/logs/src/`).
 - Widget: `docs/widget.md` "Imports", "Bundle output", "The harness page", "Rules the code enforces".
-- App kit `@agentage/extension/app` (hooks, `Region`, `Split`, test host): `packages/app/README.md`.
+- App kit `@agentage/extension/app` (hooks, `Region`, `Popup`, `PanelTab`, test host): `packages/app/README.md`.
 - Dashboard shell (`@agentage/shell-dashboard`, served by `@agentage/apphost`): `docs/shell-dashboard.md`.
 - Docs shell (`@agentage/shell-docs`, same package shape; frame code only, the host, loader and router come from `packages/shell-core`): `packages/shell-docs/README.md`.
 - Sign in, page token, `mintToken`, `revokeToken`, sign out: `docs/identity.md`.

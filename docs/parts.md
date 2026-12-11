@@ -104,10 +104,12 @@ The app part is one root component in `src/app/index.tsx`, its default export. I
 
 ```json
 "agentage": { "id": "probe", "parts": { "api": true, "app": true },
-  "app": { "title": "Probe", "icon": "radar", "order": 10 } }
+  "app": { "title": "Probe", "icon": "radar", "order": 10,
+    "nav": [{ "title": "Runs", "path": "runs", "icon": "list" }] } }
 ```
 
 - `title` is 1 to 40 characters. `icon` is a lucide icon name. `order` sorts the nav rows.
+- `nav` (optional, at most 20) lists items under the app row, so they show before the app opens: `title` 1 to 40 characters, `path` relative to `/{id}/` (segments of `A-Z a-z 0-9 . _ ~ -`, no `.` or `..`, max 200), `icon` a lucide name. Discovery carries them.
 - The app is no image and no child process. The host serves `dist/app` as static files.
 - The one container (the kit host on an app host) serves them too, anonymous, at `/app/{id}/*`, and its nav row (`title`, `icon`, `order`, `entry`, `css`) as JSON at `/app/{id}/`. An app host router reads that row into its host document and forwards `/app/{id}/*`.
 - The tool's `app` command writes `dist/app`; `build` does it too. See [tool.md](tool.md).

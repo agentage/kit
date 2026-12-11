@@ -99,44 +99,66 @@ Build the UI only from `@agentage/components`, by subpath (`@agentage/components
 
 ### Fill the shell
 
-The shell is the frame. The app fills named places in it with `Region` and with calls of `useAppShell()`. Write only the content. Do not write markup that the shell owns (menu items, rows, bars).
+The shell is the frame. The app fills named places in it with `Region`, `Popup`, `PanelTab` and with calls of `useAppShell()`. Write only the content. Do not write markup that the shell owns (menu items, rows, bars, tabs).
 
-The frame is a grid of three panels. Each panel has one header row and one body. The boxes of a row touch with one 4 px gap, and every row spans the panel from edge to edge. The app fills the `region` and `api` boxes. The shell owns the `shell` boxes.
+The frame is a grid of three panels. Each panel has one header row and one body. The boxes of a row touch with one 8 px gap, every header box is 28 px high at the same top, and every row spans the panel from edge to edge with a 1 px inset. The app fills the `region` and `api` boxes. The shell owns the `shell` boxes.
 
 ```text
- left                      center                                            right
-+-----------+-----------+ +------+-------+---------+     +---------+-------+ +--------+-------+--------+
-| host      | history   | | lead | title | setMenu | ... | actions | tools | | tabs   | panel | window |
-+-----------+-----------+ +------+-------+---------+-----+---------+-------+ +--------+-------+--------+
-| nav                   | | side        | main                           | | aside                    |
-| (Search, Inbox, ...)  | |             | (the app root)                 | |                          |
-+-----------------------+ |             |                                | |                          |
-| apps                  | |             |                                | |                          |
-+-----------------------+ +-------------+--------------------------------+ |                          |
-| setNavSection         | | setBottomBar                                 | |                          |
-+-----------------------+ | bottom                                       | |                          |
-| account               | +----------------------------------------------+ +--------------------------+
+ left                      center                                                      right
++-----------+-----------+ +-----------+------+-------+     +------------+-------+ +--------+-------+--------+
+| host      | history   | | side pane | lead | title | ... | setActions | tools | | tabs   | panel | window |
++-----------+-----------+ +-----------+------+-------+-----+------------+-------+ +--------+-------+--------+
+| nav                   | | side      | main                                  | | <PanelTab> body          |
+| (Search, Inbox, ...)  | |           | (the app root)                        | | (Details, History, ...)  |
++-----------------------+ |           |                                       | |                          |
+| apps                  | |           |                                       | |                          |
+| (rows, declared items)| +-----------+---------------------------------------+ |                          |
++-----------------------+ | bottom (title, count, collapse)                    | |                          |
+| nav (Region)          | |                                                   | |                          |
++-----------------------+ +---------------------------------------------------+ +--------------------------+
+| account               |
 +-----------------------+
 ```
 
-`window` is the room of the desktop window buttons (desktop only). It is the last box of the right header, or of the center header when the right panel is closed. The shell owns the Inbox row and the notices; an app sends a notice with `notify`. To see the grid on a page, open it with `?regions=1`: a solid box is a region or a data API that the app fills, a dashed box is a shell area, and the legend says which regions and data APIs the page fills.
+`window` is the room of the desktop window buttons (desktop only). The shell owns the Inbox and the notices; an app sends a notice with `notify`. To see the grid on a page, open it with `?regions=1`: a solid box is a region or a data API that the app fills, a dashed box is a shell area, and the legend says which ones the page fills.
 
-| API                                                                                       | What goes there                                             | What the shell gives                                                                                                                                                      | What the app writes                                                                                                         |
-| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `<Region name="lead">`                                                                    | Back button, breadcrumb. Left of the title.                 | One row height. It clips what does not fit. The title always shows after it.                                                                                              | Links and buttons, short.                                                                                                   |
-| `<Region name="actions">`                                                                 | Buttons for the page. Right of the title.                   | Bar height and gap. The group is hidden when empty.                                                                                                                       | `Button` elements with a label.                                                                                             |
-| `<Region name="side">`                                                                    | A tree or a list. Left of the page.                         | A pane of 200 to 420 px with a splitter. It shows only when filled.                                                                                                       | The tree. It handles its own keys and selection.                                                                            |
-| `children` (`main`, the default)                                                          | The page.                                                   | The size and the clip. A skip link and focus target `#main`.                                                                                                              | The layout and the scroll box of the page.                                                                                  |
-| `<Region name="aside">`                                                                   | The details of the page.                                    | The Details tab, its size, scroll and close button.                                                                                                                       | The content. Open it with `openAside('details')`.                                                                           |
-| `<Region name="bottom">`                                                                  | A log or an activity list. Needs `setBottomBar`.            | A bottom bar with a splitter, open and close, and a count badge.                                                                                                          | The rows.                                                                                                                   |
-| `setPages([{ title, path }])`                                                             | The pages of the app.                                       | The title select, the current page mark, navigation and focus.                                                                                                            | A title and a path (relative to `/{id}/`) for each page.                                                                    |
-| `setMenu([{ label, icon?, onSelect, disabled? }])`                                        | The "..." menu next to the title. `null` clears it.         | The "..." button (hidden when there are no items), the popup (never clipped), arrow keys, Escape, focus return.                                                           | A label, an optional icon, and `onSelect`. No markup.                                                                       |
-| `setNavSection({ title, items })`                                                         | A titled list in the left nav, below the apps.              | The rows, the current row, the indent, the "Show more" row, keys and focus.                                                                                               | Items with `title`, `path`, `icon` (a name), `meta` (a hint on the right, such as a time) and `depth` (0 to 3, the indent). |
-| `setBottomBar({ title, count })`                                                          | The title and the count of the bottom bar. `null` hides it. | The bar and its state.                                                                                                                                                    | A title, and a count if any.                                                                                                |
-| `<Popup id title size>` with `openPopup(id)`, `closePopup()`                              | A dialog of the app, such as a rename form.                 | The frame: title bar, close button, drag, resize, focus trap, Escape, focus return, backdrop. One popup at a time in the whole shell (Settings and the command list too). | The body. Open it by its id.                                                                                                |
-| `<PanelTab type title icon>` with `openTab(type, { key, title })`, `closeTab(type, key?)` | A tab type of the right panel, such as History.             | The tab in the strip, the keys, close, the All tabs menu and the New tab menu. The same type and key focuses the open tab.                                                | The body of one tab, as a function of its `key`.                                                                            |
+The left panel: the shell lists each installed extension and the items it declares; the open app can add its own list with `Region name="nav"`.
 
-The shell clears `setMenu`, `setNavSection` and the nav groups when the app closes. A popup closes when its app closes. The tabs of a `PanelTab` type leave the strip when the user goes to another app, and come back with the active tab when the user comes back. `closeTab(type)` with no key closes all tabs of the type. Call each one in an effect and return the clear call. Give `setMenu` stable `onSelect` functions, or the shell updates on each render.
+| API                                                                                       | What goes there                                   | What the shell gives                                                                                                                                                                                    | What the app writes                                                 |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `children` (`main`, the default)                                                          | The page.                                         | The size and the clip. A skip link and focus target `#main`.                                                                                                                                            | The layout and the scroll box of the page.                          |
+| `<Region name="lead">`                                                                    | The path to the page, such as a breadcrumb.       | One row height, left of the title. It clips what does not fit.                                                                                                                                          | Links, short. Lead shows the path; the title select shows the page. |
+| `<Region name="side">`                                                                    | A tree or a list, left of the page.               | A pane of 200 to 420 px with a splitter. A toggle at the left of lead hides it (kept). A drawer on a phone. It shows only when filled.                                                                  | The tree. It handles its own keys and selection.                    |
+| `<Region name="nav">`                                                                     | The app's own list in the left panel, below Apps. | A box below the app rows. An empty region hides the box.                                                                                                                                                | A list built from `@agentage/components` (`NavTree`, `NavRow`).     |
+| `<Region name="bottom" title count?>`                                                     | A log or an activity list.                        | The bar (title, count, collapse button, a click on the bar toggles), the splitter while open, the open state per app.                                                                                   | The rows.                                                           |
+| `setPages([{ title, path }] \| null)`                                                     | The pages of the app.                             | The title select, the current page mark, navigation and focus. With 2 or more pages and no declared items, the pages are the items under the app row.                                                   | A title and a path (relative to `/{id}/`) for each page.            |
+| `setActions([{ label, icon?, onSelect, disabled?, pinned?, pressed? }] \| null)`          | The commands of the page.                         | Pinned items with an icon are icon buttons in the center header (tooltip and name = label, `aria-pressed` for `pressed`). The rest go in "...". Pinned items move into "..." when the header is narrow. | Labels, icons and handlers. No markup.                              |
+| `<Popup id title size>` with `openPopup(id)`, `closePopup()`                              | A dialog of the app, such as a rename form.       | The frame: title bar, close, drag, resize, focus trap, Escape, focus return, backdrop. One popup at a time in the whole shell.                                                                          | The body. Open it by its id.                                        |
+| `<PanelTab type title icon>` with `openTab(type, { key, title })`, `closeTab(type, key?)` | A tab type of the right panel, such as History.   | The tab in the strip, `?tab=<type>` or `?tab=<type>:<key>` in the URL (reload, Back, Forward), the keys, close, the New tab menu. The same type and key focuses the open tab.                           | The body of one tab, as a function of its `key`.                    |
+| `<PanelTab type="details">`                                                               | The details of the page.                          | The Details tab: its title and icon.                                                                                                                                                                    | The body. Open it with `openTab('details')`.                        |
+| `navigate(path)`, `notify({ text, kind? })`                                               | Go to a page of the app; send a notice.           | History, focus, the toast and the Inbox.                                                                                                                                                                | The path or the text.                                               |
+
+Lifetime: the shell clears everything an app set (pages, actions, regions, popups) when the app unmounts, and parks its tabs until the user comes back. The setters are safe on every render: call them in an effect with no dependency list and return nothing. Equal values change nothing, and the newest `onSelect` runs.
+
+An extension can declare items under its row in the manifest, so they show before the app opens:
+
+```json
+"agentage": { "app": { "title": "Factory", "nav": [{ "title": "Runs", "path": "runs", "icon": "list" }] } }
+```
+
+#### Migration
+
+| Before                                                        | Now                                                                        |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `<Region name="actions">` with buttons                        | `setActions([{ label, icon, pinned: true, onSelect }])`                    |
+| `setMenu([...])`                                              | `setActions([...])` (items without `pinned` go in "...")                   |
+| `<Region name="aside">` and `openAside('details')`            | `<PanelTab type="details">{() => ...}</PanelTab>` and `openTab('details')` |
+| `closeAside()`                                                | `closeTab('details')`                                                      |
+| `?details=1`, `?inbox=1`                                      | `?tab=details`, `?tab=inbox`                                               |
+| `setNavSection({ title, items })`                             | `<Region name="nav">` with a `NavTree`, or `agentage.app.nav` items        |
+| `setBottomBar({ title, count })` and `<Region name="bottom">` | `<Region name="bottom" title count>`                                       |
+| `Split`, `useSplit`                                           | `<Region name="side">`; the shell owns the splitter and the toggle         |
+| An effect that returns `() => setX(null)`                     | Nothing: the shell clears on unmount                                       |
 
 ## 5. Share types
 

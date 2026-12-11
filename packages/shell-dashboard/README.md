@@ -16,7 +16,7 @@ A host finds the folder like this and serves `dist/*` at `/shell/*`:
 const page = import.meta.resolve('@agentage/shell-dashboard/dist/index.html');
 ```
 
-An app reaches the shell through `@agentage/extension/app` (`useAppShell`, `Region`, `Split`).
+An app reaches the shell through `@agentage/extension/app` (`useAppShell`, `Region`, `Popup`, `PanelTab`).
 
 Since 0.5.0 the shell is built on `@agentage/components` (^0.22 since 0.6.2), not on `@agentage/design-system`. Since 0.6.3 the page has no sideways overflow while the aside is closed. Since 0.6.4 the shell takes its chrome from a shared core.
 

@@ -23,7 +23,8 @@ export const MobileHeader = ({ account, version, apps, ...on }: Props) => (
     <IconButton
       className="ib rounded-lg"
       icon={<Menu className="i" aria-hidden="true" />}
-      aria-label="Open navigation"
+      label="Open navigation"
+      tooltip={false}
       onClick={on.onMenu}
     />
     <Brand />

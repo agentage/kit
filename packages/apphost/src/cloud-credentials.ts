@@ -3,6 +3,8 @@ import { type IncomingHttpHeaders } from 'node:http';
 // What the cloud session reads of a request: an express Request fits.
 export interface CloudRequest {
   headers: IncomingHttpHeaders;
+  method?: string;
+  path?: string;
   socket?: { remoteAddress?: string | undefined } | undefined;
 }
 

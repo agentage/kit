@@ -7,6 +7,8 @@ import { type Drain, drainOf } from './cloud-drain.js';
 import { createCloudDiscovery, type DiscoveryOptions } from './cloud-discovery.js';
 import { cloudEnvOf, programOf } from './cloud-env.js';
 import { readCloudFiles } from './cloud-files.js';
+import { type CloudRows } from './cloud-installation.js';
+import { type ServiceIngest } from './cloud-ingest.js';
 import { createCloudSession } from './cloud-session.js';
 import { carriedShellDir } from './shell-package.js';
 import { entriesOf, startRuns } from './cloud-run.js';
@@ -51,6 +53,9 @@ export interface CloudHostOptions {
   shellDir?: string;
 }
 
+const ingestOf = ({ extensions }: Pick<CloudRows, 'extensions'>): ServiceIngest =>
+  Object.fromEntries(extensions.flatMap((r) => (r.serviceIngest ? [[r.id, r.serviceIngest]] : [])));
+
 // Env and files checked, the first combine done: a throw here refuses the start.
 const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   const env = cloudEnvOf(environment);
@@ -92,6 +97,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     exchangeAll,
     exchangeBudget,
     ...(routerKey && { routerKey }),
+    serviceIngest: ingestOf(installation),
     log,
     ...fetcher,
   });

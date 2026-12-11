@@ -18,6 +18,11 @@ const RowSchema = z.strictObject({
   track: z.literal('latest').optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
   expose: ExposeSchema.optional(),
+  // Api paths below /api/{id} that take a service token as sent when the exchange is on.
+  serviceIngest: z
+    .array(z.string().regex(/^\/[a-z0-9/_-]*$/))
+    .max(4)
+    .optional(),
 });
 
 const ShellSchema = z.strictObject({

@@ -4,6 +4,7 @@ import { type Access, type Outcome } from './auth-answer.js';
 import { type Exchange } from './auth-exchange.js';
 import { addressOf, type CloudRequest, type Credential } from './cloud-credentials.js';
 import { foreignPage, tokenCookie } from './cloud-credentials.js';
+import { type ServiceIngest, serviceTokenOf } from './cloud-ingest.js';
 
 // AGENTAGE_EXCHANGE_ALL=1: every credential on a part path becomes a 5 min token of that one id.
 export type SwapPart = 'api' | 'mcp' | 'connector' | 'files';
@@ -105,8 +106,10 @@ const limitedTo = (err: unknown) => {
 
 // The upstream gets only Bearer aga_<xt> of target.id, or nothing; a refused credential is never anonymous.
 export const createSwap =
-  (exchange: Exchange, own: string, signIn: boolean): Swap =>
+  (exchange: Exchange, own: string, signIn: boolean, ingest: ServiceIngest = {}): Swap =>
   async (req, target) => {
+    const service = target.part === 'api' && serviceTokenOf(req, target.id, ingest);
+    if (service) return { ...bareHeaders(req.headers), authorization: `Bearer ${service}` };
     const presented = presentedOf(req, target, own, signIn);
     const rest = bareHeaders(req.headers);
     if (!presented) return rest;

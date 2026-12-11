@@ -13,6 +13,7 @@ import {
 } from './cloud-credentials.js';
 import { issuerOf } from './cloud-env.js';
 import { createCloudSignOut } from './cloud-sign-out.js';
+import { type ServiceIngest } from './cloud-ingest.js';
 import { createSwap, mintedLog, type Swap } from './cloud-swap.js';
 import { type Session, sessionOf, type SignInSource } from './session.js';
 
@@ -34,6 +35,8 @@ export interface CloudSessionOptions {
   exchangeBudget?: number;
   // AGENTAGE_ROUTER_KEY_FILE: sent to auth on the exchange call only.
   routerKey?: string;
+  // The rows with a serviceIngest key: those paths take a service token as sent (cloud-ingest.ts).
+  serviceIngest?: ServiceIngest;
   log?: Log;
 }
 
@@ -126,6 +129,8 @@ export const createCloudSession = (options: CloudSessionOptions): CloudSession =
   });
   const links = { issuer, signIn, signOut: options.signOut ?? true };
   const answer = answerOf(identity, links);
-  const swap = options.exchangeAll ? { swap: createSwap(exchange, own, issuer !== null) } : {};
+  const swap = options.exchangeAll
+    ? { swap: createSwap(exchange, own, issuer !== null, options.serviceIngest) }
+    : {};
   return { answer, headersFor: headersOf(exchange, own), signOut, ...swap };
 };

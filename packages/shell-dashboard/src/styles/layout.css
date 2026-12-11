@@ -28,6 +28,8 @@
   --head-h: 44px;
   /* One control row at the panel's inner top edge plus the --box-gap under it. */
   --head-row-h: 36px;
+  /* Equal space above and below the controls, so they sit in the middle of the bar. */
+  --head-pad: 4px;
   --ib: 28px;
   --ib-sm: 24px;
   --ib-gap: 4px;
@@ -49,7 +51,7 @@
   /* chips, kbd, table heads, popovers */
   --surface-2: var(--color-popover);
   --reserve-w: 110px;
-  --reserve-h: 36px;
+  --reserve-h: 40px;
   --z: 1;
 }
 /* Chrome text is not selectable (menus and dialogs are portals on body); real content is. */
@@ -337,10 +339,10 @@ aside.insp > .rz-v {
   align-items: center;
   gap: var(--box-gap);
   min-width: 0;
-  padding: 0 0 var(--box-gap);
+  padding: var(--head-pad) 0;
   box-sizing: border-box;
 }
-/* The line is a shadow, not a border: the boxes then sit on the same 7 to 35 px band in all three headers. */
+/* The line is a shadow, not a border: the boxes then sit on the same 11 to 39 px band in all three headers. */
 .phead {
   box-shadow: inset 0 -1px var(--line);
 }

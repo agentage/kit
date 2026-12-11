@@ -83,7 +83,7 @@ describe('router', () => {
     setTab('details', true);
     expect(history.length).toBe(length + 1);
     setTab('history:a.md');
-    expect(location.search).toBe('?q=2&tab=history%3Aa.md');
+    expect(location.search).toBe('?q=2&tab=history:a.md');
     expect(history.length).toBe(length + 1);
     setTab(null);
     expect(location.search).toBe('?q=2');

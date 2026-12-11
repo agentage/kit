@@ -8,8 +8,9 @@ interface Props {
   onNavigate: (href: string) => void;
 }
 
-// The title of the actions bar; with pages it opens the page list, a check on the current page.
-export const TitleMenu = ({ title, pages, onNavigate }: Props) => {
+// The title of the actions bar: the current page (else the app); with pages it opens the page list.
+export const TitleMenu = ({ title: app, pages, onNavigate }: Props) => {
+  const title = pages.find((p) => p.current)?.title ?? app;
   if (!pages.length)
     return (
       <span className="ttl" data-shell-area="title">

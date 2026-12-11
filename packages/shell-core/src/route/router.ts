@@ -105,7 +105,8 @@ export const setTab = (tab: string | null, push = false): void => {
   if ((params.get(TAB_KEY) || null) === tab) return;
   if (tab) params.set(TAB_KEY, tab);
   else params.delete(TAB_KEY);
-  const query = params.toString();
+  // `:` is legal in a query; kept as is, `?tab=history:a.md` stays readable.
+  const query = params.toString().replace(/%3A/gi, ':');
   const href = location.pathname + (query ? `?${query}` : '');
   if (push) history.pushState(null, '', href);
   else history.replaceState(null, '', href);

@@ -10,7 +10,7 @@ import {
   PanelRight,
   Share2,
 } from 'lucide-react';
-import { useRef, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { ActionsBar } from './actions-bar.js';
 import type { PageItem } from './frame.types.js';
 import { TIP_DELAY, Tip } from './left-rows.js';
@@ -76,30 +76,27 @@ const Help = ({ onShortcuts }: { onShortcuts: () => void }) => (
 );
 
 // The center header: show-nav, the side pane toggle, lead, title; then the page commands, tools, window.
-export const CenterHeader = ({ group, ...p }: Props) => {
-  const head = useRef<HTMLDivElement>(null);
-  return (
-    <div className="chead phead" ref={head}>
-      <div className="lgrp" ref={group}>
-        {p.navHidden && (
-          <div className="navshow" data-shell-area="show nav">
-            <Tip label="Show sidebar" icon={<PanelLeft {...I} />} onClick={p.onShowNav} />
-          </div>
-        )}
-        <SideToggle side={p.side} />
-        <div className="lead" data-region="lead" ref={p.regionRef('lead')} />
-        <TitleMenu title={p.title} pages={p.pages} onNavigate={p.onNavigate} />
-      </div>
-      <ActionsBar items={p.actions} title={p.title} head={head} />
-      <div className="tools" data-shell-area="tools">
-        <span className="vdiv" aria-hidden="true" />
-        <Tip label="Share" icon={<Share2 {...I} />} onClick={copy} />
-        <Help onShortcuts={p.onShortcuts} />
-        {!p.rightOpen && (
-          <Tip label="Show right panel" icon={<PanelRight {...I} />} onClick={p.onToggleRight} />
-        )}
-      </div>
-      <WindowBox />
+export const CenterHeader = ({ group, ...p }: Props) => (
+  <div className="chead phead">
+    <div className="lgrp" ref={group}>
+      {p.navHidden && (
+        <div className="navshow" data-shell-area="show nav">
+          <Tip label="Show sidebar" icon={<PanelLeft {...I} />} onClick={p.onShowNav} />
+        </div>
+      )}
+      <SideToggle side={p.side} />
+      <div className="lead" data-region="lead" ref={p.regionRef('lead')} />
+      <TitleMenu title={p.title} pages={p.pages} onNavigate={p.onNavigate} />
     </div>
-  );
-};
+    <ActionsBar items={p.actions} title={p.title} />
+    <div className="tools" data-shell-area="tools">
+      <span className="vdiv" aria-hidden="true" />
+      <Tip label="Share" icon={<Share2 {...I} />} onClick={copy} />
+      <Help onShortcuts={p.onShortcuts} />
+      {!p.rightOpen && (
+        <Tip label="Show right panel" icon={<PanelRight {...I} />} onClick={p.onToggleRight} />
+      )}
+    </div>
+    <WindowBox />
+  </div>
+);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createRef } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionItem } from '@agentage/app';
@@ -15,9 +15,7 @@ afterEach(() => {
 const mount = async (items: ActionItem[]) => {
   const el = document.body.appendChild(document.createElement('div'));
   root = createRoot(el);
-  await act(async () =>
-    root?.render(<ActionsBar items={items} title="Memory" head={createRef()} />)
-  );
+  await act(async () => root?.render(<ActionsBar items={items} title="Memory" />));
   return el;
 };
 const icon = <svg />;

@@ -5,7 +5,7 @@ import {
   DropdownMenuItem,
 } from '@agentage/components/dropdown-menu';
 import { Ellipsis } from 'lucide-react';
-import { useLayoutEffect, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Tip } from './left-rows.js';
 
 const I = { className: 'i', 'aria-hidden': true } as const;
@@ -20,23 +20,32 @@ export const fitCount = (room: number, pinned: number, more: boolean): number =>
   return Math.max(0, Math.floor((room - SIZE) / (SIZE + GAP)));
 };
 
+// The lead's full width: the lead shrinks only after the pinned buttons moved into "...".
+const leadWidth = (head: HTMLElement) => {
+  head.classList.add('measure');
+  const w = head.querySelector<HTMLElement>('.lead')?.offsetWidth ?? 0;
+  head.classList.remove('measure');
+  return w;
+};
+
 // The room the header leaves for the group, with the lead at its full width.
 const roomOf = (head: HTMLElement) => {
   const kids = [...head.children] as HTMLElement[];
   const group = head.querySelector<HTMLElement>('.agrp');
   const lgrp = head.querySelector<HTMLElement>('.lgrp');
-  const used = (el: HTMLElement) =>
-    el.classList.contains('lead') ? el.scrollWidth : el.offsetWidth;
+  const lead = leadWidth(head);
+  const used = (el: HTMLElement) => (el.classList.contains('lead') ? lead : el.offsetWidth);
   const left = lgrp ? [...lgrp.children].reduce((n, el) => n + used(el as HTMLElement) + 8, 0) : 0;
   const rest = kids.filter((el) => el !== group && el !== lgrp && el.offsetWidth > 0);
   return head.clientWidth - left - rest.reduce((n, el) => n + el.offsetWidth + 8, 0);
 };
 
 // Re-measures on a resize of the header and on a change of the lead or the title.
-const useRoom = (head: RefObject<HTMLElement | null>) => {
+// It reads the header from the group's own node: the header's ref is not set yet in a child's effect.
+const useRoom = (group: RefObject<HTMLElement | null>, shown: boolean) => {
   const [room, setRoom] = useState(Infinity);
   useLayoutEffect(() => {
-    const el = head.current;
+    const el = group.current?.closest<HTMLElement>('.chead');
     // No layout (a test DOM): every pinned item shows.
     if (!el || typeof ResizeObserver === 'undefined') return;
     const measure = () => setRoom(el.clientWidth ? roomOf(el) : Infinity);
@@ -47,7 +56,7 @@ const useRoom = (head: RefObject<HTMLElement | null>) => {
     mo.observe(el.querySelector('.lgrp') ?? el, { childList: true, subtree: true });
     measure();
     return () => (watch.disconnect(), mo.disconnect());
-  }, [head]);
+  }, [group, shown]);
   return room;
 };
 
@@ -74,16 +83,9 @@ const MenuEntry = ({ items, i }: { items: ActionItem[]; i: number }) => {
 };
 
 // The page commands of the open app: pinned items as icon buttons, the rest and the overflow in "...".
-export const ActionsBar = ({
-  items,
-  title,
-  head,
-}: {
-  items: ActionItem[];
-  title: string;
-  head: RefObject<HTMLElement | null>;
-}) => {
-  const room = useRoom(head);
+export const ActionsBar = ({ items, title }: { items: ActionItem[]; title: string }) => {
+  const group = useRef<HTMLDivElement>(null);
+  const room = useRoom(group, items.length > 0);
   const pinned = items.flatMap((it, i) => (it.pinned && it.icon ? [i] : []));
   const rest = items.length > pinned.length;
   const fit = fitCount(room, pinned.length, rest);
@@ -91,7 +93,7 @@ export const ActionsBar = ({
   const menu = items.flatMap((_, i) => (shown.has(i) ? [] : [i]));
   if (!items.length) return null;
   return (
-    <div className="agrp" data-api="setActions">
+    <div className="agrp" data-api="setActions" ref={group}>
       {[...shown].map((i) => (
         <Tip
           key={items[i]!.label}

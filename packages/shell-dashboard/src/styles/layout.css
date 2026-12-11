@@ -403,6 +403,12 @@ aside.insp > .rz-v {
   gap: 2px;
   padding-left: var(--body-pad);
 }
+/* For one synchronous read (actions-bar.tsx): the lead at its full width, never painted. */
+.chead.measure .lead,
+.chead.measure .lead * {
+  flex-shrink: 0;
+  max-width: none;
+}
 .navshow + .lead,
 .center[data-side] .sidetog + .lead,
 .navshow + .sidetog + .lead {
@@ -580,6 +586,13 @@ nav.side .mid {
 /* The app's own list (`Region name="nav"`): a box only while it has content. */
 .lapp:empty {
   display: none;
+}
+/* It scrolls on its own, so a long list never pushes the shell boxes or adds a panel scrollbar. */
+nav.side .mid > .lapp {
+  flex: 0 1 auto;
+  min-height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .sdot {
   width: 7px;

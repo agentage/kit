@@ -1,5 +1,5 @@
 import type { RegionName } from '@agentage/app';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { cn } from '../lib/cn.js';
 import { writeStore } from '../lib/storage.js';
 import { focusSoon } from './focus.js';
@@ -9,21 +9,26 @@ const MOBILE = '(max-width: 759px)';
 export const SIDE_TOGGLE = '.chead .sidetog button';
 const FOCUSABLE = 'a[href], button, input, [tabindex="0"]';
 
+const onResize = (cb: () => void) => (
+  window.addEventListener('resize', cb),
+  () => window.removeEventListener('resize', cb)
+);
+const isPhone = () => !!window.matchMedia?.(MOBILE).matches;
+
 // The side pane's state: hidden (kept, the pre-paint script sets `sph`) and, on a phone, a drawer.
 export const useSidePane = () => {
   const [hidden, setHidden] = useState(() => document.documentElement.classList.contains('sph'));
   const [drawer, setDrawer] = useState(false);
+  const phone = useSyncExternalStore(onResize, isPhone);
   useEffect(() => {
     document.documentElement.classList.toggle('sph', hidden);
     writeStore('ag.sidepane', hidden ? '0' : '1');
   }, [hidden]);
   const close = useCallback(() => (setDrawer(false), focusSoon(SIDE_TOGGLE)), []);
-  const toggle = () => {
-    if (!window.matchMedia(MOBILE).matches) return setHidden(!hidden);
-    setDrawer(!drawer);
-  };
-  const shown = window.matchMedia?.(MOBILE).matches ? drawer : !hidden;
-  return { hidden, drawer, shown, toggle, close };
+  const toggle = () => (isPhone() ? setDrawer(!drawer) : setHidden(!hidden));
+  const shown = phone ? drawer : !hidden;
+  // A drawer left open on a phone is closed on a desktop.
+  return { hidden, drawer: phone && drawer, shown, toggle, close };
 };
 
 export type SidePaneState = ReturnType<typeof useSidePane>;

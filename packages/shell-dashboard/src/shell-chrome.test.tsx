@@ -71,7 +71,7 @@ describe('shell chrome', () => {
   it('the open app fills the title page menu and the bottom bar', async () => {
     await shell.start('/probe');
     const ttl = shell.el().querySelector<HTMLButtonElement>('button.ttl')!;
-    expect(ttl.textContent).toBe('Probe');
+    expect(ttl.textContent).toBe('Probe one');
     await act(async () => ttl.click());
     const items = [...document.querySelectorAll('[role="menuitem"]')];
     expect(items.map((i) => i.textContent)).toEqual(['Probe one', 'Runs']);

@@ -133,6 +133,11 @@ html.review-bar-on nav.side .mid {
   background: var(--color-muted);
   color: var(--color-muted-foreground);
 }
+/* One width for "on" and "off": the bar never shifts when it switches. */
+.review-bar > [role='switch'] {
+  min-width: 82px;
+  justify-content: center;
+}
 .review-bar button:hover,
 .review-bar [aria-checked='true'],
 .review-bar [aria-expanded='true'] {

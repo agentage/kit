@@ -681,18 +681,6 @@ nav.side .acct .av {
   gap: 8px;
   font-size: var(--text-row);
 }
-.apid {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--text-meta);
-  color: var(--color-muted-foreground);
-}
-.apid .mono {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .mi {
   display: flex;
   align-items: center;

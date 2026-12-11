@@ -266,7 +266,8 @@ nav.side .sep {
   padding: 0 6px;
   border-radius: var(--row-r);
 }
-.acct:hover,
+/* The plain account (no sign-out) is text, not a control: no hover. */
+:is(button, a).acct:hover,
 .acct[aria-expanded='true'] {
   background: var(--color-accent);
   @apply on-accent;

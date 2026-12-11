@@ -9,6 +9,7 @@ import { type DataFile } from './data-file.js';
 import { type Deleting } from './deleting.js';
 import { doorOf, doorOfResponse, audited } from './doors.js';
 import { bodyOf, createsOf, readHead, tooLarge } from './git-body.js';
+import { auditForced, forcedOf } from './git-forced.js';
 import { GIT_MS, type GitCall, type GitOut, pipeGit } from './git-pipe.js';
 import { type GitStart, gitOutput } from './git-process.js';
 import {
@@ -55,6 +56,8 @@ type Call = GitCall & {
   deps: GitDeps;
   home: string;
   force: boolean;
+  ext: string;
+  name: string;
 };
 const MAX_HEAD = 1024 * 1024;
 const pkt = (text: string) => (text.length + 4).toString(16).padStart(4, '0') + text;
@@ -163,14 +166,16 @@ const receive = async (c: Call) => {
     throw tooLarge(`over ${MAX_REFS} refs in one repo`);
   const max = `receive.maxInputSize=${Math.min(c.deps.pushBytes, room)}`;
   // The setting of each git start refuses a push that is not a fast-forward. A database with force
-  // admits it. The lease stays with the client: git sends the advertised head as the old value of each
-  // command, with a lease and with -f alike.
-  const force = c.force ? ['-c', 'receive.denyNonFastForwards=false'] : [];
+  // admits it for the state ref of its own repo only. The lease stays with the client: git sends the
+  // advertised head as the old value of each command, with a lease and with -f alike.
+  const forced = c.force ? forcedOf(c.req.params['repo'], commands) : undefined;
+  const force = forced ? ['-c', 'receive.denyNonFastForwards=false'] : [];
   await pipeGit(c, ['-c', max, ...force, 'receive-pack', '--stateless-rpc', '.'], {
     ...out,
     input,
     head,
   });
+  if (forced) await auditForced(c, forced);
 };
 
 // A pack can end larger than its input, so the quota is read once more. That is a warning only.
@@ -228,6 +233,8 @@ const answer =
       deps,
       log: deps.log,
       force: kit.isForceDatabase(entry),
+      ext,
+      name,
     };
     await holdSlot(res, async () => {
       const free = deps.slots.take(ext);

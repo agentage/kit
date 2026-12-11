@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import * as kit from '@agentage/extension/internal';
 
-// One row for each admin call (spec 7): who, whose data, which database and route; no SQL text or values.
+// One row for each admin call (spec 7): who, whose data, which database and route; no SQL text or values. A forced git update (op force) puts repo, ref and the two commit ids in route.
 export type AuditRecord = {
   at: Date;
   apphost: string;

@@ -3,9 +3,11 @@ import { chmodSync, readdirSync, statSync, utimesSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLog } from '@agentage/extension/internal';
+import { type AuditRecord } from './audit.js';
 import { gitRepoPath } from './git-repo.js';
 import { DATA_FILE } from './test-support/fixture.js';
 import { auth, git, workTree } from './test-support/git-client.js';
+import { until } from './test-support/until.js';
 import { as, sqlServer } from './test-support/sql-server.js';
 
 // The fixture with a second git database for notes, which admits a push that is not a fast-forward.
@@ -24,6 +26,7 @@ const QUOTA = 128 * 1024;
 const PUSH = 48 * 1024;
 const HOUR = 3_600_000;
 const lines: string[] = [];
+const records: AuditRecord[] = [];
 let s: Awaited<ReturnType<typeof sqlServer>>;
 const url = (name: string, repo?: string) =>
   `${s.server.url}/v1/git/${name}${repo ? `/${repo}` : ''}/repo.git`;
@@ -62,6 +65,7 @@ const age = (repo: string) => {
 beforeAll(async () => {
   s = await sqlServer({
     file: FILE,
+    audit: { write: async (r) => void records.push(r) },
     config: (c) => ({ ...c, git: { ...c.git, repoBytes: QUOTA, pushBytes: PUSH } }),
     log: createLog({ extension: 'data', part: 'api', version: '0.1.0' }, (l) => void lines.push(l)),
   });
@@ -100,15 +104,49 @@ describe('a git database with force', () => {
     expect(await remoteHead(work, a, at)).toBe(two);
   });
 
-  it('a named repo of the database has the same rule', async () => {
-    const a = auth(await as('user-v'));
+  it('a forced update of the state is audited with the user, the repo, the ref and the two ids', async () => {
+    const a = auth(await as('user-aa'));
     const work = await workTree(0);
-    const at = url('state', 'vault');
-    const one = await state(work, 1);
-    const two = await state(work, 2);
+    const at = url('state');
+    const [one, two] = [await state(work, 1), await state(work, 2)];
     expect((await git(work, [...a, 'push', at, `${one}:${REF}`])).code).toBe(0);
     expect((await save(work, a, at, one, two)).code).toBe(0);
-    expect(await remoteHead(work, a, at)).toBe(two);
+    await until(() => records.some((r) => r.targetUser === 'user-aa'));
+    const mine = records.filter((r) => r.targetUser === 'user-aa');
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ database: 'state', type: 'git', op: 'force' });
+    expect(mine[0]?.route).toBe(`repo.git ${REF} ${one} ${two}`);
+  });
+
+  it('a fast-forward push writes no record', async () => {
+    const a = auth(await as('user-ab'));
+    const work = await workTree(2);
+    const at = url('state');
+    expect((await git(work, [...a, 'push', at, `HEAD~1:${REF}`])).code).toBe(0);
+    expect((await git(work, [...a, 'push', at, `HEAD:${REF}`])).code).toBe(0);
+    expect(records.filter((r) => r.targetUser === 'user-ab')).toEqual([]);
+  });
+
+  it('another ref, a named repo and a delete refuse what the state ref admits', async () => {
+    const a = auth(await as('user-ac'));
+    const work = await workTree(0);
+    const [one, two] = [await state(work, 1), await state(work, 2)];
+    const other = 'refs/heads/other';
+    const push = (at: string, ref: string, sha: string, lease: string) =>
+      git(work, [...a, 'push', `--force-with-lease=${ref}:${lease}`, at, `${sha}:${ref}`]);
+    const home = url('state');
+    expect((await git(work, [...a, 'push', home, `${one}:${REF}`, `${one}:${other}`])).code).toBe(
+      0
+    );
+    expect((await push(home, other, two, one)).code).not.toBe(0);
+    expect((await git(work, [...a, 'push', url('state', 'vault'), `${one}:${REF}`])).code).toBe(0);
+    expect((await push(url('state', 'vault'), REF, two, one)).code).not.toBe(0);
+    // A forced state update in one push with another ref is refused whole.
+    const both = [...a, 'push', '-f', home, `${two}:${REF}`, `${two}:${other}`];
+    expect((await git(work, both)).code).not.toBe(0);
+    expect((await git(work, [...a, 'push', home, `:${REF}`])).code).not.toBe(0);
+    for (const at of [home, url('state', 'vault')]) expect(await remoteHead(work, a, at)).toBe(one);
+    expect(records.filter((r) => r.targetUser === 'user-ac')).toEqual([]);
   });
 
   it('a push with force and no lease goes through: the service cannot tell it from a lease', async () => {

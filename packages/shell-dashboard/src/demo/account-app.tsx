@@ -11,6 +11,7 @@ import {
   TableRow,
 } from '@agentage/components/table';
 import { useEffect } from 'react';
+import { SessionFacts } from './account-session.js';
 import { Page } from './simple-apps.js';
 
 const USER = { name: 'Demo User', id: 'usr_demo_7f3a9c21e4b8', plan: 'Pro' };
@@ -39,7 +40,9 @@ const Profile = () => (
         />,
       ],
     ]}
-  />
+  >
+    <SessionFacts />
+  </Page>
 );
 
 const Tokens = ({ onCreate }: { onCreate: () => void }) => (

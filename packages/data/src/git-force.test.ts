@@ -124,7 +124,27 @@ describe('a git database with force', () => {
     const at = url('state');
     expect((await git(work, [...a, 'push', at, `HEAD~1:${REF}`])).code).toBe(0);
     expect((await git(work, [...a, 'push', at, `HEAD:${REF}`])).code).toBe(0);
-    expect(records.filter((r) => r.targetUser === 'user-ab')).toEqual([]);
+    // A forced update by the same user ends with its own record: a stray record would be there by then.
+    const [one, two] = [await state(work, 1), await state(work, 2)];
+    expect((await git(work, [...a, 'push', '-f', at, `${one}:${REF}`])).code).toBe(0);
+    expect((await save(work, a, at, one, two)).code).toBe(0);
+    await until(() => records.some((r) => r.targetUser === 'user-ab'));
+    expect(records.filter((r) => r.targetUser === 'user-ab')).toHaveLength(1);
+  });
+
+  it('a forced update through the admin door records the admin, the token and the reason', async () => {
+    const admin = auth(await as('admin-2', 'admin'));
+    const head = ['x-agentage-admin-reason: ticket 9', 'x-agentage-admin-user: user-ad'];
+    const boss = [...admin, ...head.flatMap((h) => ['-c', `http.extraHeader=${h}`])];
+    const work = await workTree(0);
+    const at = url('state');
+    const [one, two] = [await state(work, 1), await state(work, 2)];
+    expect((await git(work, [...boss, 'push', at, `${one}:${REF}`])).code).toBe(0);
+    expect((await save(work, boss, at, one, two)).code).toBe(0);
+    await until(() => records.some((r) => r.op === 'force' && r.targetUser === 'user-ad'));
+    const [mine] = records.filter((r) => r.op === 'force' && r.targetUser === 'user-ad');
+    expect(mine).toMatchObject({ adminSub: 'admin-2', reason: 'ticket 9' });
+    expect(mine?.jti).not.toBe('');
   });
 
   it('another ref, a named repo and a delete refuse what the state ref admits', async () => {

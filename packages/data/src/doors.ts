@@ -90,7 +90,7 @@ export interface AuditCall {
 }
 
 // An admin door writes its record and commits it before any data of the target user is touched (fail
-// closed). The type names the engine; no SQL text, no value and no ref name is in the record.
+// closed). The type names the engine; no SQL text and no value is in the record; a forced git update is written after the push by git-forced.ts, with the ref and both ids in route.
 export const audited = async (
   deps: AuditDeps,
   req: Request,

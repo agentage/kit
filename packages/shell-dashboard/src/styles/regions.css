@@ -107,7 +107,10 @@ body:has(.dlg-layer) .rl-layer {
   outline-offset: -2px;
 }
 
-/* Temporary review bar (demo): one row in the free space above the account row, above popups. */
+/* Temporary review bar (demo): one row in a strip kept free above the account row, above popups. */
+html.review-bar-on nav.side .mid {
+  margin-bottom: 32px;
+}
 .review-bar {
   position: fixed;
   left: 16px;

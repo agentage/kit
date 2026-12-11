@@ -19,6 +19,8 @@ applyDesktopMode();
 applyZoom(readZoom());
 const regions = applyRegionsMode();
 const demo = isDemo();
+// The review bar (demo) keeps a strip of the nav panel free.
+document.documentElement.classList.toggle('review-bar-on', demo);
 const deps = demo ? demoDeps() : live;
 const extras = demo ? { ...demoExtras(), panel: demoPanel } : undefined;
 

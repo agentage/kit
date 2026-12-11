@@ -23,7 +23,7 @@ export const SessionFacts = () => {
     );
   return (
     <DescriptionGroup title="This session">
-      <DescriptionList>
+      <DescriptionList size="md">
         <DescriptionTerm>Platform</DescriptionTerm>
         <DescriptionDetail>{platform}</DescriptionDetail>
         <DescriptionTerm>Layout</DescriptionTerm>

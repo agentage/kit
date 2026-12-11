@@ -24,6 +24,12 @@
   --text-kbd: 11px;
   --weight-normal: 400;
   --weight-strong: 600;
+  /* The library tokens in rem, set in px: the root font here is 14px, the library scale assumes 16px. */
+  --text-xs: var(--text-meta);
+  --text-2xs: var(--text-kbd);
+  --radius-row: var(--row-r);
+  --radius-card: var(--r-card);
+  --spacing-indent: 14px;
   /* chrome */
   --head-h: 44px;
   /* One control row at the panel's inner top edge plus the --box-gap under it. */

@@ -31,8 +31,11 @@ The host serves `dist/*` at `/shell/*` (one mapping, `shellFileOf` in `scripts/b
 ## Regions
 
 `data-region` names from the prototype: `mobile-header`, `nav`, `notices`, `account`, `main`,
-`actions`, `bottom`, `side`, `aside`. Apps reach `actions`, `aside`, `notices`,
-`bottom` and `side` through `Region` of `@agentage/extension/app`.
+`actions`, `lead`, `bottom`, `side`, `aside`. Apps reach `lead`, `actions`, `aside`, `notices`,
+`bottom` and `side` through `Region` of `@agentage/extension/app`. The "..." menu next to the title
+is not a region: an app gives its items with `setMenu` and the shell draws them. The table "Fill the
+shell" in `docs/build-an-extension.md` lists what goes where. Review mode (`?regions=1`) outlines the
+regions and shell areas and labels the open popup `api: setMenu`.
 
 ## Nav and empty main
 

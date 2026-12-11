@@ -2,11 +2,12 @@ import type { EventSourceLike, ShellDeps } from '@agentage/shell-core';
 import {
   DEMO_DISCOVERY,
   DEMO_EMPTY,
+  DEMO_PREINSTALLED,
   DEMO_SESSION,
   DEMO_SIGNED_OUT,
   DEMO_SIGN_OUT,
 } from './demo-data.js';
-import { currentScenario, setScenario } from './demo-scenario.js';
+import { currentScenario, setScenario, type Scenario } from './demo-scenario.js';
 import { DEMO_APPS } from './demo-apps.js';
 
 const json = (body: unknown, status = 200) =>
@@ -21,13 +22,18 @@ const quiet: EventSourceLike = {
   close: () => undefined,
 };
 
+const DISCOVERY: Partial<Record<Scenario, unknown>> = {
+  empty: DEMO_EMPTY,
+  preinstalled: DEMO_PREINSTALLED,
+};
+
 // The host feeds and app modules from memory: demo mode makes no network call.
 export const demoDeps = (): ShellDeps => ({
   fetch: async (input) => {
     const url = String(input instanceof Request ? input.url : input);
     const scenario = currentScenario();
     if (url.endsWith('/.well-known/agentage-host.json'))
-      return json(scenario === 'empty' ? DEMO_EMPTY : DEMO_DISCOVERY);
+      return json(DISCOVERY[scenario] ?? DEMO_DISCOVERY);
     if (url.endsWith('/shell/session'))
       return json(scenario === 'signed-out' ? DEMO_SIGNED_OUT : DEMO_SESSION);
     if (url === DEMO_SIGN_OUT) return (setScenario('signed-out'), json({ success: true }));

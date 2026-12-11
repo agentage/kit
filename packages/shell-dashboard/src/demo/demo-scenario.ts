@@ -1,7 +1,8 @@
-export type Scenario = 'full' | 'empty' | 'signed-out';
+export type Scenario = 'full' | 'preinstalled' | 'empty' | 'signed-out';
 
 export const SCENARIOS: { id: Scenario; label: string }[] = [
   { id: 'full', label: 'Full' },
+  { id: 'preinstalled', label: 'Preinstalled only' },
   { id: 'empty', label: 'Empty (no extensions)' },
   { id: 'signed-out', label: 'Signed out' },
 ];

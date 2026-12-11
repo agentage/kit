@@ -307,6 +307,9 @@ body.drag-se * {
   font-size: var(--text-h1);
   margin: 0 0 12px;
 }
+.demo-bar {
+  margin: 0 0 12px;
+}
 .demo-fill {
   flex: 1;
   min-height: 0;

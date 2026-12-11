@@ -23,7 +23,7 @@ const COLS: [string, [string, string][]][] = [
     [
       ['memory 0.2.0 release', 'memory'],
       ['Usage table', 'account'],
-      ['Inbox notices', 'shell'],
+      ['Inbox extension', 'inbox'],
     ],
   ],
 ];

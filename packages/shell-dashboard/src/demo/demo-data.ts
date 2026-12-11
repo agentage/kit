@@ -3,11 +3,13 @@ import type { ShellExtras } from '../frame/frame.types.js';
 import type { Scenario } from './demo-scenario.js';
 
 type Nav = { title: string; path: string; icon?: string }[];
+type Meta = { nav?: Nav; pinned?: boolean; settings?: { title?: string; path: string } };
 
-const app = (id: string, title: string, icon: string, order: number, nav?: Nav) => ({
+// One extension row as discovery lists it; `meta` is the rest of its `agentage.app`.
+const app = (id: string, title: string, icon: string, order: number, meta: Meta = {}) => ({
   id,
   version: id === 'memory' ? '0.2.0' : '0.1.4',
-  app: { title, icon, order, entry: `demo:${id}`, ...(nav && { nav }) },
+  app: { title, icon, order, entry: `demo:${id}`, ...meta },
 });
 
 // The items each extension declares under its row (agentage.app.nav in its package).
@@ -24,13 +26,22 @@ const FACTORY_NAV: Nav = [
 export const DEMO_DISCOVERY: Discovery = {
   host: 'demo',
   extensions: [
-    app('memory', 'Memory', 'brain', 1, MEMORY_NAV),
+    app('memory', 'Memory', 'brain', 1, { nav: MEMORY_NAV }),
     app('logs', 'Logs', 'list', 2),
-    app('factory', 'Factory', 'zap', 3, FACTORY_NAV),
-    app('market', 'Market', 'store', 4),
     app('cloud', 'Cloud', 'cloud', 5),
-    app('account', 'Account', 'users', 6),
+    app('inbox', 'Inbox', 'bell', 10, { pinned: true }),
+    app('factory', 'Automations', 'zap', 11, { pinned: true, nav: FACTORY_NAV }),
+    app('market', 'Extensions market', 'store', 12, { pinned: true }),
+    app('account', 'Account', 'users', 13, { settings: { path: '' } }),
   ],
+};
+
+// The extensions a host installs with the shell (demo data, not a manifest field).
+export const PREINSTALLED = ['inbox', 'factory', 'market', 'account'];
+
+export const DEMO_PREINSTALLED: Discovery = {
+  host: 'demo',
+  extensions: DEMO_DISCOVERY.extensions.filter((x) => PREINSTALLED.includes(x.id)),
 };
 
 export const DEMO_USER_ID = 'usr_demo_7f3a9c21e4b8';
@@ -62,6 +73,7 @@ const demoExtrasFull = (): ShellExtras => ({
     market: { state: 'running', at: '3h' },
     cloud: { state: 'stopped', at: '2d' },
     account: { state: 'running', at: '5d' },
+    inbox: { state: 'running' },
   },
   tab: 'details',
 });

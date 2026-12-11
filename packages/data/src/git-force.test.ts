@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createLog } from '@agentage/extension/internal';
 import { gitRepoPath } from './git-repo.js';
 import { DATA_FILE } from './test-support/fixture.js';
 import { auth, git, workTree } from './test-support/git-client.js';
@@ -22,6 +23,7 @@ const FILE = {
 const QUOTA = 128 * 1024;
 const PUSH = 48 * 1024;
 const HOUR = 3_600_000;
+const lines: string[] = [];
 let s: Awaited<ReturnType<typeof sqlServer>>;
 const url = (name: string, repo?: string) =>
   `${s.server.url}/v1/git/${name}${repo ? `/${repo}` : ''}/repo.git`;
@@ -61,6 +63,7 @@ beforeAll(async () => {
   s = await sqlServer({
     file: FILE,
     config: (c) => ({ ...c, git: { ...c.git, repoBytes: QUOTA, pushBytes: PUSH } }),
+    log: createLog({ extension: 'data', part: 'api', version: '0.1.0' }, (l) => void lines.push(l)),
   });
 });
 afterAll(async () => s.close());
@@ -166,6 +169,28 @@ describe('what a replaced state leaves behind', () => {
     expect(bytes(repo)).toBeLessThan(3 * 32 * 1024);
     for (let n = 4; n <= 12; n++) seen = await saveOne(n, seen);
     expect(await remoteHead(work, a, at)).toBe(seen);
+  });
+
+  it('a sweep that fails is a warning, and the push goes through', async () => {
+    const a = auth(await as('user-z'));
+    const work = await workTree(0);
+    const at = url('state');
+    const repo = gitRepoPath(s.dataDir, { sub: 'user-z', ext: 'notes', name: 'state' });
+    const one = await state(work, 1);
+    const two = await state(work, 2);
+    const both = [...a, 'push', at];
+    expect((await git(work, [...both, `${one}:${REF}`, `${two}:refs/heads/other`])).code).toBe(0);
+    // The sweep cannot write its pack. The next push sends no object: the service holds the state already.
+    const packs = join(repo, 'objects', 'pack');
+    chmodSync(packs, 0o500);
+    lines.length = 0;
+    try {
+      expect((await save(work, a, at, one, two)).code).toBe(0);
+    } finally {
+      chmodSync(packs, 0o700);
+    }
+    expect(await remoteHead(work, a, at)).toBe(two);
+    expect(lines.some((line) => line.includes('git sweep failed'))).toBe(true);
   });
 });
 

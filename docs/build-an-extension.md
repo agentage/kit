@@ -95,7 +95,7 @@ export default function App() {
 
 The api validates the input: the screen shows the message of the error and does not repeat the rule.
 
-Build the UI only from `@agentage/components`, by subpath (`@agentage/components/button`); `check` accepts `^0.21` to `^0.26`. Find components in the catalog <https://components.agentage.io>. The props are in `node_modules/@agentage/components/dist/components/<name>.d.ts`.
+Build the UI only from `@agentage/components`, by subpath (`@agentage/components/button`); `check` accepts `^0.21` to `^0.27`. Find components in the catalog <https://components.agentage.io>. The props are in `node_modules/@agentage/components/dist/components/<name>.d.ts`.
 
 ### Fill the shell
 

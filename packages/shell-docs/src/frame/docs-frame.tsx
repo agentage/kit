@@ -37,7 +37,8 @@ const useDrawer = (pageKey: string) => {
 const MenuButton = ({ open, onToggle }: { open: boolean; onToggle: () => void }) => (
   <span className="docs-menu">
     <IconButton
-      aria-label={open ? 'Close the navigation' : 'Open the navigation'}
+      label={open ? 'Close the navigation' : 'Open the navigation'}
+      tooltip={false}
       aria-expanded={open}
       icon={open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
       onClick={onToggle}

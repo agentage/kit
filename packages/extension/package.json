@@ -102,7 +102,7 @@
     "zod": "^4.2.0"
   },
   "peerDependencies": {
-    "@agentage/components": "0.26.0",
+    "@agentage/components": "0.27.0",
     "@electric-sql/pglite": "^0.5.0 || ^0.6.0",
     "@tailwindcss/postcss": "^4.3.0",
     "esbuild": ">=0.25.0",

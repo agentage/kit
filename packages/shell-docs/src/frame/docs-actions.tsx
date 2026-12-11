@@ -38,8 +38,9 @@ export const DocsActions = ({ items }: { items: ActionItem[] }) => {
       {pinned.map((i) => (
         <IconButton
           key={items[i]!.label}
-          aria-label={items[i]!.label}
-          aria-pressed={items[i]!.pressed}
+          label={items[i]!.label}
+          tooltip={false}
+          pressed={items[i]!.pressed}
           disabled={items[i]!.disabled}
           icon={items[i]!.icon}
           onClick={() => items[i]?.onSelect()}
@@ -51,7 +52,8 @@ export const DocsActions = ({ items }: { items: ActionItem[] }) => {
           trigger={
             // The menu's trigger slot adds the open handler.
             <IconButton
-              aria-label="More actions"
+              label="More actions"
+              tooltip={false}
               icon={<Ellipsis aria-hidden="true" />}
               onClick={() => undefined}
             />

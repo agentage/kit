@@ -44,7 +44,7 @@ The kit names each tool `{id}_{name}`, with one underscore.
 Start a new extension with `npx @agentage/cli extension create my-ext app api`: it pins this kit for you.
 The parts after the id are separated by spaces.
 
-An app part needs `@agentage/components` in `^0.21 || ^0.22 || ^0.23 || ^0.24 || ^0.25 || ^0.26`: `check` refuses other ranges.
+An app part needs `@agentage/components` in `^0.21 || ^0.22 || ^0.23 || ^0.24 || ^0.25 || ^0.26 || ^0.27`: `check` refuses other ranges.
 This library replaces `@agentage/design-system`.
 
 The `ctx` of the cli and server parts carries `setting`, `secret` and `db`, and the manifest has `share`, `uses` and `databases`.

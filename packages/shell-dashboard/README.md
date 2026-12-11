@@ -8,7 +8,7 @@ depends on it and serves it, on your machine and in a cloud.
 
 ## The shell grid
 
-![The shell grid: three panels; solid boxes are places the app fills, dashed boxes are shell areas](docs/shell-grid.svg)
+![The shell grid: three panels; solid boxes are places the app fills, dashed boxes are shell areas](https://github.com/agentage/kit/raw/master/packages/shell-dashboard/docs/shell-grid.svg)
 
 A solid box is a place that the app fills, with a `Region`, a `PanelTab`, a `Popup` or a call such as `setActions`. A dashed box is a shell area: the shell owns it and the app does not change it. To fill the places, read "Fill the shell" in [docs/build-an-extension.md](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#fill-the-shell).
 

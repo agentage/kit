@@ -81,22 +81,37 @@ export const stopGit = (child: ChildProcessWithoutNullStreams): void => {
   setTimeout(() => group('SIGKILL'), 2000).unref();
 };
 
-// The output of a short git command, at most maxBytes, or undefined when it fails or says more.
-export const gitOutput = (start: GitStart, cwd: string, args: string[], maxBytes = 65_536) =>
+// The output of a short git command, at most maxBytes, or undefined when it fails, says more or runs
+// over ms (then it is stopped).
+export const gitOutput = (
+  start: GitStart,
+  cwd: string,
+  args: string[],
+  maxBytes = 65_536,
+  ms?: number
+) =>
   new Promise<string | undefined>((done) => {
     const child = startGit(start, cwd, args);
     const chunks: Buffer[] = [];
     let size = 0;
+    let over = false;
+    const timer = ms && setTimeout(() => ((over = true), stopGit(child)), ms);
     child.stdin.end();
     child.stdout.on('data', (chunk: Buffer) => {
       size += chunk.length;
-      if (size > maxBytes) return stopGit(child);
+      if (size > maxBytes) {
+        over = true;
+        return stopGit(child);
+      }
       chunks.push(chunk);
     });
     child.on('error', () => done(undefined));
-    child.on('close', (code) =>
-      done(code === 0 && size <= maxBytes ? Buffer.concat(chunks).toString('utf8') : undefined)
-    );
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      done(
+        !over && code === 0 && size <= maxBytes ? Buffer.concat(chunks).toString('utf8') : undefined
+      );
+    });
   });
 
 // An empty HOME that git cannot write to, and git started the capped way: with no git, no git type.

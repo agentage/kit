@@ -9,8 +9,8 @@ import { type DataFile } from './data-file.js';
 import { type Deleting } from './deleting.js';
 import { doorOf, doorOfResponse, audited } from './doors.js';
 import { bodyOf, createsOf, readHead, tooLarge } from './git-body.js';
-import { type GitCall, type GitOut, pipeGit } from './git-pipe.js';
-import { type GitStart } from './git-process.js';
+import { GIT_MS, type GitCall, type GitOut, pipeGit } from './git-pipe.js';
+import { type GitStart, gitOutput } from './git-process.js';
 import {
   checkRepo,
   declaredGit,
@@ -124,11 +124,35 @@ const upload = async (c: Call) => {
   await pipeGit(c, ['upload-pack', '--stateless-rpc', '.'], out);
 };
 
+// How long the objects that no ref reaches stay on a database with force: twice the time of one git
+// process, so a fetch that started before a push replaced the head still finds them.
+const GRACE = '10.minutes.ago';
+
+// Before a push to a database with force. The objects that a ref reaches go into one new pack with the time
+// of now, so the time of a file is when its object stopped being reached, or later. What no ref reaches goes
+// when it is older than the grace, or all of it with no grace. A sweep that fails is a warning: the next
+// push runs it again.
+const sweep = async (c: Call, grace = 'now') => {
+  const runs: [string, string[]][] = [
+    ['repack', ['-A', '-d', '-q', `--unpack-unreachable=${grace}`]],
+    ['prune', [`--expire=${grace}`]],
+  ];
+  for (const [name, args] of runs)
+    if ((await gitOutput(c.start, c.repo, [name, ...args], 4096, GIT_MS)) === undefined)
+      c.deps.log.warn('git sweep failed', { command: name, grace });
+};
+
 // Quota before (git refuses a pack over the room left); the ref count before.
 const receive = async (c: Call) => {
   const out = outOf(c, undefined);
+  const fresh = !existsSync(c.repo);
   await ensureRepoOf(c);
   await checkRepo(c.repo, true);
+  if (c.force && !fresh) {
+    // All that no ref reaches goes when the room is under the push limit: a push must fit next to it.
+    const left = c.deps.repoBytes - (await repoBytes(c.home));
+    await sweep(c, left < c.deps.pushBytes ? 'now' : GRACE);
+  }
   const room = c.deps.repoBytes - (await repoBytes(c.home));
   if (room <= 0) throw failOf({ code: 'QUOTA', message: 'the git database is over its size' });
   const input = bodyOf(c.req, c.deps.pushBytes + MAX_HEAD);

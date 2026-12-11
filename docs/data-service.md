@@ -80,6 +80,8 @@ Each request starts one `git upload-pack --stateless-rpc` or `git receive-pack -
 
 A database with `force: true` in `data.json` admits a push that is not a fast-forward. A client that passes a lease, `--force-with-lease=<ref>:<value>`, stops before the push when the head moved. The service cannot tell a push with `-f` from a lease, because git sends the current head as the old value with both. So the lease is a rule of the client, not of the service.
 
+Such a database collects what a replaced state leaves behind. Before each push, the service packs the objects that a ref reaches into one new pack. It removes the other objects when they are older than ten minutes. The new pack gets the time of the sweep. So a replaced state keeps its objects for ten minutes, twice the time of one git process. A fetch that started before the replacement still finds them. When the room is under the push limit, the service removes all the other objects, so that the push fits.
+
 | Limit                     | Value                                                                                       | Setting                        |
 | ------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------ |
 | git processes at once     | 4; with more than one extension, one holds 3 at most                                        | `AGENTAGE_DATA_GIT_PROCESSES`  |

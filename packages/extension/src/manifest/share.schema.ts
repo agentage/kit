@@ -44,13 +44,23 @@ const DatabaseTypesSchema = z.union([
   z.strictObject({ local: DatabaseTypeSchema, cloud: DatabaseTypeSchema }),
 ]);
 
-export const DatabaseSchema = z.strictObject({
+const DatabaseShape = z.strictObject({
   share: z.enum(['read', 'write']).optional(),
   type: DatabaseTypesSchema.optional(),
   global: z.boolean().optional(),
   // A git database whose head a push replaces: the data service admits a push that is not a fast-forward.
   force: z.boolean().optional(),
 });
+
+// The engine the entry names for the cloud host: the rule of databaseTypeOf, which reads this file.
+const cloudType = (entry: z.infer<typeof DatabaseShape>): DatabaseType =>
+  typeof entry.type === 'object' ? entry.type.cloud : (entry.type ?? 'sqlite');
+const FORCE_RULE = { message: 'force is for a git database of the cloud only', path: ['force'] };
+
+export const DatabaseSchema = DatabaseShape.refine(
+  (entry) => entry.force !== true || cloudType(entry) === 'git',
+  FORCE_RULE
+);
 
 export const DatabasesSchema = z.record(DatabaseNameSchema, DatabaseSchema);
 

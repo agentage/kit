@@ -15,7 +15,8 @@ describe('database type and global in the schema', () => {
       { global: false, share: 'read' },
       { share: 'write', global: true, type: 'postgres' },
       { type: 'git', force: true },
-      { type: { local: 'sqlite', cloud: 'git' }, force: false },
+      { type: { local: 'sqlite', cloud: 'git' }, force: true },
+      { type: { local: 'git', cloud: 'postgres' }, force: false },
     ])
       expect(parse(entry)).toBe(true);
   });
@@ -29,8 +30,21 @@ describe('database type and global in the schema', () => {
       { global: 'yes' },
       { other: 1 },
       { force: 'yes' },
+      // force is for a git database of the cloud only.
+      { force: true },
+      { type: 'postgres', force: true },
+      { type: { local: 'git', cloud: 'postgres' }, force: true },
     ])
       expect(parse(entry)).toBe(false);
+  });
+
+  it('names the key when force is not on a git database of the cloud', () => {
+    const parsed = DatabasesSchema.safeParse({ main: { type: 'postgres', force: true } });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    const { path, message } = parsed.error.issues[0]!;
+    expect(path).toEqual(['main', 'force']);
+    expect(message).toBe('force is for a git database of the cloud only');
   });
 });
 

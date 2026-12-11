@@ -1,6 +1,8 @@
-import { writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { gitRepoPath } from './git-repo.js';
 import { DATA_FILE } from './test-support/fixture.js';
 import { auth, git, workTree } from './test-support/git-client.js';
 import { as, sqlServer } from './test-support/sql-server.js';
@@ -16,15 +18,21 @@ const FILE = {
     },
   },
 };
+// A quota that four states of 32 KiB do not fit in, and a push limit under the room that three leave.
+const QUOTA = 128 * 1024;
+const PUSH = 48 * 1024;
+const HOUR = 3_600_000;
 let s: Awaited<ReturnType<typeof sqlServer>>;
 const url = (name: string, repo?: string) =>
   `${s.server.url}/v1/git/${name}${repo ? `/${repo}` : ''}/repo.git`;
 const REF = 'refs/heads/main';
 
-// One parentless commit of a new tree: a state with no history behind it, as a client saves one.
-const state = async (work: string, n: number) => {
+// One parentless commit of a new tree: a state with no history behind it, as a client saves one. With a
+// blob, the state has random bytes of that size, so no other state shares its largest object.
+const state = async (work: string, n: number, blob?: number) => {
   writeFileSync(join(work, 'state.json'), `{"n":${n}}`);
-  await git(work, ['add', 'state.json']);
+  if (blob) writeFileSync(join(work, 'blob.bin'), randomBytes(blob));
+  await git(work, ['add', '.']);
   await git(work, ['commit', '-qm', `s${n}`]);
   return (await git(work, ['commit-tree', 'HEAD^{tree}', '-m', 'state'])).out.trim();
 };
@@ -33,8 +41,28 @@ const remoteHead = async (work: string, a: string[], at: string) =>
 // The save of a state: the push with a lease on the value of the head that the client read.
 const save = (work: string, a: string[], at: string, lease: string, sha: string) =>
   git(work, [...a, 'push', `--force-with-lease=${REF}:${lease}`, at, `${sha}:${REF}`]);
+// Whether the repo of the user still holds the objects of a state.
+const kept = async (repo: string, sha: string) =>
+  (await git(repo, ['cat-file', '-e', sha])).code === 0;
+// The files under a folder, at any depth.
+const files = (dir: string) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+// The bytes of the repo, as the service counts them for the quota.
+const bytes = (repo: string) => files(repo).reduce((total, path) => total + statSync(path).size, 0);
+// Every file of the object store gets the time of an hour ago: what a sweep counts as old.
+const age = (repo: string) => {
+  const old = new Date(Date.now() - HOUR);
+  for (const path of files(join(repo, 'objects'))) utimesSync(path, old, old);
+};
 
-beforeAll(async () => (s = await sqlServer({ file: FILE })));
+beforeAll(async () => {
+  s = await sqlServer({
+    file: FILE,
+    config: (c) => ({ ...c, git: { ...c.git, repoBytes: QUOTA, pushBytes: PUSH } }),
+  });
+});
 afterAll(async () => s.close());
 
 describe('a git database with force', () => {
@@ -89,6 +117,55 @@ describe('a git database with force', () => {
     expect((await git(work, [...a, 'push', at, `${one}:${REF}`])).code).toBe(0);
     expect((await git(work, [...a, 'push', '-f', at, `${two}:${REF}`])).code).toBe(0);
     expect(await remoteHead(work, a, at)).toBe(two);
+  });
+});
+
+describe('what a replaced state leaves behind', () => {
+  it('the objects of a replaced state stay for the grace, then the next push removes them', async () => {
+    const a = auth(await as('user-x'));
+    const work = await workTree(0);
+    const at = url('state');
+    const repo = gitRepoPath(s.dataDir, { sub: 'user-x', ext: 'notes', name: 'state' });
+    const states = [await state(work, 1)];
+    expect((await git(work, [...a, 'push', at, `${states[0]}:${REF}`])).code).toBe(0);
+    for (const n of [2, 3]) {
+      states.push(await state(work, n));
+      expect((await save(work, a, at, states.at(-2)!, states.at(-1)!)).code).toBe(0);
+    }
+    // No state is older than the grace: all three stay, the two that the pushes replaced too.
+    for (const sha of states) expect(await kept(repo, sha)).toBe(true);
+    await age(repo);
+    // The third state was reached until this push, so its objects were written again just before it.
+    const four = await state(work, 4);
+    expect((await save(work, a, at, states[2]!, four)).code).toBe(0);
+    expect(await kept(repo, states[0]!)).toBe(false);
+    expect(await kept(repo, states[1]!)).toBe(false);
+    expect(await kept(repo, states[2]!)).toBe(true);
+    expect(await kept(repo, four)).toBe(true);
+  });
+
+  it('many saves in a row keep going under a small quota', async () => {
+    const a = auth(await as('user-y'));
+    const work = await workTree(0);
+    const at = url('state');
+    const repo = gitRepoPath(s.dataDir, { sub: 'user-y', ext: 'notes', name: 'state' });
+    let seen = await state(work, 0, 32 * 1024);
+    expect((await git(work, [...a, 'push', at, `${seen}:${REF}`])).code).toBe(0);
+    // The old states stay while the next push fits next to them: three states of 32 KiB are in the repo.
+    const saveOne = async (n: number, lease: string) => {
+      const next = await state(work, n, 32 * 1024);
+      const pushed = await save(work, a, at, lease, next);
+      expect(pushed.code, `save ${n}: ${pushed.err}`).toBe(0);
+      return next;
+    };
+    seen = await saveOne(1, seen);
+    seen = await saveOne(2, seen);
+    expect(bytes(repo)).toBeGreaterThan(3 * 30 * 1024);
+    // A fourth no longer fits: it removes the old states first, so the repo holds two again.
+    seen = await saveOne(3, seen);
+    expect(bytes(repo)).toBeLessThan(3 * 32 * 1024);
+    for (let n = 4; n <= 12; n++) seen = await saveOne(n, seen);
+    expect(await remoteHead(work, a, at)).toBe(seen);
   });
 });
 

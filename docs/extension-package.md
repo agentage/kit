@@ -109,9 +109,9 @@ Sharing is declared in the manifest only, with no grants in the installation fil
   `{ "local": "sqlite", "cloud": "postgres" }`: one engine for each host kind. `global: true` marks
   data with no user, one database for all users; the default, `false`, means the data belongs to
   users. `force: true` on a `git` database lets the cloud data service admit a push that is not a
-  fast-forward. The functions `databaseTypeOf(entry, host)`, `isGlobalDatabase(entry)` and
-  `isForceDatabase(entry)` read these keys. The cli, a test and the daemon open `sqlite`, `postgres`
-  and `git`.
+  fast-forward. The manifest check refuses the key on any other database. The functions
+  `databaseTypeOf(entry, host)`, `isGlobalDatabase(entry)` and `isForceDatabase(entry)` read these keys.
+  The cli, a test and the daemon open `sqlite`, `postgres` and `git`.
 
 ```json
 "databases": {

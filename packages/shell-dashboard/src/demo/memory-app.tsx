@@ -1,13 +1,16 @@
 import { Region, useAppShell } from '@agentage/app';
 import { Markdown } from '@agentage/components/markdown';
-import { Copy, Info } from 'lucide-react';
+import { Copy, FileText, History, Info, PenLine } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MemoryDetails } from './memory-details.js';
+import { MemoryPopups } from './memory-popups.js';
+import { MemoryTabs } from './memory-tabs.js';
 import { FOLDERS, NOTES, RECENT } from './memory-notes.js';
 import { Crumbs, FolderPage, GraphPage } from './memory-pages.js';
 import { MemoryTree } from './memory-tree.js';
 
 const DEFAULT = 'markdown-showcase.md';
+const nameOf = (path: string) => path.split('/').pop() ?? path;
 const I = { className: 'i', 'aria-hidden': true } as const;
 
 // The heading under the top of the scroll box is the current one of the outline.
@@ -60,6 +63,13 @@ export const MemoryApp = () => {
     shell.setMenu([
       { label: 'Copy path', icon: <Copy {...I} />, onSelect: copyPath },
       { label: 'Show details', icon: <Info {...I} />, onSelect: () => shell.openAside('details') },
+      { label: 'Rename note', icon: <PenLine {...I} />, onSelect: () => shell.openPopup('rename') },
+      { label: 'Note info', icon: <FileText {...I} />, onSelect: () => shell.openPopup('info') },
+      {
+        label: 'History',
+        icon: <History {...I} />,
+        onSelect: () => shell.openTab('history', { key: path, title: `History: ${nameOf(path)}` }),
+      },
     ]);
     return () => shell.setMenu(null);
   }, [shell, path]);
@@ -71,6 +81,8 @@ export const MemoryApp = () => {
       <Region name="lead">
         <Crumbs path={graph ? 'graph' : path} {...nav} />
       </Region>
+      <MemoryPopups path={path} note={note} />
+      <MemoryTabs path={path} onOpen={(p) => shell.navigate(p)} />
       <Region name="aside">
         <MemoryDetails path={path} note={note} active={active} onHeading={jump} />
       </Region>

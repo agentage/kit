@@ -19,13 +19,16 @@ html.regions [data-shell-area] {
   outline-offset: -2px;
 }
 
-/* Above the panels, below popups and dialogs. */
+/* Above the panels, below popups and dialogs; above the dialog layer while a popup is open. */
 .rl-layer {
   position: fixed;
   inset: 0;
   z-index: 30;
   overflow: hidden;
   pointer-events: none;
+}
+body:has(.dlg-layer) .rl-layer {
+  z-index: 61;
 }
 .rl-label {
   position: absolute;
@@ -104,12 +107,22 @@ html.regions [data-shell-area] {
   outline-offset: -2px;
 }
 
-/* Temporary review switch, in the free space above the account row. */
-.regions-switch {
+/* Temporary review bar (demo): one row in the free space above the account row, above popups. */
+.review-bar {
   position: fixed;
   left: 16px;
   bottom: 64px;
-  z-index: 31;
+  z-index: 62;
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+.review-bar > button,
+.review-bar [data-slot='dropdown-menu-trigger'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   height: var(--ib-sm);
   padding: 0 8px;
   border: 1px solid var(--line);
@@ -117,9 +130,9 @@ html.regions [data-shell-area] {
   font-size: var(--text-kbd);
   background: var(--color-muted);
   color: var(--color-muted-foreground);
-  -webkit-app-region: no-drag;
 }
-.regions-switch:hover,
-.regions-switch[aria-checked='true'] {
+.review-bar button:hover,
+.review-bar [aria-checked='true'],
+.review-bar [aria-expanded='true'] {
   color: var(--color-foreground);
 }

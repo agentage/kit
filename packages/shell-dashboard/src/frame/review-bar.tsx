@@ -1,3 +1,8 @@
+import type { ShellPort } from '@agentage/app';
+import { DropdownMenu, DropdownMenuItem } from '@agentage/components/dropdown-menu';
+import { ChevronUp } from 'lucide-react';
+import { createPortal } from 'react-dom';
+
 // Temporary review control: reloads the page with the regions outlines on or off.
 const toggle = (on: boolean) => {
   const url = new URL(location.href);
@@ -5,14 +10,39 @@ const toggle = (on: boolean) => {
   location.assign(url.href);
 };
 
-export const RegionsSwitch = ({ on }: { on: boolean }) => (
-  <button
-    type="button"
-    className="regions-switch"
-    role="switch"
-    aria-checked={on}
-    onClick={() => toggle(on)}
-  >
-    Borders: {on ? 'on' : 'off'}
-  </button>
-);
+type Try = [string, (port: ShellPort) => void];
+const TRIES: Try[] = [
+  ['Open popup "Rename note"', (s) => s.openPopup('rename')],
+  ['Open popup "Note info"', (s) => s.openPopup('info')],
+  ['Open tab "History"', (s) => s.openTab('history')],
+  ['Open tab "Backlinks"', (s) => s.openTab('backlinks')],
+  ['Close popup', (s) => s.closePopup()],
+];
+
+// Demo only: the borders switch and the public port calls of the open app, above every popup.
+export const ReviewBar = ({ port }: { port: ShellPort | null }) => {
+  const on = document.documentElement.classList.contains('regions');
+  return createPortal(
+    <div className="review-bar" data-review="">
+      <button type="button" role="switch" aria-checked={on} onClick={() => toggle(on)}>
+        Borders: {on ? 'on' : 'off'}
+      </button>
+      <DropdownMenu
+        side="top"
+        align="start"
+        trigger={
+          <button type="button">
+            Try API <ChevronUp className="i sm" aria-hidden="true" />
+          </button>
+        }
+      >
+        {TRIES.map(([label, run]) => (
+          <DropdownMenuItem key={label} disabled={!port} onClick={() => port && run(port)}>
+            {label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenu>
+    </div>,
+    document.body
+  );
+};

@@ -9,6 +9,9 @@ const DATA = {
   setMenu: () => has('[data-api="setMenu"]'),
   setNavSection: () => has('[data-api="setNavSection"]'),
   setBottomBar: () => has('section.bottom:not([hidden])'),
+  // Filled when the open app registered one, open or not.
+  Popup: () => has('.app[data-popups]'),
+  PanelTab: () => has('.app[data-tab-types]'),
 };
 
 const filled = (name: string) => {
@@ -36,7 +39,13 @@ const useWatch = (update: () => void, own: () => (Node | null)[]) =>
     const soon = () => (cancelAnimationFrame(frame), (frame = requestAnimationFrame(update)));
     const mine = (m: MutationRecord) => own().some((n) => n?.contains(m.target));
     const watch = new MutationObserver((list) => !list.every(mine) && soon());
-    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const attributeFilter = ['style', 'hidden'];
+    watch.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributeFilter,
+    });
     addEventListener('resize', soon);
     addEventListener('scroll', soon, true);
     soon();

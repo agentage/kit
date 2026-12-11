@@ -128,4 +128,16 @@ describe('panel tabs', () => {
     await Promise.resolve();
     expect(t.nodes('memory:history').map((n) => n.title)).toEqual(['History: again']);
   });
+
+  it('a detach and attach of the same setter keeps the tab (StrictMode)', () => {
+    const t = createPanelTabs();
+    const a = { app: 'memory', type: 'history', key: 'a.md', title: 'A' };
+    const el = document.createElement('div');
+    const set = t.ref(a);
+    set(el);
+    set(null);
+    set(el);
+    expect(t.ref(a)).toBe(set);
+    expect(t.nodes('memory:history').map((n) => n.node)).toEqual([el]);
+  });
 });

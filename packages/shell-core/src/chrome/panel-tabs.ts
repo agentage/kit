@@ -50,8 +50,11 @@ export const createPanelTabs = () => {
     const entry: Entry = {
       tab,
       set: (el) => {
-        if (el) nodes.set(id, { entry, el });
-        else if (nodes.get(id)?.entry === entry) (nodes.delete(id), entries.delete(id));
+        if (el) (nodes.set(id, { entry, el }), entries.set(id, entry));
+        else if (nodes.get(id)?.entry === entry) {
+          nodes.delete(id);
+          if (entries.get(id) === entry) entries.delete(id);
+        }
         emit();
       },
     };

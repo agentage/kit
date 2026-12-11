@@ -33,13 +33,15 @@ type More = {
   git?: Partial<GitParts>;
   audit?: AuditStore;
   log?: Log;
+  // Another data.json of the shape of the fixture, for a test of a key of a database.
+  file?: unknown;
 };
 
 // The data app on a free port with its own data folder and a pool of real worker processes.
 export const sqlServer = async (more: More = {}) => {
-  const base = configFromEnv(fixtureDir().env);
+  const base = configFromEnv(fixtureDir(more.file).env);
   const config = more.config?.(base) ?? base;
-  const file = parseDataFile(JSON.stringify(DATA_FILE), 'data.json');
+  const file = parseDataFile(JSON.stringify(more.file ?? DATA_FILE), 'data.json');
   const ring = await loadKeys(file, config);
   const pool = createSqlitePool({ executor: worker, ...more.pool });
   const log = more.log ?? dataLog('0.1.0');

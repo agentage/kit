@@ -138,7 +138,6 @@ textarea,
   .ib,
   .toc button,
   .md-body a,
-  .linkbtn,
   .hostbtn,
   .acct,
   .clink,
@@ -339,7 +338,6 @@ aside.insp > .rz-v {
 .chead .lead,
 .navshow,
 .sidetog,
-.tmore,
 .tools,
 .agrp,
 .rtabs,
@@ -816,23 +814,6 @@ nav.side .acct .av {
 }
 .rtyped[hidden] {
   display: none;
-}
-.rplace {
-  margin: 0;
-  padding: var(--body-pad);
-  font-size: var(--text-row);
-}
-.linkbtn {
-  font-size: var(--text-meta);
-  color: var(--color-primary);
-  padding: 2px 6px;
-  border-radius: var(--row-r);
-}
-.linkbtn:hover:not(:disabled) {
-  background: var(--hover-bg);
-}
-.linkbtn:disabled {
-  color: var(--color-muted-foreground);
 }
 
 /* desktop mode: drag regions and the reserved top-right block */

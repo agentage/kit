@@ -48,7 +48,7 @@ const DatabaseShape = z.strictObject({
   share: z.enum(['read', 'write']).optional(),
   type: DatabaseTypesSchema.optional(),
   global: z.boolean().optional(),
-  // A git database whose head a push replaces: the data service admits a push that is not a fast-forward.
+  // A git database whose state snapshot a push replaces: only refs/heads/main of its own repo, never a named repo.
   force: z.boolean().optional(),
 });
 

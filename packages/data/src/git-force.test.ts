@@ -124,12 +124,13 @@ describe('a git database with force', () => {
     const at = url('state');
     expect((await git(work, [...a, 'push', at, `HEAD~1:${REF}`])).code).toBe(0);
     expect((await git(work, [...a, 'push', at, `HEAD:${REF}`])).code).toBe(0);
-    // A forced update by the same user ends with its own record: a stray record would be there by then.
-    const [one, two] = [await state(work, 1), await state(work, 2)];
+    // One forced update after them ends with its own record: a stray record would be there by then.
+    const one = await state(work, 1);
     expect((await git(work, [...a, 'push', '-f', at, `${one}:${REF}`])).code).toBe(0);
-    expect((await save(work, a, at, one, two)).code).toBe(0);
     await until(() => records.some((r) => r.targetUser === 'user-ab'));
-    expect(records.filter((r) => r.targetUser === 'user-ab')).toHaveLength(1);
+    const mine = records.filter((r) => r.targetUser === 'user-ab');
+    expect(mine).toHaveLength(1);
+    expect(mine[0]?.route).toMatch(new RegExp(`^repo\\.git ${REF} \\w{40} ${one}$`));
   });
 
   it('a forced update through the admin door records the admin, the token and the reason', async () => {

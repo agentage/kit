@@ -9,7 +9,7 @@ interface Props {
   onClose: () => void;
   className?: string;
   rect?: RectOptions;
-  // The body node for a portal (an app popup) and its review mode name.
+  // The body node for a portal (an app popup) and its area attribute names.
   onBody?: (el: HTMLElement | null) => void;
   bodyApi?: string;
   area?: string;
@@ -70,8 +70,7 @@ export const DialogShell = ({ open, title, onClose, className, children, ...p }:
     // The page behind is inert while the dialog is open; Tab cycles inside the dialog.
     const layer = panel.current?.closest('.dlg-layer');
     const behind = [...document.body.children].filter(
-      (el): el is HTMLElement =>
-        el instanceof HTMLElement && el !== layer && !el.inert && !el.hasAttribute('data-review')
+      (el): el is HTMLElement => el instanceof HTMLElement && el !== layer && !el.inert
     );
     behind.forEach((el) => (el.inert = true));
     const key = (e: KeyboardEvent) => {

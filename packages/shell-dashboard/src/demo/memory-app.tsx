@@ -3,7 +3,7 @@ import { Markdown } from '@agentage/components/markdown';
 import { Copy, FileText, History, Info, PenLine, Star } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MemoryDetails } from './memory-details.js';
-import { MemoryRecent, useNavShown } from './memory-recent.js';
+import { MemoryRecent } from './memory-recent.js';
 import { MemoryPopups } from './memory-popups.js';
 import { MemoryTabs } from './memory-tabs.js';
 import { FOLDERS, NOTES } from './memory-notes.js';
@@ -52,7 +52,6 @@ export const MemoryApp = () => {
   const nav = { base: `/${shell.id}`, onOpen: (p: string) => shell.navigate(p) };
   const graph = shell.route.path === 'graph';
   const [starred, setStarred] = useState(false);
-  const navShown = useNavShown();
   // The setters are safe on every render: the shell keeps equal values and the newest handlers.
   useEffect(() => {
     shell.setPages([
@@ -101,11 +100,9 @@ export const MemoryApp = () => {
       <PanelTab type="details">
         {() => <MemoryDetails path={path} note={note} active={active} onHeading={jump} />}
       </PanelTab>
-      {navShown && (
-        <Region name="nav">
-          <MemoryRecent current={path} onOpen={(p) => shell.navigate(p)} />
-        </Region>
-      )}
+      <Region name="nav">
+        <MemoryRecent current={path} onOpen={(p) => shell.navigate(p)} />
+      </Region>
       {graph ? (
         <GraphPage {...nav} />
       ) : note ? (

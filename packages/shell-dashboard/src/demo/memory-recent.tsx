@@ -1,6 +1,5 @@
 import { NavRow, NavTree } from '@agentage/components/nav-tree';
 import { FileText } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { RECENT } from './memory-notes.js';
 
 // The app's own list in the left panel (`Region name="nav"`), built from the library tree rows.
@@ -30,14 +29,3 @@ export const MemoryRecent = ({
     </NavTree>
   </section>
 );
-
-// Demo: the review bar's "Toggle nav region" hides and shows the list.
-export const useNavShown = () => {
-  const [shown, setShown] = useState(true);
-  useEffect(() => {
-    const flip = () => setShown((s) => !s);
-    window.addEventListener('agentage-demo-nav', flip);
-    return () => window.removeEventListener('agentage-demo-nav', flip);
-  }, []);
-  return shown;
-};

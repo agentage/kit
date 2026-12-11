@@ -38,10 +38,8 @@ built-in Details tab). The shell clears all of it when the app unmounts. The she
 `data-region` on `account` and `mobile-header` as test hooks only. The table "Fill the shell"
 in `docs/build-an-extension.md` lists what goes where and has the grid of the three panels.
 
-Review mode (`?regions=1`) draws an outline on each box of the grid: solid for a region or a data
-API box (`data-region`, `data-api`), dashed for a shell area (`data-shell-area`). A fixed layer gives
-each box one label, and a label never covers another label. The legend at the bottom right of the
-center panel lists the regions and the data APIs, each filled or empty. Review mode moves nothing.
+Each box of the grid carries its name: `data-region` or `data-api` for a box the app fills,
+`data-shell-area` for a shell area. Tests, the grid checks and the grid picture read them.
 
 The grid rules (`src/styles/layout.css`): each panel has one header row and one body. Every area box
 spans from the panel's inner edge to the next box, with one gap (`--ib-gap`) in a row. The header

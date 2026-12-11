@@ -125,7 +125,7 @@ The same grid as text:
 +-----------------------+
 ```
 
-`window` is the room of the desktop window buttons (desktop only). An app sends a notice with `notify`: the shell shows it as a toast for 5 s and keeps no history (an inbox is an extension). To see the grid on a page, open it with `?regions=1`: a solid box is a region or a data API that the app fills, a dashed box is a shell area, and the legend says which ones the page fills.
+`window` is the room of the desktop window buttons (desktop only). An app sends a notice with `notify`: the shell shows it as a toast for 5 s and keeps no history (an inbox is an extension).
 
 The left panel: the shell lists each installed extension and the items it declares, pinned extensions first; the open app can add its own list with `Region name="nav"`.
 

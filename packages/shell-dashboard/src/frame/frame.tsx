@@ -1,4 +1,4 @@
-import type { ActionItem, RegionInfo, RegionName, ShellPort } from '@agentage/app';
+import type { ActionItem, RegionInfo, RegionName } from '@agentage/app';
 import type { ShellRegions } from '@agentage/shell-core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
@@ -9,7 +9,6 @@ import { FrameDialogs, KEYS, PALETTE, settingsOf, useFramePopups } from './dialo
 import type { Account, NavRow, PageItem, ShellExtras } from './frame.types.js';
 import { LeftPanel } from './left-panel.js';
 import { MobileHeader } from './mobile-header.js';
-import { ReviewBar } from './review-bar.js';
 import { RightPanel } from './right-panel.js';
 import { SidePane, useSidePane } from './side-pane.js';
 import { useFrameState } from './use-frame-state.js';
@@ -49,8 +48,6 @@ export interface FrameProps {
   // The popups and typed tabs the apps register; tests may leave them out.
   slots?: Pick<ShellRegions, 'popups' | 'tabs'>;
   onNavigate: (href: string) => void;
-  // Demo: the port of the open app for the review bar.
-  reviewPort?: ShellPort | null;
   children: ReactNode;
 }
 
@@ -167,7 +164,6 @@ export const Frame = (p: FrameProps) => {
         onSection={setSettings}
         settings={settingsOf(p)}
       />
-      {x.demo && <ReviewBar port={p.reviewPort ?? null} onSide={side.toggle} />}
     </>
   );
 };

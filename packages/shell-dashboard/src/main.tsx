@@ -5,8 +5,6 @@ import { demoDeps } from './demo/demo-deps.js';
 import { applyScenario } from './demo/demo-scenario.js';
 import { isDemo } from './demo/demo-mode.js';
 import { applyDesktopMode, applyZoom, readZoom } from './frame/desktop.js';
-import { applyRegionsMode } from './frame/regions-mode.js';
-import { RegionsLegend } from './frame/regions-legend.js';
 import { ShellApp } from './shell-app.js';
 
 const live: ShellDeps = {
@@ -17,15 +15,10 @@ const live: ShellDeps = {
 
 applyDesktopMode();
 applyZoom(readZoom());
-const regions = applyRegionsMode();
 const demo = isDemo();
-// The review bar (demo) keeps a strip of the nav panel free.
-document.documentElement.classList.toggle('review-bar-on', demo);
 const deps = demo ? demoDeps() : live;
 const extras = demo ? demoExtras(applyScenario()) : undefined;
 
 const root = document.getElementById('root');
 if (root)
   createRoot(root).render(<ShellApp deps={deps} version={shellVersion()} extras={extras} />);
-if (regions)
-  createRoot(document.body.appendChild(document.createElement('div'))).render(<RegionsLegend />);

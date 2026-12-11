@@ -1,15 +1,10 @@
 export type Scenario = 'full' | 'preinstalled' | 'empty' | 'signed-out';
 
-export const SCENARIOS: { id: Scenario; label: string }[] = [
-  { id: 'full', label: 'Full' },
-  { id: 'preinstalled', label: 'Preinstalled only' },
-  { id: 'empty', label: 'Empty (no extensions)' },
-  { id: 'signed-out', label: 'Signed out' },
-];
+// Picked by URL only: `?scenario=full|preinstalled|empty|signed-out`.
+export const SCENARIOS: Scenario[] = ['full', 'preinstalled', 'empty', 'signed-out'];
 
 const KEY = 'ag.scenario';
-const asScenario = (v: string | null): Scenario | null =>
-  SCENARIOS.find((s) => s.id === v)?.id ?? null;
+const asScenario = (v: string | null): Scenario | null => SCENARIOS.find((s) => s === v) ?? null;
 
 export const setScenario = (s: Scenario) => {
   try {

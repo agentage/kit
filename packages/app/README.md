@@ -38,7 +38,7 @@ The right panel tab is in the URL: `?tab=<type>` or `?tab=<type>:<key>` (`?tab=d
 
 ### Fill the shell
 
-The grid, the table of what goes where and the migration table are in `docs/build-an-extension.md` ("Fill the shell"). Open a page with `?regions=1` to see the boxes.
+The grid, the table of what goes where and the migration table are in `docs/build-an-extension.md` ("Fill the shell").
 
 ## Rules the code enforces
 

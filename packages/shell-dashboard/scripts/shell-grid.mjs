@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-// Names are the data-region, data-shell-area and data-api values of src/frame (label = what ?regions=1 shows).
+// Names are the data-region, data-shell-area and data-api values of src/frame (the names tests and grid checks read).
 const c = (name, kind, hint, flex) => ({ name, kind, hint, flex });
 const A = 'app';
 const S = 'shell';

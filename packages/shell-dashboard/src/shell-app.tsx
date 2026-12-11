@@ -125,7 +125,6 @@ export const ShellApp = ({
         regionRef={regions.ref}
         slots={regions}
         onNavigate={navigate}
-        reviewPort={row && access === 'in' ? shellFor(row.id) : null}
       >
         {page}
       </Frame>

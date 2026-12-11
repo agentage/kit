@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RoutedFrame } from '../test-support/routed-frame.js';
 import { createRegionHost } from '@agentage/shell-core';
 import type { FrameProps } from './frame.js';
-import { labelOf } from './regions-labels.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,6 +28,13 @@ const mount = async (over: Partial<FrameProps> = {}) => {
   root = createRoot(el);
   await act(async () => root?.render(<RoutedFrame {...props} />));
   return el;
+};
+// The name of an area box: its data attribute, and `(empty)` for a region with no content.
+const labelOf = (el: HTMLElement): string => {
+  const { region, api, shellArea } = el.dataset;
+  const empty = region === 'bottom' ? el.hidden : !el.childNodes.length;
+  if (region) return `region: ${region}${empty ? ' (empty)' : ''}`;
+  return api ? `api: ${api}` : `shell: ${shellArea}`;
 };
 const names = (el: Element) =>
   [...el.querySelectorAll<HTMLElement>('[data-shell-area], [data-api], [data-region]')]

@@ -2,9 +2,8 @@
 
 This workspace (`packages/app`, private) is published only inside the kit: the kit build copies its
 `dist` to `dist/vendor/app` (`scripts/inline-app.mjs`). React 19 is an optional
-peer of the kit. `Split` imports `@agentage/components` (^0.22.0): an app that renders it outside
-the shell (tests) installs it; the shell's copy is in `vendor/app.js`. The kit lists it as an
-optional peer (`^0.21 || ^0.22 || ^0.23 || ^0.24 || ^0.25 || ^0.26`).
+peer of the kit. The kit lists `@agentage/components` as an optional peer
+(`^0.21 || ^0.22 || ^0.23 || ^0.24 || ^0.25 || ^0.26`) for the apps that build their content with it.
 
 The one import of an agentage app. An app is one root component (the default export of
 `src/app/index.tsx`); the shell mounts it in the `main` region and gives it these hooks. The app has
@@ -15,19 +14,46 @@ The shell serves one copy of React and of this package through an import map: an
 
 ## The calls
 
-| Call                      | What it gives                                                                                                                                                                                                        |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `useAppShell()`           | `{ id, route: { path, query }, notify({ text, kind }), openAside(key), closeAside(), navigate(page), setPages([{ title, path }]), setBottomBar({ title, count } \| null) }`; `route.path` is the page after `/{id}/` |
-| `useAppHost()`            | `{ id, extension: { id, version }, host: { kind, url }, user, scopes, api(path, init?) }` (C7; `kind` is `local`, `desktop` or `cloud`); `api('/echo')` calls `/api/{id}/echo` and returns the envelope `data`       |
-| `useAppState(key, init)`  | `[value, set]`, kept by the shell per app and key: a remount (a new build, an update) keeps it; every reader of a key sees one value                                                                                 |
-| `<Region name>`           | renders its children into a frame region (`lead`, `actions`, `aside`, `notices`, `bottom`, `side`) as a React portal, inside an error boundary                                                                       |
-| `<Split id init min max>` | two panes on the components `ResizableSplit` (px; arrows 16 px, Shift 64 px, Home, End, drag; `orientation`, `collapsible` with `useSplit().toggle()`); the size holds across a reload with no layout shift          |
-| `AppBoundary`             | the error boundary the shell puts around each app root and `Region`                                                                                                                                                  |
-| `AppApiError`             | what `api` throws: `code` (the envelope code, `FORBIDDEN` for a refused path, else `HTTP_<status>`), `status`                                                                                                        |
+The public surface: the default children (`main`), four region names (`lead`, `side`, `nav`,
+`bottom`), two components (`Popup`, `PanelTab`) and eight port calls.
 
-`setPages` is the title menu in the dashboard shell and the section tabs in the docs shell. `setNav(groups)` gives a docs shell the groups of its left navbar (`NavSection[]`, `path` relative to `/{id}/`); `null` removes them, and the dashboard shell keeps them without showing them. The docs shell writes the search text to the query `?q=`; an app reads it from `route.query.q` and filters its own content (a convention, not a contract). `setNavSection({ title, items })` adds a titled list of items (`title`, `path`, optional `icon` name) to the nav panel below the app rows while the app is open; `null` removes it. The current item is the longest `path` that equals the route or is a folder above it (`''` matches only the app root).
+| Call                                  | What it gives                                                                                                                                                                                                                                               |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useAppShell()`                       | `{ id, route: { path, query }, notify({ text, kind }), navigate(page), setPages(pages \| null), setActions(items \| null), openPopup(id), closePopup(), openTab(type, options?), closeTab(type, key?) }`; `route.path` is the page after `/{id}/`           |
+| `useAppHost()`                        | `{ id, extension: { id, version }, host: { kind, url }, platform, layout, user, scopes, signIn(), signOut(), api(path, init?), fetch(path, init?) }`; `api('/echo')` calls `/api/{id}/echo` and returns the envelope `data`; see Platform, host and sign-in |
+| `useAppState(key, init)`              | `[value, set]`, kept by the shell per app and key: a remount (a new build, an update) keeps it; every reader of a key sees one value                                                                                                                        |
+| `<Region name>`                       | renders its children into a frame region (`lead`, `side`, `nav`) as a React portal, inside an error boundary                                                                                                                                                |
+| `<Region name="bottom" title count?>` | the bottom panel: the shell draws the bar from `title` and `count` (collapse button, open state per app); the children are the body                                                                                                                         |
+| `<Popup id title size>`               | a popup the shell draws and manages (one at a time in the shell); `openPopup(id)`, `closePopup()` open and close it; the body is a portal                                                                                                                   |
+| `<PanelTab type title icon>`          | a tab type of the right panel; `openTab(type, { key, title })` opens one tab per key (the same key focuses it), `closeTab(type, key?)` closes it; the child is a function of the tab `key`                                                                  |
+| `<PanelTab type="details">`           | the built-in Details tab: the shell gives its title and icon                                                                                                                                                                                                |
+| `AppBoundary`                         | the error boundary the shell puts around each app root and `Region`                                                                                                                                                                                         |
+| `AppApiError`                         | what `api` throws: `code` (the envelope code, `FORBIDDEN` for a refused path, else `HTTP_<status>`), `status`                                                                                                                                               |
 
-Keys of `openAside`: `inspect`, `details`, `inbox` (the shell puts the key in the URL, `?details=1`).
+`setActions([{ label, icon?, onSelect, disabled?, pinned?, pressed? }])` gives the page commands: pinned items with an icon are icon buttons in the center header (the label is the tooltip and the name; `pressed` sets `aria-pressed`), the others go in the "..." menu, and pinned items move into "..." when the header is narrow. `setPages` is the title select in the dashboard shell and the section tabs in the docs shell; with 2 or more pages and no items in the manifest, the dashboard lists them under the app row. The docs shell writes the search text to the query `?q=`; an app reads it from `route.query.q` and filters its own `nav` region (a convention, not a contract).
+
+The setters are safe on every render (equal values change nothing and the newest `onSelect` runs), and the shell clears all an app set when the app unmounts: call them in an effect with no dependency list and return nothing.
+
+The right panel tab is in the URL: `?tab=<type>` or `?tab=<type>:<key>` (`?tab=details`, `?tab=history:a.md`). A reload restores it, and Back and Forward follow it.
+
+### Platform, host and sign-in
+
+| Fact or call | Type                                          | What the shell does                                                                                       |
+| ------------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `platform`   | `'web' \| 'desktop'`                          | Read once at start: the desktop app user agent (or `?desktop=1`) is `desktop`.                            |
+| `layout`     | `'wide' \| 'narrow' \| 'phone'`               | Live. `phone` below 760 px, `narrow` below 1100 px after the interface zoom, else `wide`.                 |
+| `host.kind`  | `HostKind` = `'cloud' \| 'local' \| 'hybrid'` | From `/shell/session`, parsed by `hostKindOf` (unknown: `null`, no app). `hybrid` uses the local adapter. |
+| `user`       | `AppUser \| null`                             | The session user, the same one the account area shows.                                                    |
+| `scopes`     | `string[]`                                    | A hint only: a cloud host sends none. Call the api; the api decides.                                      |
+| `signIn()`   | `() => void`                                  | Signed out: the host's sign-in page, back to this page. Signed in: the session is read again.             |
+| `signOut()`  | `() => Promise<void>`                         | The host's sign-out (none on a local host), then the sign-in screen.                                      |
+| api `401`    | inside `api`, `fetch`                         | One session read for a burst. No user: the sign-in screen. Else the app gets `AppApiError` 401.           |
+
+No token and no refresh call reach the app. The full table is in `docs/build-an-extension.md`.
+
+### Fill the shell
+
+The grid, the table of what goes where and the migration table are in `docs/build-an-extension.md` ("Fill the shell").
 
 ## Rules the code enforces
 
@@ -37,11 +63,8 @@ Keys of `openAside`: `inspect`, `details`, `inbox` (the shell puts the key in th
   The header is declared by the app itself: a guard against mistakes, not a boundary.
 - Limit: an app runs in the same JavaScript realm as the shell. A raw `fetch` with no header is not
   stopped on the machine; `extension check` warns on `fetch(` in `src/app`.
-- A `Split` is stored in `localStorage` key `ag.split.{app}.{id}` (and `.collapsed`); the CSS
-  variables are the components ones (`splitVar`). The shell runs `SPLIT_PREPAINT` in the page
-  head: it registers every key by that pattern, so the first paint is final.
-- The shell owns the look of `.split`, `.sep` and `.card-err`; the app ships no layout CSS.
-- Below 760 px a `Split` shows one pane; `pane` (0 or 1) picks it and the app gives the back button.
+- The shell owns the side pane, its splitter and its toggle (`ag.side`, `ag.sidepane`), and the look of `.card-err`; the app ships no layout CSS.
+- Below 760 px the side pane is a drawer over the page, opened by the same toggle.
 - There is no `base.css`: a plain `<input>` has no border. Use the components `Input` (or give it a class).
 
 ## Theme
@@ -52,8 +75,8 @@ The kit has no theme of its own. The shell and the app build take the tokens onl
 
 ## Tests
 
-`@agentage/extension/app/test-host` gives `TestHost`: the six regions as plain nodes and an in-memory host.
-It records notices, api calls, the aside key and pages; `reply(call)` sets the api answer.
+`@agentage/extension/app/test-host` gives `TestHost`: the four regions as plain nodes and an in-memory host.
+It records notices, api calls, pages (`record.pageLinks`), actions (`record.actions`), the bottom bar (`record.bottom`), the open popup (`record.popup`) and the typed tabs (`record.tabs`); it renders the open popup as a labelled `role="dialog"` node and each typed tab as a `[data-panel-tab]` node. `reply(call)` sets the api answer. `platform`, `layout`, `at` (host kind and url) and `user` (null: signed out) set what `useAppHost()` gives; a new `layout` renders the app again; `record.auth` lists the `signIn` and `signOut` calls.
 
 ```tsx
 import { createTestRecord, TestHost } from '@agentage/extension/app/test-host';
@@ -69,6 +92,7 @@ render(
 
 ## Host adapters
 
-`HostAdapter` (`kind`, `url`, `version`, `user`, `scopes`, `request(id, path, init)`) is the one seam per host kind. The shell
-gives the local adapter (the daemon, no token); a cloud adapter comes later. The path a hook passes is
-already checked.
+`HostAdapter` (`kind`, `url`, `version`, `user`, `scopes`, `request(id, path, init)`, `signIn`, `signOut`) is the
+shell's seam to one host, not an app call: the shell and `TestHost` build it. The shell gives one adapter for each
+kind (local and hybrid: the daemon; cloud: the session cookie, swapped for a token by the host). The path a hook
+passes is already checked.

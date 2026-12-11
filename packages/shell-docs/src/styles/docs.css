@@ -1,4 +1,4 @@
-/* The docs frame: one top bar row, then nav | main | aside. Reads only the components tokens. */
+/* The docs frame: one top bar row, then nav | main. Reads only the components tokens. */
 html,
 body {
   margin: 0;
@@ -223,17 +223,6 @@ body {
   min-width: 0;
   padding: 24px 0 64px 40px;
 }
-.docs-aside {
-  position: sticky;
-  top: var(--head-h);
-  max-height: calc(100dvh - var(--head-h));
-  overflow-y: auto;
-  /* The auto width counts the bar, so a scrolling aside never scrolls sideways too. */
-  scrollbar-gutter: stable;
-  padding: 24px 0 32px 40px;
-  min-width: 0;
-}
-.docs-aside:empty,
 .docs-bottom:empty {
   display: none;
 }
@@ -247,18 +236,6 @@ body {
   display: grid;
   place-items: center;
   padding: 48px 24px;
-}
-/* Under 1280 px the right column goes under the page. */
-@media (max-width: 1279px) {
-  .docs-cols {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .docs-aside {
-    position: static;
-    max-height: none;
-    padding: 0 0 64px 40px;
-  }
 }
 /* Under 1024 px the layout is the drawer: narrow.css holds that block, outside the layers. */
 @media (max-width: 479px) {

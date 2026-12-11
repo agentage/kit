@@ -25,10 +25,9 @@ test('a cloud host: Sign out ends the session, the Sign in link shows, no reload
   expect(await page.evaluate(() => 'samePage' in window), 'no page reload').toBe(true);
 });
 
-test('the local daemon (no signOut) has no Sign out item', async ({ page }) => {
+test('the local daemon (no signOut) shows the account as text, with no menu', async ({ page }) => {
   await page.goto('/');
   await expect(account(page)).toContainText('Alex Doe');
-  await account(page).getByRole('button', { name: 'Account menu' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Command list' })).toBeVisible();
+  await expect(account(page).getByRole('button', { name: 'Account menu' })).toHaveCount(0);
   await expect(signOut(page)).toHaveCount(0);
 });

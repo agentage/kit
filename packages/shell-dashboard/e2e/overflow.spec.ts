@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 for (const width of [1280, 1024, 400]) {
   for (const nav of ['open', 'collapsed']) {
-    for (const url of ['/fixture.html', '/fixture.html?aside=1']) {
+    for (const url of ['/fixture.html', '/fixture.html?tab=history']) {
       test(`no sideways overflow at ${width} px, sidebar ${nav}, ${url}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
         await page.addInitScript(
@@ -10,7 +10,7 @@ for (const width of [1280, 1024, 400]) {
           nav === 'collapsed' ? '1' : '0'
         );
         await page.goto(url);
-        await page.locator('[data-region="nav"]').waitFor({ state: 'attached' });
+        await page.locator('#nav').waitFor({ state: 'attached' });
         const sizes = await page.evaluate(() => ({
           doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           body: document.body.scrollWidth - document.body.clientWidth,

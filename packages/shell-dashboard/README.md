@@ -6,6 +6,12 @@ The agentage dashboard shell: one static folder that an app host serves at `/`. 
 one row per installed app, and the open app. You do not install it yourself: `@agentage/apphost`
 depends on it and serves it, on your machine and in a cloud.
 
+## The shell grid
+
+![The shell grid: three panels; solid boxes are places the app fills, dashed boxes are shell areas](https://github.com/agentage/kit/raw/master/packages/shell-dashboard/docs/shell-grid.svg)
+
+A solid box is a place that the app fills, with a `Region`, a `PanelTab`, a `Popup` or a call such as `setActions`. A dashed box is a shell area: the shell owns it and the app does not change it. To fill the places, read "Fill the shell" in [docs/build-an-extension.md](https://github.com/agentage/kit/blob/master/docs/build-an-extension.md#fill-the-shell).
+
 ```bash
 npm install @agentage/shell-dashboard
 ```
@@ -16,7 +22,7 @@ A host finds the folder like this and serves `dist/*` at `/shell/*`:
 const page = import.meta.resolve('@agentage/shell-dashboard/dist/index.html');
 ```
 
-An app reaches the shell through `@agentage/extension/app` (`useAppShell`, `Region`, `Split`).
+An app reaches the shell through `@agentage/extension/app` (`useAppShell`, `Region`, `Popup`, `PanelTab`).
 
 Since 0.5.0 the shell is built on `@agentage/components` (^0.22 since 0.6.2), not on `@agentage/design-system`. Since 0.6.3 the page has no sideways overflow while the aside is closed. Since 0.6.4 the shell takes its chrome from a shared core.
 

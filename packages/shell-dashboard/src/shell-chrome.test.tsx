@@ -6,8 +6,6 @@ import { mountShell } from './test-support/mount-shell.js';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 let shell = mountShell();
-const pill = () => shell.el().querySelector<HTMLElement>('[data-region="notices"] .pill')!;
-const inbox = () => shell.el().querySelector('[data-region="aside"] [data-inbox]');
 const toasts = () => [...document.querySelectorAll('[data-slot="toast"]')];
 
 beforeEach(() => {
@@ -19,35 +17,17 @@ afterEach(() => {
 });
 
 describe('shell chrome', () => {
-  it('a toast leaves after 5 s; the inbox keeps the notice; opening it clears the count', async () => {
+  it('a toast leaves after 5 s; the shell keeps no inbox, count or history', async () => {
     await shell.start('/probe');
     vi.useFakeTimers();
     await shell.click('Notify');
     await shell.click('Fail');
     expect(toasts()).toHaveLength(2);
-    expect(pill().textContent).toBe('2');
     await act(async () => vi.advanceTimersByTime(5001));
     expect(toasts()).toHaveLength(0);
-    expect(pill().hidden).toBe(false);
     vi.useRealTimers();
-    await act(async () =>
-      shell.el().querySelector<HTMLButtonElement>('[data-region="notices"] button')?.click()
-    );
-    expect(location.search).toBe('?inbox=1');
-    expect(inbox()?.textContent).toContain('Notified');
-    expect(inbox()?.textContent).toContain('Failed');
-    expect(inbox()?.querySelectorAll('time')).toHaveLength(2);
-    expect(pill().hidden).toBe(true);
-  });
-
-  it('a notice that comes while the inbox is open is unread until Mark all read', async () => {
-    await shell.start('/probe?inbox=1');
-    await shell.click('Notify');
-    expect(pill().textContent).toBe('1');
-    expect(inbox()?.textContent).toContain('1 unread');
-    await shell.click('Mark all read', inbox()!);
-    expect(pill().hidden).toBe(true);
-    expect(inbox()?.querySelector('.nitem.read')).not.toBeNull();
+    expect(shell.el().querySelector('.inbox, .pill, [data-inbox]')).toBeNull();
+    expect(shell.el().textContent).not.toContain('Inbox');
   });
 
   it('toast colours come from the components variants by kind', async () => {
@@ -73,24 +53,26 @@ describe('shell chrome', () => {
   it('the open app fills the title page menu and the bottom bar', async () => {
     await shell.start('/probe');
     const ttl = shell.el().querySelector<HTMLButtonElement>('button.ttl')!;
-    expect(ttl.textContent).toBe('Probe');
+    expect(ttl.textContent).toBe('Probe one');
     await act(async () => ttl.click());
     const items = [...document.querySelectorAll('[role="menuitem"]')];
     expect(items.map((i) => i.textContent)).toEqual(['Probe one', 'Runs']);
     expect(items[0]?.getAttribute('aria-current')).toBe('page');
     await shell.click('Runs');
     expect(location.pathname).toBe('/probe/runs');
-    const bottom = shell.el().querySelector<HTMLElement>('[data-region="bottom"]')!;
+    const bottom = shell.el().querySelector<HTMLElement>('section.bottom')!;
     expect(bottom.hidden).toBe(false);
     expect(bottom.querySelector('.bhead')?.textContent).toBe('Probe log2');
     await shell.click('Fixture');
     expect(shell.el().querySelector('button.ttl')).toBeNull();
-    expect(shell.el().querySelector<HTMLElement>('[data-region="bottom"]')!.hidden).toBe(true);
+    expect(shell.el().querySelector<HTMLElement>('section.bottom')!.hidden).toBe(true);
   });
 
   it('with no extension main is the components empty state', async () => {
     shell.host.state.doc = { ...shell.host.state.doc, extensions: [] };
     await shell.start('/');
-    expect(shell.el().querySelector('[data-page="empty"]')?.textContent).toContain('No extensions');
+    expect(shell.el().querySelector('[data-page="welcome"]')?.textContent).toContain(
+      'No extensions are installed'
+    );
   });
 });

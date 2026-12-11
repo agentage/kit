@@ -1,4 +1,4 @@
-import { AppContext, Region, useAppHost, useAppShell, useAppState } from '@agentage/app';
+import { AppContext, PanelTab, Region, useAppHost, useAppShell, useAppState } from '@agentage/app';
 import { useContext, useEffect, useState } from 'react';
 import type { Discovery } from '../host/host.types.js';
 
@@ -6,30 +6,17 @@ export const Probe = () => {
   const [draft, setDraft] = useAppState('draft', '');
   const [plain, setPlain] = useState('');
   const [pong, setPong] = useState('');
-  const { notify, openAside, route, setPages, setNavSection, setNav, setBottomBar } = useAppShell();
+  const { notify, openTab, route, setPages, setActions } = useAppShell();
   const { api, user } = useAppHost();
   const raw = useContext(AppContext)?.host;
+  // No deps: the setters are safe on every render.
   useEffect(() => {
     setPages([
       { title: 'Probe one', path: '' },
       { title: 'Runs', path: 'runs' },
     ]);
-    setNavSection({
-      title: 'Memories',
-      items: ['personal', 'work', 'agentage'].map((n) => ({ title: n, path: n, icon: 'folder' })),
-    });
-    setNav([
-      {
-        title: 'Guides',
-        items: [
-          { title: 'Probe one', path: '' },
-          { title: 'Getting started', path: 'guide/start' },
-        ],
-      },
-      { title: 'Reference', items: [{ title: 'Runs', path: 'runs' }] },
-    ]);
-    setBottomBar({ title: 'Probe log', count: 2 });
-  }, [setPages, setNavSection, setNav, setBottomBar]);
+    setActions([{ label: 'Run probe', onSelect: () => notify({ text: 'Ran' }), pinned: true }]);
+  });
   return (
     <div>
       <h1>Probe one</h1>
@@ -44,10 +31,14 @@ export const Probe = () => {
       <button onClick={() => notify({ text: 'Notified' })}>Notify</button>
       <button onClick={() => notify({ text: 'Failed', kind: 'error' })}>Fail</button>
       <button onClick={() => void raw?.request('fixture', '/secret', {})}>Sneak</button>
-      <button onClick={() => openAside('details')}>Details</button>
-      <Region name="aside">
-        <p>probe details</p>
+      <button onClick={() => openTab('details')}>Details</button>
+      <Region name="nav">
+        <p>probe nav</p>
       </Region>
+      <Region name="bottom" title="Probe log" count={2}>
+        <p>probe log line</p>
+      </Region>
+      <PanelTab type="details">{() => <p>probe details</p>}</PanelTab>
     </div>
   );
 };

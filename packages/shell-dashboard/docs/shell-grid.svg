@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 446" width="1040" height="446" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<title id="t">The shell grid</title>
+<desc id="d">Three panels. Solid amber boxes are the places an app fills: region nav, region lead, api setActions, region side, region main, region bottom, api PanelTab and api Popup. Dashed grey boxes are shell areas: host, history, nav, apps, account, side pane, title, tools, tabs, panel, window and the popup frame.</desc>
+<rect width="1040" height="446" rx="12" fill="#090a0e"/>
+<text x="16" y="21" font-size="10" fill="#8b91a1">left panel</text>
+<rect x="14" y="28" width="200" height="372" rx="10" fill="#12141b" stroke="#2c303c"/>
+<rect x="22" y="36" width="80" height="38" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="28" y="58.7" font-size="10" fill="#a4a9b6">shell: host</text>
+<rect x="108" y="36" width="98" height="38" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="114" y="58.7" font-size="10" fill="#a4a9b6">shell: history</text>
+<rect x="22" y="80" width="184" height="37" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="28" y="93.5" font-size="10" fill="#a4a9b6">shell: search</text><text x="28" y="105.5" font-size="9" fill="#a4a9b6" opacity=".75">Search (Ctrl K)</text>
+<rect x="22" y="123" width="184" height="49" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="28" y="136.5" font-size="10" fill="#a4a9b6">shell: pinned</text><text x="28" y="148.5" font-size="9" fill="#a4a9b6" opacity=".75">agentage.app.pinned rows</text><text x="28" y="160.5" font-size="9" fill="#a4a9b6" opacity=".75">(when any)</text>
+<rect x="22" y="178" width="184" height="49" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="28" y="191.5" font-size="10" fill="#a4a9b6">shell: apps</text><text x="28" y="203.5" font-size="9" fill="#a4a9b6" opacity=".75">each installed extension</text><text x="28" y="215.5" font-size="9" fill="#a4a9b6" opacity=".75">adds items</text>
+<rect x="22" y="233" width="184" height="25" rx="5" fill="none" stroke="#f5a524" stroke-width="2"/>
+<text x="28" y="249.2" font-size="10" fill="#f5c46b">region: nav</text>
+
+<rect x="22" y="367" width="184" height="25" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="28" y="383.2" font-size="10" fill="#a4a9b6">shell: account</text>
+<text x="226" y="21" font-size="10" fill="#8b91a1">center</text>
+<rect x="224" y="28" width="512" height="372" rx="10" fill="#12141b" stroke="#2c303c"/>
+<rect x="232" y="36" width="110" height="38" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="238" y="58.7" font-size="10" fill="#a4a9b6">shell: side pane</text>
+<rect x="348" y="36" width="86" height="38" rx="5" fill="none" stroke="#f5a524" stroke-width="2"/>
+<text x="354" y="58.7" font-size="10" fill="#f5c46b">region: lead</text>
+<rect x="440" y="36" width="86" height="38" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="446" y="50" font-size="10" fill="#a4a9b6">shell: title</text><text x="446" y="62" font-size="9" fill="#a4a9b6" opacity=".75">setPages</text>
+<rect x="532" y="36" width="104" height="38" rx="5" fill="none" stroke="#f5a524" stroke-width="2"/>
+<text x="538" y="58.7" font-size="10" fill="#f5c46b">api: setActions</text>
+<rect x="642" y="36" width="86" height="38" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="648" y="58.7" font-size="10" fill="#a4a9b6">shell: tools</text>
+<rect x="232" y="80" width="147" height="269" rx="5" fill="none" stroke="#f5a524" stroke-width="2"/>
+<text x="238" y="218.2" font-size="10" fill="#f5c46b">region: side</text>
+<rect x="385" y="80" width="343" height="269" rx="5" fill="none" stroke="#f5a524" stroke-width="2"/>
+<text x="391" y="209.5" font-size="10" fill="#f5c46b">region: main</text><text x="391" y="221.5" font-size="9" fill="#f5c46b" opacity=".75">the app root</text>
+<rect x="232" y="355" width="496" height="37" rx="5" fill="none" stroke="#f5a524" stroke-width="2"/>
+<text x="238" y="368.5" font-size="10" fill="#f5c46b">region: bottom</text><text x="238" y="380.5" font-size="9" fill="#f5c46b" opacity=".75">title, count, collapse</text>
+<text x="748" y="21" font-size="10" fill="#8b91a1">right panel</text>
+<rect x="746" y="28" width="280" height="372" rx="10" fill="#12141b" stroke="#2c303c"/>
+<rect x="754" y="36" width="78" height="38" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="760" y="58.7" font-size="10" fill="#a4a9b6">shell: tabs</text>
+<rect x="838" y="36" width="84" height="38" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="844" y="58.7" font-size="10" fill="#a4a9b6">shell: panel</text>
+<rect x="928" y="36" width="90" height="38" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="934" y="50" font-size="10" fill="#a4a9b6">shell: window</text><text x="934" y="62" font-size="9" fill="#a4a9b6" opacity=".75">desktop only</text>
+<rect x="754" y="80" width="264" height="312" rx="5" fill="none" stroke="#f5a524" stroke-width="2"/>
+<text x="760" y="231" font-size="10" fill="#f5c46b">api: &lt;PanelTab&gt;</text><text x="760" y="243" font-size="9" fill="#f5c46b" opacity=".75">the body of one tab</text>
+<rect x="478" y="156" width="230" height="104" rx="10" fill="#181b24" stroke="#8b91a1" stroke-dasharray="4 3"/>
+<rect x="488" y="166" width="210" height="38" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="494" y="180" font-size="10" fill="#a4a9b6">shell: popup</text><text x="494" y="192" font-size="9" fill="#a4a9b6" opacity=".75">title bar, close, drag</text>
+<rect x="488" y="212" width="210" height="38" rx="5" fill="none" stroke="#f5a524" stroke-width="2"/>
+<text x="494" y="226" font-size="10" fill="#f5c46b">api: &lt;Popup&gt;</text><text x="494" y="238" font-size="9" fill="#f5c46b" opacity=".75">the body</text>
+<rect x="14" y="413" width="22" height="12" rx="3" fill="none" stroke="#f5a524" stroke-width="2"/>
+<text x="44" y="423" font-size="11" fill="#a4a9b6">solid: the app fills it</text>
+<rect x="204" y="413" width="22" height="12" rx="3" fill="none" stroke="#8b91a1" stroke-dasharray="4 3"/>
+<text x="234" y="423" font-size="11" fill="#a4a9b6">dashed: the shell owns it</text>
+</svg>

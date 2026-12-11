@@ -8,7 +8,16 @@ export type {
   SessionUser,
   ShellDeps,
 } from './host/host.types.js';
-export { createRegionHost } from './frame/regions.js';
+export { createRegionHost, type ShellRegions } from './frame/regions.js';
+export { createPopups, SHELL_POPUP, type Popups } from './chrome/popups.js';
+export {
+  createPanelTabs,
+  typedTabId,
+  typeKeyOf,
+  type PanelTabs,
+  type TabStrip,
+  type TypedTab,
+} from './chrome/panel-tabs.js';
 export { AppPage } from './loader/app-page.js';
 export { shellVersion } from './version.js';
 export { createAppBars, useAppBars, type AppBarsStore } from './chrome/app-bars.js';
@@ -24,7 +33,8 @@ export {
   navigate,
   pageHref,
   replacePath,
-  setAside,
+  setTab,
+  TAB_KEY,
   useRoute,
   viewOf,
   type Route,
@@ -32,6 +42,14 @@ export {
 } from './route/router.js';
 export { createPorts, type PortsFactory, initials } from './shell-ports.js';
 export { useHostFeeds } from './host/feeds.js';
-export { safePath, safeSignIn } from './host/safe-sign-in.js';
+export { returnHere, safePath, safeSignIn } from './host/safe-sign-in.js';
+export {
+  appUserOf,
+  oneReadPerBurst,
+  useSessionAccess,
+  type SessionAccess,
+  type ShellAuth,
+} from './host/session-access.js';
+export { createView, layoutOf, NARROW, PHONE, platformOf } from './frame/view.js';
 export { signOut } from './host/sign-out.js';
 export { appRows, type AppExtension } from './host/app-rows.js';

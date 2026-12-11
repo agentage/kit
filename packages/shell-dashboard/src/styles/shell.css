@@ -5,6 +5,9 @@
 /* Global hljs classes for app code blocks: once per page, here, since an app sheet holds no rules. */
 @import '@agentage/components/styles/syntax.css' layer(components);
 @import './frame.css' layer(components);
+@import './layout.css' layer(components);
+@import './content.css' layer(components);
+@import './overrides.css';
 @source '../';
 
 /* Shell additions to the prototype layer: the React root and components wrappers fill their slot. */
@@ -20,18 +23,6 @@
   .acctslot > [data-slot='dropdown-menu'] {
     flex: 1;
     min-width: 0;
-  }
-  .inboxbtn {
-    position: relative;
-  }
-  .inboxbtn .pill {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    font-size: 10px;
   }
   a.row {
     text-decoration: none;
@@ -51,9 +42,6 @@
   .acct.pending .who,
   .acct.pending .av {
     visibility: hidden;
-  }
-  [data-aside-key='inbox'] .abody > :not([data-inbox]) {
-    display: none;
   }
   .approot {
     flex: 1;
@@ -88,5 +76,59 @@
     display: grid;
     place-items: center;
     padding: 24px;
+  }
+  .chead[data-bare] .lead {
+    display: none;
+  }
+  .empty-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .signin-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    max-width: 320px;
+    padding: 16px 24px;
+    text-align: center;
+  }
+  .signin-card .logo {
+    width: 40px;
+    height: 40px;
+  }
+  .signin-name {
+    margin: 0;
+    font-weight: var(--weight-strong);
+    font-size: var(--text-h3);
+  }
+  .signin-card p {
+    margin: 0;
+  }
+  .signin-card a,
+  .signin-card button {
+    margin-top: 8px;
+  }
+  .signin-error {
+    color: var(--color-destructive);
+    font-size: var(--text-kbd);
+  }
+  .gempty {
+    margin: 0 var(--row-mx);
+    padding: 4px var(--row-px);
+    color: var(--color-muted-foreground);
+    font-size: var(--text-meta);
+  }
+  nav.side[data-pending] .mid {
+    visibility: hidden;
   }
 }

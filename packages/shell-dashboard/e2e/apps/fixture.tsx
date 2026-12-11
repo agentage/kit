@@ -1,4 +1,4 @@
-import { Region, Split, useAppState } from '@agentage/app';
+import { Region, useAppState } from '@agentage/app';
 
 const FILES = ['README.md', 'notes/ideas.md', 'journal/2026-11-16.md'];
 
@@ -7,9 +7,6 @@ export default function Fixture() {
   return (
     <>
       <Region name="side">
-        <p className="scroll">fixture side</p>
-      </Region>
-      <Split id="tree" init={240} min={180} max={420} label="Resize tree">
         <ul aria-label="Files" className="scroll">
           {FILES.map((f) => (
             <li key={f}>
@@ -19,11 +16,11 @@ export default function Fixture() {
             </li>
           ))}
         </ul>
-        <div className="scroll">
-          <h1>Fixture</h1>
-          <p>Open: {sel}</p>
-        </div>
-      </Split>
+      </Region>
+      <div className="scroll">
+        <h1>Fixture</h1>
+        <p>Open: {sel}</p>
+      </div>
     </>
   );
 }

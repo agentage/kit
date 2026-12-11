@@ -1,4 +1,4 @@
-import { Region, useAppHost, useAppShell, useAppState } from '@agentage/app';
+import { PanelTab, Region, useAppHost, useAppShell, useAppState } from '@agentage/app';
 import { useEffect, useState } from 'react';
 
 declare const BUILD: string;
@@ -11,19 +11,14 @@ const Details = () => {
 export default function Probe() {
   const [draft, setDraft] = useAppState('draft', '');
   const [pong, setPong] = useState('');
-  const { notify, openAside, route, setPages, setNavSection, setBottomBar } = useAppShell();
+  const { notify, openTab, route, setPages } = useAppShell();
   const { api, user } = useAppHost();
-  useEffect(() => {
+  useEffect(() =>
     setPages([
       { title: 'Probe', path: '' },
       { title: 'Runs', path: 'runs' },
-    ]);
-    setNavSection({
-      title: 'Memories',
-      items: ['personal', 'work', 'agentage'].map((n) => ({ title: n, path: n, icon: 'folder' })),
-    });
-    setBottomBar({ title: 'Probe log', count: 1 });
-  }, [setPages, setNavSection, setBottomBar]);
+    ])
+  );
   return (
     <div className="scroll">
       <h1>Probe</h1>
@@ -44,9 +39,10 @@ export default function Probe() {
       <button onClick={() => notify({ text: 'Notified' })}>Notify</button>
       <button onClick={() => notify({ text: 'Saved', kind: 'ok' })}>Say ok</button>
       <button onClick={() => notify({ text: 'Broke', kind: 'error' })}>Say error</button>
-      <button onClick={() => openAside('details')}>Details</button>
-      <Region name="aside">
-        <Details />
+      <button onClick={() => openTab('details')}>Details</button>
+      <PanelTab type="details">{() => <Details />}</PanelTab>
+      <Region name="bottom" title="Probe log" count={1}>
+        <p>probe log line</p>
       </Region>
     </div>
   );

@@ -1,5 +1,5 @@
 // The e2e server maps URLs as the daemon does (/shell/* -> dist/*, /app/* -> the app builds,
-// any page -> index.html) over a lab daemon, plus the frame fixture and the prototype.
+// any page -> index.html) over a lab daemon, plus the frame fixture.
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
@@ -18,7 +18,6 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const json = (res, body, status = 200) =>
   res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
 const file = (path) => {
-  if (path === '/prototype.html') return join(here, 'prototype/index.html');
   if (path === '/fixture.html') return join(out, 'fixture.html');
   const rel = path.startsWith('/app/') ? path.slice(1) : shellFileOf(path);
   const found = rel === null ? null : join(out, rel);

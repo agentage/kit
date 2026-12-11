@@ -1,4 +1,4 @@
-import { Command, CommandItem } from '@agentage/components/command';
+import { Command, CommandGroup, CommandItem } from '@agentage/components/command';
 import type { Command as Cmd } from './frame.types.js';
 
 interface Props {
@@ -7,7 +7,15 @@ interface Props {
   commands: Cmd[];
 }
 
-// Ctrl+K: one line per app row plus the frame commands (K13); app commands come later.
+const SHELL = 'Shell';
+
+const groupsOf = (commands: Cmd[]): [string, Cmd[]][] => {
+  const map = new Map<string, Cmd[]>();
+  for (const c of commands) map.set(c.group ?? SHELL, [...(map.get(c.group ?? SHELL) ?? []), c]);
+  return [...map];
+};
+
+// Ctrl+K: one line per app row plus the frame commands (K13), under group headings.
 export const CommandList = ({ open, onOpenChange, commands }: Props) => (
   <Command
     open={open}
@@ -15,18 +23,23 @@ export const CommandList = ({ open, onOpenChange, commands }: Props) => (
     placeholder="Type a command"
     dialogLabel="Command list"
     aria-label="Command"
+    className="cmdk"
   >
-    {commands.map((c) => (
-      <CommandItem
-        key={c.id}
-        icon={c.icon}
-        onClick={() => {
-          onOpenChange(false);
-          c.run();
-        }}
-      >
-        {c.label}
-      </CommandItem>
+    {groupsOf(commands).map(([heading, list]) => (
+      <CommandGroup key={heading} heading={heading}>
+        {list.map((c) => (
+          <CommandItem
+            key={c.id}
+            icon={c.icon}
+            onClick={() => {
+              onOpenChange(false);
+              c.run();
+            }}
+          >
+            {c.label}
+          </CommandItem>
+        ))}
+      </CommandGroup>
     ))}
   </Command>
 );

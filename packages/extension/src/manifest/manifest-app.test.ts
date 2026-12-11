@@ -39,8 +39,37 @@ describe('the app part (S1.2.2 row 1)', () => {
       { title: 'P', order: 1.5 },
       { title: 'P', order: -1 },
       { title: 'P', entry: './x.js' },
+      { title: 'P', nav: [{ title: 'Up', path: '../x' }] },
+      { title: 'P', nav: [{ title: 'Abs', path: '/x' }] },
+      { title: 'P', nav: [{ title: '', path: 'x' }] },
+      { title: 'P', nav: [{ title: 'X', path: 'x', icon: 'Bad' }] },
+      { title: 'P', nav: Array.from({ length: 21 }, (_, i) => ({ title: `n${i}`, path: '' })) },
+      { title: 'P', pinned: 'yes' },
+      { title: 'P', settings: { path: '../x' } },
+      { title: 'P', settings: { title: '', path: 'settings' } },
+      { title: 'P', settings: { path: 'settings', icon: 'cog' } },
+      { title: 'P', settings: 'settings' },
     ])
       expect(issuesOf(withApp({ app: true }, app)), JSON.stringify(app)).not.toEqual([]);
+  });
+
+  it('takes nav items under the app row: a title, a page path and an optional icon', () => {
+    const nav = [
+      { title: 'Files', path: '' },
+      { title: 'Graph', path: 'graph', icon: 'share-2' },
+      { title: 'A note', path: 'notes/a.md' },
+    ];
+    expect(issuesOf(withApp({ app: true }, { ...APP, nav }))).toEqual([]);
+    const pkg = PackageSchema.parse(withApp({ app: true }, { ...APP, nav })) as ExtensionPackage;
+    expect(appOf(pkg)?.nav).toEqual(nav);
+  });
+
+  it('takes pinned and a settings page; discovery reads them from the row', () => {
+    const app = { ...APP, pinned: true, settings: { title: 'Probe', path: 'settings' } };
+    expect(issuesOf(withApp({ app: true }, app))).toEqual([]);
+    expect(issuesOf(withApp({ app: true }, { ...APP, settings: { path: '' } }))).toEqual([]);
+    const pkg = PackageSchema.parse(withApp({ app: true }, app)) as ExtensionPackage;
+    expect(appOf(pkg)).toEqual(app);
   });
 
   it('reserves the ids app, shell and host: they are first path segments of the daemon', () => {

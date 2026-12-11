@@ -4,13 +4,13 @@ The short form is the [package README](../packages/shell-dashboard/README.md). P
 to `packages/shell-dashboard/`.
 
 The dashboard shell: one static folder that a host serves at `/`. It is the frame of the accepted
-prototype (variant B; a copy is `e2e/prototype/index.html`) in React 19, styled by Tailwind v4 with the
-`@agentage/components` token files (no `base.css`) and the prototype CSS as a `components` layer.
+three-panel layout in React 19, styled by Tailwind v4 with the `@agentage/components` token files
+(no `base.css`) and the frame CSS as a `components` layer.
 
 It is published on npm (`files`: `dist`). The app host program (`@agentage/apphost`) depends on it
 and serves this package on both kinds: the daemon, and a cloud host whose `installation.json` names it.
 The page names this package's version. The kit carries no copy of it.
-Since 0.4.0 the shell shows a titled nav section that the open app provides (`setNavSection`).
+The shell lists each installed extension and the items it declares; the open app can add its own list with `Region name="nav"`.
 
 ## Bundle output
 
@@ -30,17 +30,40 @@ The host serves `dist/*` at `/shell/*` (one mapping, `shellFileOf` in `scripts/b
 
 ## Regions
 
-`data-region` names from the prototype: `mobile-header`, `nav`, `notices`, `account`, `main`,
-`actions`, `bottom`, `side`, `aside`. Apps reach `actions`, `aside`, `notices`,
-`bottom` and `side` through `Region` of `@agentage/extension/app`.
+Apps fill four regions through `Region` of `@agentage/extension/app`: `lead`, `side`, `nav` and
+`bottom` (with `title` and `count`, the shell draws the bar). The app root is `main`
+(`data-region="main"`). The data APIs `setPages` and `setActions` give the shell data that it draws;
+`Popup` and `PanelTab` register popups and right panel tab types (`PanelTab type="details"` is the
+built-in Details tab). The shell clears all of it when the app unmounts. The shell keeps
+`data-region` on `account` and `mobile-header` as test hooks only. The table "Fill the shell"
+in `docs/build-an-extension.md` lists what goes where and has the grid of the three panels.
+
+Each box of the grid carries its name: `data-region` or `data-api` for a box the app fills,
+`data-shell-area` for a shell area. Tests, the grid checks and the grid picture read them.
+
+The grid rules (`src/styles/layout.css`): each panel has one header row and one body. Every area box
+spans from the panel's inner edge to the next box, with one gap (`--ib-gap`) in a row. The header
+boxes are one control high (`--ib`), on the same band in all three panels. The first and last box of
+a header row keep the row inset as their own padding, so the controls do not move. In the desktop
+app, the `window` box holds the place of the window buttons, which the desktop draws in a native
+view at the top right.
 
 ## Nav and empty main
 
-- No built-in nav row: the left menu holds Search and one row per installed app (`agentage.app` in
-  the extension's `package.json`). The inbox is a bell button in the nav foot, beside the account
-  menu (region `notices`; on a phone, the bell in `mobile-header`).
-- `/` opens the first nav row (lowest `order`) with the path replaced, so Back works. With no app
-  row, `main` shows the components empty state: "No extensions" with the install command. The
+- No built-in nav row: the `search` box holds Search only. The `pinned` box (shown only when one
+  exists) holds the rows of the extensions with `agentage.app.pinned: true`, with no heading, by
+  `order`, then title; a host uses it for its preinstalled extensions (an inbox, automations, the
+  extensions market). The `apps` box holds one row per other installed app (`agentage.app` in the
+  extension's `package.json`) and, under it, the items the extension declares
+  (`agentage.app.nav: [{ title, path, icon? }]`) or, for the open app with none, its `setPages`
+  pages when there are 2 or more. The row link and its chevron carry `aria-expanded`; ArrowRight
+  and ArrowLeft open and close the items, Enter opens the app. The open app's row is open by
+  default; the choice is kept (`ag.apps.open`). Below the `apps` box, the `nav` region box shows
+  only while the open app fills it.
+- `/` opens the app with the lowest `order` (pinned or not) with the path replaced, so Back works.
+  With no app row, `main` shows the welcome page: the install command of the first extension
+  (`agentage extension install market`) with a copy button, and the docs link. A path that no
+  installed app answers is "Not found". The
   shell does not check access: a first row the user may not use shows its own app error card.
 - Signed out: when `/shell/session` has `signIn` (a cloud app host: its auth page; the
   daemon: `/shell/sign-in`), the account region is a "Sign in" link
@@ -49,16 +72,58 @@ The host serves `dist/*` at `/shell/*` (one mapping, `shellFileOf` in `scripts/b
   shell keeps `signIn` only when it is an `https:` URL or a same-origin path (`/...`, never `//`
   or `/\`); on a loopback http page it also takes `http:`. Any other value is the same as no
   `signIn`.
+  When the link has an auth `next` on this origin, the shell sets it to the open page, so the
+  user comes back to the same page after the sign-in. A link with no `next` (the daemon) stays.
 - Sign out: when `/shell/session` names a user and has `signOut` (a cloud app host; the router
   sends `/shell/sign-out`), the account menu has a "Sign out" item. It sends `POST <signOut>`
   (same-origin, no body) and then reads the session again, so the Sign in link shows with no reload.
-  The shell keeps `signOut` only as a same-origin path. The daemon sends none, so it has no item.
+  The shell keeps `signOut` only as a same-origin path. The daemon sends none, so the account is
+  plain text there (name and shell version), not a menu.
 
-## Side pane
+## What the shell gives with no extensions
 
-`side` (from `frame.html`) sits left of `main`, under the actions bar: 260 px, 200 to 420, splitter
-"Resize side pane", size kept in `ag.side` and set before first paint (`--side-w`). It shows only
-while an app puts content in it through `Region name="side"`; the shell puts nothing there.
+The shell owns only the frame. Everything else comes from extensions, some of them preinstalled on
+a host. With zero extensions the shell shows a welcome page; signed out, its own sign-in page.
+
+| Feature                                                 | Owner                                                             |
+| ------------------------------------------------------- | ----------------------------------------------------------------- |
+| Host select (desktop), Back, Forward, Hide sidebar      | shell                                                             |
+| Search (Ctrl K): Go to each app, Open settings, toggles | shell; "Toggle right panel" only when the open app has a tab type |
+| Apps list, pinned group                                 | shell draws them; the rows come from extensions                   |
+| Settings: Appearance (zoom), Keyboard shortcuts, Hosts  | shell                                                             |
+| Settings: Extensions group                              | one entry per extension with `agentage.app.settings`              |
+| Account: name, shell version, Sign out, Sign in         | shell (from the session)                                          |
+| Welcome page, Not found, removed app, sign-in page      | shell                                                             |
+| Toasts of `notify`                                      | shell (5 s, no history)                                           |
+| Right panel, its toggle and "+"                         | shell frame; shown only when the open app has a `PanelTab` type   |
+| Inbox, Automations, Extensions market, Account, Logs    | extensions: `inbox`, `factory`, `market`, `account`, `logs`       |
+
+Demo mode is on when the server writes `<meta name="agentage-demo">` into the page, or on a loopback
+origin (`localhost`, `127.0.0.1`, `[::1]`) with `?demo=1`. Any other origin ignores `?demo=1`.
+In the demo, `?scenario=full|preinstalled|empty|signed-out` picks the state; `preinstalled` has only
+the extensions a host installs with the shell (inbox, factory, market, account). The demo layer
+sends the same session and discovery data a real host sends.
+
+## Side pane, right panel, bottom
+
+`side` sits left of `main`, under the center header: 260 px, 200 to 420, splitter "Resize side
+pane", size kept in `ag.side` and set before first paint (`--side-w`). It shows only while an app
+puts content in it through `Region name="side"`. A toggle at the left of lead ("Hide side pane",
+"Show side pane", `aria-expanded`) hides it; the choice is kept (`ag.sidepane`, class `sph` before
+first paint). Below 760 px the pane is a drawer over the page: it takes focus, and Escape or a click
+outside closes it with focus back on the toggle.
+
+The right panel shows the tabs of the `PanelTab` types of the open app; the shell has no tab of its
+own, so with no type and no open tab the panel, its toggle and "+" are not shown. The active tab
+is in the URL, `?tab=<type>` or `?tab=<type>:<key>`: a reload restores it (once its type
+registers), a tab the user opens pushes a history entry, so Back and Forward follow it. Tabs are at
+least 96 px wide; the strip scrolls and keeps the active tab in view. The tabs of an app park while
+it is closed and come back with it.
+
+The bottom panel shows while the open app mounts `<Region name="bottom" title count>`: a 30 px bar
+with the title, the count and a collapse button (`aria-expanded`); a click on the bar toggles too.
+The open state is kept per app (`ag.bot.open.<app>`, class `bo` before first paint); the splitter
+shows only while it is open.
 
 ## Rules the code enforces
 
@@ -66,24 +131,25 @@ while an app puts content in it through `Region name="side"`; the shell puts not
   `src/styles/shell.css`), dark; nothing overrides it. `frame.css` reads only the token names
   (`--color-background`, `--color-card`, `--color-accent` = hover surface,
   `--color-primary` = amber).
-  The prototype copy uses the same Default dark values, so the pixel diff compares layout.
 - No layout shift: the pre-paint script in `index.html` sets `--nav-full`, `--aside-w`, `--bot-h`
-  and the `nh` (nav hidden) and `bo` (bottom open) classes from `localStorage` (`ag.nav`,
-  `ag.side`, `ag.aside`, `ag.bot`, `ag.navh`, `ag.bot.open`) before any module; `SPLIT_PREPAINT` of
-  `@agentage/extension/app` does the same for app splits.
+  and the `nh` (nav hidden), `sph` (side pane hidden) and `bo` (bottom open) classes from
+  `localStorage` (`ag.nav`, `ag.side`, `ag.aside`, `ag.bot`, `ag.navh`, `ag.sidepane`,
+  `ag.bot.open.<app>`) before any module.
 - Splitters (`role="separator"`): drag, arrows 16 px, Shift 64 px, Home, End.
 - `Ctrl+K` opens the command list (components `Command`): one line per app and "Toggle sidebar".
 - `@agentage/components` modules by subpath: `command`, `dropdown-menu` (account), `icon-button`, `kbd`.
 
 ## The shell at run time
 
-| Part                     | What                                                                                                                                                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/host/feeds.ts`      | `GET /.well-known/agentage-host.json` (rows with `app`) and `GET /shell/session`, again on each `/shell/events` event: `extensions`, `session`; `app { id, entry, css }` swaps the entry of one row                      |
-| `src/route/router.ts`    | `/` opens the first app, `/{id}/{page...}` an app, else "Not found"; the history API with back and forward; the aside opens with one reserved key in the query (`?details=1`, `?inspect=1`, `?inbox=1`)                  |
-| `src/loader/*`           | imports the row's hashed entry, links its css, renders the default export in `AppContext` inside an error boundary keyed by the entry: a new build remounts the root, `useAppState` values stay (one store for the page) |
-| `src/notices/*`          | `notify()` adds a toast (role `status`) for 5 s; the inbox bell in the nav foot (`notices`) counts them; `?inbox=1` lists them in the aside, alone                                                                       |
-| `src/host/local-host.ts` | the local adapter: `/api/{id}{path}`, no token, scopes `{id}:read`, `{id}:write`, `{id}:admin`; host `kind: local`, `url` = the page origin                                                                              |
+| Part                         | What                                                                                                                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/host/feeds.ts`          | `GET /.well-known/agentage-host.json` (rows with `app`) and `GET /shell/session`, again on each `/shell/events` event: `extensions`, `session`; `app { id, entry, css }` swaps the entry of one row                      |
+| `src/route/router.ts`        | `/` opens the first app, `/{id}/{page...}` an app, else "Not found"; the history API with back and forward; the right panel tab is one reserved key in the query (`?tab=details`, `?tab=history:a.md`)                   |
+| `src/loader/*`               | imports the row's hashed entry, links its css, renders the default export in `AppContext` inside an error boundary keyed by the entry: a new build remounts the root, `useAppState` values stay (one store for the page) |
+| `src/notices/*`              | `notify()` adds a toast (role `status`) for 5 s; the shell keeps no history (an inbox is an extension)                                                                                                                   |
+| `src/host/host-adapter.ts`   | one adapter for each `HostKind` (`hostKindOf`; unknown: no app): `/api/{id}{path}`, no token; local and hybrid: scopes `{id}:read`, `{id}:write`, `{id}:admin`; cloud: none; `url` = the page origin                     |
+| `src/host/session-access.ts` | the session read once for the account area and every adapter: the user, the sign-in link back to this page, `signIn`, `signOut`, one session read for a burst of 401s                                                    |
+| `src/frame/view.ts`          | `platform` (`web`, `desktop`) and the live `layout` (`phone` below 760 px, `narrow` below 1100 px after the zoom); the dashboard sets the `desktop` class from it                                                        |
 
 The primary extension of a cloud host (D5) is a shell concern: a host with a shell names one
 primary extension. That extension overrides the default place of an app: its pages are at `/` and
@@ -98,10 +164,8 @@ name outside it shows `box`.
 ## Tests
 
 `npm run test:e2e -w @agentage/shell-dashboard` builds `dist-e2e/` with a fixture page (the frame
-filled like the prototype) and three lab apps (`e2e/apps/`: probe, fixture with a `Split`, throws)
-behind a stand-in of the daemon routes (`e2e/lab-daemon.mjs`). It serves the fixture beside a copy of
-the prototype (`e2e/prototype/index.html`, a neutral account name), and checks at 1280 and 400 px: the pixel difference, axe WCAG A and AA,
-CLS 0 after a reload, the keys and the phone layout; then the apps: api, notify, the aside, an error
-card, not found (404), a live rebuild with state kept and no page reload, remove and add, app panes
-kept across a reload. Screenshots and `diff-<width>.json` land in
+filled like a real host) and three lab apps (`e2e/apps/`: probe, fixture with a side list, throws)
+behind a stand-in of the daemon routes (`e2e/lab-daemon.mjs`). It checks at 1280 and 400 px: axe WCAG A and AA,
+CLS 0 after a reload, the keys and the phone layout; then the apps: api, notify, the Details tab, an error
+card, not found (404), a live rebuild with state kept and no page reload, remove and add. Screenshots land in
 `shots/`.

@@ -1,0 +1,11 @@
+{
+  "agentage": {
+    "id": "account",
+    "parts": { "app": true },
+    "app": {
+      "title": "Account",
+      "icon": "users",
+      "settings": { "title": "Account", "path": "settings" }
+    }
+  }
+}

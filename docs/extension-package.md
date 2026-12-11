@@ -16,13 +16,14 @@ The kit runs each api route (also the routes of a router the api part returns), 
 instructions function and the files owner check and files handler with the verified caller in a
 request scope: `currentCaller()` (internal) reads it, `runAsCaller()` sets it.
 A worker, a request with no token and startup code have no caller.
-The app kit has `setNavSection`: an open app gives the shell a titled nav section.
+The app kit fills the shell with four regions (`lead`, `side`, `nav`, `bottom`), `Popup`, `PanelTab`
+and eight port calls (`docs/build-an-extension.md`, "Fill the shell").
 `@agentage/extension/logs` is the event line (`EventSchema`, `parseLine`, `createLogger`,
 `createEventsClient`, `KINDS`, `LEVELS`, `USER_TYPES`), built into the kit's own tarball.
 `@agentage/extension/core` is the one client of the core's services (see "The core client").
 `@agentage/extension/app` is the app part: `useAppShell()` (route, regions, notices, state) and
 `useAppHost()` (`user`, `scopes`, `api`, `extension { id, version }` and
-`host { kind, url }`, kind `local`, `desktop` or `cloud`).
+`host { kind, url }`, kind `local`, `cloud` or `hybrid`; also `platform`, `layout`, `signIn()`, `signOut()`).
 
 The app calls its own api with `useAppHost().api<T>(path, init?: RequestInit)`. The path is
 relative to `/api/{id}`, and the call answers the `data` of the envelope. A failed call throws.

@@ -15,7 +15,7 @@
             return n >= a && n <= b ? n : 0;
           };
         var w = g('ag.nav', 232, 420),
-          a = g('ag.aside', 280, 640),
+          a = g('ag.aside', 360, 2400),
           b = g('ag.bot', 100, 420),
           t = g('ag.side', 200, 420);
         if (w) d.style.setProperty('--nav-full', w + 'px');
@@ -23,11 +23,10 @@
         if (b) d.style.setProperty('--bot-h', b + 'px');
         if (t) d.style.setProperty('--side-w', t + 'px');
         if (L.getItem('ag.navh') === '1') d.classList.add('nh');
-        if (L.getItem('ag.bot.open') === '1') d.classList.add('bo');
+        if (L.getItem('ag.sidepane') === '0') d.classList.add('sph');
+        var id = location.pathname.split('/')[1];
+        if (id && L.getItem('ag.bot.open.' + id) === '1') d.classList.add('bo');
       } catch (e) {}
-    </script>
-    <script>
-      %SPLIT_PREPAINT%
     </script>
     <script type="importmap">
       {

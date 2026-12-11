@@ -3,6 +3,12 @@ export interface AppRow {
   title: string;
   icon?: string;
   order?: number;
+  // Items under the app row in the Apps list: a page path of the app, a title, a nav icon name.
+  nav?: { title: string; path: string; icon?: string }[];
+  // Listed in the first group of the left panel, above Apps.
+  pinned?: boolean;
+  // The app's settings page: an entry under Extensions in the settings dialog.
+  settings?: { title?: string; path: string };
   // `/app/{id}/app-<hash>.js`, immutable; a new build gives a new name.
   entry: string;
   css?: string;

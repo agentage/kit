@@ -14,11 +14,11 @@ const page = import.meta.resolve('@agentage/shell-docs/dist/index.html');
 What the app gives the shell, through `@agentage/extension/app`:
 
 - `setPages(pages)`: the section tabs. The active tab is the longest page path above the open page.
-- `setNav(groups)`: the left navbar, groups of links (`path` is relative to `/{id}/`).
-- `Region` names `side` (above the nav list), `lead` (a thin row above the content), `actions`
-  (the right side of the top bar; hidden under 640 px), `aside` (the right column), `notices` and
-  `bottom`.
-- The search field writes `?q=`; the shell filters the nav items by title, the app may filter its own content.
+- `setActions(items)`: the page commands at the right side of the top bar (pinned items with an
+  icon as buttons, the rest in "...").
+- `Region` names `side` (at the top of the navbar), `nav` (the app's own navigation list, below
+  `side`), `lead` (a thin row above the content) and `bottom`. The docs shell has no right panel.
+- The search field writes `?q=`; the app reads `route.query.q` and filters its own `nav` list.
 
 The shell shares its host, loader, router and notices code with the dashboard shell through the
 private `@agentage/shell-core` and is built from `@agentage/components` and `lucide-react`, in one

@@ -24,3 +24,14 @@ export const safeSignIn = (value: unknown, origin: string): string | undefined =
   const loopback = page.protocol === 'http:' && LOOPBACK.has(page.hostname);
   return protocol === 'http:' && loopback ? value : undefined;
 };
+
+// The auth `next` of a sign-in link becomes this page, when it already names this origin (auth
+// takes any `next` on a trusted origin); a link with no such `next` stays as it is.
+export const returnHere = (link: string, page: string): string => {
+  const here = new URL(page);
+  const url = new URL(link, here);
+  const next = url.searchParams.get('next');
+  if (!next || !URL.canParse(next) || new URL(next).origin !== here.origin) return link;
+  url.searchParams.set('next', here.href);
+  return URL.canParse(link) ? url.href : `${url.pathname}${url.search}${url.hash}`;
+};

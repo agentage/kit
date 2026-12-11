@@ -1,35 +1,40 @@
-import type { AppRoute, RegionHost, ShellPort, StateStore } from '@agentage/app';
+import type { AppRoute, RegionHost, ShellPort, StateStore, ViewSource } from '@agentage/app';
 import { useMemo } from 'react';
 import { adapterFor } from '../host/host-adapter.js';
 import type { ExtensionRow, Session, ShellDeps } from '../host/host.types.js';
+import type { SessionAccess } from '../host/session-access.js';
 import { AppRoot, ErrorCard } from './app-root.js';
 import { useAppCss, useAppModule } from './loader.js';
 
 interface Props {
   row: ExtensionRow & { app: NonNullable<ExtensionRow['app']> };
-  session: Session;
+  access: SessionAccess;
+  view: ViewSource;
   deps: ShellDeps;
   shell: ShellPort;
   route: AppRoute;
   store: StateStore;
   regions: RegionHost;
+  onEnd?: () => void;
 }
 
-const noAdapter = (session: Session) =>
-  session.host
+const noAdapter = (session: Session | null) =>
+  session?.host
     ? `this shell has no adapter for the host kind ${String(session.host.kind)}`
     : 'the host session could not be read';
 
 // The open app in `main`: import its entry, its css, then the root; an import error is a card.
-export const AppPage = ({ row, session, deps, shell, route, store, regions }: Props) => {
+export const AppPage = ({ row, access, deps, ...rest }: Props) => {
   const loaded = useAppModule(row.app.entry, deps);
   useAppCss(row.id, row.app.css);
   const { id, version } = row;
+  const { kind, user, auth } = access;
+  // Keyed on the session facts, not the access object: a new adapter restarts the app's api effects.
   const host = useMemo(
-    () => adapterFor({ id, version }, session, deps.fetch),
-    [id, version, session, deps]
+    () => adapterFor({ id, version }, { kind, user, auth }, deps.fetch),
+    [id, version, kind, user, auth, deps]
   );
-  if (!host) return <ErrorCard title={row.app.title} message={noAdapter(session)} />;
+  if (!host) return <ErrorCard title={row.app.title} message={noAdapter(access.session)} />;
   if (!loaded) return null;
   if ('error' in loaded && loaded.entry === row.app.entry)
     return <ErrorCard title={row.app.title} message={loaded.error} />;
@@ -41,10 +46,7 @@ export const AppPage = ({ row, session, deps, shell, route, store, regions }: Pr
       entry={loaded.entry}
       App={loaded.App}
       host={host}
-      shell={shell}
-      route={route}
-      store={store}
-      regions={regions}
+      {...rest}
     />
   );
 };

@@ -5,7 +5,7 @@ const shellVersion = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8')
 ).version;
 
-const nav = (page: Page) => page.locator('[data-region="nav"]');
+const nav = (page: Page) => page.locator('#nav');
 const navSep = (page: Page) => page.getByRole('separator', { name: 'Resize sidebar' });
 
 const cls = (page: Page) =>
@@ -24,25 +24,25 @@ const cls = (page: Page) =>
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('regions carry the prototype names; color-scheme dark', async ({ page }) => {
+  test('regions carry the frame names; color-scheme dark', async ({ page }) => {
     await page.goto('/fixture.html');
-    for (const r of ['nav', 'notices', 'account', 'main', 'actions', 'aside', 'bottom', 'side'])
+    for (const r of ['account', 'main', 'nav', 'bottom', 'side'])
       await expect(page.locator(`[data-region="${r}"]`)).toHaveCount(1);
     const scheme = await page.evaluate(() => getComputedStyle(document.body).colorScheme);
     expect(scheme).toBe('dark');
     await expect(page.locator('[data-region="account"]')).toContainText(`shell ${shellVersion}`);
   });
 
-  test('nav splitter: drag to 320 px, collapse, reload: kept, CLS 0', async ({ page }) => {
+  test('nav splitter: drag to 340 px, collapse, reload: kept, CLS 0', async ({ page }) => {
     await page.goto('/fixture.html');
     const box = (await navSep(page).boundingBox())!;
     await page.mouse.move(box.x + 3, box.y + 300);
     await page.mouse.down();
     await page.mouse.move(box.x + 3 + 40, box.y + 300, { steps: 4 });
     await page.mouse.up();
-    await expect(navSep(page)).toHaveAttribute('aria-valuenow', '320');
+    await expect(navSep(page)).toHaveAttribute('aria-valuenow', '340');
     await page.reload();
-    expect(Math.round((await nav(page).boundingBox())!.width)).toBe(320);
+    expect(Math.round((await nav(page).boundingBox())!.width)).toBe(340);
     expect(await cls(page)).toBe(0);
     await page.getByRole('button', { name: 'Hide sidebar' }).click();
     await page.reload();
@@ -68,10 +68,10 @@ test.describe('desktop', () => {
     await expect(list).toBeHidden();
   });
 
-  test('the aside opens with its own splitter', async ({ page }) => {
-    await page.goto('/fixture.html?aside=1');
-    await expect(page.locator('[data-region="aside"]')).toBeVisible();
-    await expect(page.getByRole('separator', { name: 'Resize aside' })).toBeVisible();
+  test('the right panel opens from ?tab=history with its own splitter', async ({ page }) => {
+    await page.goto('/fixture.html?tab=history');
+    await expect(page.getByRole('complementary', { name: 'Right panel' })).toBeVisible();
+    await expect(page.getByRole('separator', { name: 'Resize right panel' })).toBeVisible();
   });
 });
 

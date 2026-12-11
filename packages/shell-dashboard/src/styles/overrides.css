@@ -1,0 +1,258 @@
+/* Unlayered: the library sets these sizes with utilities, which beat any layered rule.
+   Each block is a gap in @agentage/components (no size variant), listed in the report. */
+
+/* menus: one item height, text size, padding and radius with the shell rows */
+[data-slot='dropdown-menu-content'] {
+  padding: var(--pop-pad);
+  border-radius: var(--pop-r);
+}
+[data-slot='dropdown-menu-item'],
+[data-slot='dropdown-menu-checkbox-item'],
+[data-slot='dropdown-menu-radio-item'] {
+  height: var(--row-h);
+  padding: 0 var(--row-px);
+  gap: var(--row-gap);
+  font-size: var(--text-row);
+  border-radius: var(--row-r);
+}
+
+/* the note body: row text size, headings scaled from it */
+.md-body [data-slot='markdown'] {
+  font-size: var(--text-row);
+  line-height: 1.6;
+  gap: 10px;
+}
+.md-body [data-slot='markdown'] :is(p, li, blockquote, td, th) {
+  font-size: inherit;
+}
+.md-body [data-slot='markdown'] h1 {
+  font-size: var(--text-h1);
+  line-height: 1.3;
+  margin: 0 0 4px;
+}
+.md-body [data-slot='markdown'] h2 {
+  font-size: var(--text-h2);
+  line-height: 1.35;
+  margin: 14px 0 0;
+}
+.md-body [data-slot='markdown'] h3 {
+  font-size: var(--text-h3);
+  margin: 8px 0 0;
+}
+.md-body [data-slot='markdown'] :is(pre, code) {
+  font-size: var(--text-meta);
+}
+
+/* dense tables: markdown tables, the settings tables and the log lines share one row height */
+.md-body table,
+.smain table {
+  font-size: var(--text-meta);
+}
+.md-body :is(th, td),
+.smain :is(th, td) {
+  height: var(--row-h-dense);
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: var(--row-px);
+  font-size: var(--text-meta);
+}
+.smain :is(th, td):first-child {
+  padding-left: 0;
+}
+.logs-body .font-mono {
+  font-size: var(--text-meta);
+  line-height: var(--row-h-dense);
+}
+.logs-body .font-mono .h-6 {
+  height: var(--row-h-dense);
+}
+
+/* chips: one size and radius for every chip */
+[data-slot='chip'] {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  font-size: var(--text-meta);
+}
+
+/* tooltips: one look */
+[role='tooltip'] {
+  font-size: var(--text-meta);
+  padding: 3px 8px;
+  border-radius: var(--row-r);
+}
+
+/* the command list: the settings dialog box, row-size input, items and group labels like the nav */
+[data-slot='command-content'].cmdk {
+  width: min(600px, calc(100vw - 48px));
+  max-width: none;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--dlg-r);
+  box-shadow: var(--shadow-pop);
+}
+.cmdk > div:first-child {
+  height: auto;
+  gap: var(--row-gap);
+  padding: 12px 14px;
+  border-color: var(--line);
+}
+.cmdk > div:first-child input {
+  height: var(--ib-sm);
+  font-size: var(--text-row);
+}
+.cmdk [role='listbox'] {
+  max-height: min(420px, 50vh);
+  padding: 6px 0;
+}
+.cmdk [data-slot='command-group'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-stack);
+  padding: 0 0 6px;
+}
+.cmdk [data-slot='command-group'] > div:first-child {
+  display: flex;
+  align-items: center;
+  height: var(--row-h-dense);
+  margin: 0 var(--row-mx);
+  padding: 0 var(--row-px);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-normal);
+  color: var(--color-muted-foreground);
+}
+.cmdk [data-slot='command-item'] {
+  width: auto;
+  height: var(--row-h);
+  margin: 0 var(--row-mx);
+  padding: 0 var(--row-px);
+  gap: var(--row-gap);
+  font-size: var(--text-row);
+  border-radius: var(--row-r);
+}
+.cmdk [data-slot='command-group'][hidden] {
+  display: none;
+}
+
+/* Owner 2026-12-11: every clickable control shows the pointer cursor. */
+:is(
+  button,
+  a[href],
+  summary,
+  select,
+  [role='button'],
+  [role='tab'],
+  [role='option'],
+  [role='switch'],
+  [role='checkbox'],
+  [role='menuitem'],
+  [role='menuitemradio'],
+  [role='menuitemcheckbox'],
+  [role='treeitem'],
+  [role='radio'],
+  input[type='checkbox'],
+  label:has(input[type='checkbox'])
+):not(:disabled, [aria-disabled='true'], [data-disabled]) {
+  cursor: pointer;
+}
+
+/* Library icons: one stroke width with the shell icons. */
+svg.lucide,
+svg[stroke='currentColor'] {
+  stroke-width: var(--stroke);
+}
+/* One weight for bold text, kbd and the markdown h4. */
+b,
+strong {
+  font-weight: var(--weight-strong);
+}
+[data-slot='kbd'],
+kbd {
+  font-size: var(--text-kbd);
+  font-weight: var(--weight-normal);
+  border-radius: var(--row-r);
+  background: var(--surface-2);
+}
+.md-body [data-slot='markdown'] h4 {
+  font-size: var(--text-row);
+  font-weight: var(--weight-strong);
+}
+.md-body [data-slot='markdown'] :not(pre) > code {
+  border-radius: var(--row-r);
+}
+.md-body [data-slot='markdown'] .font-mono.text-xs {
+  font-size: var(--text-meta);
+}
+.choices label {
+  font-size: var(--text-row);
+}
+[aria-label='Copy code'] {
+  width: var(--ib-sm);
+  height: var(--ib-sm);
+  border-radius: var(--row-r);
+}
+.demo-page [data-slot='button'] {
+  min-height: var(--ib-sm);
+  font-size: var(--text-meta);
+  border-radius: var(--row-r);
+}
+
+/* Targets of at least 24 by 24 CSS px. */
+[data-slot='copy-button'] {
+  min-width: var(--ib-sm);
+  min-height: var(--ib-sm);
+  border-radius: var(--row-r);
+}
+.smain [role='switch'],
+.choices [role='radio'] {
+  position: relative;
+}
+.smain [role='switch']::after,
+.choices [role='radio']::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+/* Code text uses the foreground colour. */
+.md-body :is(pre, pre code) {
+  color: var(--color-foreground);
+}
+
+/* No motion for people who ask for less. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Library small icons and glyphs: the one small icon size and stroke. */
+svg.size-3,
+svg.size-3\.5 {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--stroke);
+}
+[data-slot='button'] {
+  font-weight: var(--weight-strong);
+  border-radius: var(--row-r);
+}
+[data-slot='input'] {
+  border-radius: var(--row-r);
+}
+[aria-label='Copy code'] svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+/* The library Dialog (keyboard shortcuts): the shell heading size and icon stroke. */
+[data-slot='dialog-content'] h2 {
+  font-size: var(--text-head);
+  font-weight: var(--weight-strong);
+}
+svg.stroke-2 {
+  stroke-width: var(--stroke);
+}

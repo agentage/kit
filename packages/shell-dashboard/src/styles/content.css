@@ -1,0 +1,509 @@
+/* Panel bodies, the settings dialog and the demo pages, on the variables of layout.css. */
+
+/* One key and value list: labels in meta size, values in row size, one row height. */
+dl {
+  grid-template-columns: 96px 1fr;
+  gap: 0 12px;
+  font-size: var(--text-row);
+  align-items: center;
+}
+dt {
+  font-size: var(--text-meta);
+  line-height: var(--row-h);
+}
+dd {
+  min-height: var(--row-h);
+  display: flex;
+  align-items: center;
+}
+.dlabel {
+  display: flex;
+  align-items: center;
+  height: var(--row-h);
+  font-size: var(--text-meta);
+  color: var(--color-muted-foreground);
+}
+
+/* dialog shell */
+.dlg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.dlg-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--color-overlay);
+}
+.dlg {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--dlg-r);
+  box-shadow: var(--shadow-pop);
+  outline: none;
+}
+.dlg-body {
+  border-radius: 0 0 var(--dlg-r) var(--dlg-r);
+  overflow: hidden;
+}
+.dlg-head {
+  display: flex;
+  align-items: center;
+  height: var(--head-h);
+  flex: none;
+  padding: 0 var(--row-mx) 0 var(--inset);
+  border-bottom: 1px solid var(--line);
+  cursor: grab;
+  touch-action: none;
+}
+body.drag-move,
+body.drag-move * {
+  cursor: grabbing !important;
+}
+/* Resize zones: 6px on the edges, 12px squares on the corners, half outside the box. */
+.dlg-rz {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+.dlg-rz-n,
+.dlg-rz-s {
+  left: 8px;
+  right: 8px;
+  height: 6px;
+  cursor: ns-resize;
+}
+.dlg-rz-n {
+  top: -3px;
+}
+.dlg-rz-s {
+  bottom: -3px;
+}
+.dlg-rz-e,
+.dlg-rz-w {
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.dlg-rz-e {
+  right: -3px;
+}
+.dlg-rz-w {
+  left: -3px;
+}
+.dlg-rz-ne,
+.dlg-rz-nw,
+.dlg-rz-se,
+.dlg-rz-sw {
+  width: 12px;
+  height: 12px;
+}
+.dlg-rz-ne {
+  top: -4px;
+  right: -4px;
+  cursor: nesw-resize;
+}
+.dlg-rz-sw {
+  bottom: -4px;
+  left: -4px;
+  cursor: nesw-resize;
+}
+.dlg-rz-nw {
+  top: -4px;
+  left: -4px;
+  cursor: nwse-resize;
+}
+.dlg-rz-se {
+  bottom: -4px;
+  right: -4px;
+  cursor: nwse-resize;
+}
+body.drag-n,
+body.drag-n *,
+body.drag-s,
+body.drag-s * {
+  cursor: ns-resize !important;
+}
+body.drag-e,
+body.drag-e *,
+body.drag-w,
+body.drag-w * {
+  cursor: ew-resize !important;
+}
+body.drag-ne,
+body.drag-ne *,
+body.drag-sw,
+body.drag-sw * {
+  cursor: nesw-resize !important;
+}
+body.drag-nw,
+body.drag-nw *,
+body.drag-se,
+body.drag-se * {
+  cursor: nwse-resize !important;
+}
+.dlg-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-head);
+  font-weight: var(--weight-strong);
+}
+.dlg-body {
+  flex: 1;
+  min-height: 0;
+}
+/* An app popup: the body scrolls, with the inset of the title (the components DialogFooter bleeds over it). */
+.dlg.popup .dlg-body {
+  padding: var(--inset);
+  overflow: auto;
+}
+.sgrid {
+  display: grid;
+  grid-template-columns: 232px 1fr;
+  height: 100%;
+}
+.snav {
+  border-right: 1px solid var(--line);
+  padding: var(--row-mx) 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-stack);
+}
+.snav nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-stack);
+}
+.snav .field {
+  margin-bottom: var(--row-mx);
+}
+.snav button.row {
+  width: auto;
+}
+.snav hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 6px var(--inset);
+}
+.spad {
+  padding: 6px var(--inset);
+}
+.smain {
+  overflow: auto;
+  padding: var(--body-pad) calc(var(--body-pad) + 6px);
+  font-size: var(--text-row);
+  line-height: 1.45;
+  color: var(--color-foreground);
+}
+.sbody p {
+  margin: 0;
+}
+.sbody b {
+  font-weight: var(--weight-strong);
+}
+.sbody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: var(--text-row);
+}
+.shead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: var(--ib);
+}
+.shead h3,
+.smain h4 {
+  margin: 0;
+  font-size: var(--text-head);
+  font-weight: var(--weight-strong);
+}
+.smain h4 {
+  margin-top: 8px;
+}
+
+/* demo pages: one body padding for the center and the right bodies */
+.demo-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--body-pad) var(--body-pad) 48px;
+  font-size: var(--text-row);
+}
+.demo-page h1 {
+  font-size: var(--text-h1);
+  margin: 0 0 12px;
+}
+.demo-bar {
+  margin: 0 0 12px;
+}
+.demo-fill {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.demo-fill > * {
+  flex: 1;
+  min-height: 0;
+}
+.demo-pad {
+  padding: calc(var(--body-pad) - 6px) var(--body-pad);
+}
+.demo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.demo-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: var(--row-h);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.demo-list li .muted {
+  flex: 1;
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  height: var(--ib);
+  font-size: var(--text-row);
+  color: var(--color-muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.crumb {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.crumb:last-child {
+  flex-shrink: 0.2;
+}
+.clink {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: var(--ib);
+  height: var(--ib);
+  padding: 0 4px;
+  border-radius: var(--row-r);
+  color: inherit;
+  text-decoration: none;
+}
+.clink:hover {
+  background: var(--hover-bg);
+  color: var(--color-foreground);
+}
+.clink:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+.crumbs [aria-current='page'] {
+  display: block;
+  white-space: nowrap;
+  padding: 0 4px;
+  color: var(--color-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sep-c {
+  margin: 0 1px;
+  opacity: 0.6;
+}
+.flist {
+  list-style: none;
+  margin: 0 calc(-1 * var(--inset));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-stack);
+}
+.flist .row {
+  display: flex;
+  align-items: center;
+  color: var(--color-foreground);
+  text-decoration: none;
+}
+.flist .row:hover {
+  background: var(--hover-bg);
+}
+.flist .row .i {
+  color: var(--color-muted-foreground);
+}
+.flist .lbl {
+  flex: 1;
+}
+.graph {
+  display: block;
+  flex: none;
+  margin: 0 auto;
+}
+.graph line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.graph circle {
+  fill: var(--color-muted-foreground);
+}
+.graph circle.dir {
+  fill: var(--color-foreground);
+}
+.graph circle.hub {
+  fill: var(--color-primary);
+}
+.graph text {
+  fill: var(--color-muted-foreground);
+  font-size: var(--text-meta);
+}
+.graph .gnode:hover circle {
+  fill: var(--color-primary);
+}
+.graph .gnode:hover text {
+  fill: var(--color-foreground);
+}
+.mtree {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.mfilter {
+  display: flex;
+  align-items: center;
+  padding: var(--row-mx) 0;
+}
+.mfilter .field {
+  flex: 1;
+}
+.tlist {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-stack);
+  padding-bottom: 8px;
+}
+.tlist .row {
+  flex: none;
+}
+.trow .chev {
+  margin-right: -6px;
+  transition: transform 0.12s;
+}
+.trow[aria-expanded='true'] .chev {
+  transform: rotate(90deg);
+}
+.chev-sp {
+  width: 6px;
+  flex: none;
+}
+.mdet hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 10px 0 4px;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.toc {
+  display: flex;
+  flex-direction: column;
+}
+.toc button {
+  display: flex;
+  align-items: center;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: var(--row-r);
+  height: var(--row-h-dense);
+  font-size: var(--text-row);
+  color: var(--color-muted-foreground);
+}
+.toc button.lv3 {
+  padding-left: 18px;
+}
+.toc button:hover {
+  color: var(--color-foreground);
+  background: var(--hover-bg);
+}
+.toc button[aria-current='location'] {
+  color: var(--color-primary);
+}
+.logs-body {
+  padding: 4px calc(var(--body-pad) - 8px);
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  gap: 12px;
+}
+.bcol {
+  background: var(--window-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bcol h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--row-h-dense);
+  margin: 0;
+  padding: 0 4px;
+  font-size: var(--text-row);
+  font-weight: var(--weight-strong);
+}
+.bcard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--row-r);
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  font-size: var(--text-row);
+}
+.bcard b {
+  font-weight: var(--weight-strong);
+}
+
+/* single-choice lists in settings */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-stack);
+}
+.choices label {
+  height: var(--row-h);
+  font-size: var(--text-row);
+}
+.keys {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0 16px;
+}
+.graph .hit {
+  fill: transparent;
+}
+
+.bcol h3 .muted {
+  font-weight: var(--weight-normal);
+  color: var(--color-muted-foreground);
+}

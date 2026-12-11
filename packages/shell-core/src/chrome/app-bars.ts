@@ -1,54 +1,46 @@
-import type { BottomBar, NavSection, PageLink } from '@agentage/app';
+import type { ActionItem, PageLink } from '@agentage/app';
 import { useSyncExternalStore } from 'react';
+import { sameActions, samePages } from './same.js';
 
 interface AppBars {
   pages: PageLink[];
-  bottom: BottomBar | null;
-  section: NavSection | null;
-  nav: NavSection[] | null;
+  actions: ActionItem[] | null;
 }
 
-const NONE: AppBars = { pages: [], bottom: null, section: null, nav: null };
+const NONE: AppBars = { pages: [], actions: null };
 
-const same = (a: PageLink[], b: PageLink[]) =>
-  a.length === b.length && a.every((p, i) => p.title === b[i]?.title && p.path === b[i]?.path);
-
-const sameSection = (a: NavSection | null, b: NavSection | null) =>
-  a === b ||
-  (!!a &&
-    !!b &&
-    a.title === b.title &&
-    a.items.length === b.items.length &&
-    a.items.every(
-      (x, i) =>
-        x.title === b.items[i]?.title && x.path === b.items[i]?.path && x.icon === b.items[i]?.icon
-    ));
-
-const sameNav = (a: NavSection[] | null, b: NavSection[] | null) =>
-  a === b ||
-  (!!a && !!b && a.length === b.length && a.every((g, i) => sameSection(g, b[i] ?? null)));
-
-// What each app gave for the frame bars (title page menu, bottom bar), kept per app id.
+// What each app gave for the frame bars (the page select, the page commands), kept per app id.
+// An equal call changes nothing, so an app may call each setter on every render.
 export const createAppBars = () => {
   let byId: ReadonlyMap<string, AppBars> = new Map();
   const listeners = new Set<() => void>();
+  const emit = () => listeners.forEach((fn) => fn());
   const set = (id: string, part: Partial<AppBars>) => {
     const next = new Map(byId);
     next.set(id, { ...(byId.get(id) ?? NONE), ...part });
     byId = next;
-    listeners.forEach((fn) => fn());
+    emit();
   };
   return {
-    setPages: (id: string, pages: PageLink[]) => {
-      if (!same(byId.get(id)?.pages ?? NONE.pages, pages)) set(id, { pages });
+    setPages: (id: string, pages: PageLink[] | null) => {
+      if (!samePages(byId.get(id)?.pages ?? NONE.pages, pages ?? []))
+        set(id, { pages: pages ?? [] });
     },
-    setSection: (id: string, section: NavSection | null) => {
-      if (!sameSection(byId.get(id)?.section ?? null, section)) set(id, { section });
+    // Equal items keep their place; only the handlers move to the newest ones, with no render.
+    setActions: (id: string, items: ActionItem[] | null) => {
+      const kept = byId.get(id)?.actions ?? null;
+      if (!sameActions(kept, items))
+        return set(id, { actions: items && items.map((x) => ({ ...x })) });
+      items?.forEach((x, i) => kept && (kept[i]!.onSelect = x.onSelect));
     },
-    setNav: (id: string, nav: NavSection[] | null) => {
-      if (!sameNav(byId.get(id)?.nav ?? null, nav)) set(id, { nav });
+    // The app closed: everything it gave goes.
+    clear: (id: string) => {
+      if (!byId.has(id)) return;
+      const next = new Map(byId);
+      next.delete(id);
+      byId = next;
+      emit();
     },
-    setBottom: (id: string, bottom: BottomBar | null) => set(id, { bottom }),
     snapshot: () => byId,
     subscribe: (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn)),
   };

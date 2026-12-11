@@ -1,51 +1,35 @@
 import { act, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import type {
-  AppContextValue,
-  AppRoute,
-  AppUser,
-  AsideKey,
-  BottomBar,
-  HostAdapter,
-  HostInfo,
-  Notice,
-  NavSection,
-  PageLink,
-  RegionHost,
-  RegionName,
-  StateStore,
-} from './app.types.js';
+import type { AppContextValue, AppRoute, AppUser, RegionName, StateStore } from './app.types.js';
 import { AppContext } from './context.js';
+import type { HostInfo, Layout, Platform } from './host.js';
 import { createStateStore } from './state-store.js';
+import {
+  createTestRecord,
+  testAuth,
+  testRequest,
+  testShell,
+  useRegionHost,
+  useTestView,
+  type TestCall,
+  type TestRecord,
+} from './test-parts.js';
+import { createTestSlots, TestSlotNodes, type TestTab } from './test-slots.js';
 
-export interface TestCall {
-  id: string;
-  path: string;
-  method: string;
-  headers: Record<string, string>;
-  body?: unknown;
-}
-
-// What a test reads back after the app ran: notices, api calls, the aside and pages it asked for.
-export interface TestRecord {
-  notices: Notice[];
-  calls: TestCall[];
-  aside: AsideKey | null;
-  pages: string[];
-  pageLinks: PageLink[];
-  navSection: NavSection | null;
-  navGroups: NavSection[] | null;
-  bottomBar: BottomBar | null;
-}
+export { createTestRecord, type TestCall, type TestRecord, type TestTab };
 
 export interface TestHostProps {
   id: string;
   children: ReactNode;
+  // null: signed out.
   user?: AppUser | null;
   scopes?: string[];
   // C7 `extension.version` and `host`; defaults 0.0.0 and a local host.
   version?: string;
   at?: HostInfo;
+  // Defaults web and wide; a new `layout` renders the app again, as a window resize does.
+  platform?: Platform;
+  layout?: Layout;
   // The api reply for a path in an ok envelope (default: `{ path }`); a Response goes as it is.
   reply?: (call: TestCall) => unknown;
   record?: TestRecord;
@@ -53,84 +37,40 @@ export interface TestHostProps {
   route?: AppRoute;
 }
 
-const REGIONS: RegionName[] = ['lead', 'actions', 'aside', 'notices', 'bottom', 'side'];
+const REGIONS: RegionName[] = ['lead', 'side', 'nav', 'bottom'];
 const TEST_USER: AppUser = { id: 'u-test', name: 'Test User' };
 const NO_SCOPES: string[] = [];
 const TEST_AT: HostInfo = { kind: 'local', url: 'http://127.0.0.1:4243' };
 const HOME: AppRoute = { path: '', query: {} };
 const echo = (call: TestCall): unknown => ({ path: call.path });
 
-export const createTestRecord = (): TestRecord => ({
-  notices: [],
-  calls: [],
-  aside: null,
-  pages: [],
-  pageLinks: [],
-  navSection: null,
-  navGroups: null,
-  bottomBar: null,
-});
-
-const testRequest =
-  (record: TestRecord, reply: (call: TestCall) => unknown): HostAdapter['request'] =>
-  async (id, path, init) => {
-    const headers = Object.fromEntries(new Headers(init.headers).entries());
-    const body = typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
-    const call = { id, path, method: init.method ?? 'GET', headers, body };
-    record.calls.push(call);
-    const data = reply(call);
-    if (data instanceof Response) return data;
-    return new Response(JSON.stringify({ success: true, data }), {
-      headers: { 'Content-Type': 'application/json' },
-    });
-  };
-
-const testShell = (record: TestRecord): AppContextValue['shell'] => ({
-  notify: (n) => void record.notices.push(n),
-  openAside: (key) => void (record.aside = key),
-  closeAside: () => void (record.aside = null),
-  navigate: (page) => void record.pages.push(page),
-  setPages: (pages) => void (record.pageLinks = pages),
-  setNavSection: (section) => void (record.navSection = section),
-  setNav: (groups) => void (record.navGroups = groups),
-  setBottomBar: (bar) => void (record.bottomBar = bar),
-});
-
-const useRegionHost = (): [RegionHost, (name: RegionName) => (el: HTMLElement | null) => void] => {
-  const [nodes] = useState(() => new Map<RegionName, HTMLElement>());
-  const [listeners] = useState(() => new Set<() => void>());
-  const host = useMemo<RegionHost>(
-    () => ({
-      node: (name) => nodes.get(name) ?? null,
-      subscribe: (fn) => (listeners.add(fn), () => void listeners.delete(fn)),
-    }),
-    [nodes, listeners]
-  );
-  const ref = (name: RegionName) => (el: HTMLElement | null) => {
-    if (el) nodes.set(name, el);
-    else nodes.delete(name);
-    listeners.forEach((fn) => fn());
-  };
-  return [host, ref];
-};
-
-// A small shell for unit tests of an app: the six regions as divs and an in-memory host.
+// A small shell for unit tests of an app: main and the four regions, the open popup and tabs as divs.
 export const TestHost = (props: TestHostProps) => {
   const [record] = useState(() => props.record ?? createTestRecord());
   const [store] = useState(() => props.store ?? createStateStore());
-  const [regions, regionRef] = useRegionHost();
+  const [slots] = useState(() => createTestSlots(props.id, record));
+  const [regions, regionRef] = useRegionHost(slots, record);
   const { id, user = TEST_USER, scopes = NO_SCOPES, reply = echo, route = HOME } = props;
   const { version = '0.0.0', at = TEST_AT } = props;
+  const view = useTestView(props.platform ?? 'web', props.layout ?? 'wide');
   const value = useMemo<AppContextValue>(
     () => ({
       id,
       route,
       store,
       regions,
-      host: { ...at, version, user, scopes, request: testRequest(record, reply) },
-      shell: testShell(record),
+      view,
+      host: {
+        ...at,
+        version,
+        user,
+        scopes,
+        request: testRequest(record, reply),
+        ...testAuth(record),
+      },
+      shell: testShell(record, slots),
     }),
-    [id, route, store, regions, user, scopes, record, reply, version, at]
+    [id, route, store, regions, view, user, scopes, record, reply, version, at, slots]
   );
   return (
     <AppContext.Provider value={value}>
@@ -138,13 +78,14 @@ export const TestHost = (props: TestHostProps) => {
       {REGIONS.map((name) => (
         <div key={name} data-region={name} ref={regionRef(name)} />
       ))}
+      <TestSlotNodes id={id} slots={slots} record={record} />
     </AppContext.Provider>
   );
 };
 
 export type MountOptions = Omit<TestHostProps, 'children' | 'id' | 'record'> & { id?: string };
 
-// record: what the app did (api calls, notices, pages); el: the element that holds it.
+// record: what the app did (api calls, notices, pages, what it set); el: the element that holds it.
 export interface Mounted {
   record: TestRecord;
   el: HTMLElement;
@@ -176,27 +117,4 @@ export const mount = async (app: ReactElement, options: MountOptions = {}): Prom
   return { record, el };
 };
 
-const found = (node: Element | null | undefined, what: string): HTMLElement => {
-  if (!node) throw new Error(`${what}: no such element`);
-  return node as HTMLElement;
-};
-
-export const click = (node: Element | null | undefined): Promise<void> =>
-  act(async () => found(node, 'click').click());
-
-// Sets the value of an input and fires the event React listens to.
-export const type = async (input: Element | null | undefined, value: string): Promise<void> => {
-  const field = found(input, 'type') as HTMLInputElement;
-  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-  await act(async () => {
-    set?.call(field, value);
-    field.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-};
-
-// Opens a Select by its trigger (role combobox) and picks the option whose text has `text`.
-export const pick = async (trigger: Element | null | undefined, text: string): Promise<void> => {
-  await click(trigger);
-  const options = [...document.querySelectorAll('[role="option"]')];
-  await click(options.find((o) => o.textContent?.includes(text)));
-};
+export { click, pick, type } from './test-actions.js';

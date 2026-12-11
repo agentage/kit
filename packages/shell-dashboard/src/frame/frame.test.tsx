@@ -2,8 +2,9 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Frame, type FrameProps } from './frame.js';
-import { createRegionHost } from '@agentage/shell-core';
+import type { FrameProps } from './frame.js';
+import { RoutedFrame } from '../test-support/routed-frame.js';
+import { createRegionHost, createView } from '@agentage/shell-core';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 declare global {
@@ -21,8 +22,10 @@ const mount = async (over: Partial<FrameProps> = {}) => {
     account: { label: 'Alex Doe', initials: 'AD' },
     version: '0.1.0',
     title: 'Probe',
-    aside: null,
+    tab: null,
+    setTab: vi.fn(),
     regionRef: regions.ref,
+    view: createView('web'),
     onNavigate: vi.fn(),
     children: <p>app</p>,
     ...over,
@@ -30,7 +33,7 @@ const mount = async (over: Partial<FrameProps> = {}) => {
   const el = document.createElement('div');
   document.body.append(el);
   root = createRoot(el);
-  await act(async () => root?.render(<Frame {...props} />));
+  await act(async () => root?.render(<RoutedFrame {...props} />));
   return { el, props, regions };
 };
 const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = document) =>
@@ -45,6 +48,7 @@ beforeEach(() => {
   window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as typeof window.matchMedia;
 });
 afterEach(() => {
+  history.replaceState(null, '', '/');
   act(() => root?.unmount());
   document.body.innerHTML = '';
   document.body.className = '';
@@ -53,37 +57,49 @@ afterEach(() => {
 describe('Frame', () => {
   it('renders the prototype regions and registers the app regions', async () => {
     const { el, regions } = await mount();
-    for (const r of [
-      'mobile-header',
-      'nav',
-      'notices',
-      'account',
-      'main',
-      'actions',
-      'aside',
-      'bottom',
-      'side',
-    ])
+    for (const r of ['mobile-header', 'nav', 'account', 'main', 'bottom', 'side'])
       expect(el.querySelector(`[data-region="${r}"]`), r).not.toBeNull();
-    for (const r of ['lead', 'actions', 'aside', 'notices', 'bottom', 'side'] as const)
+    for (const r of ['lead', 'side', 'nav', 'bottom'] as const)
       expect(regions.node(r), r).not.toBeNull();
+    for (const r of ['actions', 'aside'])
+      expect(el.querySelector(`[data-region="${r}"]`)).toBeNull();
     expect(el.querySelector('[data-region="account"]')?.textContent).toContain('shell 0.1.0');
     expect(el.querySelector('[aria-current="page"]')?.textContent).toBe('Probe');
   });
 
-  it('no built-in nav row: with no extension the nav has Search only, the inbox is in the foot', async () => {
-    const { el } = await mount({ rows: [], unread: 2 });
-    const rows = [...el.querySelectorAll('[data-region="nav"] .mid .row')];
-    expect(rows.map((r) => r.getAttribute('title'))).toEqual(['Search']);
-    const inbox = el.querySelector('.foot [data-region="notices"] button');
-    expect(inbox?.getAttribute('aria-label')).toBe('Inbox, 2 notices');
-    expect(inbox?.querySelector('.pill')?.textContent).toBe('2');
+  it('no built-in app row: with no extension the left panel has Search and an empty Apps group', async () => {
+    const { el } = await mount({ rows: [] });
+    const rows = [...el.querySelectorAll('[data-shell-area="search"] > .row')];
+    expect(rows.map((r) => r.querySelector('.lbl')?.textContent)).toEqual(['Search']);
+    expect(el.querySelector('[data-shell-area="apps"] .gempty')?.textContent).toBe(
+      'No extensions installed'
+    );
+    expect(el.querySelector('[data-shell-area="pinned"]')).toBeNull();
+    expect(el.querySelector('[aria-label="Install extension"]')).toBeNull();
   });
 
-  it('the inbox button is labelled "Inbox" with 0 notices', async () => {
-    const { el } = await mount({ unread: 0 });
-    const inbox = el.querySelector('[data-region="notices"] button');
-    expect(inbox?.getAttribute('aria-label')).toBe('Inbox');
+  it('the command list goes to pinned rows first, as the left panel shows them', async () => {
+    const rows = [
+      { id: 'probe', title: 'Probe', href: '/probe', icon: null },
+      { id: 'inbox', title: 'Inbox', href: '/inbox', icon: null, pinned: true },
+    ];
+    await mount({ rows });
+    await press('k', { ctrlKey: true });
+    const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+    expect(options.slice(0, 2)).toEqual(['Go to Inbox', 'Go to Probe']);
+  });
+
+  it('pinned rows come first, in their own group above Apps', async () => {
+    const rows = [
+      { id: 'probe', title: 'Probe', href: '/probe', icon: null },
+      { id: 'inbox', title: 'Inbox', href: '/inbox', icon: null, pinned: true },
+    ];
+    const { el } = await mount({ rows });
+    const labels = (area: string) =>
+      [...el.querySelectorAll(`[data-shell-area="${area}"] .lrow .lbl`)].map((l) => l.textContent);
+    expect(labels('pinned')).toEqual(['Inbox']);
+    expect(labels('apps')).toEqual(['Probe']);
+    expect(el.querySelector('[data-shell-area="pinned"] .ghead')).toBeNull();
   });
 
   it('a nav row navigates without a page load', async () => {
@@ -122,7 +138,7 @@ describe('Frame', () => {
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.getAttribute('aria-label')).toBe('Command list');
     const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
-    expect(options).toEqual(['Go to Probe', 'Go to Fixture', 'Toggle sidebar']);
+    expect(options).toEqual(['Go to Probe', 'Go to Fixture', 'Open settings', 'Toggle sidebar']);
     await act(async () =>
       document.querySelectorAll<HTMLButtonElement>('[role="option"]')[1]?.click()
     );
@@ -133,11 +149,11 @@ describe('Frame', () => {
   it('the nav splitter moves 16 px per arrow and stores the width', async () => {
     const { el } = await mount();
     const sep = el.querySelector<HTMLElement>('[aria-label="Resize sidebar"]')!;
-    expect(sep.getAttribute('aria-valuenow')).toBe('280');
+    expect(sep.getAttribute('aria-valuenow')).toBe('300');
     await press('ArrowLeft', {}, sep);
-    expect(sep.getAttribute('aria-valuenow')).toBe('264');
-    expect(localStorage.getItem('ag.nav')).toBe('264');
-    expect(document.documentElement.style.getPropertyValue('--nav-full')).toBe('264px');
+    expect(sep.getAttribute('aria-valuenow')).toBe('284');
+    expect(localStorage.getItem('ag.nav')).toBe('284');
+    expect(document.documentElement.style.getPropertyValue('--nav-full')).toBe('284px');
     await press('End', {}, sep);
     expect(sep.getAttribute('aria-valuenow')).toBe('420');
     await press('Home', {}, sep);
@@ -146,40 +162,53 @@ describe('Frame', () => {
     expect(sep.getAttribute('aria-valuenow')).toBe('232');
   });
 
-  it('the aside splitter grows to the left; drag follows the pointer', async () => {
-    const onClose = vi.fn();
-    const { el } = await mount({ aside: { title: 'Details', onClose } });
-    expect(el.querySelector('.app')?.classList.contains('aside-open')).toBe(true);
-    const sep = el.querySelector<HTMLElement>('[aria-label="Resize aside"]')!;
+  it('the right panel splitter grows to the left; drag follows the pointer', async () => {
+    const setTab = vi.fn();
+    history.replaceState(null, '', '/?tab=history');
+    const slots = createRegionHost();
+    slots.tabs.register('probe:history', { title: 'History' });
+    const { el } = await mount({ setTab, slots });
+    expect(el.querySelector('.app')?.classList.contains('r-open')).toBe(true);
+    const sep = el.querySelector<HTMLElement>('[aria-label="Resize right panel"]')!;
     await press('ArrowLeft', { shiftKey: true }, sep);
-    expect(sep.getAttribute('aria-valuenow')).toBe('424');
+    expect(sep.getAttribute('aria-valuenow')).toBe('504');
     await act(async () => {
       sep.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 900 }));
       sep.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 880 }));
       sep.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
     });
-    expect(sep.getAttribute('aria-valuenow')).toBe('444');
-    expect(localStorage.getItem('ag.aside')).toBe('444');
+    expect(sep.getAttribute('aria-valuenow')).toBe('524');
+    expect(localStorage.getItem('ag.aside')).toBe('524');
+    await act(async () => el.querySelector<HTMLButtonElement>('[aria-label="Expand"]')?.click());
+    expect(el.querySelector('.app')?.classList.contains('r-full')).toBe(true);
     await act(async () =>
-      el.querySelector<HTMLButtonElement>('[aria-label="Expand aside"]')?.click()
+      el.querySelector<HTMLButtonElement>('[aria-label="Hide right panel"]')?.click()
     );
-    expect(el.querySelector('.app')?.classList.contains('aside-wide')).toBe(true);
-    await act(async () =>
-      el.querySelector<HTMLButtonElement>('[aria-label="Close aside"]')?.click()
-    );
-    expect(onClose).toHaveBeenCalled();
+    expect(setTab).toHaveBeenLastCalledWith(null, true);
   });
 
-  it('the bottom region shows only with a title and opens with its header', async () => {
+  it('the bottom region shows only with a title; its bar and button toggle it, kept per app', async () => {
+    const none = await mount();
+    expect(none.el.querySelector<HTMLElement>('section.bottom')?.hidden).toBe(true);
+    act(() => root?.unmount());
     const { el } = await mount({ bottom: { title: 'Log tail', count: 2 } });
-    const bottom = el.querySelector<HTMLElement>('[data-region="bottom"]')!;
+    const bottom = el.querySelector<HTMLElement>('section.bottom')!;
     expect(bottom.hidden).toBe(false);
-    expect(bottom.querySelector('.bhead')?.textContent).toBe('Log tail2');
-    await act(async () => bottom.querySelector<HTMLButtonElement>('.bhead')?.click());
+    expect(bottom.querySelector('.btitle')?.textContent).toBe('Log tail');
+    expect(bottom.querySelector('.err')?.textContent).toBe('2');
+    const btn = bottom.querySelector<HTMLButtonElement>('.bhead button')!;
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    expect(bottom.querySelector('[role="separator"]')).toBeNull();
+    await act(async () => bottom.querySelector<HTMLElement>('.bhead')?.click());
     expect(document.documentElement.classList.contains('bo')).toBe(true);
+    expect(localStorage.getItem('ag.bot.open.probe')).toBe('1');
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
     const sep = bottom.querySelector<HTMLElement>('[role="separator"]')!;
     await press('ArrowUp', {}, sep);
     expect(sep.getAttribute('aria-valuenow')).toBe('236');
+    await act(async () => btn.click());
+    expect(document.documentElement.classList.contains('bo')).toBe(false);
+    expect(localStorage.getItem('ag.bot.open.probe')).toBe('0');
   });
 
   it('signed out on a cloud host, the account region is a Sign in link in the trigger box', async () => {
@@ -200,9 +229,6 @@ describe('Frame', () => {
 
   it('signed out, the account names the setup command', async () => {
     const { el } = await mount({ account: { label: null, initials: '?' } });
-    expect(el.querySelector('.acct')?.getAttribute('title')).toBe(
-      'Not signed in, run agentage setup'
-    );
     expect(el.querySelector('[data-region="account"]')?.textContent).toContain(
       'Not signed in, run agentage setup'
     );

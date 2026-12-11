@@ -1,8 +1,8 @@
-// The frame (chrome only) with rows as discovery gives them, to compare beside the prototype.
+// The frame (chrome only) with rows as discovery gives them.
 import { Box, Brain, Cloud, List, Store } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { Frame } from '../src/frame/frame.js';
-import { createRegionHost, shellVersion } from '@agentage/shell-core';
+import { createRegionHost, setTab, shellVersion, useRoute, createView } from '@agentage/shell-core';
 
 const ICON = { className: 'i', 'aria-hidden': true } as const;
 // One row per installed extension with `agentage.app`; the shell has no rows of its own.
@@ -21,10 +21,11 @@ const PAGES = ['Overview', 'Last 24 h', 'Last 7 d'].map((title, i) => ({
 }));
 
 const regions = createRegionHost();
-const params = new URLSearchParams(location.search);
+// One tab type, so `?tab=history` opens the right panel (the shell has no tab of its own).
+regions.tabs.register('platform:history', { title: 'History' });
 const go = (href: string) => history.pushState(null, '', href);
 
-createRoot(document.getElementById('root')!).render(
+const Fixture = () => (
   <Frame
     rows={ROWS.map(([id, title, icon]) => ({
       id,
@@ -37,14 +38,16 @@ createRoot(document.getElementById('root')!).render(
     version={shellVersion()}
     title="Overview"
     pages={PAGES}
-    unread={3}
     bottom={{ title: 'Log tail', count: 2 }}
-    aside={params.has('aside') ? { title: 'Details', onClose: () => go('/fixture.html') } : null}
+    tab={useRoute().tab}
+    setTab={setTab}
     regionRef={regions.ref}
+    view={createView('web')}
+    slots={regions}
     onNavigate={go}
-    onInbox={() => undefined}
-    onDetails={() => undefined}
   >
     <div className="scroll" data-page="platform" />
   </Frame>
 );
+
+createRoot(document.getElementById('root')!).render(<Fixture />);

@@ -5,10 +5,9 @@ import { Menu, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 interface Props {
-  top: (slots: { menu: ReactNode; actions: ReactNode }) => ReactNode;
-  // What the shell draws in the navbar: the app switcher above the side region, the nav list below it.
+  top: (slots: { menu: ReactNode }) => ReactNode;
+  // The app switcher the shell draws in the navbar, above the app's side and nav regions.
   switcher: ReactNode;
-  list: ReactNode;
   navEmpty: boolean;
   // Changes on each page: the drawer closes after a pick.
   pageKey: string;
@@ -46,26 +45,13 @@ const MenuButton = ({ open, onToggle }: { open: boolean; onToggle: () => void })
   </span>
 );
 
-// The frame: head (one top bar row), the navbar (side region above the nav), then lead, main and aside of the open app, and the bottom region.
-export const DocsFrame = ({
-  top,
-  switcher,
-  list,
-  navEmpty,
-  pageKey,
-  regionRef,
-  children,
-}: Props) => {
+// The frame: head (one top bar row), the navbar (switcher, side and nav regions), then lead, main and bottom.
+export const DocsFrame = ({ top, switcher, navEmpty, pageKey, regionRef, children }: Props) => {
   const [open, setOpen] = useDrawer(pageKey);
   return (
     <div className={open ? 'docs nav-open' : 'docs'}>
       <header className="docs-head">
-        {top({
-          menu: <MenuButton open={open} onToggle={() => setOpen(!open)} />,
-          actions: (
-            <div className="docs-actions" data-region="actions" ref={regionRef('actions')} />
-          ),
-        })}
+        {top({ menu: <MenuButton open={open} onToggle={() => setOpen(!open)} /> })}
       </header>
       {open && (
         <button
@@ -85,7 +71,7 @@ export const DocsFrame = ({
             <SidebarContent aria-label="Navigation menu">
               {switcher}
               <div data-region="side" ref={regionRef('side')} />
-              {list}
+              <div data-region="nav" ref={regionRef('nav')} />
             </SidebarContent>
           </Sidebar>
         </div>
@@ -97,17 +83,10 @@ export const DocsFrame = ({
             <main className="docs-main" data-region="main">
               {children}
             </main>
-            <aside
-              className="docs-aside"
-              aria-label="Page details"
-              data-region="aside"
-              ref={regionRef('aside')}
-            />
           </div>
           <div className="docs-bottom" data-region="bottom" ref={regionRef('bottom')} />
         </div>
       </div>
-      <div data-region="notices" ref={regionRef('notices')} hidden />
     </div>
   );
 };

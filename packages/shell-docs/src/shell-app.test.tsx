@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Region, useAppShell } from '@agentage/app';
-import type { Discovery, Session } from '@agentage/shell-core';
+import { createView, type Discovery, type Session } from '@agentage/shell-core';
 import { fakeHost } from '@agentage/shell-core/test-support';
 import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -30,32 +30,18 @@ const doc = (...ids: string[]): Discovery => ({
   extensions: ids.map((id, i) => row(id, i + 1)),
 });
 
-const GROUPS = [
-  {
-    title: 'Guides',
-    items: [
-      { title: 'Overview', path: '' },
-      { title: 'Getting started', path: 'guide/start' },
-    ],
-  },
-  {
-    title: 'Reference',
-    items: [
-      { title: 'Kit routes', path: 'api/kit' },
-      { title: 'Docs routes', path: 'api/docs' },
-    ],
-  },
-];
-
 const AppA = () => {
-  const { setPages, setNav } = useAppShell();
+  const { setPages, setActions, navigate } = useAppShell();
   useEffect(() => {
     setPages([
       { title: 'Guides', path: '' },
       { title: 'API', path: 'api' },
     ]);
-    setNav(GROUPS);
-  }, [setPages, setNav]);
+    setActions([
+      { label: 'Edit page', icon: <i />, pinned: true, onSelect: () => undefined },
+      { label: 'Copy link', onSelect: () => undefined },
+    ]);
+  });
   return (
     <div>
       <h1>App A</h1>
@@ -65,8 +51,8 @@ const AppA = () => {
       <Region name="lead">
         <span>lead text</span>
       </Region>
-      <Region name="aside">
-        <p>aside text</p>
+      <Region name="nav">
+        <button onClick={() => navigate('guide/start')}>Getting started</button>
       </Region>
     </div>
   );
@@ -91,7 +77,7 @@ const start = async (
   for (const [url, mod] of Object.entries(apps)) host.modules.set(url, mod);
   const div = document.body.appendChild(document.createElement('div'));
   root = createRoot(div);
-  await act(async () => root?.render(<ShellApp deps={host.deps} />));
+  await act(async () => root?.render(<ShellApp deps={host.deps} view={createView('web')} />));
   await flush();
   await flush();
   return host;
@@ -101,14 +87,6 @@ const links = () =>
   [...document.querySelectorAll('.docs-top [aria-label="Sections"] a')] as HTMLAnchorElement[];
 const current = () => document.querySelector('[aria-current="page"]')?.textContent;
 const clickEl = (el: Element | null | undefined) => act(async () => (el as HTMLElement).click());
-const navRows = () =>
-  [...document.querySelectorAll('[aria-label="Documentation"] [role="treeitem"]')].map(
-    (r) => r.textContent
-  );
-const rowOf = (text: string) =>
-  [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find(
-    (r) => r.textContent === text
-  )!;
 const search = (value: string) =>
   act(async () => {
     const field = document.querySelector<HTMLInputElement>('input[type="search"]')!;
@@ -144,17 +122,23 @@ const primaryDoc = (primary: string, ...ids: string[]): Discovery => ({
 
 // The route the shell gives the app must keep its identity while the raw route and the host stand:
 // a new object on every shell render restarts every effect of the app that reads the shell, and
-// the setNav of the app renders the shell again: a maximum update loop (a crash in the browser).
+// the setPages of the app renders the shell again: a maximum update loop (a crash in the browser).
 describe('the identity of the route the app reads', () => {
   let navRuns = 0;
   const NavApp = () => {
     const shell = useAppShell();
     useEffect(() => {
       navRuns += 1;
-      shell.setNav(GROUPS);
-      return () => shell.setNav(null);
+      shell.setPages([{ title: 'Guides', path: '' }]);
     }, [shell]);
-    return <h1>Nav app</h1>;
+    return (
+      <>
+        <h1>Nav app</h1>
+        <Region name="nav">
+          <p>Guides</p>
+        </Region>
+      </>
+    );
   };
   const apps = { '/app/docs/app-1.js': NavApp };
 
@@ -173,8 +157,7 @@ describe('the identity of the route the app reads', () => {
     expect(document.querySelector('[data-error-card]')).toBeNull();
     expect(document.querySelector('[data-app="docs"]')).not.toBeNull();
     expect(document.querySelector('[data-app="docs"]')?.textContent).toContain('Nav app');
-    expect(navRows()).toContain('Guides');
-    expect(navRows()).toContain('Reference');
+    expect(region('nav')?.textContent).toBe('Guides');
     expect(errors.join('\n')).not.toContain('Maximum update depth');
   };
 
@@ -238,14 +221,6 @@ describe('the primary row (D5)', () => {
     expect(location.pathname).toBe('/');
     await clickEl(links()[1]);
     expect(location.pathname).toBe('/a/api');
-  });
-
-  it('the nav of the primary row keeps the row form over a kept name', async () => {
-    await start('/connect', primaryDoc('a', 'a', 'b'));
-    await clickEl(rowOf('Reference'));
-    await clickEl(rowOf('Kit routes'));
-    expect(location.pathname).toBe('/a/api/kit');
-    expect(document.querySelector('[data-page="not-found"]')).toBeNull();
   });
 
   it('the switcher marks the primary row as the current one', async () => {
@@ -318,12 +293,22 @@ describe('page states', () => {
 });
 
 describe('regions', () => {
-  it('wires every region node; aside and lead hold what the app gave', async () => {
+  it('wires every region node; nav and lead hold what the app gave', async () => {
     await start('/a', doc('a'));
-    for (const name of ['lead', 'aside', 'notices', 'bottom'])
-      expect(region(name), name).not.toBeNull();
-    expect(region('aside')?.textContent).toBe('aside text');
+    for (const name of ['lead', 'side', 'nav', 'bottom']) expect(region(name), name).not.toBeNull();
+    expect(region('nav')?.textContent).toBe('Getting started');
     expect(region('lead')?.textContent).toBe('lead text');
+    expect(region('aside')).toBeNull();
+    expect(region('actions')).toBeNull();
+  });
+
+  it('draws setActions in the top bar: pinned with an icon as a button, the rest in "..."', async () => {
+    await start('/a', doc('a'));
+    const bar = document.querySelector('.docs-actions')!;
+    expect([...bar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Edit page',
+      'More actions',
+    ]);
   });
 });
 
@@ -417,41 +402,13 @@ describe('notices', () => {
 });
 
 describe('the navbar', () => {
-  it('renders the groups of the app and marks the current item', async () => {
-    await start('/a/api/kit', doc('a'));
-    expect(navRows()).toEqual(['Guides', 'Reference', 'Kit routes', 'Docs routes']);
-    expect(rowOf('Kit routes').getAttribute('aria-selected')).toBe('true');
-    expect(rowOf('Reference').getAttribute('aria-expanded')).toBe('true');
-    expect(rowOf('Guides').getAttribute('aria-expanded')).toBe('false');
-  });
-
-  it('an item opens its page; a group toggle is kept in sessionStorage', async () => {
-    await start('/a/api/kit', doc('a'));
-    await clickEl(rowOf('Docs routes'));
-    expect(location.pathname).toBe('/a/api/docs');
-    await clickEl(rowOf('Guides'));
-    expect(rowOf('Guides').getAttribute('aria-expanded')).toBe('true');
-    expect(JSON.parse(sessionStorage.getItem('ag.docs.nav') ?? '{}')).toMatchObject({
-      Guides: true,
-    });
-  });
-
-  it('the group of the active item stays open when it is clicked', async () => {
-    await start('/a/api/docs', doc('a'));
-    await clickEl(rowOf('Reference'));
-    expect(rowOf('Reference').getAttribute('aria-expanded')).toBe('true');
-  });
-
-  it('the search writes ?q=, filters by title and opens every group', async () => {
+  it('the search writes ?q= for the app to read', async () => {
     await start('/a', doc('a'));
     await search('ROUTES');
     expect(location.search).toBe('?q=ROUTES');
-    expect(navRows()).toEqual(['Reference', 'Kit routes', 'Docs routes']);
-    await search('');
-    expect(navRows()).toContain('Guides');
   });
 
-  it('draws the side region above the nav list, inside the navbar', async () => {
+  it('draws the side region above the nav region, inside the navbar', async () => {
     await start('/a', doc('a'));
     const side = region('side')!;
     expect(region('nav-bar')?.contains(side)).toBe(true);
@@ -489,7 +446,7 @@ describe('the drawer', () => {
     expect(docs()?.classList.contains('nav-open')).toBe(false);
     await clickEl(menu());
     expect(docs()?.classList.contains('nav-open')).toBe(true);
-    await clickEl(rowOf('Getting started'));
+    await clickEl(region('nav')?.querySelector('button'));
     expect(location.pathname).toBe('/a/guide/start');
     expect(docs()?.classList.contains('nav-open')).toBe(false);
   });
@@ -497,7 +454,7 @@ describe('the drawer', () => {
   it('stays closed when the user comes back to the page it was opened on', async () => {
     await start('/a', doc('a'));
     await clickEl(menu());
-    await clickEl(rowOf('Getting started'));
+    await clickEl(region('nav')?.querySelector('button'));
     await act(async () => history.replaceState(null, '', '/a'));
     await act(async () => window.dispatchEvent(new PopStateEvent('popstate')));
     expect(docs()?.classList.contains('nav-open')).toBe(false);

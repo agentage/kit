@@ -11,31 +11,31 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
+const root = (entry: string, onEnd: () => void) => (
+  <AppRoot
+    id="memory"
+    title="Memory"
+    entry={entry}
+    App={() => null}
+    host={{} as never}
+    view={{} as never}
+    shell={{} as ShellPort}
+    route={{ path: '', query: {} }}
+    store={{} as never}
+    regions={createRegionHost()}
+    onEnd={onEnd}
+  />
+);
+
 describe('AppRoot', () => {
-  it('clears the nav section and the nav groups of its app when it unmounts', async () => {
-    const setNavSection = vi.fn();
-    const setNav = vi.fn();
-    const shell = { setNavSection, setNav } as unknown as ShellPort;
-    const root = createRoot(document.createElement('div'));
-    await act(async () =>
-      root.render(
-        <AppRoot
-          id="memory"
-          title="Memory"
-          entry="/app/memory/a.js"
-          App={() => null}
-          host={{} as never}
-          shell={shell}
-          route={{ path: '', query: {} }}
-          store={{} as never}
-          regions={createRegionHost()}
-        />
-      )
-    );
-    expect(setNavSection).not.toHaveBeenCalled();
-    expect(setNav).not.toHaveBeenCalled();
-    act(() => root.unmount());
-    expect(setNavSection).toHaveBeenCalledWith(null);
-    expect(setNav).toHaveBeenCalledWith(null);
+  it('ends the app (the shell clears what it set) on unmount and on a new build', async () => {
+    const onEnd = vi.fn();
+    const r = createRoot(document.createElement('div'));
+    await act(async () => r.render(root('/app/memory/a.js', onEnd)));
+    expect(onEnd).not.toHaveBeenCalled();
+    await act(async () => r.render(root('/app/memory/b.js', onEnd)));
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    act(() => r.unmount());
+    expect(onEnd).toHaveBeenCalledTimes(2);
   });
 });

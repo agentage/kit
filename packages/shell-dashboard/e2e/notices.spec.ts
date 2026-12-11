@@ -14,7 +14,9 @@ for (const width of [1280, 400]) {
   test.describe(`notices at ${width} px`, () => {
     test.use({ viewport: { width, height: 800 } });
 
-    test('one toast per kind, axe 0; the inbox keeps them after 5 s', async ({ page }) => {
+    test('one toast per kind, axe 0; they leave after 5 s and no inbox keeps them', async ({
+      page,
+    }) => {
       await page.goto('/probe');
       for (const name of ['Notify', 'Say ok', 'Say error'])
         await main(page).getByRole('button', { name, exact: true }).click();
@@ -23,16 +25,7 @@ for (const width of [1280, 400]) {
       await page.screenshot({ path: `${SHOTS}toasts-${width}.png` });
       expect(await axe(page)).toEqual([]);
       await expect(toasts).toHaveCount(0, { timeout: 7000 });
-      const inboxBtn =
-        width < 760
-          ? page.locator('[data-region="mobile-header"]').getByRole('button', { name: 'Inbox' })
-          : page.locator('[data-region="notices"] button');
-      await inboxBtn.click();
-      const inbox = page.locator('[data-inbox]');
-      for (const t of ['Notified', 'Saved', 'Broke']) await expect(inbox).toContainText(t);
-      await expect(page.locator('[data-region="notices"] .pill')).toBeHidden();
-      await page.screenshot({ path: `${SHOTS}inbox-${width}.png` });
-      expect(await axe(page)).toEqual([]);
+      await expect(page.getByRole('button', { name: 'Inbox' })).toHaveCount(0);
     });
 
     test('the title page menu of the open app, axe 0 while open', async ({ page }) => {
@@ -48,32 +41,35 @@ for (const width of [1280, 400]) {
   });
 }
 
-test('the open app lists its nav section below the app rows; axe 0', async ({ page }) => {
-  await page.goto('/probe/work');
-  const group = page.getByRole('group', { name: 'Memories' });
-  await expect(group.getByRole('link')).toHaveText(['personal', 'work', 'agentage']);
-  await expect(group.getByRole('link', { name: 'work' })).toHaveAttribute('aria-current', 'page');
+test('the open app with two pages lists them under its row; the nav region shows; axe 0', async ({
+  page,
+}) => {
+  await page.goto('/probe/runs');
+  const nav = page.locator('#nav');
+  const row = nav.getByRole('link', { name: 'Probe', exact: true }).first();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
   expect(await axe(page)).toEqual([]);
-  await group.getByRole('link', { name: 'agentage' }).click();
-  await expect(page).toHaveURL(/\/probe\/agentage$/);
-  await expect(group.getByRole('link', { name: 'agentage' })).toHaveAttribute(
-    'aria-current',
-    'page'
-  );
+  await row.press('ArrowLeft');
+  await expect(nav.getByRole('link', { name: 'Runs' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Fixture' }).click();
-  await expect(page.getByRole('group')).toHaveCount(0);
+  await expect(page.locator('[data-region="nav"]')).toBeEmpty();
 });
 
 test.describe('CLS with the app bars', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
+  // The page rows under the app row and the right panel button appear when the app registers; no other box may move.
   const cls = (page: Page) =>
     page.evaluate(
       () =>
         new Promise<number>((done) => {
+          type Shift = PerformanceEntry & { value: number; sources: { node: Node | null }[] };
+          const own = (n: Node | null) =>
+            !!(n instanceof Element ? n : n?.parentElement)?.closest('#nav, .tools');
           let sum = 0;
           new PerformanceObserver((list) => {
-            for (const e of list.getEntries() as (PerformanceEntry & { value: number })[])
-              sum += e.value;
+            for (const e of list.getEntries() as Shift[])
+              if (!e.sources.every((s) => own(s.node))) sum += e.value;
           }).observe({ type: 'layout-shift', buffered: true });
           setTimeout(() => done(sum), 800);
         })
@@ -83,7 +79,10 @@ test.describe('CLS with the app bars', () => {
     test(`a cold /probe fills the title menu and bottom bar with CLS 0 (bottom ${open ? 'open' : 'closed'})`, async ({
       page,
     }) => {
-      await page.addInitScript((o) => localStorage.setItem('ag.bot.open', o ? '1' : '0'), open);
+      await page.addInitScript(
+        (o) => localStorage.setItem('ag.bot.open.probe', o ? '1' : '0'),
+        open
+      );
       await page.goto('/probe');
       await expect(page.locator('[data-region="bottom"] .bhead')).toContainText('Probe log');
       await expect(page.getByRole('button', { name: 'Probe, pages' })).toBeVisible();

@@ -1,156 +1,170 @@
-import type { RegionName } from '@agentage/app';
-import { ChevronUp, PanelLeft } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ActionItem, HostKind, RegionInfo, RegionName, ViewSource } from '@agentage/app';
+import type { ShellRegions } from '@agentage/shell-core';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
-import { Aside } from './aside.js';
-import { CommandList } from './command-list.js';
+import { BottomPanel, useBottomOpen } from './bottom-panel.js';
+import { CenterHeader } from './center-header.js';
 import { frameCommands } from './commands.js';
-import type {
-  Account,
-  AsideState,
-  BottomState,
-  NavRow,
-  NavSectionView,
-  PageItem,
-} from './frame.types.js';
+import { FrameDialogs, KEYS, PALETTE, settingsOf, useFramePopups } from './dialogs.js';
+import type { Account, NavRow, PageItem, ShellExtras } from './frame.types.js';
+import { LeftPanel } from './left-panel.js';
 import { MobileHeader } from './mobile-header.js';
-import { Nav } from './nav.js';
-import { useLeadWatch } from './use-lead-watch.js';
-import { SidePane } from './side-pane.js';
-import { BOTTOM_SPLIT, Splitter } from './splitter.js';
-import { TitleMenu } from './title-menu.js';
+import { RightPanel } from './right-panel.js';
+import { SidePane, useSidePane } from './side-pane.js';
 import { useFrameState } from './use-frame-state.js';
-import { usePeek } from './use-peek.js';
+import { useNarrow } from './use-narrow.js';
+import { focusSoon } from './focus.js';
+import { initHost } from './host-state.js';
+import { useLeadWatch } from './use-lead-watch.js';
+import { FIRST_SECTION } from '../settings/settings-sections.js';
+import { useRightPanel } from './use-right-panel.js';
 
 export interface FrameProps {
+  // Whether the session is read, has a user (`in`) or none (`out`): out shows only the shell's own parts.
+  access?: 'pending' | 'in' | 'out';
+  // The center header shows no lead (the welcome and sign-in pages).
+  bare?: boolean;
+  // The name of a page the shell fills itself: the main box is then a shell area, not an app region.
+  shellPage?: string;
   rows: NavRow[];
   account: Account;
   version: string;
-  // The title in the actions bar (the open app's title).
+  // The title in the center header (the open app's title).
   title: string;
-  // The open app's pages: the title becomes a menu ("Overview ⌄").
+  // The open app's pages (the title menu) and page commands (setActions).
   pages?: PageItem[];
-  // The open app's titled nav list, below the app rows.
-  section?: NavSectionView | null;
-  aside: AsideState | null;
-  unread?: number;
-  // The bottom region shows only when an app fills it (S1.4.1); closed by default.
-  bottom?: BottomState | null;
-  // The installed apps and versions, listed in the account menu.
+  actions?: ActionItem[] | null;
+  // The `?tab=` of the URL and its writer; the right panel tabs follow it both ways.
+  tab: string | null;
+  setTab: (tab: string | null, push?: boolean) => void;
+  // The bar of the mounted `<Region name="bottom">`; none hides the bottom panel.
+  bottom?: RegionInfo;
+  // The installed apps and versions, listed in the account popover.
   apps?: { id: string; version: string }[];
+  extras?: ShellExtras;
+  // The session's host kind, shown by the desktop host select; null while unknown.
+  hostKind?: HostKind | null;
+  // The platform and the live layout of this page.
+  view: ViewSource;
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
+  // The popups and typed tabs the apps register; tests may leave them out.
+  slots?: Pick<ShellRegions, 'popups' | 'tabs'>;
   onNavigate: (href: string) => void;
-  onInbox?: () => void;
-  // The open app has a details aside: the command list gets "Toggle details".
-  onDetails?: () => void;
   children: ReactNode;
 }
 
-const navIcon = <PanelLeft className="i" aria-hidden="true" />;
-
-// Escape closes the aside last: after the command list, a menu (it prevents) and the drawer.
-const useAsideEscape = (aside: AsideState | null, busy: boolean) =>
-  useEffect(() => {
-    if (!aside || busy) return;
-    const onKey = (e: KeyboardEvent) => {
-      const inPopup = (e.target as Element | null)?.closest?.('[role="menu"], [role="dialog"]');
-      if (e.key === 'Escape' && !e.defaultPrevented && !inPopup) aside.onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [aside, busy]);
-
-// The frame of shell-samples/index.html (variant B): nav, main with actions, bottom, aside.
+// Three cards on the window: left (nav), center (the open app), right (tabs over their bodies).
 export const Frame = (p: FrameProps) => {
-  const state = useFrameState();
-  const peek = usePeek(state.navHidden);
-  const [wide, setWide] = useState(false);
+  const { popups, typed, section, setSettings, count } = useFramePopups(p.slots);
+  const state = useFrameState(popups, PALETTE);
   const group = useRef<HTMLDivElement>(null);
   useLeadWatch(group);
   useEffect(() => void (document.title = `${p.title} - agentage`), [p.title]);
-  const onInbox = p.onInbox ?? (() => undefined);
-  const commands = frameCommands(p, state);
-  useAsideEscape(p.aside, state.palette || state.drawer);
+  const app = p.rows.find((r) => r.current)?.id;
+  const x = p.extras ?? {};
+  const locked = p.access === 'out';
+  const right = useRightPanel({ tab: p.tab, setTab: p.setTab, seed: x.tab, typed, app });
+  const { tabs } = right;
+  const side = useSidePane();
+  const [bottomOpen, setBottomOpen] = useBottomOpen(app ?? '');
+  const narrow = useNarrow(p.view, () => tabs.open && tabs.closePanel(false));
+  const commands = frameCommands(
+    {
+      ...p,
+      onDetails: right.onDetails,
+      onSettings: () => setSettings(FIRST_SECTION),
+      onToggleRight: locked ? undefined : right.toggleRight,
+      onToggleBottom: p.bottom && (() => setBottomOpen(!bottomOpen)),
+    },
+    state
+  );
+  useEffect(() => initHost(p.hostKind ?? null, x.pickHost), [p.hostKind, x.pickHost]);
   return (
     <>
-      <div className={cn('app', p.aside && 'aside-open', p.aside && wide && 'aside-wide')}>
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      <div
+        className={cn(
+          'app',
+          tabs.open && !locked && 'r-open',
+          tabs.open && !locked && tabs.mode === 'full' && 'r-full',
+          narrow && 'narrow'
+        )}
+        data-popups={count || undefined}
+        data-tab-types={right.types.size || undefined}
+      >
         <MobileHeader
           account={p.account}
           version={p.version}
           apps={p.apps ?? []}
-          unread={p.unread ?? 0}
           onMenu={state.toggleNav}
-          onInbox={onInbox}
           onPalette={() => state.setPalette(true)}
-          onNavigate={p.onNavigate}
         />
-        <Nav
+        <LeftPanel
           rows={p.rows}
-          section={p.section ?? null}
-          account={p.account}
-          version={p.version}
-          apps={p.apps ?? []}
-          unread={p.unread ?? 0}
-          state={state}
-          peek={peek}
           regionRef={p.regionRef}
+          account={{ account: p.account, version: p.version }}
+          access={p.access}
+          state={state}
           onNavigate={p.onNavigate}
-          onInbox={onInbox}
+          onSettings={(s) => setSettings(s ?? FIRST_SECTION)}
+          platform={p.view.platform}
         />
-        <button
-          className="ib showbtn"
-          id="show"
-          aria-label="Show sidebar"
-          title="Show sidebar"
-          onClick={() => state.setNavHidden(false)}
-          {...peek.handlers}
-        >
-          {navIcon}
-        </button>
-        <div className="center">
-          <div className="abar" data-region="actions">
-            <div className="lgrp" ref={group}>
-              <div className="lead" data-region="lead" ref={p.regionRef('lead')} />
-              <TitleMenu title={p.title} pages={p.pages ?? []} onNavigate={p.onNavigate} />
-            </div>
-            <div className="agrp" ref={p.regionRef('actions')} />
-          </div>
-          {/* The bar spans side and main (frame.html), so a side pane that opens moves no bar. */}
+        <div className="center panel">
+          <CenterHeader
+            title={p.title}
+            pages={p.pages ?? []}
+            actions={p.actions ?? []}
+            navHidden={state.navHidden}
+            rightOpen={tabs.open}
+            bare={p.bare}
+            side={side}
+            group={group}
+            regionRef={p.regionRef}
+            onShowNav={() => (
+              state.setNavHidden(false),
+              focusSoon('nav [aria-label="Hide sidebar"]')
+            )}
+            onNavigate={p.onNavigate}
+            onToggleRight={locked ? undefined : right.toggleRight}
+            onShortcuts={() => popups.open(KEYS)}
+          />
+          <h1 className="sr-only">{p.title}</h1>
           <div className="split">
-            <SidePane regionRef={p.regionRef} />
-            <main data-region="main" aria-label={p.title}>
+            <SidePane regionRef={p.regionRef} side={side} />
+            <main
+              {...(p.shellPage ? { 'data-shell-area': p.shellPage } : { 'data-region': 'main' })}
+              id="main"
+              tabIndex={-1}
+              aria-label={p.title}
+            >
               {p.children}
             </main>
           </div>
-          <section
-            className="bottom"
-            data-region="bottom"
-            aria-label={p.bottom?.title ?? 'Bottom panel'}
-            hidden={!p.bottom}
-          >
-            <Splitter {...BOTTOM_SPLIT} />
-            <button
-              className="bhead"
-              aria-expanded={state.bottomOpen}
-              onClick={() => state.setBottomOpen(!state.bottomOpen)}
-            >
-              <span>{p.bottom?.title}</span>
-              {!!p.bottom?.count && <span className="err">{p.bottom.count}</span>}
-              <span className="sp" />
-              <ChevronUp className="i" aria-hidden="true" />
-            </button>
-            <div className="logs" ref={p.regionRef('bottom')} />
-          </section>
+          <BottomPanel
+            info={p.bottom}
+            open={bottomOpen}
+            onOpen={setBottomOpen}
+            regionRef={p.regionRef}
+          />
         </div>
-        <Aside aside={p.aside} regionRef={p.regionRef} onWide={setWide} />
+        {!locked && <RightPanel tabs={tabs} typed={typed} types={right.types} app={app} />}
       </div>
+      <div className="desk-reserve" aria-hidden="true" />
       <button
         className={cn('scrim', state.drawer && 'on')}
         aria-label="Close navigation"
         tabIndex={-1}
         onClick={() => state.setDrawer(false)}
       />
-      <CommandList open={state.palette} onOpenChange={state.setPalette} commands={commands} />
+      <FrameDialogs
+        popups={popups}
+        commands={commands}
+        section={section}
+        onSection={setSettings}
+        settings={settingsOf(p)}
+      />
     </>
   );
 };

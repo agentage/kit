@@ -97,6 +97,122 @@ The api validates the input: the screen shows the message of the error and does 
 
 Build the UI only from `@agentage/components`, by subpath (`@agentage/components/button`); `check` accepts `^0.21` to `^0.26`. Find components in the catalog <https://components.agentage.io>. The props are in `node_modules/@agentage/components/dist/components/<name>.d.ts`.
 
+### Fill the shell
+
+The shell is the frame. The app fills named places in it with `Region`, `Popup`, `PanelTab` and with calls of `useAppShell()`. Write only the content. Do not write markup that the shell owns (menu items, rows, bars, tabs).
+
+The frame is a grid of three panels. Each panel has one header row and one body. The boxes of a row touch with one 8 px gap, every header box is 28 px high at the same top, and every row spans the panel from edge to edge with a 1 px inset. The app fills the `region` and `api` boxes. The shell owns the `shell` boxes.
+
+![The shell grid: three panels; solid boxes are places the app fills, dashed boxes are shell areas](../packages/shell-dashboard/docs/shell-grid.svg)
+
+The same grid as text:
+
+```text
+ left                      center                                                      right
++-----------+-----------+ +-----------+------+-------+     +------------+-------+ +--------+-------+--------+
+| host      | history   | | side pane | lead | title | ... | setActions | tools | | tabs   | panel | window |
++-----------+-----------+ +-----------+------+-------+-----+------------+-------+ +--------+-------+--------+
+| search                | | side      | main                                  | | <PanelTab> body          |
++-----------------------+ |           | (the app root)                        | | (Details, History, ...)  |
+| pinned (when any)     | |           |                                       | |                          |
++-----------------------+ |           |                                       | |                          |
+| apps                  | |           |                                       | |                          |
+| (rows, declared items)| +-----------+---------------------------------------+ |                          |
++-----------------------+ | bottom (title, count, collapse)                    | |                          |
+| nav (Region)          | |                                                   | |                          |
++-----------------------+ +---------------------------------------------------+ +--------------------------+
+| account               |
++-----------------------+
+```
+
+`window` is the room of the desktop window buttons (desktop only). An app sends a notice with `notify`: the shell shows it as a toast for 5 s and keeps no history (an inbox is an extension).
+
+The left panel: the shell lists each installed extension and the items it declares, pinned extensions first; the open app can add its own list with `Region name="nav"`.
+
+| API                                                                                       | What goes there                                   | What the shell gives                                                                                                                                                                                    | What the app writes                                                 |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `children` (`main`, the default)                                                          | The page.                                         | The size and the clip. A skip link and focus target `#main`.                                                                                                                                            | The layout and the scroll box of the page.                          |
+| `<Region name="lead">`                                                                    | The path to the page, such as a breadcrumb.       | One row height, left of the title. It clips what does not fit.                                                                                                                                          | Links, short. Lead shows the path; the title select shows the page. |
+| `<Region name="side">`                                                                    | A tree or a list, left of the page.               | A pane of 200 to 420 px with a splitter. A toggle at the left of lead hides it (kept). A drawer on a phone. It shows only when filled.                                                                  | The tree. It handles its own keys and selection.                    |
+| `<Region name="nav">`                                                                     | The app's own list in the left panel, below Apps. | A box below the app rows. An empty region hides the box.                                                                                                                                                | A list built from `@agentage/components` (`NavTree`, `NavRow`).     |
+| `<Region name="bottom" title count?>`                                                     | A log or an activity list.                        | The bar (title, count, collapse button, a click on the bar toggles), the splitter while open, the open state per app.                                                                                   | The rows.                                                           |
+| `setPages([{ title, path }] \| null)`                                                     | The pages of the app.                             | The title select, the current page mark, navigation and focus. With 2 or more pages and no declared items, the pages are the items under the app row.                                                   | A title and a path (relative to `/{id}/`) for each page.            |
+| `setActions([{ label, icon?, onSelect, disabled?, pinned?, pressed? }] \| null)`          | The commands of the page.                         | Pinned items with an icon are icon buttons in the center header (tooltip and name = label, `aria-pressed` for `pressed`). The rest go in "...". Pinned items move into "..." when the header is narrow. | Labels, icons and handlers. No markup.                              |
+| `<Popup id title size>` with `openPopup(id)`, `closePopup()`                              | A dialog of the app, such as a rename form.       | The frame: title bar, close, drag, resize, focus trap, Escape, focus return, backdrop. One popup at a time in the whole shell.                                                                          | The body. Open it by its id.                                        |
+| `<PanelTab type title icon>` with `openTab(type, { key, title })`, `closeTab(type, key?)` | A tab type of the right panel, such as History.   | The tab in the strip, `?tab=<type>` or `?tab=<type>:<key>` in the URL (reload, Back, Forward), the keys, close, the New tab menu. The same type and key focuses the open tab.                           | The body of one tab, as a function of its `key`.                    |
+| `<PanelTab type="details">`                                                               | The details of the page.                          | The Details tab: its title and icon.                                                                                                                                                                    | The body. Open it with `openTab('details')`.                        |
+| `navigate(path)`, `notify({ text, kind? })`                                               | Go to a page of the app; send a notice.           | History, focus and the toast (5 s, no history).                                                                                                                                                         | The path or the text.                                               |
+
+Lifetime: the shell clears everything an app set (pages, actions, regions, popups) when the app unmounts, and parks its tabs until the user comes back. The setters are safe on every render: call them in an effect with no dependency list and return nothing. Equal values change nothing, and the newest `onSelect` runs.
+
+An extension can declare items under its row in the manifest, so they show before the app opens:
+
+```json
+"agentage": { "app": { "title": "Factory", "nav": [{ "title": "Runs", "path": "runs", "icon": "list" }] } }
+```
+
+Two more fields of `agentage.app` put an extension in the shell's own places:
+
+| Field      | Type                       | What the shell does                                                                                                                                                   |
+| ---------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pinned`   | `boolean`, default `false` | Lists the row in the first group of the left panel, above Apps, with no heading, by `order`, then title. For an extension a host installs with the shell (an inbox).  |
+| `settings` | `{ title?, path }`         | One entry under "Extensions" in the settings dialog (`title`, else the app title). Choosing it closes the dialog and opens `/{id}/{path}`; the page is the app's own. |
+
+```json
+"agentage": { "app": { "title": "Inbox", "icon": "bell", "pinned": true } }
+```
+
+```json
+"agentage": { "app": { "title": "Account", "settings": { "title": "Account", "path": "settings" } } }
+```
+
+`settings.path` follows the rules of a `nav` path (relative to `/{id}/`, no `.` or `..`). `agentage.app.settings` is a page of the app; it is not `agentage.settings`, the config values of the extension.
+
+#### Migration
+
+| Before                                             | Now                                                                        |
+| -------------------------------------------------- | -------------------------------------------------------------------------- |
+| `<Region name="actions">` with buttons             | `setActions([{ label, icon, pinned: true, onSelect }])`                    |
+| `setMenu([...])`                                   | `setActions([...])` (items without `pinned` go in "...")                   |
+| `<Region name="aside">` and `openAside('details')` | `<PanelTab type="details">{() => ...}</PanelTab>` and `openTab('details')` |
+| `closeAside()`                                     | `closeTab('details')`                                                      |
+| `?details=1`, `?inbox=1`                           | `?tab=details`; an inbox is an extension (`agentage.app.pinned`)           |
+| `setNavSection({ title, items })`                  | `<Region name="nav">` with a `NavTree`, or `agentage.app.nav` items        |
+| `<Region name="bottom">` with a separate bar call  | `<Region name="bottom" title count>`                                       |
+| `Split`, `useSplit`                                | `<Region name="side">`; the shell owns the splitter and the toggle         |
+| An effect that returns `() => setX(null)`          | Nothing: the shell clears on unmount                                       |
+
+### Platform, host and sign-in
+
+`useAppHost()` tells the app where it runs and lets it ask the shell to sign in or out. The shell keeps the session; no token reaches the page or the app.
+
+| Fact or call        | Type                                            | What the shell does                                                                                                                                                                                           |
+| ------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `platform`          | `'web' \| 'desktop'`                            | Reads it once at start: the desktop app user agent (or `?desktop=1`) is `desktop`. On `desktop` it shows the window buttons box, the drag regions and the host select.                                        |
+| `layout`            | `'wide' \| 'narrow' \| 'phone'`                 | Live: the component renders again when it changes. `phone` below 760 px (the same rule as the CSS), `narrow` below 1100 px after the interface zoom, else `wide`.                                             |
+| `host`              | `{ kind: 'cloud' \| 'local' \| 'hybrid', url }` | `kind` comes from `/shell/session`. A host sends `local` or `cloud` today; `hybrid` is served by the local adapter. An unknown kind mounts no app (an error card).                                            |
+| `user`              | `{ id, name?, email? } \| null`                 | The session user, the same one the account area shows.                                                                                                                                                        |
+| `scopes`            | `string[]`                                      | A hint only. A local host gives every verb of the own extension; a cloud host sends none (`[]`). Do not hide a write control because of `scopes`: call the api, the api decides (403).                        |
+| `signIn()`          | `() => void`                                    | Signed out: goes to the host's sign-in page and comes back to this page. Signed in: reads the session again.                                                                                                  |
+| `signOut()`         | `() => Promise<void>`                           | Ends the session where the host has a sign-out (a cloud host), then shows the sign-in screen. A local host has none: the call does nothing.                                                                   |
+| an api answer `401` | (inside `api` and `fetch`)                      | Reads the session again, once for a burst of 401s. No user: the sign-in screen, the app closes. Still signed in: the app gets the error (`AppApiError`, `status` 401). A `403` or `503` is only an app error. |
+
+The shell also reads the session again when the tab shows again, and every 5 minutes while it is visible.
+
+```tsx
+import { useAppHost } from '@agentage/extension/app';
+
+export const Where = () => {
+  const { platform, layout, host, user, signOut } = useAppHost();
+  return (
+    <p>
+      {platform}, {layout}, {host.kind}, {user?.name ?? 'signed out'}
+      <button onClick={() => void signOut()}>Sign out</button>
+    </p>
+  );
+};
+```
+
 ## 5. Share types
 
 A part imports only its own folder and `src/lib/`. Put the code that parts share in `src/lib/`, with its test beside it. `create` removes a `src/lib` file that no kept part imports. A type-only import (`import type`) from another part is allowed. A value import is refused by the `sealing` rule.

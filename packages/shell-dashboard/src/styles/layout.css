@@ -1,0 +1,882 @@
+/* The three-card layout. Every zone takes its sizes from these variables; the left app rows are the baseline. */
+:root {
+  --nav-full: 300px;
+  --aside-w: clamp(360px, 30vw, 520px);
+  --gap: 6px;
+  /* rows: nav, tree, settings sections, menus, tabs, fields */
+  --row-h: 30px;
+  --row-h-dense: 26px;
+  --row-px: 10px;
+  --row-mx: 8px;
+  --row-gap: 10px;
+  --row-r: 7px;
+  --row-stack: 1px;
+  --icon: 16px;
+  --icon-sm: 14px;
+  --stroke: 1.75px;
+  /* text */
+  --text-row: 13.5px;
+  --text-meta: 12px;
+  --text-head: 14px;
+  --text-h1: 22px;
+  --text-h2: 18px;
+  --text-h3: 15px;
+  --text-kbd: 11px;
+  --weight-normal: 400;
+  --weight-strong: 600;
+  /* chrome */
+  --head-h: 44px;
+  /* One control row at the panel's inner top edge plus the --box-gap under it. */
+  --head-row-h: 36px;
+  /* Equal space above and below the controls, so they sit in the middle of the bar. */
+  --head-pad: 4px;
+  --ib: 28px;
+  --ib-sm: 24px;
+  --ib-gap: 4px;
+  /* One gap between neighbor area boxes (the panel gap plus its two borders is the same 8px) and the air inside a stacked left box. */
+  --box-gap: 8px;
+  --box-pad: 3px;
+  --inset: calc(var(--row-mx) + var(--row-px));
+  --body-pad: var(--inset);
+  --r-card: 10px;
+  --r-pill: 999px;
+  --pop-r: var(--row-r);
+  --dlg-r: var(--r-card);
+  --shadow-pop: var(--shadow-popover);
+  --pop-pad: 4px;
+  --card-bg: var(--color-sidebar);
+  --window-bg: var(--color-background);
+  --line: var(--color-border);
+  --hover-bg: var(--color-accent);
+  /* chips, kbd, table heads, popovers */
+  --surface-2: var(--color-popover);
+  --reserve-w: 110px;
+  --reserve-h: 40px;
+  --z: 1;
+}
+/* Chrome text is not selectable (menus and dialogs are portals on body); real content is. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.md-body,
+.logs-body [role='row'],
+td,
+dd,
+.sel,
+input,
+textarea,
+[contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.contents {
+  display: contents;
+}
+.sp {
+  flex: 1;
+}
+.i {
+  width: var(--icon);
+  height: var(--icon);
+  stroke-width: var(--stroke);
+}
+/* the one small icon: chevrons and close x */
+.i.sm,
+.chev {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.meta {
+  font-size: var(--text-meta);
+  color: var(--color-muted-foreground);
+  white-space: nowrap;
+}
+.small,
+.muted.small {
+  font-size: var(--text-meta);
+}
+
+/* One icon button: 28px in headers, 24px nested in rows and fields. */
+.ib {
+  width: var(--ib);
+  height: var(--ib);
+  border-radius: var(--row-r);
+}
+.ib.sm {
+  width: var(--ib-sm);
+  height: var(--ib-sm);
+}
+.ib:hover,
+.ib[aria-expanded='true'],
+.ib[aria-pressed='true'] {
+  background: var(--hover-bg);
+  color: var(--color-foreground);
+}
+.ib[aria-pressed='true'] .i {
+  color: var(--color-primary);
+}
+.ib[aria-disabled='true'] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* One row: the left app rows; every list in the frame uses it. */
+.row {
+  height: var(--row-h);
+  margin: 0 var(--row-mx);
+  padding: 0 var(--row-px);
+  gap: var(--row-gap);
+  font-size: var(--text-row);
+  border-radius: var(--row-r);
+}
+/* One focus ring for every control of the frame. */
+:is(
+  .row,
+  .mi,
+  .tab,
+  .ib,
+  .toc button,
+  .md-body a,
+  .hostbtn,
+  .acct,
+  .clink,
+  .gtitle,
+  .skip,
+  .gnode
+):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+/* Text colour: nav lists (app rows, tree, settings sections, outline) rest muted and turn
+   foreground on hover and when current; menu and command list items are foreground. */
+.row:hover .meta,
+.row[aria-current] .meta,
+.lrow:hover .meta,
+.lrow:has([aria-current]) .meta {
+  color: var(--color-foreground);
+}
+.row > .kbd,
+.row > kbd,
+.row > .meta {
+  margin-left: auto;
+}
+
+/* One search or filter field: a row with a border; the icon sits where row icons sit. */
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--row-gap);
+  height: var(--row-h);
+  margin: 0 var(--row-mx);
+  padding: 0 4px 0 calc(var(--row-px) - 1px);
+  border-radius: var(--row-r);
+  border: 1px solid var(--line);
+  background: var(--window-bg);
+  color: var(--color-muted-foreground);
+  font-size: var(--text-row);
+  flex: none;
+  min-width: 0;
+}
+/* The left Search field: a little air before the action rows. */
+.lnav > .row.field {
+  margin-bottom: 6px;
+}
+.field:hover {
+  background: var(--window-bg);
+}
+.field:focus-within {
+  border-color: var(--color-ring);
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--color-foreground);
+  font: inherit;
+}
+.field input::placeholder {
+  color: var(--color-muted-foreground);
+}
+.field > .kbd,
+.field > kbd {
+  margin-left: auto;
+  margin-right: 4px;
+}
+.field .fend {
+  margin-left: auto;
+}
+
+/* Panels */
+@media (min-width: 760px) {
+  .app {
+    display: flex;
+    gap: var(--gap);
+    padding: var(--gap);
+    background: var(--window-bg);
+  }
+  .app > nav.side.panel,
+  .app > .center.panel,
+  .app > aside.insp.panel {
+    position: relative;
+    background: var(--card-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    min-width: 0;
+    min-height: 0;
+  }
+  .app > nav.side.panel {
+    flex: none;
+    width: var(--nav-full);
+  }
+  :root.nh .app > nav.side.panel {
+    display: none;
+  }
+  .app > .center.panel {
+    flex: 1;
+    min-width: 480px;
+    overflow: hidden;
+  }
+  .app > aside.insp.panel {
+    display: none;
+    flex: 0 1 var(--aside-w);
+    min-width: 360px;
+    visibility: visible;
+    flex-direction: column;
+  }
+  .app.r-open > aside.insp.panel {
+    display: flex;
+  }
+  .app.r-full > aside.insp.panel {
+    flex: 1;
+  }
+  /* A narrow window: the open right panel overlays the center instead of taking its width. */
+  .app.narrow:not(.r-full) > aside.insp.panel {
+    position: absolute;
+    top: var(--gap);
+    right: var(--gap);
+    bottom: var(--gap);
+    width: min(var(--aside-w), calc(100% - 2 * var(--gap)));
+    z-index: 20;
+    box-shadow: var(--shadow-pop);
+  }
+  .app.narrow {
+    position: relative;
+  }
+  .app.r-full > nav.side.panel,
+  .app.r-full > .center.panel,
+  .app.r-full aside.insp .rz {
+    display: none;
+  }
+}
+
+/* Resize handles: the library handle (a line and one grip), centred in the gap or on the pane edge. */
+.rz {
+  z-index: 6;
+  -webkit-app-region: no-drag;
+}
+.rz * {
+  -webkit-app-region: no-drag;
+}
+.rz-v {
+  top: 10px;
+  bottom: 10px;
+  background: transparent;
+}
+nav.side > .rz-v {
+  right: calc(-1 * var(--gap) / 2 - 1px);
+}
+aside.insp > .rz-v {
+  left: calc(-1 * var(--gap) / 2 - 1px);
+}
+.sidepane > .rz-v {
+  top: 0;
+  bottom: 0;
+  right: calc(var(--box-gap) / 2 - 1px);
+  background: var(--line);
+}
+/* The pane keeps --side-w and the drag base; its right padding is the gap, so main does not move. */
+.sidepane {
+  border-right: 0;
+  padding-right: var(--box-gap);
+}
+.bottom {
+  margin-top: var(--box-gap);
+}
+.bottom > .rz-h {
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--box-gap) / 2 - 1px);
+}
+
+/* One header row for the three panels. Every area box spans from the panel's inner edge to the next box
+   (one --box-gap) and is one control high; the first and last box keep the row inset as their own padding. */
+.phead,
+.lhead {
+  height: var(--head-row-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--box-gap);
+  min-width: 0;
+  padding: var(--head-pad) 0;
+  box-sizing: border-box;
+}
+/* The line is a shadow, not a border: the boxes then sit on the same 11 to 39 px band in all three headers. */
+.phead {
+  box-shadow: inset 0 -1px var(--line);
+}
+.lhost,
+.ngrp,
+.chead .lgrp,
+.chead .lead,
+.navshow,
+.sidetog,
+.tools,
+.agrp,
+.rtabs,
+.ricons,
+.winbox {
+  display: flex;
+  align-items: center;
+  gap: var(--ib-gap);
+  height: var(--ib);
+  flex: none;
+  min-width: 0;
+}
+.lhost {
+  flex: 1;
+  /* the logo centre sits on the nav icon column below */
+  padding-left: calc(var(--inset) - 2px);
+}
+.lhead .brand {
+  margin-right: 6px;
+}
+.ngrp,
+.chead > .tools,
+.rhead > .ricons {
+  padding-right: var(--row-mx);
+}
+.navshow,
+.sidetog {
+  padding-left: var(--row-mx);
+}
+.navshow + .sidetog {
+  padding-left: 0;
+}
+/* The side pane toggle shows only while the app fills the pane (side-pane.tsx sets data-side). */
+.center:not([data-side]) .sidetog {
+  display: none;
+}
+.chead .lgrp {
+  flex: 1;
+  gap: var(--box-gap);
+}
+.rtabs {
+  flex: 1;
+  /* the first icon lines up with the body text inset below */
+  padding-left: calc(var(--body-pad) - (var(--ib) - var(--icon)) / 2);
+}
+/* The lead starts at the panel edge; its padding keeps the app's crumbs at the body inset. */
+.chead .lead {
+  flex: 0 1 auto;
+  overflow: hidden;
+  gap: 2px;
+  padding-left: var(--body-pad);
+}
+/* For one synchronous read (actions-bar.tsx): the lead at its full width, never painted. */
+.chead.measure .lead,
+.chead.measure .lead * {
+  flex-shrink: 0;
+  max-width: none;
+}
+.navshow + .lead,
+.center[data-side] .sidetog + .lead,
+.navshow + .sidetog + .lead {
+  padding-left: 0;
+}
+/* Empty, it stays a thin box, so the title text still starts at the body inset (the title pads 8px). */
+.chead .lead:empty {
+  display: flex;
+  padding-left: calc(var(--body-pad) - var(--box-gap) - 8px);
+}
+.navshow + .lead:empty,
+.center[data-side] .sidetog + .lead:empty,
+.navshow + .sidetog + .lead:empty {
+  display: none;
+}
+/* Crumbs and title read as one line: one size and font; crumbs muted, the current page foreground. */
+.chead .ttl {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-left: 0;
+  padding: 0 6px 0 8px;
+  height: var(--ib);
+  border-radius: var(--row-r);
+  font-size: var(--text-row);
+  font-weight: var(--weight-strong);
+  color: var(--color-foreground);
+}
+/* The page select looks like the host select: one select style in the shell. */
+.chead button.ttl {
+  border: 1px solid var(--line);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-normal);
+}
+.chead .ttl .i {
+  width: 14px;
+  height: 14px;
+}
+.chead .ttl:hover,
+.chead .ttl[aria-expanded='true'] {
+  background: var(--hover-bg);
+}
+[data-slot='dropdown-menu-item'] .lbl {
+  flex: 1;
+}
+.mcheck {
+  color: var(--color-foreground);
+}
+.mcheck.off {
+  visibility: hidden;
+}
+.chead .agrp:empty,
+.chead .agrp:empty + .tools > .vdiv {
+  display: none;
+}
+.vdiv {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+  margin: 0 4px;
+}
+.center main {
+  overflow: hidden;
+}
+
+/* left: the nav, apps and app section boxes span the panel; their rows keep the row inset */
+nav.side .mid {
+  padding: 0 0 var(--box-gap);
+  gap: var(--box-gap);
+}
+/* The padding lives inside each box, so every panel body starts at the header's bottom edge. */
+.lnav,
+.lgroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-stack);
+  padding: var(--box-pad) 0;
+}
+.ghead {
+  display: flex;
+  align-items: center;
+  height: var(--row-h-dense);
+  margin: 0 var(--row-mx);
+  padding: 0 4px 0 var(--row-px);
+}
+.gtitle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-meta);
+  color: var(--color-muted-foreground);
+}
+.gtitle {
+  min-height: var(--ib-sm);
+}
+.gtitle .chev {
+  opacity: 0;
+  transition: transform 0.12s;
+}
+.gtitle[aria-expanded='true'] .chev {
+  transform: rotate(90deg);
+}
+.ghead:hover .chev {
+  opacity: 1;
+}
+.lrow {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.lrow > .row {
+  padding-right: calc(var(--ib-sm) + var(--row-px));
+}
+.rslot {
+  position: absolute;
+  right: calc(var(--row-mx) + 3px);
+  top: 0;
+  height: var(--row-h);
+  width: var(--ib-sm);
+  display: grid;
+  align-items: center;
+  justify-items: center;
+}
+.rstat,
+.racts {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.racts {
+  visibility: hidden;
+}
+/* The actions stay while their menu is open, so Escape can give focus back to the trigger. */
+.lrow:hover .racts,
+.lrow:focus-within .racts,
+.lrow:has(.racts [aria-expanded='true']) .racts {
+  visibility: visible;
+}
+.lrow:hover .rstat:has(+ .racts),
+.lrow:focus-within .rstat:has(+ .racts),
+.lrow:has(.racts [aria-expanded='true']) .rstat {
+  visibility: hidden;
+}
+/* An app row with items: the chevron sits left of the status slot. */
+.lrow[data-items] > .row {
+  padding-right: calc(2 * var(--ib-sm) + var(--row-px));
+}
+.achev {
+  position: absolute;
+  top: calc((var(--row-h) - var(--ib-sm)) / 2);
+  right: calc(var(--row-mx) + 3px + var(--ib-sm));
+  color: var(--color-muted-foreground);
+}
+.achev[aria-expanded='true'] {
+  background: none;
+}
+.achev:hover {
+  background: var(--hover-bg);
+}
+.achev .chev {
+  transition: transform 0.12s;
+}
+.achev[aria-expanded='true'] .chev {
+  transform: rotate(90deg);
+}
+/* The app's own list (`Region name="nav"`): a box only while it has content. */
+.lapp:empty {
+  display: none;
+}
+/* It scrolls on its own, so a long list never pushes the shell boxes or adds a panel scrollbar. */
+nav.side .mid > .lapp {
+  flex: 0 1 auto;
+  min-height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sdot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.sdot.running {
+  background: var(--color-success);
+}
+.sdot.failed {
+  background: var(--color-destructive);
+}
+.sdot.stopped {
+  background: var(--color-muted-foreground);
+}
+.sdot.ok {
+  background: var(--color-success);
+}
+.sdot.bad {
+  background: var(--color-destructive);
+}
+.row.more {
+  color: var(--color-muted-foreground);
+  font-size: var(--text-row);
+}
+/* A nav section row indents 14px a level (depth 0 to 3), as the tree does. */
+a.row[data-depth='1'] {
+  padding-left: calc(var(--row-px) + 14px);
+}
+a.row[data-depth='2'] {
+  padding-left: calc(var(--row-px) + 28px);
+}
+a.row[data-depth='3'] {
+  padding-left: calc(var(--row-px) + 42px);
+}
+nav.side .foot {
+  height: 48px;
+  gap: var(--ib-gap);
+  padding: 0 var(--row-mx);
+}
+.acctslot,
+.acctslot > .mwrap {
+  flex: 1;
+  min-width: 0;
+}
+nav.side .acct {
+  height: var(--row-h);
+  padding: 0 6px;
+  gap: 8px;
+  font-size: var(--text-row);
+}
+nav.side .acct .who b {
+  font-size: var(--text-row);
+  font-weight: var(--weight-strong);
+}
+nav.side .acct .who span {
+  font-size: var(--text-meta);
+  color: var(--color-muted-foreground);
+}
+nav.side .acct .av {
+  width: 22px;
+  height: 22px;
+}
+
+/* One popover and menu look: the shell's own popovers and the library menus (overrides.css). */
+.pop {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--pop-r);
+  box-shadow: var(--shadow-pop);
+  padding: var(--pop-pad);
+  z-index: 40;
+}
+.pop hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: var(--pop-pad) 0;
+}
+.mwrap > .pop.apop {
+  top: auto;
+  bottom: calc(100% + 8px);
+  width: 300px;
+}
+.aphead {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px var(--row-px);
+}
+.av.lg {
+  width: 32px;
+  height: 32px;
+  font-size: var(--text-meta);
+}
+.apname b {
+  font-weight: var(--weight-strong);
+}
+.apwho {
+  min-width: 0;
+  flex: 1;
+}
+.apname {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-row);
+}
+.mi {
+  display: flex;
+  align-items: center;
+  gap: var(--row-gap);
+  width: 100%;
+  height: var(--row-h);
+  padding: 0 var(--row-px);
+  border-radius: var(--row-r);
+  font-size: var(--text-row);
+}
+.mi .lbl {
+  flex: 1;
+}
+.mi {
+  color: var(--color-foreground);
+}
+.mi:hover,
+.mi:focus-visible {
+  background: var(--hover-bg);
+}
+.mi[aria-disabled='true'] {
+  color: var(--color-muted-foreground);
+  cursor: default;
+}
+.soon {
+  font-size: var(--text-meta);
+  color: var(--color-muted-foreground);
+}
+.hostbtn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--ib);
+  padding: 0 6px 0 8px;
+  border-radius: var(--row-r);
+  border: 1px solid var(--line);
+  font-size: var(--text-meta);
+}
+.hostbtn:hover,
+.hostbtn[aria-expanded='true'] {
+  background: var(--hover-bg);
+}
+.mwrap {
+  position: relative;
+}
+.mwrap > .pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 200px;
+}
+.mwrap > .pop[hidden] {
+  display: none;
+}
+.tools .mwrap > .pop {
+  left: auto;
+  right: 0;
+}
+.mlist {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+/* right */
+/* The strip scrolls sideways (no bar); a tab never gets narrower than an icon and a short title. */
+.tabs {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ib-gap);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--ib);
+  max-width: 180px;
+  min-width: 96px;
+  flex: 0 1 auto;
+  border-radius: var(--row-r);
+  padding: 0 2px 0 8px;
+  font-size: var(--text-row);
+  color: var(--color-muted-foreground);
+}
+.tab:hover,
+.tab[data-active] {
+  background: var(--hover-bg);
+  color: var(--color-foreground);
+}
+/* current: the leading icon in the accent; the close x stays muted */
+.tab[data-active] > .i:first-child {
+  color: var(--color-primary);
+}
+.tab .lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tabx {
+  display: grid;
+  place-items: center;
+  width: var(--ib-sm);
+  height: var(--ib-sm);
+  border-radius: var(--row-r);
+  flex: none;
+  color: var(--color-muted-foreground);
+}
+.tabx:hover {
+  background: var(--card-bg);
+  color: var(--color-foreground);
+}
+.rbody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rapp {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* Tab bodies sit on the panel: a library surface on bg-background takes the panel colour. */
+.rtyped {
+  --color-background: var(--card-bg);
+  overflow: auto;
+}
+.rtyped[hidden] {
+  display: none;
+}
+
+/* desktop mode: drag regions and the reserved top-right block */
+.desk-reserve {
+  display: none;
+}
+:root.desktop .desk-reserve {
+  display: block;
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: calc(var(--reserve-w) / var(--z));
+  height: calc(var(--reserve-h) / var(--z));
+  pointer-events: none;
+  z-index: 100;
+  /* The desktop overlay view sits here: a drag region below it would take its clicks. */
+  -webkit-app-region: no-drag;
+}
+:root.desktop .lhead,
+:root.desktop .phead {
+  -webkit-app-region: drag;
+}
+:root.desktop :is(button, a, input, label, [role='tab'], [role='separator'], .lead, .agrp) {
+  -webkit-app-region: no-drag;
+}
+/* The window buttons box: last in the right header, or in the center header while the right panel is
+   closed. It ends at the panel edge and spans the reserve left of it (window px, so divide by the zoom). */
+.winbox {
+  display: none;
+}
+:root.desktop .winbox {
+  display: flex;
+  width: calc(var(--reserve-w) / var(--z) - var(--gap) - 1px);
+  -webkit-app-region: no-drag;
+}
+:root.desktop .app.r-open .chead > .winbox {
+  display: none;
+}
+/* Before the window buttons box, the row inset belongs to that box. */
+:root.desktop .rhead > .ricons,
+:root.desktop .app:not(.r-open) .chead > .tools {
+  padding-right: 0;
+}
+
+/* Skip link: the first Tab stop, shown only while focused. */
+.skip {
+  position: fixed;
+  top: var(--gap);
+  left: var(--gap);
+  z-index: 200;
+  padding: 0 var(--row-px);
+  height: var(--row-h);
+  display: flex;
+  align-items: center;
+  border-radius: var(--row-r);
+  background: var(--surface-2);
+  color: var(--color-foreground);
+  font-size: var(--text-row);
+  transform: translateY(-200%);
+}
+.skip:focus {
+  transform: none;
+}
+main:focus {
+  outline: none;
+}

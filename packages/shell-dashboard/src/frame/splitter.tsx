@@ -1,3 +1,4 @@
+import { ResizableHandle } from '@agentage/components/resizable';
 import { useRef, useState } from 'react';
 import { rootVarPx, writeStore } from '../lib/storage.js';
 
@@ -17,6 +18,10 @@ interface SplitterSpec {
   label: string;
   className?: string;
 }
+
+// Pointer moves are window px; CSS zoom on <html> makes a CSS px larger.
+const zoomOf = () =>
+  Number(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1;
 
 const clamp = (n: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, n)));
 
@@ -45,26 +50,28 @@ export const Splitter = (spec: SplitterSpec) => {
   };
   return (
     // The WAI splitter pattern: a focusable separator with a value, moved by keys and drag.
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-    <div
-      className={`sep ${spec.vertical ? 'h' : 'v'}${dragging ? ' drag' : ''} ${spec.className ?? ''}`}
-      role="separator"
-      aria-orientation={spec.vertical ? 'horizontal' : 'vertical'}
+    <ResizableHandle
+      direction={spec.vertical ? 'vertical' : 'horizontal'}
+      withGrip
+      dragging={dragging}
+      className={`absolute rz ${spec.vertical ? 'rz-h' : 'rz-v'} ${spec.className ?? ''}`}
       aria-label={spec.label}
       aria-valuenow={value}
       aria-valuemin={spec.min}
       aria-valuemax={spec.max()}
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-      tabIndex={0}
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        drag.current = { start: pos(e), base: value };
+        // The rendered size is the base: a flex panel can be narrower than its variable.
+        const box = e.currentTarget.parentElement?.getBoundingClientRect();
+        const size = box ? (spec.vertical ? box.height : box.width) / zoomOf() : value;
+        drag.current = { start: pos(e), base: Math.round(size) || value };
         setDragging(true);
         document.body.classList.add('dragging');
       }}
       onPointerMove={(e) => {
-        if (drag.current) apply(drag.current.base + spec.sign * (pos(e) - drag.current.start));
+        const d = drag.current;
+        if (d) apply(d.base + (spec.sign * (pos(e) - d.start)) / zoomOf());
       }}
       onPointerUp={end}
       onPointerCancel={end}
@@ -89,7 +96,7 @@ export const Splitter = (spec: SplitterSpec) => {
 export const NAV_SPLIT = {
   cssVar: '--nav-full',
   storeKey: 'ag.nav',
-  fallback: 280,
+  fallback: 300,
   min: 232,
   max: () => 420,
   sign: 1,
@@ -99,11 +106,12 @@ export const NAV_SPLIT = {
 export const ASIDE_SPLIT = {
   cssVar: '--aside-w',
   storeKey: 'ag.aside',
-  fallback: 360,
-  min: 280,
-  max: () => 640,
+  // The default is clamp(360px, 30vw, 520px) in layout.css; a stored width wins.
+  fallback: 440,
+  min: 360,
+  max: () => Math.max(360, Math.round(window.innerWidth * 0.7)),
   sign: -1,
-  label: 'Resize aside',
+  label: 'Resize right panel',
 } as const satisfies SplitterSpec;
 
 export const SIDE_SPLIT = {

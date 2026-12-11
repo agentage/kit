@@ -103,6 +103,10 @@ The shell is the frame. The app fills named places in it with `Region`, `Popup`,
 
 The frame is a grid of three panels. Each panel has one header row and one body. The boxes of a row touch with one 8 px gap, every header box is 28 px high at the same top, and every row spans the panel from edge to edge with a 1 px inset. The app fills the `region` and `api` boxes. The shell owns the `shell` boxes.
 
+![The shell grid: three panels; solid boxes are places the app fills, dashed boxes are shell areas](../packages/shell-dashboard/docs/shell-grid.svg)
+
+The same grid as text:
+
 ```text
  left                      center                                                      right
 +-----------+-----------+ +-----------+------+-------+     +------------+-------+ +--------+-------+--------+

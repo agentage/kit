@@ -22,7 +22,10 @@ const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 const trap = (e: KeyboardEvent, box: HTMLElement) => {
-  const all = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent);
+  // A roving group (radios, tabs) has one Tab stop: its other items have tabIndex -1.
+  const all = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (el) => el.offsetParent && el.tabIndex >= 0
+  );
   const first = all[0];
   const last = all.at(-1);
   if (!first || !last) return;

@@ -25,7 +25,19 @@ const Profile = () => (
     label="Account"
     rows={[
       [USER.name, 'demo@example.test', USER.plan],
-      [USER.id, 'User id', 'id', <CopyButton key="c" text={USER.id} label="Copy user id" />],
+      [
+        USER.id,
+        'User id',
+        'id',
+        <CopyButton
+          key="c"
+          text={USER.id}
+          label="Copy user id"
+          iconOnly
+          size="sm"
+          variant="ghost"
+        />,
+      ],
     ]}
   />
 );

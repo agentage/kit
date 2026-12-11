@@ -1,3 +1,4 @@
+import { IconButton } from '@agentage/components/icon-button';
 import { ChevronRight, ChevronsUpDown, FileText, Folder, Search } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { childrenOf, countIn, NOTES } from './memory-notes.js';
@@ -84,13 +85,14 @@ export const MemoryTree = (p: Props) => {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
-          <button
+          <IconButton
             className="ib sm fend"
-            aria-label="Collapse folders"
+            size="sm"
+            label="Collapse folders"
+            icon={<ChevronsUpDown className="i sm" aria-hidden="true" />}
+            tooltip={false}
             onClick={() => setOpen(new Set())}
-          >
-            <ChevronsUpDown className="i sm" aria-hidden="true" />
-          </button>
+          />
         </label>
       </div>
       <div

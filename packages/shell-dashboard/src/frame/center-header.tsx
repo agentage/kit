@@ -64,9 +64,7 @@ const Help = ({ onShortcuts }: { onShortcuts: () => void }) => (
   <Menu
     label="Help"
     trigger={(t) => (
-      <button className="ib" aria-label="Help" {...t}>
-        <CircleHelp {...I} />
-      </button>
+      <IconButton className="ib" label="Help" icon={<CircleHelp {...I} />} tooltip={false} {...t} />
     )}
   >
     <MenuItem icon={<Keyboard {...I} />} label="Keyboard shortcuts" onClick={onShortcuts} />

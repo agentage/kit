@@ -1,4 +1,5 @@
 import { DropdownMenu, DropdownMenuItem } from '@agentage/components/dropdown-menu';
+import { IconButton } from '@agentage/components/icon-button';
 import { ChevronRight, Ellipsis, Link } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { readStore, writeStore } from '../lib/storage.js';
@@ -84,15 +85,16 @@ export const AppRow = ({ row, go, open, onOpen }: Props) => {
           <span className="lbl">{row.title}</span>
         </a>
         {items.length > 0 && (
-          <button
+          <IconButton
             className="ib sm achev"
-            aria-label={`${open ? 'Hide' : 'Show'} ${row.title} items`}
+            size="sm"
+            label={`${open ? 'Hide' : 'Show'} ${row.title} items`}
+            icon={<ChevronRight className="i chev" aria-hidden="true" />}
+            tooltip={false}
             aria-expanded={open}
             tabIndex={-1}
             onClick={() => onOpen(!open)}
-          >
-            <ChevronRight className="i chev" aria-hidden="true" />
-          </button>
+          />
         )}
         <span className="rslot">
           <span className="rstat">

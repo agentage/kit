@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe('the shell with no extension', () => {
-  it('shows the welcome page, an empty Apps line and no title menu', async () => {
+  it('shows the welcome page, an empty Apps line and no title select', async () => {
     await start(EMPTY, IN);
     expect(page('welcome')?.textContent).toContain('Welcome to agentage');
     expect(page('welcome')?.querySelector('a')?.getAttribute('href')).toBe(
@@ -57,8 +57,14 @@ describe('the shell with no extension', () => {
     expect(document.querySelector('[data-shell-area="apps"]')?.textContent).toContain(
       'No extensions installed'
     );
-    expect(document.querySelector('[data-shell-area="title"]')).toBeNull();
+    expect(document.querySelector('[data-shell-area="title"]')?.textContent).toBe('Welcome');
+    expect(document.querySelector('[data-shell-area="title"] button')).toBeNull();
+    expect(document.querySelector('[data-region="lead"]')?.getAttribute('data-region')).toBe(
+      'lead'
+    );
     expect(document.querySelector('[data-region="nav"]')?.childNodes.length).toBe(0);
+    expect(document.querySelector('#main')?.getAttribute('data-shell-area')).toBe('welcome');
+    expect(document.querySelector('[data-region="main"]')).toBeNull();
     expect(location.pathname).toBe('/');
   });
 
@@ -118,7 +124,7 @@ describe('the shell signed out', () => {
   it('while the session read is pending nothing is signed out yet', async () => {
     await start(DOC, IN, '/', true);
     expect(page('sign-in')).toBeNull();
-    expect(document.querySelector('[data-region="main"]')?.textContent).toBe('');
+    expect(document.querySelector('#main')?.textContent).toBe('');
     expect(document.querySelector('nav.side')?.hasAttribute('data-pending')).toBe(true);
   });
 });

@@ -24,7 +24,7 @@ export const SignInScreen = ({ href, kind, origin }: Props) => {
       ? 'This host sent no sign-in link.'
       : null;
   return (
-    <div className="empty-main" data-page="sign-in" data-shell-area="sign in">
+    <div className="empty-main" data-page="sign-in">
       <div className="signin-card" ref={card}>
         <Logo />
         <p className="signin-name">agentage</p>

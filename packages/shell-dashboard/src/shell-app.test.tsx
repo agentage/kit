@@ -36,7 +36,7 @@ const type = (label: string, value: string) =>
     set.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
-const main = () => el().querySelector('[data-region="main"]')!;
+const main = () => el().querySelector('#main')!;
 
 beforeEach(() => {
   host = fakeHost(structuredClone(DOC), {

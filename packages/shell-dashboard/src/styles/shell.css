@@ -90,6 +90,9 @@
     place-items: center;
     padding: 24px;
   }
+  .chead[data-bare] .lead {
+    display: none;
+  }
   .empty-actions {
     display: flex;
     flex-wrap: wrap;
@@ -103,6 +106,7 @@
     align-items: center;
     gap: 8px;
     max-width: 320px;
+    padding: 16px 24px;
     text-align: center;
   }
   .signin-card .logo {

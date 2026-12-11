@@ -35,7 +35,7 @@ interface Props {
   onNavigate: (href: string) => void;
   // Missing: the right panel is not offered (signed out).
   onToggleRight?: () => void;
-  // The title and pages stay out of the header (the shell's own welcome and sign-in pages).
+  // The header has no lead (the shell's own welcome and sign-in pages: no app is open).
   bare?: boolean;
   onShortcuts: () => void;
 }
@@ -80,7 +80,7 @@ const Help = ({ onShortcuts }: { onShortcuts: () => void }) => (
 
 // The center header: show-nav, the side pane toggle, lead, title; then the page commands, tools, window.
 export const CenterHeader = ({ group, ...p }: Props) => (
-  <div className="chead phead">
+  <div className="chead phead" data-bare={p.bare || undefined}>
     <div className="lgrp" ref={group}>
       {p.navHidden && (
         <div className="navshow" data-shell-area="show nav">
@@ -89,7 +89,7 @@ export const CenterHeader = ({ group, ...p }: Props) => (
       )}
       <SideToggle side={p.side} />
       <div className="lead" data-region="lead" ref={p.regionRef('lead')} />
-      {!p.bare && <TitleMenu title={p.title} pages={p.pages} onNavigate={p.onNavigate} />}
+      <TitleMenu title={p.title} pages={p.pages} onNavigate={p.onNavigate} />
     </div>
     <ActionsBar items={p.actions} title={p.title} />
     <div className="tools" data-shell-area="tools">

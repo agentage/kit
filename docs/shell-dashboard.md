@@ -76,6 +76,29 @@ view at the top right.
   (same-origin, no body) and then reads the session again, so the Sign in link shows with no reload.
   The shell keeps `signOut` only as a same-origin path. The daemon sends none, so it has no item.
 
+## What the shell gives with no extensions
+
+With zero extensions the shell shows a welcome page. Signed out, it shows its own sign-in page and
+no app, Inbox or right panel. The shell has no logs view: Logs is the `logs` extension.
+
+| Feature                                                                        | Works alone                                                            | Needs an extension |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------------------ |
+| Search (Ctrl K): Open inbox, Open settings, Toggle sidebar, Toggle right panel | yes                                                                    | no                 |
+| Inbox (left row, right panel tab, "+" menu)                                    | yes, notices only                                                      | no                 |
+| Automations row                                                                | shows "not installed"                                                  | `factory`          |
+| Extensions market row, Install extension                                       | shows "not installed" and the install command                          | `market`           |
+| Settings: Account, Appearance, Notifications, Extensions, Hosts                | yes                                                                    | no                 |
+| Settings: Usage, Tokens                                                        | partly (empty or preview text)                                         | no                 |
+| Keyboard shortcuts dialog, Help menu                                           | yes (Documentation is a link)                                          | no                 |
+| Account menu: Usage, Tokens, Sign out                                          | yes (Sign out needs a session `signOut`)                               | no                 |
+| Account settings, account tokens links                                         | hidden                                                                 | `account`          |
+| Host select (desktop), zoom                                                    | yes                                                                    | no                 |
+| Logs                                                                           | no                                                                     | `logs`             |
+| Sign-in page (session has no user)                                             | yes: the Sign in link is the session `signIn`, checked by `safeSignIn` | no                 |
+
+In the demo, `?scenario=full|empty|signed-out` (or the Scenario menu of the review bar) picks the
+state. The demo layer sends the same session and discovery data a real host sends.
+
 ## Side pane, right panel, bottom
 
 `side` sits left of `main`, under the center header: 260 px, 200 to 420, splitter "Resize side

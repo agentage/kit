@@ -118,6 +118,9 @@ export const ShellApp = ({
       <Frame
         access={access}
         bare={access === 'out' || welcome}
+        shellPage={
+          access === 'out' ? 'sign in' : access === 'in' && welcome ? 'welcome' : undefined
+        }
         rows={
           access === 'in'
             ? navRowsOf(rows, { id: route.id, page: route.page, pages: own.pages }, extras?.states)

@@ -5,7 +5,7 @@ import { DOCS } from './links.js';
 
 // The shell's own home with no extension: one way forward, one way to learn.
 export const NoExtensions = ({ onNavigate }: { onNavigate: (href: string) => void }) => (
-  <div className="empty-main" data-page="welcome" data-shell-area="welcome">
+  <div className="empty-main" data-page="welcome">
     <EmptyState
       icon={<Puzzle className="i" aria-hidden="true" />}
       title="Welcome to agentage"

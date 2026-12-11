@@ -22,8 +22,10 @@ import { useRightPanel } from './use-right-panel.js';
 export interface FrameProps {
   // Whether the session is read, has a user (`in`) or none (`out`): out shows only the shell's own parts.
   access?: 'pending' | 'in' | 'out';
-  // The center header shows no title menu (the welcome and sign-in pages).
+  // The center header shows no lead (the welcome and sign-in pages).
   bare?: boolean;
+  // The name of a page the shell fills itself: the main box is then a shell area, not an app region.
+  shellPage?: string;
   rows: NavRow[];
   account: Account;
   version: string;
@@ -149,7 +151,12 @@ export const Frame = (p: FrameProps) => {
           <h1 className="sr-only">{p.title}</h1>
           <div className="split">
             <SidePane regionRef={p.regionRef} side={side} />
-            <main data-region="main" id="main" tabIndex={-1} aria-label={p.title}>
+            <main
+              {...(p.shellPage ? { 'data-shell-area': p.shellPage } : { 'data-region': 'main' })}
+              id="main"
+              tabIndex={-1}
+              aria-label={p.title}
+            >
               {p.children}
             </main>
           </div>

@@ -10,7 +10,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | null = null;
 const flush = () => act(async () => new Promise((done) => setTimeout(done, 0)));
-const main = () => document.querySelector('[data-region="main"]')!;
+const main = () => document.querySelector('#main')!;
 
 // The probe app on /probe, with the session the host answers (null: /shell/session fails).
 const start = async (session: Session | null, failFirst = 0) => {

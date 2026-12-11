@@ -133,6 +133,10 @@ html.review-bar-on nav.side .mid {
   background: var(--color-muted);
   color: var(--color-muted-foreground);
 }
+/* The account menu opens over this strip: the bar steps aside so Sign out is reachable. */
+body:has(.apop) .review-bar {
+  visibility: hidden;
+}
 /* One width for "on" and "off": the bar never shifts when it switches. */
 .review-bar > [role='switch'] {
   min-width: 82px;

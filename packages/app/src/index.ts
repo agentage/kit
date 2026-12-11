@@ -16,6 +16,13 @@ export type {
   RegionHost,
   RegionName,
   PageLink,
+  PanelTabHost,
+  PanelTabNode,
+  PanelTabOptions,
+  PanelTabSpec,
+  PopupHost,
+  PopupSize,
+  PopupSpec,
   NavItem,
   NavSection,
   ShellPort,
@@ -24,6 +31,8 @@ export type {
 export { AppApiError, checkApiPath, newAgcid } from './api.js';
 export { AppBoundary } from './boundary.js';
 export { AppContext, useAppHost, useAppShell } from './context.js';
+export { PanelTab, type PanelTabProps } from './panel-tab.js';
+export { Popup, type PopupProps } from './popup.js';
 export { Region } from './region.js';
 export {
   Split,

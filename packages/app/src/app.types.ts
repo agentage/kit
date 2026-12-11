@@ -38,6 +38,42 @@ export interface ShellPort {
   setNav: (groups: NavSection[] | null) => void;
   // The bottom bar: the app gives its title and count; null hides the bottom region.
   setBottomBar: (bar: BottomBar | null) => void;
+  // Opens the app's `<Popup id>`; the open popup of any app or of the shell closes first.
+  openPopup: (id: string) => void;
+  // Closes the open popup when it is one of this app's.
+  closePopup: () => void;
+  // Opens a right panel tab of a `<PanelTab type>`; the same type and key focuses the open tab.
+  openTab: (type: string, options?: PanelTabOptions) => void;
+  // Closes the tab of that type and key; with no key, every tab of that type.
+  closeTab: (type: string, key?: string) => void;
+}
+
+export type PopupSize = 'sm' | 'md' | 'lg';
+
+// What the shell keeps of a mounted `<Popup>`; the key is `{app id}:{popup id}`.
+export interface PopupSpec {
+  title: string;
+  size: PopupSize;
+  onClose: () => void;
+}
+
+// `key` tells tabs of one type apart (a note path); '' is the default tab of the type.
+export interface PanelTabOptions {
+  key?: string;
+  title?: string;
+}
+
+// What the shell keeps of a mounted `<PanelTab>`; the key is `{app id}:{type}`.
+export interface PanelTabSpec {
+  title: string;
+  icon?: ReactNode;
+}
+
+// One open tab of a type and the node its body goes into.
+export interface PanelTabNode {
+  key: string;
+  title: string;
+  node: HTMLElement;
 }
 
 // One item of the app's "..." menu; the shell draws it and closes the menu after `onSelect`.
@@ -132,6 +168,22 @@ export interface StateStore {
 // The region nodes of the frame; an app renders into them through `Region`.
 export interface RegionHost {
   node: (name: RegionName) => HTMLElement | null;
+  subscribe: (listener: () => void) => () => void;
+  popups: PopupHost;
+  tabs: PanelTabHost;
+}
+
+// The popups of the frame: `Popup` registers itself and gets the body node while it is open.
+export interface PopupHost {
+  register: (key: string, spec: PopupSpec) => () => void;
+  node: (key: string) => HTMLElement | null;
+  subscribe: (listener: () => void) => () => void;
+}
+
+// The typed tabs of the right panel: `PanelTab` registers its type and gets one node per open tab.
+export interface PanelTabHost {
+  register: (key: string, spec: PanelTabSpec) => () => void;
+  nodes: (key: string) => readonly PanelTabNode[];
   subscribe: (listener: () => void) => () => void;
 }
 

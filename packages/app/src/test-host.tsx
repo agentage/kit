@@ -18,6 +18,7 @@ import type {
 } from './app.types.js';
 import { AppContext } from './context.js';
 import { createStateStore } from './state-store.js';
+import { createTestSlots, TestSlotNodes, type SlotRecord, type TestSlots } from './test-slots.js';
 
 export interface TestCall {
   id: string;
@@ -28,7 +29,7 @@ export interface TestCall {
 }
 
 // What a test reads back after the app ran: notices, api calls, the aside and pages it asked for.
-export interface TestRecord {
+export interface TestRecord extends SlotRecord {
   notices: Notice[];
   calls: TestCall[];
   aside: AsideKey | null;
@@ -72,6 +73,8 @@ export const createTestRecord = (): TestRecord => ({
   navSection: null,
   navGroups: null,
   bottomBar: null,
+  popup: null,
+  tabs: [],
 });
 
 const testRequest =
@@ -88,7 +91,8 @@ const testRequest =
     });
   };
 
-const testShell = (record: TestRecord): AppContextValue['shell'] => ({
+const testShell = (record: TestRecord, slots: TestSlots): AppContextValue['shell'] => ({
+  ...slots.port,
   notify: (n) => void record.notices.push(n),
   openAside: (key) => void (record.aside = key),
   closeAside: () => void (record.aside = null),
@@ -100,15 +104,19 @@ const testShell = (record: TestRecord): AppContextValue['shell'] => ({
   setBottomBar: (bar) => void (record.bottomBar = bar),
 });
 
-const useRegionHost = (): [RegionHost, (name: RegionName) => (el: HTMLElement | null) => void] => {
+const useRegionHost = (
+  slots: TestSlots
+): [RegionHost, (name: RegionName) => (el: HTMLElement | null) => void] => {
   const [nodes] = useState(() => new Map<RegionName, HTMLElement>());
   const [listeners] = useState(() => new Set<() => void>());
   const host = useMemo<RegionHost>(
     () => ({
       node: (name) => nodes.get(name) ?? null,
       subscribe: (fn) => (listeners.add(fn), () => void listeners.delete(fn)),
+      popups: slots.popups,
+      tabs: slots.tabs,
     }),
-    [nodes, listeners]
+    [nodes, listeners, slots]
   );
   const ref = (name: RegionName) => (el: HTMLElement | null) => {
     if (el) nodes.set(name, el);
@@ -118,11 +126,12 @@ const useRegionHost = (): [RegionHost, (name: RegionName) => (el: HTMLElement | 
   return [host, ref];
 };
 
-// A small shell for unit tests of an app: the six regions as divs and an in-memory host.
+// A small shell for unit tests of an app: the six regions, the open popup and tabs as divs.
 export const TestHost = (props: TestHostProps) => {
   const [record] = useState(() => props.record ?? createTestRecord());
   const [store] = useState(() => props.store ?? createStateStore());
-  const [regions, regionRef] = useRegionHost();
+  const [slots] = useState(() => createTestSlots(props.id, record));
+  const [regions, regionRef] = useRegionHost(slots);
   const { id, user = TEST_USER, scopes = NO_SCOPES, reply = echo, route = HOME } = props;
   const { version = '0.0.0', at = TEST_AT } = props;
   const value = useMemo<AppContextValue>(
@@ -132,9 +141,9 @@ export const TestHost = (props: TestHostProps) => {
       store,
       regions,
       host: { ...at, version, user, scopes, request: testRequest(record, reply) },
-      shell: testShell(record),
+      shell: testShell(record, slots),
     }),
-    [id, route, store, regions, user, scopes, record, reply, version, at]
+    [id, route, store, regions, user, scopes, record, reply, version, at, slots]
   );
   return (
     <AppContext.Provider value={value}>
@@ -142,6 +151,7 @@ export const TestHost = (props: TestHostProps) => {
       {REGIONS.map((name) => (
         <div key={name} data-region={name} ref={regionRef(name)} />
       ))}
+      <TestSlotNodes id={id} slots={slots} record={record} />
     </AppContext.Provider>
   );
 };
@@ -180,27 +190,4 @@ export const mount = async (app: ReactElement, options: MountOptions = {}): Prom
   return { record, el };
 };
 
-const found = (node: Element | null | undefined, what: string): HTMLElement => {
-  if (!node) throw new Error(`${what}: no such element`);
-  return node as HTMLElement;
-};
-
-export const click = (node: Element | null | undefined): Promise<void> =>
-  act(async () => found(node, 'click').click());
-
-// Sets the value of an input and fires the event React listens to.
-export const type = async (input: Element | null | undefined, value: string): Promise<void> => {
-  const field = found(input, 'type') as HTMLInputElement;
-  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-  await act(async () => {
-    set?.call(field, value);
-    field.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-};
-
-// Opens a Select by its trigger (role combobox) and picks the option whose text has `text`.
-export const pick = async (trigger: Element | null | undefined, text: string): Promise<void> => {
-  await click(trigger);
-  const options = [...document.querySelectorAll('[role="option"]')];
-  await click(options.find((o) => o.textContent?.includes(text)));
-};
+export { click, pick, type } from './test-actions.js';

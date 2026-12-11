@@ -34,7 +34,7 @@ The public surface: the default children (`main`), four region names (`lead`, `s
 
 The setters are safe on every render (equal values change nothing and the newest `onSelect` runs), and the shell clears all an app set when the app unmounts: call them in an effect with no dependency list and return nothing.
 
-The right panel tab is in the URL: `?tab=<type>` or `?tab=<type>:<key>` (`?tab=details`, `?tab=inbox`). A reload restores it, and Back and Forward follow it.
+The right panel tab is in the URL: `?tab=<type>` or `?tab=<type>:<key>` (`?tab=details`, `?tab=history:a.md`). A reload restores it, and Back and Forward follow it.
 
 ### Fill the shell
 

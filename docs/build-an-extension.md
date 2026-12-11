@@ -112,8 +112,9 @@ The same grid as text:
 +-----------+-----------+ +-----------+------+-------+     +------------+-------+ +--------+-------+--------+
 | host      | history   | | side pane | lead | title | ... | setActions | tools | | tabs   | panel | window |
 +-----------+-----------+ +-----------+------+-------+-----+------------+-------+ +--------+-------+--------+
-| nav                   | | side      | main                                  | | <PanelTab> body          |
-| (Search, Inbox, ...)  | |           | (the app root)                        | | (Details, History, ...)  |
+| search                | | side      | main                                  | | <PanelTab> body          |
++-----------------------+ |           | (the app root)                        | | (Details, History, ...)  |
+| pinned (when any)     | |           |                                       | |                          |
 +-----------------------+ |           |                                       | |                          |
 | apps                  | |           |                                       | |                          |
 | (rows, declared items)| +-----------+---------------------------------------+ |                          |
@@ -124,9 +125,9 @@ The same grid as text:
 +-----------------------+
 ```
 
-`window` is the room of the desktop window buttons (desktop only). The shell owns the Inbox and the notices; an app sends a notice with `notify`. To see the grid on a page, open it with `?regions=1`: a solid box is a region or a data API that the app fills, a dashed box is a shell area, and the legend says which ones the page fills.
+`window` is the room of the desktop window buttons (desktop only). An app sends a notice with `notify`: the shell shows it as a toast for 5 s and keeps no history (an inbox is an extension). To see the grid on a page, open it with `?regions=1`: a solid box is a region or a data API that the app fills, a dashed box is a shell area, and the legend says which ones the page fills.
 
-The left panel: the shell lists each installed extension and the items it declares; the open app can add its own list with `Region name="nav"`.
+The left panel: the shell lists each installed extension and the items it declares, pinned extensions first; the open app can add its own list with `Region name="nav"`.
 
 | API                                                                                       | What goes there                                   | What the shell gives                                                                                                                                                                                    | What the app writes                                                 |
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -140,7 +141,7 @@ The left panel: the shell lists each installed extension and the items it declar
 | `<Popup id title size>` with `openPopup(id)`, `closePopup()`                              | A dialog of the app, such as a rename form.       | The frame: title bar, close, drag, resize, focus trap, Escape, focus return, backdrop. One popup at a time in the whole shell.                                                                          | The body. Open it by its id.                                        |
 | `<PanelTab type title icon>` with `openTab(type, { key, title })`, `closeTab(type, key?)` | A tab type of the right panel, such as History.   | The tab in the strip, `?tab=<type>` or `?tab=<type>:<key>` in the URL (reload, Back, Forward), the keys, close, the New tab menu. The same type and key focuses the open tab.                           | The body of one tab, as a function of its `key`.                    |
 | `<PanelTab type="details">`                                                               | The details of the page.                          | The Details tab: its title and icon.                                                                                                                                                                    | The body. Open it with `openTab('details')`.                        |
-| `navigate(path)`, `notify({ text, kind? })`                                               | Go to a page of the app; send a notice.           | History, focus, the toast and the Inbox.                                                                                                                                                                | The path or the text.                                               |
+| `navigate(path)`, `notify({ text, kind? })`                                               | Go to a page of the app; send a notice.           | History, focus and the toast (5 s, no history).                                                                                                                                                         | The path or the text.                                               |
 
 Lifetime: the shell clears everything an app set (pages, actions, regions, popups) when the app unmounts, and parks its tabs until the user comes back. The setters are safe on every render: call them in an effect with no dependency list and return nothing. Equal values change nothing, and the newest `onSelect` runs.
 
@@ -150,6 +151,23 @@ An extension can declare items under its row in the manifest, so they show befor
 "agentage": { "app": { "title": "Factory", "nav": [{ "title": "Runs", "path": "runs", "icon": "list" }] } }
 ```
 
+Two more fields of `agentage.app` put an extension in the shell's own places:
+
+| Field      | Type                       | What the shell does                                                                                                                                                   |
+| ---------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pinned`   | `boolean`, default `false` | Lists the row in the first group of the left panel, above Apps, with no heading, by `order`, then title. For an extension a host installs with the shell (an inbox).  |
+| `settings` | `{ title?, path }`         | One entry under "Extensions" in the settings dialog (`title`, else the app title). Choosing it closes the dialog and opens `/{id}/{path}`; the page is the app's own. |
+
+```json
+"agentage": { "app": { "title": "Inbox", "icon": "bell", "pinned": true } }
+```
+
+```json
+"agentage": { "app": { "title": "Account", "settings": { "title": "Account", "path": "settings" } } }
+```
+
+`settings.path` follows the rules of a `nav` path (relative to `/{id}/`, no `.` or `..`). `agentage.app.settings` is a page of the app; it is not `agentage.settings`, the config values of the extension.
+
 #### Migration
 
 | Before                                             | Now                                                                        |
@@ -158,7 +176,7 @@ An extension can declare items under its row in the manifest, so they show befor
 | `setMenu([...])`                                   | `setActions([...])` (items without `pinned` go in "...")                   |
 | `<Region name="aside">` and `openAside('details')` | `<PanelTab type="details">{() => ...}</PanelTab>` and `openTab('details')` |
 | `closeAside()`                                     | `closeTab('details')`                                                      |
-| `?details=1`, `?inbox=1`                           | `?tab=details`, `?tab=inbox`                                               |
+| `?details=1`, `?inbox=1`                           | `?tab=details`; an inbox is an extension (`agentage.app.pinned`)           |
 | `setNavSection({ title, items })`                  | `<Region name="nav">` with a `NavTree`, or `agentage.app.nav` items        |
 | `<Region name="bottom">` with a separate bar call  | `<Region name="bottom" title count>`                                       |
 | `Split`, `useSplit`                                | `<Region name="side">`; the shell owns the splitter and the toggle         |

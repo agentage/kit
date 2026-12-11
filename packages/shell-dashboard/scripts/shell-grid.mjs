@@ -12,7 +12,8 @@ export const GRID = {
     w: 200,
     rows: [
       { h: 38, cells: [c('shell: host', S), c('shell: history', S)] },
-      { cells: [c('shell: nav', S, 'Search, Inbox')] },
+      { cells: [c('shell: search', S, 'Search (Ctrl K)')] },
+      { cells: [c('shell: pinned', S, 'agentage.app.pinned rows\n(when any)')] },
       { cells: [c('shell: apps', S, 'each installed extension\nadds items')] },
       { cells: [c('region: nav', A)] },
       { spacer: true },

@@ -9,11 +9,13 @@
 <rect x="108" y="36" width="98" height="38" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
 <text x="114" y="58.7" font-size="10" fill="#a4a9b6">shell: history</text>
 <rect x="22" y="80" width="184" height="37" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
-<text x="28" y="93.5" font-size="10" fill="#a4a9b6">shell: nav</text><text x="28" y="105.5" font-size="9" fill="#a4a9b6" opacity=".75">Search, Inbox</text>
+<text x="28" y="93.5" font-size="10" fill="#a4a9b6">shell: search</text><text x="28" y="105.5" font-size="9" fill="#a4a9b6" opacity=".75">Search (Ctrl K)</text>
 <rect x="22" y="123" width="184" height="49" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
-<text x="28" y="136.5" font-size="10" fill="#a4a9b6">shell: apps</text><text x="28" y="148.5" font-size="9" fill="#a4a9b6" opacity=".75">each installed extension</text><text x="28" y="160.5" font-size="9" fill="#a4a9b6" opacity=".75">adds items</text>
-<rect x="22" y="178" width="184" height="25" rx="5" fill="none" stroke="#f5a524" stroke-width="2"/>
-<text x="28" y="194.2" font-size="10" fill="#f5c46b">region: nav</text>
+<text x="28" y="136.5" font-size="10" fill="#a4a9b6">shell: pinned</text><text x="28" y="148.5" font-size="9" fill="#a4a9b6" opacity=".75">agentage.app.pinned rows</text><text x="28" y="160.5" font-size="9" fill="#a4a9b6" opacity=".75">(when any)</text>
+<rect x="22" y="178" width="184" height="49" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="28" y="191.5" font-size="10" fill="#a4a9b6">shell: apps</text><text x="28" y="203.5" font-size="9" fill="#a4a9b6" opacity=".75">each installed extension</text><text x="28" y="215.5" font-size="9" fill="#a4a9b6" opacity=".75">adds items</text>
+<rect x="22" y="233" width="184" height="25" rx="5" fill="none" stroke="#f5a524" stroke-width="2"/>
+<text x="28" y="249.2" font-size="10" fill="#f5c46b">region: nav</text>
 
 <rect x="22" y="367" width="184" height="25" rx="5" fill="none" stroke="#8b91a1" stroke-width="1" stroke-dasharray="4 3"/>
 <text x="28" y="383.2" font-size="10" fill="#a4a9b6">shell: account</text>

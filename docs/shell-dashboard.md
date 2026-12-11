@@ -52,17 +52,20 @@ view at the top right.
 
 ## Nav and empty main
 
-- No built-in nav row: the `nav` box holds Search, Inbox and the shell rows (Automations,
-  Extensions market); the `apps` box holds one row per installed app (`agentage.app` in the
+- No built-in nav row: the `search` box holds Search only. The `pinned` box (shown only when one
+  exists) holds the rows of the extensions with `agentage.app.pinned: true`, with no heading, by
+  `order`, then title; a host uses it for its preinstalled extensions (an inbox, automations, the
+  extensions market). The `apps` box holds one row per other installed app (`agentage.app` in the
   extension's `package.json`) and, under it, the items the extension declares
   (`agentage.app.nav: [{ title, path, icon? }]`) or, for the open app with none, its `setPages`
   pages when there are 2 or more. The row link and its chevron carry `aria-expanded`; ArrowRight
   and ArrowLeft open and close the items, Enter opens the app. The open app's row is open by
   default; the choice is kept (`ag.apps.open`). Below the `apps` box, the `nav` region box shows
-  only while the open app fills it. The Inbox row is shell code, not a region (on a phone, the bell in
-  `mobile-header`).
-- `/` opens the first nav row (lowest `order`) with the path replaced, so Back works. With no app
-  row, `main` shows the components empty state: "No extensions" with the install command. The
+  only while the open app fills it.
+- `/` opens the app with the lowest `order` (pinned or not) with the path replaced, so Back works.
+  With no app row, `main` shows the welcome page: the install command of the first extension
+  (`agentage extension install market`) with a copy button, and the docs link. A path that no
+  installed app answers is "Not found". The
   shell does not check access: a first row the user may not use shows its own app error card.
 - Signed out: when `/shell/session` has `signIn` (a cloud app host: its auth page; the
   daemon: `/shell/sign-in`), the account region is a "Sign in" link
@@ -74,30 +77,30 @@ view at the top right.
 - Sign out: when `/shell/session` names a user and has `signOut` (a cloud app host; the router
   sends `/shell/sign-out`), the account menu has a "Sign out" item. It sends `POST <signOut>`
   (same-origin, no body) and then reads the session again, so the Sign in link shows with no reload.
-  The shell keeps `signOut` only as a same-origin path. The daemon sends none, so it has no item.
+  The shell keeps `signOut` only as a same-origin path. The daemon sends none, so the account is
+  plain text there (name and shell version), not a menu.
 
 ## What the shell gives with no extensions
 
-With zero extensions the shell shows a welcome page. Signed out, it shows its own sign-in page and
-no app, Inbox or right panel. The shell has no logs view: Logs is the `logs` extension.
+The shell owns only the frame. Everything else comes from extensions, some of them preinstalled on
+a host. With zero extensions the shell shows a welcome page; signed out, its own sign-in page.
 
-| Feature                                                                        | Works alone                                                            | Needs an extension |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------------------ |
-| Search (Ctrl K): Open inbox, Open settings, Toggle sidebar, Toggle right panel | yes                                                                    | no                 |
-| Inbox (left row, right panel tab, "+" menu)                                    | yes, notices only                                                      | no                 |
-| Automations row                                                                | shows "not installed"                                                  | `factory`          |
-| Extensions market row, Install extension                                       | shows "not installed" and the install command                          | `market`           |
-| Settings: Account, Appearance, Notifications, Extensions, Hosts                | yes                                                                    | no                 |
-| Settings: Usage, Tokens                                                        | partly (empty or preview text)                                         | no                 |
-| Keyboard shortcuts dialog, Help menu                                           | yes (Documentation is a link)                                          | no                 |
-| Account menu: Usage, Tokens, Sign out                                          | yes (Sign out needs a session `signOut`)                               | no                 |
-| Account settings, account tokens links                                         | hidden                                                                 | `account`          |
-| Host select (desktop), zoom                                                    | yes                                                                    | no                 |
-| Logs                                                                           | no                                                                     | `logs`             |
-| Sign-in page (session has no user)                                             | yes: the Sign in link is the session `signIn`, checked by `safeSignIn` | no                 |
+| Feature                                                 | Owner                                                             |
+| ------------------------------------------------------- | ----------------------------------------------------------------- |
+| Host select (desktop), Back, Forward, Hide sidebar      | shell                                                             |
+| Search (Ctrl K): Go to each app, Open settings, toggles | shell; "Toggle right panel" only when the open app has a tab type |
+| Apps list, pinned group                                 | shell draws them; the rows come from extensions                   |
+| Settings: Appearance (zoom), Keyboard shortcuts, Hosts  | shell                                                             |
+| Settings: Extensions group                              | one entry per extension with `agentage.app.settings`              |
+| Account: name, shell version, Sign out, Sign in         | shell (from the session)                                          |
+| Welcome page, Not found, removed app, sign-in page      | shell                                                             |
+| Toasts of `notify`                                      | shell (5 s, no history)                                           |
+| Right panel, its toggle and "+"                         | shell frame; shown only when the open app has a `PanelTab` type   |
+| Inbox, Automations, Extensions market, Account, Logs    | extensions: `inbox`, `factory`, `market`, `account`, `logs`       |
 
-In the demo, `?scenario=full|empty|signed-out` (or the Scenario menu of the review bar) picks the
-state. The demo layer sends the same session and discovery data a real host sends.
+In the demo, `?scenario=full|preinstalled|empty|signed-out` picks the state; `preinstalled` has only
+the extensions a host installs with the shell (inbox, factory, market, account). The demo layer
+sends the same session and discovery data a real host sends.
 
 ## Side pane, right panel, bottom
 
@@ -108,7 +111,8 @@ puts content in it through `Region name="side"`. A toggle at the left of lead ("
 first paint). Below 760 px the pane is a drawer over the page: it takes focus, and Escape or a click
 outside closes it with focus back on the toggle.
 
-The right panel shows tabs: Inbox (shell) and the `PanelTab` types of the open app. The active tab
+The right panel shows the tabs of the `PanelTab` types of the open app; the shell has no tab of its
+own, so with no type and no open tab the panel, its toggle and "+" are not shown. The active tab
 is in the URL, `?tab=<type>` or `?tab=<type>:<key>`: a reload restores it (once its type
 registers), a tab the user opens pushes a history entry, so Back and Forward follow it. Tabs are at
 least 96 px wide; the strip scrolls and keeps the active tab in view. The tabs of an app park while
@@ -139,9 +143,9 @@ shows only while it is open.
 | Part                     | What                                                                                                                                                                                                                     |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/host/feeds.ts`      | `GET /.well-known/agentage-host.json` (rows with `app`) and `GET /shell/session`, again on each `/shell/events` event: `extensions`, `session`; `app { id, entry, css }` swaps the entry of one row                      |
-| `src/route/router.ts`    | `/` opens the first app, `/{id}/{page...}` an app, else "Not found"; the history API with back and forward; the right panel tab is one reserved key in the query (`?tab=details`, `?tab=inbox`, `?tab=history:a.md`)     |
+| `src/route/router.ts`    | `/` opens the first app, `/{id}/{page...}` an app, else "Not found"; the history API with back and forward; the right panel tab is one reserved key in the query (`?tab=details`, `?tab=history:a.md`)                   |
 | `src/loader/*`           | imports the row's hashed entry, links its css, renders the default export in `AppContext` inside an error boundary keyed by the entry: a new build remounts the root, `useAppState` values stay (one store for the page) |
-| `src/notices/*`          | `notify()` adds a toast (role `status`) for 5 s; the Inbox row in the `nav` box counts them; `?tab=inbox` lists them in the right panel                                                                                  |
+| `src/notices/*`          | `notify()` adds a toast (role `status`) for 5 s; the shell keeps no history (an inbox is an extension)                                                                                                                   |
 | `src/host/local-host.ts` | the local adapter: `/api/{id}{path}`, no token, scopes `{id}:read`, `{id}:write`, `{id}:admin`; host `kind: local`, `url` = the page origin                                                                              |
 
 The primary extension of a cloud host (D5) is a shell concern: a host with a shell names one

@@ -76,7 +76,7 @@ The kit has no theme of its own. The shell and the app build take the tokens onl
 ## Tests
 
 `@agentage/extension/app/test-host` gives `TestHost`: the four regions as plain nodes and an in-memory host.
-It records notices, api calls, pages (`record.pageLinks`), actions (`record.actions`), the bottom bar (`record.bottom`), the open popup (`record.popup`) and the typed tabs (`record.tabs`); it renders the open popup as a labelled `role="dialog"` node and each typed tab as a `[data-panel-tab]` node. `reply(call)` sets the api answer.
+It records notices, api calls, pages (`record.pageLinks`), actions (`record.actions`), the bottom bar (`record.bottom`), the open popup (`record.popup`) and the typed tabs (`record.tabs`); it renders the open popup as a labelled `role="dialog"` node and each typed tab as a `[data-panel-tab]` node. `reply(call)` sets the api answer. `platform`, `layout`, `at` (host kind and url) and `user` (null: signed out) set what `useAppHost()` gives; a new `layout` renders the app again; `record.auth` lists the `signIn` and `signOut` calls.
 
 ```tsx
 import { createTestRecord, TestHost } from '@agentage/extension/app/test-host';

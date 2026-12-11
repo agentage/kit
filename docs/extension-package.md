@@ -23,7 +23,7 @@ and eight port calls (`docs/build-an-extension.md`, "Fill the shell").
 `@agentage/extension/core` is the one client of the core's services (see "The core client").
 `@agentage/extension/app` is the app part: `useAppShell()` (route, regions, notices, state) and
 `useAppHost()` (`user`, `scopes`, `api`, `extension { id, version }` and
-`host { kind, url }`, kind `local`, `desktop` or `cloud`).
+`host { kind, url }`, kind `local`, `cloud` or `hybrid`; also `platform`, `layout`, `signIn()`, `signOut()`).
 
 The app calls its own api with `useAppHost().api<T>(path, init?: RequestInit)`. The path is
 relative to `/api/{id}`, and the call answers the `data` of the envelope. A failed call throws.

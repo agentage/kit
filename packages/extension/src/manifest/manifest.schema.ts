@@ -61,15 +61,28 @@ const CommandSchema = z.strictObject({
     .optional(),
 });
 
-// The nav row of the app part; icon is a lucide icon name.
+const IconNameSchema = z
+  .string()
+  .max(64)
+  .regex(/^[a-z][a-z0-9-]*$/);
+
+// An item under the app row in the shell's Apps list: a page of the app, relative to `/{id}/`.
+export const AppNavItemSchema = z.strictObject({
+  title: z.string().min(1).max(40),
+  path: z
+    .string()
+    .max(200)
+    .regex(/^(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*)?$/)
+    .refine((p) => !p.split('/').some((s) => s === '.' || s === '..'), 'no . or .. segment'),
+  icon: IconNameSchema.optional(),
+});
+
+// The nav row of the app part; icon is a lucide icon name; nav lists items under the row.
 export const AppMetaSchema = z.strictObject({
   title: z.string().min(1).max(40),
-  icon: z
-    .string()
-    .max(64)
-    .regex(/^[a-z][a-z0-9-]*$/)
-    .optional(),
+  icon: IconNameSchema.optional(),
   order: z.int().min(0).max(1000).optional(),
+  nav: z.array(AppNavItemSchema).max(20).optional(),
 });
 
 const AgentageBaseSchema = z.strictObject({

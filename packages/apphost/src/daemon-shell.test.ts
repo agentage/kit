@@ -21,7 +21,7 @@ const APP_MANIFEST = {
   agentage: {
     ...NO_STORE_MANIFEST.agentage,
     parts: { api: true, app: true },
-    app: { title: 'Hosted', icon: 'radar', order: 10 },
+    app: { title: 'Hosted', icon: 'radar', order: 10, nav: [{ title: 'Runs', path: 'runs' }] },
   },
 };
 const FILES = { entry: 'app-0123456789.js', css: 'app-abcdef0123.css' };
@@ -108,7 +108,7 @@ describe('the shell page (S1.2.1 rows 1, 5, 6, 8)', () => {
     expect(await (await fetch(at('/shell/vendor/react.js'))).text()).toBe('export default 1;');
   });
 
-  it('discovery: the nav row of each app and the shell package', async () => {
+  it('discovery: the nav row of each app with its nav items, and the shell package', async () => {
     await appRunning();
     const doc = await (await fetch(at('/.well-known/agentage-host.json'))).json();
     expect(doc).toEqual({
@@ -127,6 +127,7 @@ describe('the shell page (S1.2.1 rows 1, 5, 6, 8)', () => {
             title: 'Hosted',
             icon: 'radar',
             order: 10,
+            nav: [{ title: 'Runs', path: 'runs' }],
             entry: '/app/hosted/app-0123456789.js',
             css: '/app/hosted/app-abcdef0123.css',
           },

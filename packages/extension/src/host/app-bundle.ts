@@ -9,6 +9,7 @@ export interface AppRow {
   title: string;
   icon?: string;
   order?: number;
+  nav?: { title: string; path: string; icon?: string }[];
   entry: string;
   css: string;
 }

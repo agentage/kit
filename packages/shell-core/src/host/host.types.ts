@@ -3,6 +3,8 @@ export interface AppRow {
   title: string;
   icon?: string;
   order?: number;
+  // Items under the app row in the Apps list: a page path of the app, a title, a nav icon name.
+  nav?: { title: string; path: string; icon?: string }[];
   // `/app/{id}/app-<hash>.js`, immutable; a new build gives a new name.
   entry: string;
   css?: string;

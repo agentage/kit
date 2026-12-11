@@ -335,7 +335,6 @@ body.drag-se * {
   display: flex;
   align-items: center;
   height: var(--ib);
-  margin-left: -4px;
   font-size: var(--text-row);
   color: var(--color-muted-foreground);
   white-space: nowrap;

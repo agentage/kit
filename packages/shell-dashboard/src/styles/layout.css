@@ -365,6 +365,13 @@ aside.insp > .rz-v {
   font-weight: var(--weight-strong);
   color: var(--color-foreground);
 }
+/* The page select looks like the host select: one select style in the shell. */
+.chead .lgrp[data-lead] button.ttl,
+.chead button.ttl {
+  border: 1px solid var(--line);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-normal);
+}
 .chead .ttl .i {
   width: 14px;
   height: 14px;

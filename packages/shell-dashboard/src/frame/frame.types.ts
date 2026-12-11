@@ -25,11 +25,9 @@ export interface Account {
   initials: string;
   // Session not read yet: the text is hidden, so its arrival shifts nothing (CLS 0).
   pending?: boolean;
-  // Routes of the account extension; a missing one hides its menu item.
-  links?: { settings?: string; tokens?: string; signOut?: string };
   // A cloud host's sign-in page; signed out with it, the account region is a Sign in link.
   signIn?: string;
-  // The session's sign-out action; it takes the place of the account extension's Sign out link.
+  // The session's sign-out action; with none the account region is plain text, no menu.
   onSignOut?: () => void;
 }
 
@@ -60,23 +58,11 @@ export interface RightTab {
   key?: string;
 }
 
-// What the host gives beyond discovery and session; demo mode fills all of it.
+// What the host gives beyond discovery and session; demo mode fills it.
 export interface ShellExtras {
   demo?: boolean;
-  plan?: string;
-  userId?: string;
   hostKind?: 'local' | 'cloud';
   states?: Record<string, { state: NonNullable<NavRow['state']>; at?: string }>;
-  notices?: { app: string; text: string; kind?: 'info' | 'ok' | 'error' }[];
   // The right panel tab to open on a first load with no `?tab=` (a URL value, as `details`).
   tab?: string;
-  usage?: UsageData;
-}
-
-export interface UsageData {
-  percent: number;
-  resets: string;
-  // Calls per day, Monday first.
-  days: { day: string; calls: number }[];
-  byApp: { app: string; calls: number; tokens: string }[];
 }

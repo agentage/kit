@@ -90,14 +90,18 @@ describe('Frame slots', () => {
     expect(setTab).toHaveBeenLastCalledWith(null, true);
   });
 
-  it('the account popover lists Sign out only when the route exists', async () => {
-    const links = { signOut: '/account/sign-out' };
-    const m = await mount({ account: { label: 'Alex Doe', initials: 'AD', links } });
+  it('the account popover has Sign out only; with no sign-out the account is plain text', async () => {
+    const onSignOut = vi.fn();
+    const m = await mount({ account: { label: 'Alex Doe', initials: 'AD', onSignOut } });
     await click(m.el.querySelector('nav .acct'));
     const items = [...document.querySelectorAll('.apop [role="menuitem"]')];
-    expect(items.map((i) => i.textContent)).toContain('Sign out');
+    expect(items.map((i) => i.textContent)).toEqual(['Sign out']);
     await click(items.at(-1));
-    expect(m.props.onNavigate).toHaveBeenCalledWith('/account/sign-out');
+    expect(onSignOut).toHaveBeenCalled();
+    act(() => root?.unmount());
+    const bare = await mount();
+    expect(bare.el.querySelector('nav button.acct')).toBeNull();
+    expect(bare.el.querySelector('nav div.acct')?.textContent).toContain('Alex Doe');
   });
 
   it('the mobile avatar is a button that opens the account menu', async () => {

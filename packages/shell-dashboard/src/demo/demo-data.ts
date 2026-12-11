@@ -54,8 +54,6 @@ export const DEMO_EMPTY: Discovery = { host: 'demo', extensions: [] };
 
 const demoExtrasFull = (): ShellExtras => ({
   demo: true,
-  plan: 'Pro',
-  userId: DEMO_USER_ID,
   hostKind: 'local',
   states: {
     memory: { state: 'running' },
@@ -65,34 +63,9 @@ const demoExtrasFull = (): ShellExtras => ({
     cloud: { state: 'stopped', at: '2d' },
     account: { state: 'running', at: '5d' },
   },
-  notices: [
-    { app: 'market', text: 'logs 0.1.5 is available', kind: 'info' },
-    { app: 'memory', text: 'Synced 12 notes from the cloud host', kind: 'ok' },
-    { app: 'factory', text: 'The nightly build failed on step 3', kind: 'error' },
-  ],
   tab: 'details',
-  usage: {
-    percent: 18,
-    resets: 'Monday 00:00 UTC',
-    days: [
-      { day: 'Mon', calls: 420 },
-      { day: 'Tue', calls: 610 },
-      { day: 'Wed', calls: 380 },
-      { day: 'Thu', calls: 720 },
-      { day: 'Fri', calls: 260 },
-      { day: 'Sat', calls: 90 },
-      { day: 'Sun', calls: 40 },
-    ],
-    byApp: [
-      { app: 'memory', calls: 1840, tokens: '412k' },
-      { app: 'factory', calls: 512, tokens: '1.2M' },
-      { app: 'logs', calls: 168, tokens: '38k' },
-    ],
-  },
 });
 
-// The empty and signed-out scenarios have no app state, notices or usage to show.
+// The empty and signed-out scenarios have no app state to show.
 export const demoExtras = (scenario: Scenario = 'full'): ShellExtras =>
-  scenario === 'full'
-    ? demoExtrasFull()
-    : { demo: true, hostKind: 'local', ...(scenario === 'empty' && { userId: DEMO_USER_ID }) };
+  scenario === 'full' ? demoExtrasFull() : { demo: true, hostKind: 'local' };

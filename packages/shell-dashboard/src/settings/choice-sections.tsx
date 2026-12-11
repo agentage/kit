@@ -2,6 +2,7 @@ import { RadioGroup, RadioGroupItem } from '@agentage/components/radio-group';
 import { useState } from 'react';
 import { ZOOMS, applyZoom, readZoom, type Zoom } from '../frame/desktop.js';
 import { pickHost, useHost, type Host } from '../frame/host-state.js';
+import { KeyList } from '../frame/shortcuts-dialog.js';
 
 const Head = ({ title, note }: { title: string; note: string }) => (
   <>
@@ -64,3 +65,11 @@ export const HostsSection = () => {
     </div>
   );
 };
+
+// Keyboard shortcuts: the same list as Help > Keyboard shortcuts.
+export const KeysSection = () => (
+  <div className="sbody">
+    <Head title="Keyboard shortcuts" note="The keys the shell handles in every app." />
+    <KeyList />
+  </div>
+);

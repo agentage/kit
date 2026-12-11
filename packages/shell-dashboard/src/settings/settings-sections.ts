@@ -1,13 +1,5 @@
-import {
-  BarChart3,
-  Bell,
-  Blocks,
-  KeyRound,
-  type LucideIcon,
-  Palette,
-  Server,
-  User,
-} from 'lucide-react';
+import { Keyboard, type LucideIcon, Palette, Server } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 export interface SettingsSection {
   id: string;
@@ -15,27 +7,32 @@ export interface SettingsSection {
   icon: LucideIcon;
 }
 
-// The sections of the settings dialog, in groups; a separator between groups.
+// An extension's settings page (`agentage.app.settings`): choosing it leaves the dialog.
+export interface ExtensionSettings {
+  id: string;
+  title: string;
+  href: string;
+  icon: ReactNode;
+}
+
+// The shell's own sections, in groups; a separator between groups.
 export const SETTINGS_GROUPS: SettingsSection[][] = [
   [
-    { id: 'account', title: 'Account', icon: User },
-    { id: 'tokens', title: 'Tokens', icon: KeyRound },
-    { id: 'usage', title: 'Usage', icon: BarChart3 },
-  ],
-  [
     { id: 'appearance', title: 'Appearance', icon: Palette },
-    { id: 'notifications', title: 'Notifications', icon: Bell },
+    { id: 'keys', title: 'Keyboard shortcuts', icon: Keyboard },
   ],
-  [
-    { id: 'extensions', title: 'Extensions', icon: Blocks },
-    { id: 'hosts', title: 'Hosts', icon: Server },
-  ],
+  [{ id: 'hosts', title: 'Hosts', icon: Server }],
 ];
+
+export const FIRST_SECTION = 'appearance';
+
+const hit = (q: string) => (s: { title: string }) => s.title.toLowerCase().includes(q);
 
 export const filterGroups = (query: string): SettingsSection[][] => {
   const q = query.trim().toLowerCase();
   if (!q) return SETTINGS_GROUPS;
-  return SETTINGS_GROUPS.map((g) => g.filter((s) => s.title.toLowerCase().includes(q))).filter(
-    (g) => g.length > 0
-  );
+  return SETTINGS_GROUPS.map((g) => g.filter(hit(q))).filter((g) => g.length > 0);
 };
+
+export const filterEntries = (query: string, list: ExtensionSettings[]) =>
+  list.filter(hit(query.trim().toLowerCase()));

@@ -19,18 +19,12 @@ import {
 } from '@agentage/shell-core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Frame } from './frame/frame.js';
-import type { Account, ShellExtras } from './frame/frame.types.js';
+import type { ShellExtras } from './frame/frame.types.js';
 import { Toasts } from './notices/notice-list.js';
 import { pageItems } from './route/page-items.js';
-import { appRows, navRowsOf, type AppExtension } from './route/nav-rows.js';
+import { appRows, navRowsOf } from './route/nav-rows.js';
 import { NoExtensions, NotFound, Removed } from './route/pages.js';
 import { SignInScreen } from './frame/sign-in-screen.js';
-
-// The account extension's routes; with no `account` app the menu items stay hidden.
-const accountLinks = (rows: AppExtension[]): Account['links'] =>
-  rows.some((r) => r.id === 'account')
-    ? { settings: '/account/settings', tokens: '/account/tokens', signOut: '/account/sign-out' }
-    : undefined;
 
 // The shell: discovery and session from the daemon, the route, the open app with its context.
 export const ShellApp = ({
@@ -115,7 +109,6 @@ export const ShellApp = ({
           label,
           initials: initials(label),
           pending: !session,
-          links: accountLinks(rows),
           ...(signIn && { signIn }),
           ...(out && { onSignOut: () => signOut(deps, out, reloadSession) }),
         }}

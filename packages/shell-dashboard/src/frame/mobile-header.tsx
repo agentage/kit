@@ -10,7 +10,6 @@ interface Props {
   apps: { id: string; version: string }[];
   onMenu: () => void;
   onPalette: () => void;
-  onNavigate: (href: string) => void;
 }
 
 // Shown below 760 px instead of the docked nav; the nav opens as a drawer.
@@ -35,7 +34,6 @@ export const MobileHeader = ({ account, version, apps, ...on }: Props) => (
       compact
       onPalette={on.onPalette}
       onToggleNav={on.onMenu}
-      onNavigate={on.onNavigate}
     />
   </header>
 );

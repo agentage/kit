@@ -9,18 +9,23 @@ const KEYS: [string, string][] = [
   ['Enter', 'Open the focused item'],
 ];
 
-// Help > Keyboard shortcuts: the keys the shell itself handles.
+// The keys the shell itself handles.
+export const KeyList = () => (
+  <dl className="keys">
+    {KEYS.map(([k, what]) => (
+      <div key={k} className="contents">
+        <dt>
+          <Kbd>{k}</Kbd>
+        </dt>
+        <dd>{what}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+// Help > Keyboard shortcuts.
 export const ShortcutsDialog = ({ open, onClose }: { open: boolean; onClose: () => void }) => (
   <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Keyboard shortcuts">
-    <dl className="keys">
-      {KEYS.map(([k, what]) => (
-        <div key={k} className="contents">
-          <dt>
-            <Kbd>{k}</Kbd>
-          </dt>
-          <dd>{what}</dd>
-        </div>
-      ))}
-    </dl>
+    <KeyList />
   </Dialog>
 );

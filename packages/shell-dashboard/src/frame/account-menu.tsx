@@ -3,14 +3,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from '@agentage/components/dropdown-menu';
-import {
-  ChevronUp,
-  Command as CommandIcon,
-  KeyRound,
-  LogOut,
-  PanelLeft,
-  Settings,
-} from 'lucide-react';
+import { ChevronUp, Command as CommandIcon, LogOut, PanelLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Account } from './frame.types.js';
 import { SignInLink } from './sign-in-link.js';
@@ -23,7 +16,6 @@ interface Props {
   compact?: boolean;
   onPalette: () => void;
   onToggleNav: () => void;
-  onNavigate: (href: string) => void;
 }
 
 const SIGNED_OUT = 'Not signed in, run agentage setup';
@@ -65,30 +57,10 @@ const Row = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-// Settings, Tokens and Sign out link to the account extension; absent routes hide the item.
-const links = (account: Account, go: (href: string) => void): ReactNode[] => {
-  const l = account.links ?? {};
-  const to = (href?: string) => (href ? () => go(href) : undefined);
-  const rows: [(() => void) | undefined, string, ReactNode][] = [
-    [to(l.settings), 'Settings', <Settings key="i" {...I} />],
-    [to(l.tokens), 'Tokens', <KeyRound key="i" {...I} />],
-    [account.onSignOut ?? to(l.signOut), 'Sign out', <LogOut key="i" {...I} />],
-  ];
-  return rows
-    .filter((r): r is [() => void, string, ReactNode] => !!r[0])
-    .map(([run, label, icon]) => (
-      <DropdownMenuItem key={label} onClick={run}>
-        {icon}
-        {label}
-      </DropdownMenuItem>
-    ));
-};
-
-// The account region: who is signed in, the shell version (`shell 0.3.0`), the account links.
+// The account region: who is signed in, the shell version (`shell 0.3.0`), Sign out.
 export const AccountMenu = ({ account, version, apps = [], compact, ...on }: Props) => {
   if (!account.label && account.signIn)
     return <SignInLink href={account.signIn} version={version} compact={compact} />;
-  const items = links(account, on.onNavigate);
   return (
     <DropdownMenu
       side={compact ? 'bottom' : 'top'}
@@ -110,8 +82,15 @@ export const AccountMenu = ({ account, version, apps = [], compact, ...on }: Pro
         <PanelLeft {...I} />
         Toggle sidebar
       </DropdownMenuItem>
-      {items.length > 0 && <DropdownMenuSeparator />}
-      {items}
+      {account.onSignOut && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={account.onSignOut}>
+            <LogOut {...I} />
+            Sign out
+          </DropdownMenuItem>
+        </>
+      )}
     </DropdownMenu>
   );
 };

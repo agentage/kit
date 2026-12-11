@@ -9,6 +9,7 @@ import {
 import { useCallback, useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { DialogShell } from '../settings/dialog-shell.js';
 import { SettingsDialog } from '../settings/settings-dialog.js';
+import { FIRST_SECTION } from '../settings/settings-sections.js';
 import type { RectOptions } from '../settings/use-dialog-rect.js';
 import { CommandList } from './command-list.js';
 import type { FrameProps } from './frame.js';
@@ -58,16 +59,8 @@ const AppPopup = ({ popups, open }: { popups: Popups; open: string | null }) => 
 type SettingsProps = Omit<ComponentProps<typeof SettingsDialog>, 'section' | 'onSection'>;
 
 export const settingsOf = (p: FrameProps): SettingsProps => ({
-  name: p.account.label ?? 'Not signed in',
-  userId: p.extras?.userId,
-  plan: p.extras?.plan,
-  usage: p.extras?.usage,
-  extensions: p.rows.map((r) => ({
-    id: r.id,
-    title: r.title,
-    version: p.apps?.find((a) => a.id === r.id)?.version ?? '',
-    state: r.state,
-  })),
+  entries: p.rows.flatMap((r) => (r.settings ? [{ id: r.id, icon: r.icon, ...r.settings }] : [])),
+  onNavigate: p.onNavigate,
 });
 
 const ownSlots = () => ({ popups: createPopups(), tabs: createPanelTabs() });
@@ -76,7 +69,7 @@ const ownSlots = () => ({ popups: createPopups(), tabs: createPanelTabs() });
 export const useFramePopups = (slots?: Pick<ShellRegions, 'popups' | 'tabs'>) => {
   const [own] = useState(ownSlots);
   const { popups, tabs: typed } = slots ?? own;
-  const [section, setSection] = useState('account');
+  const [section, setSection] = useState(FIRST_SECTION);
   const setSettings = useCallback(
     (s: string | null) =>
       s === null ? popups.close(SETTINGS) : (setSection(s), popups.open(SETTINGS)),

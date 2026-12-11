@@ -17,6 +17,7 @@ import { useNarrow } from './use-narrow.js';
 import { focusSoon } from './focus.js';
 import { initHost } from './host-state.js';
 import { useLeadWatch } from './use-lead-watch.js';
+import { FIRST_SECTION } from '../settings/settings-sections.js';
 import { useRightPanel } from './use-right-panel.js';
 
 export interface FrameProps {
@@ -72,7 +73,7 @@ export const Frame = (p: FrameProps) => {
     {
       ...p,
       onDetails: right.onDetails,
-      onSettings: () => setSettings('account'),
+      onSettings: () => setSettings(FIRST_SECTION),
       onToggleRight: locked ? undefined : right.toggleRight,
       onToggleBottom: p.bottom && (() => setBottomOpen(!bottomOpen)),
     },
@@ -101,24 +102,15 @@ export const Frame = (p: FrameProps) => {
           apps={p.apps ?? []}
           onMenu={state.toggleNav}
           onPalette={() => state.setPalette(true)}
-          onNavigate={p.onNavigate}
         />
         <LeftPanel
           rows={p.rows}
           regionRef={p.regionRef}
-          account={{
-            account: p.account,
-            version: p.version,
-            plan: x.plan,
-            userId: x.userId,
-            onUsage: () => setSettings('usage'),
-            onTokens: () => setSettings('tokens'),
-            onNavigate: p.onNavigate,
-          }}
+          account={{ account: p.account, version: p.version }}
           access={p.access}
           state={state}
           onNavigate={p.onNavigate}
-          onSettings={(s) => setSettings(s ?? 'account')}
+          onSettings={(s) => setSettings(s ?? FIRST_SECTION)}
           host={desktop}
         />
         <div className="center panel">

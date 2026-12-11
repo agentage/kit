@@ -77,6 +77,17 @@ describe('Frame', () => {
     expect(el.querySelector('[aria-label="Install extension"]')).toBeNull();
   });
 
+  it('the command list goes to pinned rows first, as the left panel shows them', async () => {
+    const rows = [
+      { id: 'probe', title: 'Probe', href: '/probe', icon: null },
+      { id: 'inbox', title: 'Inbox', href: '/inbox', icon: null, pinned: true },
+    ];
+    await mount({ rows });
+    await press('k', { ctrlKey: true });
+    const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+    expect(options.slice(0, 2)).toEqual(['Go to Inbox', 'Go to Probe']);
+  });
+
   it('pinned rows come first, in their own group above Apps', async () => {
     const rows = [
       { id: 'probe', title: 'Probe', href: '/probe', icon: null },

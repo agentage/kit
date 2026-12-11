@@ -16,7 +16,9 @@ export const frameCommands = (
   },
   state: FrameState
 ): Command[] => {
-  const go = p.rows.map((r) => ({
+  // The left panel order: pinned rows first.
+  const rows = [...p.rows.filter((r) => r.pinned), ...p.rows.filter((r) => !r.pinned)];
+  const go = rows.map((r) => ({
     id: `go-${r.id}`,
     label: `Go to ${r.title}`,
     group: 'Apps',

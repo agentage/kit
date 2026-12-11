@@ -168,6 +168,37 @@ Two more fields of `agentage.app` put an extension in the shell's own places:
 
 `settings.path` follows the rules of a `nav` path (relative to `/{id}/`, no `.` or `..`). `agentage.app.settings` is a page of the app; it is not `agentage.settings`, the config values of the extension.
 
+### Platform, host and sign-in
+
+`useAppHost()` tells the app where it runs and lets it ask the shell to sign in or out. The shell keeps the session; no token reaches the page or the app.
+
+| Fact or call        | Type                                            | What the shell does                                                                                                                                                                                           |
+| ------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `platform`          | `'web' \| 'desktop'`                            | Reads it once at start: the desktop app user agent (or `?desktop=1`) is `desktop`. On `desktop` it shows the window buttons box, the drag regions and the host select.                                        |
+| `layout`            | `'wide' \| 'narrow' \| 'phone'`                 | Live: the component renders again when it changes. `phone` below 760 px (the same rule as the CSS), `narrow` below 1100 px after the interface zoom, else `wide`.                                             |
+| `host`              | `{ kind: 'cloud' \| 'local' \| 'hybrid', url }` | `kind` comes from `/shell/session`. A host sends `local` or `cloud` today; `hybrid` is served by the local adapter. An unknown kind mounts no app (an error card).                                            |
+| `user`              | `{ id, name?, email? } \| null`                 | The session user, the same one the account area shows.                                                                                                                                                        |
+| `scopes`            | `string[]`                                      | A hint only. A local host gives every verb of the own extension; a cloud host sends none (`[]`). Do not hide a write control because of `scopes`: call the api, the api decides (403).                        |
+| `signIn()`          | `() => void`                                    | Signed out: goes to the host's sign-in page and comes back to this page. Signed in: reads the session again.                                                                                                  |
+| `signOut()`         | `() => Promise<void>`                           | Ends the session where the host has a sign-out (a cloud host), then shows the sign-in screen. A local host has none: the call does nothing.                                                                   |
+| an api answer `401` | (inside `api` and `fetch`)                      | Reads the session again, once for a burst of 401s. No user: the sign-in screen, the app closes. Still signed in: the app gets the error (`AppApiError`, `status` 401). A `403` or `503` is only an app error. |
+
+The shell also reads the session again when the tab shows again, and every 5 minutes while it is visible.
+
+```tsx
+import { useAppHost } from '@agentage/extension/app';
+
+export const Where = () => {
+  const { platform, layout, host, user, signOut } = useAppHost();
+  return (
+    <p>
+      {platform}, {layout}, {host.kind}, {user?.name ?? 'signed out'}
+      <button onClick={() => void signOut()}>Sign out</button>
+    </p>
+  );
+};
+```
+
 #### Migration
 
 | Before                                             | Now                                                                        |

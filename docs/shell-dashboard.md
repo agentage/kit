@@ -72,6 +72,8 @@ view at the top right.
   shell keeps `signIn` only when it is an `https:` URL or a same-origin path (`/...`, never `//`
   or `/\`); on a loopback http page it also takes `http:`. Any other value is the same as no
   `signIn`.
+  When the link has an auth `next` on this origin, the shell sets it to the open page, so the
+  user comes back to the same page after the sign-in. A link with no `next` (the daemon) stays.
 - Sign out: when `/shell/session` names a user and has `signOut` (a cloud app host; the router
   sends `/shell/sign-out`), the account menu has a "Sign out" item. It sends `POST <signOut>`
   (same-origin, no body) and then reads the session again, so the Sign in link shows with no reload.
@@ -138,13 +140,15 @@ shows only while it is open.
 
 ## The shell at run time
 
-| Part                     | What                                                                                                                                                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/host/feeds.ts`      | `GET /.well-known/agentage-host.json` (rows with `app`) and `GET /shell/session`, again on each `/shell/events` event: `extensions`, `session`; `app { id, entry, css }` swaps the entry of one row                      |
-| `src/route/router.ts`    | `/` opens the first app, `/{id}/{page...}` an app, else "Not found"; the history API with back and forward; the right panel tab is one reserved key in the query (`?tab=details`, `?tab=history:a.md`)                   |
-| `src/loader/*`           | imports the row's hashed entry, links its css, renders the default export in `AppContext` inside an error boundary keyed by the entry: a new build remounts the root, `useAppState` values stay (one store for the page) |
-| `src/notices/*`          | `notify()` adds a toast (role `status`) for 5 s; the shell keeps no history (an inbox is an extension)                                                                                                                   |
-| `src/host/local-host.ts` | the local adapter: `/api/{id}{path}`, no token, scopes `{id}:read`, `{id}:write`, `{id}:admin`; host `kind: local`, `url` = the page origin                                                                              |
+| Part                         | What                                                                                                                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/host/feeds.ts`          | `GET /.well-known/agentage-host.json` (rows with `app`) and `GET /shell/session`, again on each `/shell/events` event: `extensions`, `session`; `app { id, entry, css }` swaps the entry of one row                      |
+| `src/route/router.ts`        | `/` opens the first app, `/{id}/{page...}` an app, else "Not found"; the history API with back and forward; the right panel tab is one reserved key in the query (`?tab=details`, `?tab=history:a.md`)                   |
+| `src/loader/*`               | imports the row's hashed entry, links its css, renders the default export in `AppContext` inside an error boundary keyed by the entry: a new build remounts the root, `useAppState` values stay (one store for the page) |
+| `src/notices/*`              | `notify()` adds a toast (role `status`) for 5 s; the shell keeps no history (an inbox is an extension)                                                                                                                   |
+| `src/host/host-adapter.ts`   | one adapter for each `HostKind` (`hostKindOf`; unknown: no app): `/api/{id}{path}`, no token; local and hybrid: scopes `{id}:read`, `{id}:write`, `{id}:admin`; cloud: none; `url` = the page origin                     |
+| `src/host/session-access.ts` | the session read once for the account area and every adapter: the user, the sign-in link back to this page, `signIn`, `signOut`, one session read for a burst of 401s                                                    |
+| `src/frame/view.ts`          | `platform` (`web`, `desktop`) and the live `layout` (`phone` below 760 px, `narrow` below 1100 px after the zoom); the dashboard sets the `desktop` class from it                                                        |
 
 The primary extension of a cloud host (D5) is a shell concern: a host with a shell names one
 primary extension. That extension overrides the default place of an app: its pages are at `/` and

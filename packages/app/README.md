@@ -17,24 +17,39 @@ The shell serves one copy of React and of this package through an import map: an
 The public surface: the default children (`main`), four region names (`lead`, `side`, `nav`,
 `bottom`), two components (`Popup`, `PanelTab`) and eight port calls.
 
-| Call                                  | What it gives                                                                                                                                                                                                                                     |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `useAppShell()`                       | `{ id, route: { path, query }, notify({ text, kind }), navigate(page), setPages(pages \| null), setActions(items \| null), openPopup(id), closePopup(), openTab(type, options?), closeTab(type, key?) }`; `route.path` is the page after `/{id}/` |
-| `useAppHost()`                        | `{ id, extension: { id, version }, host: { kind, url }, user, scopes, api(path, init?) }` (C7; `kind` is `local`, `desktop` or `cloud`); `api('/echo')` calls `/api/{id}/echo` and returns the envelope `data`                                    |
-| `useAppState(key, init)`              | `[value, set]`, kept by the shell per app and key: a remount (a new build, an update) keeps it; every reader of a key sees one value                                                                                                              |
-| `<Region name>`                       | renders its children into a frame region (`lead`, `side`, `nav`) as a React portal, inside an error boundary                                                                                                                                      |
-| `<Region name="bottom" title count?>` | the bottom panel: the shell draws the bar from `title` and `count` (collapse button, open state per app); the children are the body                                                                                                               |
-| `<Popup id title size>`               | a popup the shell draws and manages (one at a time in the shell); `openPopup(id)`, `closePopup()` open and close it; the body is a portal                                                                                                         |
-| `<PanelTab type title icon>`          | a tab type of the right panel; `openTab(type, { key, title })` opens one tab per key (the same key focuses it), `closeTab(type, key?)` closes it; the child is a function of the tab `key`                                                        |
-| `<PanelTab type="details">`           | the built-in Details tab: the shell gives its title and icon                                                                                                                                                                                      |
-| `AppBoundary`                         | the error boundary the shell puts around each app root and `Region`                                                                                                                                                                               |
-| `AppApiError`                         | what `api` throws: `code` (the envelope code, `FORBIDDEN` for a refused path, else `HTTP_<status>`), `status`                                                                                                                                     |
+| Call                                  | What it gives                                                                                                                                                                                                                                               |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useAppShell()`                       | `{ id, route: { path, query }, notify({ text, kind }), navigate(page), setPages(pages \| null), setActions(items \| null), openPopup(id), closePopup(), openTab(type, options?), closeTab(type, key?) }`; `route.path` is the page after `/{id}/`           |
+| `useAppHost()`                        | `{ id, extension: { id, version }, host: { kind, url }, platform, layout, user, scopes, signIn(), signOut(), api(path, init?), fetch(path, init?) }`; `api('/echo')` calls `/api/{id}/echo` and returns the envelope `data`; see Platform, host and sign-in |
+| `useAppState(key, init)`              | `[value, set]`, kept by the shell per app and key: a remount (a new build, an update) keeps it; every reader of a key sees one value                                                                                                                        |
+| `<Region name>`                       | renders its children into a frame region (`lead`, `side`, `nav`) as a React portal, inside an error boundary                                                                                                                                                |
+| `<Region name="bottom" title count?>` | the bottom panel: the shell draws the bar from `title` and `count` (collapse button, open state per app); the children are the body                                                                                                                         |
+| `<Popup id title size>`               | a popup the shell draws and manages (one at a time in the shell); `openPopup(id)`, `closePopup()` open and close it; the body is a portal                                                                                                                   |
+| `<PanelTab type title icon>`          | a tab type of the right panel; `openTab(type, { key, title })` opens one tab per key (the same key focuses it), `closeTab(type, key?)` closes it; the child is a function of the tab `key`                                                                  |
+| `<PanelTab type="details">`           | the built-in Details tab: the shell gives its title and icon                                                                                                                                                                                                |
+| `AppBoundary`                         | the error boundary the shell puts around each app root and `Region`                                                                                                                                                                                         |
+| `AppApiError`                         | what `api` throws: `code` (the envelope code, `FORBIDDEN` for a refused path, else `HTTP_<status>`), `status`                                                                                                                                               |
 
 `setActions([{ label, icon?, onSelect, disabled?, pinned?, pressed? }])` gives the page commands: pinned items with an icon are icon buttons in the center header (the label is the tooltip and the name; `pressed` sets `aria-pressed`), the others go in the "..." menu, and pinned items move into "..." when the header is narrow. `setPages` is the title select in the dashboard shell and the section tabs in the docs shell; with 2 or more pages and no items in the manifest, the dashboard lists them under the app row. The docs shell writes the search text to the query `?q=`; an app reads it from `route.query.q` and filters its own `nav` region (a convention, not a contract).
 
 The setters are safe on every render (equal values change nothing and the newest `onSelect` runs), and the shell clears all an app set when the app unmounts: call them in an effect with no dependency list and return nothing.
 
 The right panel tab is in the URL: `?tab=<type>` or `?tab=<type>:<key>` (`?tab=details`, `?tab=history:a.md`). A reload restores it, and Back and Forward follow it.
+
+### Platform, host and sign-in
+
+| Fact or call | Type                                          | What the shell does                                                                                       |
+| ------------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `platform`   | `'web' \| 'desktop'`                          | Read once at start: the desktop app user agent (or `?desktop=1`) is `desktop`.                            |
+| `layout`     | `'wide' \| 'narrow' \| 'phone'`               | Live. `phone` below 760 px, `narrow` below 1100 px after the interface zoom, else `wide`.                 |
+| `host.kind`  | `HostKind` = `'cloud' \| 'local' \| 'hybrid'` | From `/shell/session`, parsed by `hostKindOf` (unknown: `null`, no app). `hybrid` uses the local adapter. |
+| `user`       | `AppUser \| null`                             | The session user, the same one the account area shows.                                                    |
+| `scopes`     | `string[]`                                    | A hint only: a cloud host sends none. Call the api; the api decides.                                      |
+| `signIn()`   | `() => void`                                  | Signed out: the host's sign-in page, back to this page. Signed in: the session is read again.             |
+| `signOut()`  | `() => Promise<void>`                         | The host's sign-out (none on a local host), then the sign-in screen.                                      |
+| api `401`    | inside `api`, `fetch`                         | One session read for a burst. No user: the sign-in screen. Else the app gets `AppApiError` 401.           |
+
+No token and no refresh call reach the app. The full table is in `docs/build-an-extension.md`.
 
 ### Fill the shell
 
@@ -77,6 +92,7 @@ render(
 
 ## Host adapters
 
-`HostAdapter` (`kind`, `url`, `version`, `user`, `scopes`, `request(id, path, init)`) is the one seam per host kind. The shell
-gives the local adapter (the daemon, no token); a cloud adapter comes later. The path a hook passes is
-already checked.
+`HostAdapter` (`kind`, `url`, `version`, `user`, `scopes`, `request(id, path, init)`, `signIn`, `signOut`) is the
+shell's seam to one host, not an app call: the shell and `TestHost` build it. The shell gives one adapter for each
+kind (local and hybrid: the daemon; cloud: the session cookie, swapped for a token by the host). The path a hook
+passes is already checked.

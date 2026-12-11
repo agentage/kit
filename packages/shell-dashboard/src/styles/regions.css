@@ -12,7 +12,7 @@
       [data-region='main'],
       [data-region='bottom'],
       [data-region='aside'],
-      [data-region='menu']
+      [data-api]
     ) {
     position: relative;
   }
@@ -26,7 +26,7 @@ html.regions
     [data-region='main'],
     [data-region='bottom'],
     [data-region='aside'],
-    [data-region='menu'],
+    [data-api],
     [data-region='notices'] > *
   ) {
   outline: 2px solid var(--color-primary);
@@ -37,13 +37,15 @@ html.regions [data-shell-area] {
   outline-offset: -1px;
 }
 
-html.regions :is([data-region], [data-region='notices'] > *, [data-shell-area])::after {
+/* Labels sit at the top right and cover as little as they can. A box 32px tall or less gets the label
+   on its top edge (data-rl-edge); where an ancestor would cut that, it stays inside (data-rl-in). */
+html.regions :is([data-region], [data-api], [data-region='notices'] > *, [data-shell-area])::after {
   position: absolute;
   top: 2px;
-  left: 2px;
+  right: 2px;
   z-index: 60;
-  padding: 0 4px;
-  font: 600 10px/13px var(--font-sans, system-ui, sans-serif);
+  padding: 0 3px;
+  font: 600 9px/11px var(--font-sans, system-ui, sans-serif);
   letter-spacing: 0;
   text-transform: none;
   text-align: left;
@@ -59,40 +61,50 @@ html.regions [data-region]::after {
 html.regions [data-region]:empty::after {
   content: 'region: ' attr(data-region) ' (empty)';
 }
+html.regions [data-api]::after {
+  content: 'api: ' attr(data-api);
+}
 html.regions [data-region='notices']::after {
   content: none;
 }
 html.regions [data-region='notices'] > *::after {
   content: 'region: notices';
-  left: auto;
-  right: 2px;
 }
 html.regions [data-region='nav']::after,
 html.regions [data-region='account']::after,
 html.regions [data-region='mobile-header']::after {
   content: none;
 }
-
 html.regions [data-shell-area]::after {
   content: 'shell: ' attr(data-shell-area);
-  left: auto;
-  right: 2px;
-  background: var(--color-muted);
+  background: color-mix(in srgb, var(--color-muted) 75%, transparent);
   color: var(--color-muted-foreground);
+  font-weight: 500;
 }
-html.regions [data-shell-area='logo + host']::after {
-  left: 2px;
-  right: auto;
+html.regions [data-rl-edge]::after {
+  top: 0;
+  transform: translateY(-50%);
 }
-html.regions :is([data-shell-area='more menu'], [data-shell-area='title'])::after {
-  left: 2px;
+html.regions [data-rl-in]::after {
+  top: 0;
+  line-height: 10px;
+  background: color-mix(in srgb, var(--color-primary) 80%, transparent);
+}
+html.regions [data-shell-area][data-rl-in]::after {
+  background: color-mix(in srgb, var(--color-muted) 80%, transparent);
+}
+html.regions :is([data-shell-area='title'], [data-shell-area='logo + host'])::after {
   right: auto;
+  left: 2px;
+}
+html.regions [data-shell-area='more menu']::after {
+  content: 'shell: more';
 }
 html.regions [data-shell-area='tab row']::after {
   top: auto;
+  right: auto;
   bottom: 2px;
   left: 2px;
-  right: auto;
 }
 
 /* The legend: bottom left of the window, never interactive. */

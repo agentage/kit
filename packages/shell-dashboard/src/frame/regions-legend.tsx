@@ -1,19 +1,14 @@
 import type { RegionName } from '@agentage/app';
 import { useEffect, useState } from 'react';
+import { placeLabels } from './regions-labels.js';
 
-// The seven API regions of RegionName plus the main body the shell always fills.
-const NAMES: (RegionName | 'main')[] = [
-  'lead',
-  'actions',
-  'side',
-  'main',
-  'bottom',
-  'aside',
-  'menu',
-  'notices',
-];
+type Name = RegionName | 'main' | 'setMenu';
 
-const filled = (name: RegionName | 'main'): boolean => {
+// The API regions of RegionName, the main body the shell always fills, and the setMenu data API.
+const NAMES: Name[] = ['lead', 'actions', 'side', 'main', 'bottom', 'aside', 'setMenu', 'notices'];
+
+const filled = (name: Name): boolean => {
+  if (name === 'setMenu') return !!document.querySelector('[data-shell-area="more menu"]');
   const el = document.querySelector(`[data-region="${name}"]`);
   return !!el && (name === 'main' || name === 'notices' || el.childNodes.length > 0);
 };
@@ -27,11 +22,17 @@ export const RegionsLegend = () => {
     let frame = 0;
     const update = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setRows(read()));
+      frame = requestAnimationFrame(() => (setRows(read()), placeLabels()));
     };
+    update();
+    window.addEventListener('resize', update);
     const watch = new MutationObserver(update);
     watch.observe(document.body, { childList: true, subtree: true });
-    return () => (watch.disconnect(), cancelAnimationFrame(frame));
+    return () => (
+      watch.disconnect(),
+      window.removeEventListener('resize', update),
+      cancelAnimationFrame(frame)
+    );
   }, []);
   return (
     <div className="regions-legend" aria-hidden="true">

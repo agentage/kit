@@ -188,6 +188,8 @@ textarea,
 }
 .field:focus-within {
   border-color: var(--color-ring);
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
 }
 .field input {
   flex: 1;
@@ -341,7 +343,6 @@ aside.insp > .rz-v {
 .chead .lgrp {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   display: flex;
   align-items: center;
   gap: var(--ib-gap);
@@ -352,7 +353,6 @@ aside.insp > .rz-v {
   overflow: hidden;
 }
 /* Crumbs and title read as one line: one size and font; crumbs muted, the current page foreground. */
-.chead .lgrp[data-lead] .ttl,
 .chead .ttl {
   display: flex;
   flex: none;
@@ -366,7 +366,6 @@ aside.insp > .rz-v {
   color: var(--color-foreground);
 }
 /* The page select looks like the host select: one select style in the shell. */
-.chead .lgrp[data-lead] button.ttl,
 .chead button.ttl {
   border: 1px solid var(--line);
   font-size: var(--text-meta);
@@ -526,7 +525,17 @@ nav.side .mid {
 }
 .row.more {
   color: var(--color-muted-foreground);
-  font-size: var(--text-meta);
+  font-size: var(--text-row);
+}
+/* A nav section row indents 14px a level (depth 0 to 3), as the tree does. */
+a.row[data-depth='1'] {
+  padding-left: calc(var(--row-px) + 14px);
+}
+a.row[data-depth='2'] {
+  padding-left: calc(var(--row-px) + 28px);
+}
+a.row[data-depth='3'] {
+  padding-left: calc(var(--row-px) + 42px);
 }
 nav.side .foot {
   height: 48px;
@@ -634,6 +643,7 @@ nav.side .acct .av {
 }
 .mi[aria-disabled='true'] {
   color: var(--color-muted-foreground);
+  cursor: default;
 }
 .soon {
   font-size: var(--text-meta);
@@ -673,10 +683,6 @@ nav.side .acct .av {
   display: flex;
   flex-direction: column;
   outline: none;
-}
-/* The title's "..." shows only when the open app gives it items. */
-.tmore:has(.mlist:empty) {
-  display: none;
 }
 
 /* right */
@@ -739,6 +745,7 @@ nav.side .acct .av {
   padding: 0;
   overflow: auto;
 }
+.rbody .abody:empty,
 .rbody .abody[hidden] {
   display: none;
 }
@@ -749,6 +756,7 @@ nav.side .acct .av {
   flex-direction: column;
 }
 .rplace {
+  margin: 0;
   padding: var(--body-pad);
   font-size: var(--text-row);
 }

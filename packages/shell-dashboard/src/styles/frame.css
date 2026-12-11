@@ -25,8 +25,10 @@ button {
   background: none;
   border: 0;
   padding: 0;
-  cursor: pointer;
   text-align: left;
+}
+button:not(:disabled, [aria-disabled='true']) {
+  cursor: pointer;
 }
 :focus-visible {
   outline: 2px solid var(--color-primary);
@@ -444,9 +446,6 @@ main {
   font-size: var(--text-h3);
   font-weight: var(--weight-strong);
   white-space: nowrap;
-}
-.lgrp[data-lead] .ttl {
-  display: none;
 }
 .ttl .i {
   color: var(--color-muted-foreground);

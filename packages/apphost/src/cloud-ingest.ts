@@ -1,0 +1,29 @@
+import { type CloudRequest } from './cloud-credentials.js';
+
+// A row's `serviceIngest`: api paths (below /api/{id}) that take a service token as sent.
+export type ServiceIngest = Record<string, string[]>;
+
+const JWT = /^[\w-]+\.([\w-]+)\.[\w-]+$/;
+
+const claimsOf = (token: string): { sub?: unknown; jti?: unknown } => {
+  try {
+    const payload = JWT.exec(token.replace(/^aga_/, ''))?.[1] ?? '';
+    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) ?? {};
+  } catch {
+    return {};
+  }
+};
+
+// Unverified on purpose: the extension verifies signature and scope, as with the exchange off.
+export const serviceTokenOf = (
+  req: CloudRequest,
+  id: string,
+  ingest: ServiceIngest
+): string | undefined => {
+  const paths = Object.hasOwn(ingest, id) ? ingest[id] : undefined;
+  if (req.method !== 'POST' || !paths?.some((path) => req.path === `/api/${id}${path}`)) return;
+  const token = /^bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
+  const { sub, jti } = claimsOf(token ?? '');
+  const service = typeof sub === 'string' && sub.startsWith('svc_');
+  return token && service && !String(jti).startsWith('xt_') ? token : undefined;
+};

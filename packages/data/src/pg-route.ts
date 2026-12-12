@@ -8,7 +8,6 @@ import { type PgDatabases } from './pg-databases.js';
 import { type AuditDeps, audited, doorOfResponse } from './doors.js';
 import { type ReplyGate, sendValue } from './reply-gate.js';
 import { failOf } from './sql-route.js';
-import { userOf } from './user-token.js';
 
 export type PgRouteDeps = {
   postgres: PgDatabases;
@@ -54,8 +53,10 @@ export const pgAnswer =
       // A global postgres database is not served (pgEntry), so the system door never comes here.
       const run = () => {
         if (door.kind === 'admin') return postgres.adminCall(target, door.sub, call);
-        const { sub, verb } = userOf(res);
-        return postgres.call(target, sub, verb === 'read' ? 'read' : 'write', call);
+        if (door.kind === 'system') throw undeclared(name, 'a global database is not served yet');
+        // The user of a token or of the system door: the app login, bound to that sub by the row rule.
+        const read = door.kind === 'user' && door.verb === 'read';
+        return postgres.call(target, door.sub, read ? 'read' : 'write', call);
       };
       await audited({ file, audit, log }, req, res, { database: name, type: 'postgres' });
       return holdSlot(res, run).catch((err: unknown) => Promise.reject(errorOf(err)));

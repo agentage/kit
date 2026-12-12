@@ -145,6 +145,23 @@ describe.runIf(live)('POST /v1/db/:name/sql on postgres', () => {
     expect(records).toHaveLength(before);
   });
 
+  it('D8 on postgres: the system door runs as the app login for that sub, under the row rule', async () => {
+    const door = { 'x-agentage-for-user': 'user-b' };
+    const raw = { op: 'all', sql: 'select owner, body from notes order by id' };
+    expect((await sql('', 'pg', raw, door)).data).toEqual([{ owner: 'user-b', body: 'b1' }]);
+    expect((await sql('', 'pg', insert('b2'), door)).data).toEqual({ changes: 1 });
+    expect((await sql(await as('user-a'), 'pg', ALL)).data).toEqual([
+      { body: 'a1' },
+      { body: 'a2' },
+    ]);
+    const steal = { op: 'run', sql: "update notes set owner = 'user-a'" };
+    expect((await sql('', 'pg', steal, door)).error.code).toBe('NOT_ALLOWED');
+    expect((await sql('', 'pg', ALL, door)).data).toEqual([{ body: 'b1' }, { body: 'b2' }]);
+    // Another extension with the grant cannot name this database: it is not its own.
+    const tasks = await sql('', 'pg', ALL, { 'x-agentage-for-user': 'user-a' }, KEYS.tasks);
+    expect(tasks.error.code).toBe('UNDECLARED');
+  });
+
   it('a call with no token on a global postgres database is 401, not a door', async () => {
     expect((await sql('', 'gpg', ALL, {}, KEYS.tasks)).status).toBe(401);
   });

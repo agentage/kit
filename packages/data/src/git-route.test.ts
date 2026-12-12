@@ -237,6 +237,21 @@ describe('the admin door on git', () => {
     expect(records).toEqual([]);
   });
 
+  it('the system door reads the repo of the named user only (another user has none), with no audit record', async () => {
+    const forUser = (sub: string, key = KEYS.notes.service) => ({
+      'x-agentage-service': key,
+      'x-agentage-for-user': sub,
+    });
+    const refsOf = (headers: Record<string, string>) =>
+      d.server.fetch('/v1/git/files/repo.git/info/refs?service=git-upload-pack', { headers });
+    const b = await refsOf(forUser('user-b'));
+    expect([b.status, await b.text()]).toEqual([200, expect.stringContaining('refs/heads/main')]);
+    expect((await refsOf(forUser('user-c'))).status).toBe(404);
+    expect((await refsOf(forUser('user-b', KEYS.tasks.service))).status).toBe(403);
+    expect((await refsOf(forUser('user-a, user-b'))).status).toBe(403);
+    expect(records).toEqual([]);
+  });
+
   it('a fetch of a repo that is not there yet is NO_REPO after its record; a push makes the repo after its record', async () => {
     const token = await as('admin-1', 'admin');
     const [reason, user] = ['x-agentage-admin-reason', 'x-agentage-admin-user'];

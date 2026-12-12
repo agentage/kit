@@ -15,11 +15,11 @@ import { pgFixture } from './postgres.js';
 import { worker } from './sql-server.js';
 import { keys } from './tokens.js';
 
-// notes: one sqlite and one postgres database; tasks: a global postgres one and a second one.
+// notes: one sqlite and one postgres database, the system grant; tasks: a global postgres one and a second one.
 export const PG_DATA_FILE = {
   ...DATA_FILE,
   services: {
-    notes: { ext: 'notes', databases: { lite: {}, pg: { type: 'postgres' } } },
+    notes: { ext: 'notes', databases: { lite: {}, pg: { type: 'postgres' } }, system: true },
     tasks: {
       ext: 'tasks',
       databases: { gpg: { type: 'postgres', global: true }, pg2: { type: 'postgres' } },

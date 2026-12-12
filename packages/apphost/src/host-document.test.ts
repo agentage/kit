@@ -104,6 +104,18 @@ describe('hostDocumentOf: the host document from the discovery of each child (J.
     expect(doc.extensions[0]).toMatchObject({ id: 'a', commit: 'a'.repeat(40), parts: ['api'] });
   });
 
+  it('the look of an extension with no app part is in its row, running or stopped', async () => {
+    const lastGood: LastGood = new Map();
+    const port = await child(200, JSON.stringify({ ...docOf('a'), icon: 'radar', color: 'cyan' }));
+    const running = await hostDocumentOf(entriesOf(entryOf('a', 'running', port)), lastGood);
+    expect(running.extensions[0]).toMatchObject({ icon: 'radar', color: 'cyan' });
+    expect(running.extensions[0]).not.toHaveProperty('app');
+    const plain = await child(200, JSON.stringify(docOf('b')));
+    const doc = await hostDocumentOf(entriesOf(entryOf('b', 'running', plain)), new Map());
+    expect(doc.extensions[0]).not.toHaveProperty('icon');
+    expect(doc.extensions[0]).not.toHaveProperty('color');
+  });
+
   it('a child that stopped keeps its last good document, with the state the daemon knows', async () => {
     const lastGood: LastGood = new Map();
     const port = await child(200, JSON.stringify({ ...docOf('a'), serves: ['api', 'app'], app }));

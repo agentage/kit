@@ -31,6 +31,8 @@ export const entryOfDocument = (doc: DiscoveryDocument) => ({
   parts: SERVES_KINDS.filter((kind) => doc.serves.includes(kind)),
   ...(doc.tools && { tools: doc.tools }),
   ...(doc.openapi && { openapi: doc.openapi }),
+  ...(doc.icon && { icon: doc.icon }),
+  ...(doc.color && { color: doc.color }),
   ...(doc.app && { app: doc.app }),
 });
 

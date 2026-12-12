@@ -23,6 +23,9 @@ export interface AppRow {
 export interface ExtensionRow {
   id: string;
   version: string;
+  // The look of the extension itself, with or without an app part.
+  icon?: string;
+  color?: string;
   app?: AppRow;
 }
 

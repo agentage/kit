@@ -101,6 +101,11 @@ The pages part maps each path to a page:
 
 The ui part is a `widgets` map on [`@agentage/widget`](../packages/widget).
 
+Every extension, with or without an app part, can declare its look under `agentage`: `"icon": "radar"`
+(a lucide icon name) and `"color": "violet"` (one of `amber`, `blue`, `green`, `violet`, `red`, `cyan`,
+`pink`, `slate`). Both are optional. The release record, the discovery document and the host document
+row carry them. The nav row uses `agentage.icon` when `app.icon` is absent.
+
 The app part is one root component in `src/app/index.tsx`, its default export. It imports
 `react`, `react-dom` and `@agentage/extension/app`; the shell gives one copy of each. Turn it on with
 `parts.app: true` and give its nav row:

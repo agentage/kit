@@ -109,3 +109,24 @@ export const camelName = (name: string): string =>
 export const SecretPartSchema = z.enum(['pages', 'api', 'mcp', 'worker']);
 
 export type StoreKind = keyof typeof STORE_KINDS;
+
+// A lucide icon name.
+export const IconNameSchema = z
+  .string()
+  .max(64)
+  .regex(/^[a-z][a-z0-9-]*$/);
+
+export const EXTENSION_COLORS = [
+  'amber',
+  'blue',
+  'green',
+  'violet',
+  'red',
+  'cyan',
+  'pink',
+  'slate',
+] as const;
+
+export const ColorSchema = z.enum(EXTENSION_COLORS);
+
+export type ExtensionColor = z.infer<typeof ColorSchema>;

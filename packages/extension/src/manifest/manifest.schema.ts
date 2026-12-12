@@ -2,8 +2,10 @@ import { z } from 'zod';
 import {
   camelName,
   CommandNameSchema,
+  ColorSchema,
   ExtensionIdSchema,
   FIRST_PARTY_IDS,
+  IconNameSchema,
   PackageNameSchema,
   PackagePathSchema,
   SemverRangeSchema,
@@ -60,11 +62,6 @@ const CommandSchema = z.strictObject({
     )
     .optional(),
 });
-
-const IconNameSchema = z
-  .string()
-  .max(64)
-  .regex(/^[a-z][a-z0-9-]*$/);
 
 // An item under the app row in the shell's Apps list: a page of the app, relative to `/{id}/`.
 const AppPathSchema = z
@@ -135,6 +132,8 @@ export const AppMetaSchema = z.strictObject({
 const AgentageBaseSchema = z.strictObject({
   id: ExtensionIdSchema,
   parts: PartsSchema,
+  icon: IconNameSchema.optional(),
+  color: ColorSchema.optional(),
   app: AppMetaSchema.optional(),
   commands: z.array(CommandSchema).min(1).optional(),
   settings: z.record(SettingKeySchema, SettingSchema).optional(),

@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import {
   CommandNameSchema,
+  ColorSchema,
   CommitSchema,
   ExtensionIdSchema,
+  IconNameSchema,
   IMAGE_PART_KINDS,
   ownsTool,
   PrefixedToolNameSchema,
@@ -96,6 +98,8 @@ const recordShape = {
   tools: z.array(ToolRecordSchema).min(1).optional(),
   widgets: z.array(WidgetSchema).min(1).optional(),
   commands: z.array(CommandNameSchema).min(1).optional(),
+  icon: IconNameSchema.optional(),
+  color: ColorSchema.optional(),
 };
 
 type Imaged = {

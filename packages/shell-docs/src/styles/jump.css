@@ -1,0 +1,5 @@
+/* Outside every layer (shell.css imports it with no layer()): a heading jump must land below the sticky
+   top bar, and Tailwind v4 utilities of the library or of an app sheet sit in the last layer. */
+.docs-main [id] {
+  scroll-margin-top: calc(var(--head-h) + 24px);
+}

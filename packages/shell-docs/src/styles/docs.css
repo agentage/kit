@@ -257,9 +257,6 @@ body {
   padding: 24px 0 32px 40px;
   min-width: 0;
 }
-.docs-main [id] {
-  scroll-margin-top: calc(var(--head-h) + 24px);
-}
 .docs-aside-title {
   margin: 0 0 8px;
   font-size: 0.875rem;
@@ -289,12 +286,6 @@ body {
   }
 }
 @media (max-width: 640px) {
-  .docs-actions {
-    display: none;
-  }
-  .docs-search kbd {
-    display: none;
-  }
   .docs-account {
     min-width: 0;
   }

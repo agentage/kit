@@ -23,7 +23,7 @@ What the app gives the shell, through `@agentage/extension/app`:
 
 - `setPages(pages)`: the section tabs. The active tab is the longest page path above the open page.
 - `setActions(items)`: the page commands at the right side of the top bar (pinned items with an
-  icon as buttons, the rest in "...").
+  icon as buttons, the rest in "..."). Up to 640 px the top bar hides them and each link action (`href`) is a labeled row with its icon at the bottom of the navigation drawer.
 - `Region` names `side` (at the top of the navbar), `nav` (the app's own navigation list, below
   `side`), `lead` (a thin row above the content) and `bottom`. The docs shell has no right panel.
 - The brand is two links: the logo and "Agentage" go to the main site (the optional `site` origin of the host document, else `https://agentage.io`; same tab), the site name goes to the start page of the open app inside the shell (`/` on the primary app, else `/<id>`).

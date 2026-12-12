@@ -24,6 +24,7 @@ import { DocsFrame } from './frame/docs-frame.js';
 import { Account } from './frame/account.js';
 import { AppSwitcher } from './frame/app-switcher.js';
 import { DocsActions } from './frame/docs-actions.js';
+import { DrawerLinks } from './frame/drawer-links.js';
 import { SectionLinks } from './frame/section-links.js';
 import { TopBar } from './frame/top-bar.js';
 import { Toasts } from './notices/toasts.js';
@@ -149,6 +150,7 @@ export const ShellApp = ({ deps, view }: { deps: ShellDeps; view: ViewSource }) 
             />
           ) : null
         }
+        links={<DrawerLinks items={(row && own.actions) || []} />}
         navEmpty={rows.length < 2 && !nav && !row?.app.nav?.length}
         pageKey={`${route.id}/${route.page}`}
         regionRef={regions.ref}

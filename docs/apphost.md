@@ -28,6 +28,8 @@ The router writes one request line per call as extension `host`, part `router`. 
 
 The route of the line is `/api/{id}/*` or `/mcp/{id}/*` for an id of a row. A path of a pages host that no row of `/api`, `/mcp` or `/app` takes has the route `/*`, and its `/.well-known/` names have `/.well-known/*`. `(unmatched)` is the route of every request that no row and no route answers: an `/api`, `/mcp` or `/app` path whose id is of no row (a caller id never reaches the line), and any other path on a host with no pages row. A file of the primary (a path of no other row whose last segment has a dot) has the route `/api/{id}/*` of the primary row; a page of it has `(unmatched)`, like every shell page on a host with no pages row.
 
+A GET or HEAD of a page path of a shell host gets the shell page for an Accept that names `text/html`. A loose Accept (`*/*`, none, or HEAD from a tool) gets it too, at a known page path that names no file. An unknown path then stays the JSON 404, except on a host with a primary extension, where every name of no row is a page of the primary. An Accept of only `application/json` is never a page. HEAD answers the status and headers of GET with no body.
+
 ## Exchange of every credential (`AGENTAGE_EXCHANGE_ALL`)
 
 `AGENTAGE_EXCHANGE_ALL=1` turns it on; unset or `0` keeps today's rules (only a session cookie or a desktop bearer on `/api/{id}/*` is exchanged, a PAT and git Basic pass as sent). Any other value refuses the start. With it on, the router forwards to a part only `Authorization: Bearer aga_<xt>`: auth's 5 minute token (`jti` `xt_`) of that one id, from `POST /account/extension-token`.

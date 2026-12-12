@@ -44,12 +44,16 @@ export const servedShell = async (
   return refusals.length ? { refusals } : { shell, refusals };
 };
 
-// A page only for an Accept that names text/html (the stub router; e2e reads JSON for */*). The
-// page answers at /{id} of a row whose app part is public, as before; on a host with a primary
-// extension it also answers at every name of no row that the host does not keep for itself (D3):
-// those paths are pages of the primary row, and the shell shows its app there.
+// An Accept that names text/html gets the page (the 404 page for an unknown path). Any type (`*/*`,
+// no Accept, HEAD from a tool) gets it only at a known page path that names no file; an unknown path
+// stays the JSON 404. JSON asked is never a page. The page answers at /{id} of a row whose app
+// part is public; on a host with a primary extension also at every name of no row that the host
+// does not keep for itself (D3): those paths are pages of the primary row.
 export const cloudPageRule = (discovery: Pick<CloudDiscovery, 'current'>): PageRule => ({
-  wantsPage: (req) => /text\/html/.test(req.headers.accept ?? ''),
+  wantsPage: (req) => {
+    if (/text\/html/.test(req.headers.accept ?? '')) return true;
+    return req.accepts(['html', 'json']) === 'html' && 'known';
+  },
   isApp: (id) => {
     const doc = discovery.current().document;
     const row = doc.extensions.find((e) => e.id === id);

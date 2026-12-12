@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { removeTempPackages, tempDir, tempPackage } from '../test-support/packages.js';
 import { openDatabase } from './open-database.js';
+import { postgresDir } from './database-path.js';
 import { openPgliteDatabase, type PgliteInput, type PgliteHandle } from './pglite-database.js';
+import { load } from './pglite-prepare.js';
 
 const NOTES = `create table notes (
   id serial primary key,
@@ -104,6 +106,40 @@ describe('the handle of a local postgres database', () => {
       ])
     ).rejects.toMatchObject({ code: 'NO_TRANSACTION' });
     expect(await db.all('select count(*)::int as n from notes')).toEqual([{ n: 0 }]);
+  });
+
+  it('in one database, an update or a delete never touches the row of another owner', async () => {
+    const [data, pkg] = await place({ 'migrations/postgres/state/001-notes.sql': NOTES });
+    const a = await open(at(data, pkg, 'User-A'));
+    await a.run("insert into notes (body) values ('of A')");
+    a.close();
+    await a.closed;
+    // The row of User-B goes into the same folder by a superuser session, past the handle.
+    const raw = async (sql: string) => {
+      const { PGlite } = await load(pkg);
+      const db = new PGlite(postgresDir(at(data, pkg, 'User-A')));
+      try {
+        await db.exec("select set_config('agentage.caller', 'User-B', false)");
+        return (await db.query<{ owner: string; body: string }>(sql)).rows;
+      } finally {
+        await db.close();
+      }
+    };
+    await raw("insert into notes (body) values ('of B')");
+    const again = await open(at(data, pkg, 'User-A'));
+    expect(await again.all('select body from notes')).toEqual([{ body: 'of A' }]);
+    expect(await again.run("update notes set body = 'x' where owner = 'User-B'")).toMatchObject({
+      changes: 0,
+    });
+    expect(await again.run("delete from notes where body = 'of B'")).toMatchObject({ changes: 0 });
+    await expect(again.run("update notes set owner = 'User-B'")).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+    expect(await again.run("update notes set body = 'A2'")).toMatchObject({ changes: 1 });
+    expect(await again.run('delete from notes')).toMatchObject({ changes: 1 });
+    again.close();
+    await again.closed;
+    expect(await raw('select owner, body from notes')).toEqual([{ owner: 'User-B', body: 'of B' }]);
   });
 
   it('reads only as a read handle, and a user sees the rows of that user alone', async () => {

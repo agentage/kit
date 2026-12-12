@@ -55,7 +55,7 @@ view at the top right.
   `order`, then title; a host uses it for its preinstalled extensions (an inbox, automations, the
   extensions market). The `apps` box holds one row per other installed app (`agentage.app` in the
   extension's `package.json`) and, under it, the items the extension declares
-  (`agentage.app.nav: [{ title, path, icon? }]`) or, for the open app with none, its `setPages`
+  (`agentage.app.nav: [{ title, path, icon? }]`, or a group `{ title, items: [...] }` that shows as a row with a chevron and its items one level in; at most 40 entries and 100 items in a group) or, for the open app with none, its `setPages`
   pages when there are 2 or more. The row link and its chevron carry `aria-expanded`; ArrowRight
   and ArrowLeft open and close the items, Enter opens the app. The open app's row is open by
   default; the choice is kept (`ag.apps.open`). Below the `apps` box, the `nav` region box shows

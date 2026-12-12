@@ -107,7 +107,9 @@ describe('public surface', () => {
     expect(Object.keys(host).sort()).toEqual([
       'capabilities',
       'combineHost',
+      'declaredPages',
       'hostExtension',
+      'isDeclaredPage',
       'localOnly',
     ]);
   });

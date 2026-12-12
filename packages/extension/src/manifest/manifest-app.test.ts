@@ -43,7 +43,19 @@ describe('the app part (S1.2.2 row 1)', () => {
       { title: 'P', nav: [{ title: 'Abs', path: '/x' }] },
       { title: 'P', nav: [{ title: '', path: 'x' }] },
       { title: 'P', nav: [{ title: 'X', path: 'x', icon: 'Bad' }] },
-      { title: 'P', nav: Array.from({ length: 21 }, (_, i) => ({ title: `n${i}`, path: '' })) },
+      { title: 'P', nav: Array.from({ length: 41 }, (_, i) => ({ title: `n${i}`, path: '' })) },
+      { title: 'P', nav: [{ title: 'G', items: [] }] },
+      { title: 'P', nav: [{ title: 'G', items: [{ title: 'Up', path: '../x' }] }] },
+      { title: 'P', nav: [{ title: 'G', items: [{ title: 'Deep', items: [] }] }] },
+      {
+        title: 'P',
+        nav: [
+          {
+            title: 'G',
+            items: Array.from({ length: 101 }, (_, i) => ({ title: `i${i}`, path: '' })),
+          },
+        ],
+      },
       { title: 'P', pinned: 'yes' },
       { title: 'P', settings: { path: '../x' } },
       { title: 'P', settings: { title: '', path: 'settings' } },
@@ -58,6 +70,16 @@ describe('the app part (S1.2.2 row 1)', () => {
       { title: 'Files', path: '' },
       { title: 'Graph', path: 'graph', icon: 'share-2' },
       { title: 'A note', path: 'notes/a.md' },
+    ];
+    expect(issuesOf(withApp({ app: true }, { ...APP, nav }))).toEqual([]);
+    const pkg = PackageSchema.parse(withApp({ app: true }, { ...APP, nav })) as ExtensionPackage;
+    expect(appOf(pkg)?.nav).toEqual(nav);
+  });
+
+  it('takes groups of items, mixed with flat items, one level deep', () => {
+    const nav = [
+      { title: 'Overview', path: '' },
+      { title: 'Guides', items: [{ title: 'Start', path: 'guide/start' }] },
     ];
     expect(issuesOf(withApp({ app: true }, { ...APP, nav }))).toEqual([]);
     const pkg = PackageSchema.parse(withApp({ app: true }, { ...APP, nav })) as ExtensionPackage;

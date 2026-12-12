@@ -4,12 +4,15 @@ import express, { type Express, type Response } from 'express';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { APP_DIR, APP_META_FILE, appOf } from '../manifest/parts.js';
 
+export type AppNavItem = { title: string; path: string; icon?: string };
+export type AppNavEntry = AppNavItem | { title: string; items: AppNavItem[] };
+
 // The nav row of a package with a built app part: its meta and the bundle files under /app/{id}/.
 export interface AppRow {
   title: string;
   icon?: string;
   order?: number;
-  nav?: { title: string; path: string; icon?: string }[];
+  nav?: AppNavEntry[];
   pinned?: boolean;
   settings?: { title?: string; path: string };
   entry: string;

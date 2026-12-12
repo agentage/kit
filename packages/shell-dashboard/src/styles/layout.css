@@ -603,8 +603,18 @@ nav.side .mid > .lapp {
   color: var(--color-muted-foreground);
   font-size: var(--text-row);
 }
+/* A group row's chevron sits at the right and turns when it opens. */
+.row[data-depth] > .chev {
+  margin-left: auto;
+  color: var(--color-muted-foreground);
+  transition: transform 0.12s;
+}
+.row[aria-expanded='true'] > .chev {
+  transform: rotate(90deg);
+}
 /* A nav section row indents 14px a level (depth 0 to 3), as the tree does. */
-a.row[data-depth='1'] {
+a.row[data-depth='1'],
+button.row[data-depth='1'] {
   padding-left: calc(var(--row-px) + 14px);
 }
 a.row[data-depth='2'] {

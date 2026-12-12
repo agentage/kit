@@ -1,10 +1,14 @@
 // The daemon's shell contract (S1.2 sheet, platform P3): discovery, session and the change feed.
+export type AppNavItem = { title: string; path: string; icon?: string };
+// A flat item, or a group of items (the docs shell draws groups with a chevron).
+export type AppNavEntry = AppNavItem | { title: string; items: AppNavItem[] };
+
 export interface AppRow {
   title: string;
   icon?: string;
   order?: number;
   // Items under the app row in the Apps list: a page path of the app, a title, a nav icon name.
-  nav?: { title: string; path: string; icon?: string }[];
+  nav?: AppNavEntry[];
   // Listed in the first group of the left panel, above Apps.
   pinned?: boolean;
   // The app's settings page: an entry under Extensions in the settings dialog.

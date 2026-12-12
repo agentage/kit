@@ -1,5 +1,5 @@
 import type { PageLink } from '@agentage/app';
-import type { Discovery, ExtensionRow } from '@agentage/shell-core';
+import type { AppNavEntry, Discovery, ExtensionRow } from '@agentage/shell-core';
 import type { NavItemView, NavRow } from '../frame/frame.types.js';
 import { AppIcon } from './app-icon.js';
 import { pageItems } from './page-items.js';
@@ -25,17 +25,30 @@ export interface Here {
 // The declared items of a row; with none, the open app's pages when it has two or more.
 const itemsOf = (x: AppExtension, here: Here): NavItemView[] | undefined => {
   const open = x.id === here.id;
-  const links: (PageLink & { icon?: string })[] | undefined = x.app.nav?.length
-    ? x.app.nav
-    : open && here.pages.length > 1
-      ? here.pages
-      : undefined;
-  if (!links) return undefined;
-  return pageItems(x.id, here.page, links).map((it, i) => ({
+  if (x.app.nav?.length) return groupedItems(x, here, x.app.nav);
+  if (!open || here.pages.length < 2) return undefined;
+  return viewsOf(x, here, here.pages);
+};
+
+type Link = PageLink & { icon?: string };
+
+const viewsOf = (x: AppExtension, here: Here, links: Link[]): NavItemView[] =>
+  pageItems(x.id, here.page, links).map((it, i) => ({
     ...it,
-    current: open && it.current,
+    current: x.id === here.id && it.current,
     icon: links[i]?.icon && <AppIcon name={links[i].icon} />,
   }));
+
+// The manifest nav: flat items and groups; the current page is the longest owning path over all.
+const groupedItems = (x: AppExtension, here: Here, nav: AppNavEntry[]): NavItemView[] => {
+  const flat = nav.flatMap((e) => ('items' in e ? e.items : [e]));
+  const views = viewsOf(x, here, flat);
+  let at = 0;
+  return nav.map((e) => {
+    if (!('items' in e)) return views[at++]!;
+    const group = views.slice(at, (at += e.items.length));
+    return { title: e.title, href: '', group, current: false };
+  });
 };
 
 const settingsOf = ({ id, app }: AppExtension) => {

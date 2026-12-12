@@ -62,7 +62,14 @@ export const LeftPanel = ({ access, rows, regionRef, account, state, platform, .
   const pinned = rows.filter((r) => r.pinned);
   const apps = rows.filter((r) => !r.pinned);
   const appRow = (r: NavRow) => (
-    <AppRow key={r.id} row={r} go={go} open={items.isOpen(r)} onOpen={(v) => items.set(r, v)} />
+    <AppRow
+      key={r.id}
+      row={r}
+      go={go}
+      open={items.isOpen(r)}
+      onOpen={(v) => items.set(r, v)}
+      groups={items}
+    />
   );
   return (
     <nav

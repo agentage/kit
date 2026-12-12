@@ -79,6 +79,12 @@ export const AppNavItemSchema = z.strictObject({
   icon: IconNameSchema.optional(),
 });
 
+// A group of the docs shell navigation: a title row with its pages one level in (one level of groups).
+export const AppNavGroupSchema = z.strictObject({
+  title: z.string().min(1).max(40),
+  items: z.array(AppNavItemSchema).min(1).max(100),
+});
+
 // The app's own settings page, relative to `/{id}/`: an entry in the shell's settings dialog.
 export const AppSettingsSchema = z.strictObject({
   title: z.string().min(1).max(40).optional(),
@@ -90,7 +96,11 @@ export const AppMetaSchema = z.strictObject({
   title: z.string().min(1).max(40),
   icon: IconNameSchema.optional(),
   order: z.int().min(0).max(1000).optional(),
-  nav: z.array(AppNavItemSchema).max(20).optional(),
+  // Flat items, or groups of items; at most 40 entries, and 100 items in a group (a catalog: 10 groups, 90 pages).
+  nav: z
+    .array(z.union([AppNavItemSchema, AppNavGroupSchema]))
+    .max(40)
+    .optional(),
   // true: the shell lists the row in the first group, above Apps (a preinstalled extension).
   pinned: z.boolean().optional(),
   settings: AppSettingsSchema.optional(),

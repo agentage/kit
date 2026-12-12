@@ -46,6 +46,7 @@ Use `npx agentage` in this folder: it runs the cli version that `package.json` p
 <!-- part:app -->
 
 - app, `src/app`: the shell page `/template`.
+  A page with no nav row is declared in `agentage.app.pages` of `package.json` (a list such as `["/theming", "/docs/*"]`; not set here). With that key every other path answers 404. It needs `@agentage/extension` ^0.28.1.
 
 <!-- /part:app -->
 

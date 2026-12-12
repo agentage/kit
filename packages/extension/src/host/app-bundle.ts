@@ -10,6 +10,7 @@ export interface AppRow {
   icon?: string;
   order?: number;
   nav?: AppNavEntry[];
+  pages?: string[];
   pinned?: boolean;
   settings?: { title?: string; path: string };
   entry: string;

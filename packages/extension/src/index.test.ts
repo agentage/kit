@@ -110,6 +110,7 @@ describe('public surface', () => {
       'declaredPages',
       'hostExtension',
       'isDeclaredPage',
+      'isKnownPage',
       'localOnly',
     ]);
   });

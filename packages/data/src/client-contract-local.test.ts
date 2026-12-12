@@ -126,7 +126,7 @@ describe.runIf(SQLITE_TESTS).each(['local', 'cloud'])('ctx.db() on the %s host',
     expect(await on((db) => db.get('SELECT raw FROM t WHERE id = 10'))).toEqual({ raw: bytes });
     const text = await on((db) => db.get('SELECT CAST(? AS TEXT) AS big', [big]));
     expect(text).toEqual({ big: '9007199254740993' });
-    expect(await codeOf(on((db) => db.get('SELECT ? AS big', [big])))).toBe('BAD_SQL');
+    expect(await on((db) => db.get('SELECT ? AS big', [big]))).toEqual({ big });
   });
 
   it('refuses the same statements with the same codes', async () => {

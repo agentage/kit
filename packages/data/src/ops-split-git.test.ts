@@ -993,6 +993,30 @@ describe('ops split-git --back-sync', () => {
   });
 });
 
+describe('ops split-git --back-sync and the owner of the old repo', () => {
+  it('marks the old repo as safe for receive-pack, by its exact path, quoted for the shell of git', async () => {
+    // A path with a space, a quote and a command substitution: a push that builds a shell string badly fails.
+    old = join(root, "o ld's $(touch hit).git");
+    git(['init', '-q', '--bare', old]);
+    seed();
+    expect((await split('--copy')).code).toBe(0);
+    move(repoOf('alice', 'notes'), 'refs/heads/main', { 'note.md': 'new\n' });
+    const got = await split('--back-sync');
+    expect(got.code).toBe(0);
+    expect(existsSync(join(root, 'hit'))).toBe(false);
+    const push = hooks.calls.find((cmd) => cmd.includes('push')) ?? [];
+    const real = realpathSync(old);
+    const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
+    expect(push).toContain(`--receive-pack=git -c ${quote(`safe.directory=${real}`)} receive-pack`);
+    // Only the two exact paths of the push are named, never a wildcard.
+    expect(push.filter((arg) => arg.includes('safe.directory=')).length).toBe(2);
+    expect(push.some((arg) => arg.includes('safe.directory=*'))).toBe(false);
+    expect(git(['--git-dir', old, 'rev-parse', `${ALICE}/heads/main`]).trim()).toBe(
+      shaOf(repoOf('alice', 'notes'), 'refs/heads/main')
+    );
+  });
+});
+
 describe('ops split-git and the owner of a repo', () => {
   it('marks each repo that it reads or writes as safe for git, with its real path and nothing else', async () => {
     seed();

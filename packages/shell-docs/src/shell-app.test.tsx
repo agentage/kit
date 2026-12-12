@@ -30,6 +30,24 @@ const doc = (...ids: string[]): Discovery => ({
   extensions: ids.map((id, i) => row(id, i + 1)),
 });
 
+const GROUPS = [
+  {
+    title: 'Guides',
+    items: [
+      { title: 'Overview', path: '' },
+      { title: 'Start', path: 'guide/start' },
+    ],
+  },
+  { title: 'API', items: [{ title: 'Routes', path: 'api/routes' }] },
+];
+
+// The manifest nav of row a: two groups (agentage.app.nav).
+const navDoc = (nav: unknown[] = GROUPS): Discovery => {
+  const d = doc('a');
+  d.extensions[0]!.app!.nav = nav as never;
+  return d;
+};
+
 const AppA = () => {
   const { setPages, setActions, navigate } = useAppShell();
   useEffect(() => {
@@ -97,6 +115,7 @@ const search = (value: string) =>
 const main = () => document.querySelector('[data-region="main"]')?.textContent;
 
 afterEach(() => {
+  localStorage.clear();
   sessionStorage.clear();
   act(() => root?.unmount());
   document.body.innerHTML = '';
@@ -226,10 +245,10 @@ describe('the primary row (D5)', () => {
 
   it('the switcher marks the primary row as the current one', async () => {
     await start('/connect', primaryDoc('a', 'a', 'b'));
-    const items = [...region('switcher')!.querySelectorAll('[role="treeitem"]')];
+    const items = [...region('switcher')!.querySelectorAll('a')];
     expect(items.map((r) => r.textContent)).toEqual(['A', 'B']);
-    expect(items[0]?.getAttribute('aria-selected')).toBe('true');
-    expect(items[1]?.getAttribute('aria-selected')).toBe('false');
+    expect(items[0]?.getAttribute('aria-current')).toBe('page');
+    expect(items[1]?.getAttribute('aria-current')).toBeNull();
     await clickEl(items[1]);
     expect(location.pathname).toBe('/b');
     expect(main()).toContain('App B');
@@ -433,11 +452,83 @@ describe('the navbar', () => {
     act(() => root?.unmount());
     document.body.innerHTML = '';
     await start('/a', doc('a', 'b'));
-    const items = [...region('switcher')!.querySelectorAll('[role="treeitem"]')];
+    const items = [...region('switcher')!.querySelectorAll('a')];
     expect(items.map((r) => r.textContent)).toEqual(['A', 'B']);
     await clickEl(items[1]);
     expect(location.pathname).toBe('/b');
     expect(main()).toContain('App B');
+  });
+});
+
+describe('the navigation groups', () => {
+  const groupRows = () => [...document.querySelectorAll('[data-region="groups"] > li')];
+
+  it('draws the setNav groups with the group of the open page open and the others shut', async () => {
+    await start('/a/guide/start', navDoc());
+    expect(groupRows().map((r) => r.textContent)).toEqual(['Guides', 'Overview', 'Start', 'API']);
+    const link = document.querySelector<HTMLAnchorElement>(
+      '[data-region="groups"] [aria-current="page"]'
+    );
+    expect(link?.textContent).toBe('Start');
+    expect(link?.getAttribute('href')).toBe('/a/guide/start');
+  });
+
+  it('opens a shut group by its row and keeps the choice for the next load', async () => {
+    await start('/a/guide/start', navDoc());
+    const api = document.querySelector<HTMLElement>(
+      '[data-region="groups"] button[aria-expanded="false"]'
+    );
+    expect(api?.textContent).toBe('API');
+    await clickEl(api);
+    expect(groupRows().map((r) => r.textContent)).toContain('Routes');
+    expect(JSON.parse(localStorage.getItem('ag.docs.nav.a') ?? '{}')).toMatchObject({ API: true });
+    act(() => root?.unmount());
+    document.body.innerHTML = '';
+    await start('/a/guide/start', navDoc());
+    expect(groupRows().map((r) => r.textContent)).toContain('Routes');
+  });
+
+  it('opens the group of the open page over a stored close', async () => {
+    localStorage.setItem('ag.docs.nav.a', JSON.stringify({ Guides: false }));
+    await start('/a/guide/start', navDoc());
+    expect(groupRows().map((r) => r.textContent)).toContain('Start');
+  });
+
+  it('ArrowRight opens a group row and ArrowLeft shuts it', async () => {
+    await start('/a/guide/start', navDoc());
+    const api = document.querySelector<HTMLElement>(
+      '[data-region="groups"] button[aria-expanded="false"]'
+    )!;
+    const press = (key: string) =>
+      act(async () => void api.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
+    await press('ArrowRight');
+    expect(api.getAttribute('aria-expanded')).toBe('true');
+    await press('ArrowLeft');
+    expect(api.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('draws flat items with no group row, and answers not-found outside the manifest', async () => {
+    await start('/a/x', navDoc([{ title: 'X', path: 'x' }]));
+    expect(groupRows().map((r) => r.textContent)).toEqual(['X']);
+    expect(document.querySelector('[data-page="not-found"]')).toBeNull();
+    await start('/a/other', navDoc([{ title: 'X', path: 'x' }]));
+    expect(document.querySelector('[data-page="not-found"]')).not.toBeNull();
+  });
+
+  it('a link click navigates inside the shell and a group row does not', async () => {
+    await start('/a', navDoc());
+    await clickEl([...document.querySelectorAll('[data-region="groups"] a')][1]);
+    expect(location.pathname).toBe('/a/guide/start');
+  });
+
+  it('the search opens every group with a hit and keeps nothing', async () => {
+    localStorage.clear();
+    await start('/a', navDoc());
+    await search('rout');
+    expect(groupRows().map((r) => r.textContent)).toEqual(['API', 'Routes']);
+    expect(localStorage.getItem('ag.docs.nav.a')).toBe(JSON.stringify({ Guides: true }));
+    await search('nothing');
+    expect(document.querySelector('.docs-nav-empty')?.textContent).toContain('nothing');
   });
 });
 
@@ -481,5 +572,15 @@ describe('the drawer', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });
     expect(docs()?.classList.contains('nav-open')).toBe(false);
+  });
+
+  it('Escape gives the focus back to the menu button', async () => {
+    await start('/a', navDoc());
+    await clickEl(menu());
+    (document.querySelector('[data-region="groups"] a') as HTMLElement).focus();
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(document.activeElement).toBe(document.querySelector('.docs-menu button'));
   });
 });

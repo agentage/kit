@@ -1,13 +1,13 @@
 import type { RegionName } from '@agentage/app';
 import { IconButton } from '@agentage/components/icon-button';
-import { Sidebar, SidebarContent } from '@agentage/components/sidebar';
 import { Menu, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 interface Props {
   top: (slots: { menu: ReactNode }) => ReactNode;
-  // The app switcher the shell draws in the navbar, above the app's side and nav regions.
+  // The app switcher and the page groups the shell draws in the navbar, around the app's side and nav regions.
   switcher: ReactNode;
+  groups: ReactNode;
   navEmpty: boolean;
   // Changes on each page: the drawer closes after a pick.
   pageKey: string;
@@ -16,7 +16,7 @@ interface Props {
 }
 
 // The drawer is open for the page it was opened on, so a pick (a new page) closes it.
-const useDrawer = (pageKey: string) => {
+const useDrawer = (pageKey: string, button: RefObject<HTMLButtonElement | null>) => {
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pageKey;
   // A page change closes it for good: coming back to the page does not open it again.
@@ -27,16 +27,28 @@ const useDrawer = (pageKey: string) => {
   }
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpenOn(null);
+    // Escape gives the focus back to the menu button that opened the drawer.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpenOn(null);
+      button.current?.focus();
+    };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, button]);
   return [open, (next: boolean) => setOpenOn(next ? pageKey : null)] as const;
 };
 
-const MenuButton = ({ open, onToggle }: { open: boolean; onToggle: () => void }) => (
+interface MenuProps {
+  open: boolean;
+  onToggle: () => void;
+  button: RefObject<HTMLButtonElement | null>;
+}
+
+const MenuButton = ({ open, onToggle, button }: MenuProps) => (
   <span className="docs-menu">
     <IconButton
+      ref={button}
       label={open ? 'Close the navigation' : 'Open the navigation'}
       tooltip={false}
       aria-expanded={open}
@@ -47,34 +59,35 @@ const MenuButton = ({ open, onToggle }: { open: boolean; onToggle: () => void })
 );
 
 // The frame: head (one top bar row), the navbar (switcher, side and nav regions), then lead, main and bottom.
-export const DocsFrame = ({ top, switcher, navEmpty, pageKey, regionRef, children }: Props) => {
-  const [open, setOpen] = useDrawer(pageKey);
+export const DocsFrame = (props: Props) => {
+  const { top, switcher, groups, navEmpty, pageKey, regionRef, children } = props;
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useDrawer(pageKey, button);
   return (
     <div className={open ? 'docs nav-open' : 'docs'}>
       <header className="docs-head">
-        {top({ menu: <MenuButton open={open} onToggle={() => setOpen(!open)} /> })}
+        {top({ menu: <MenuButton open={open} onToggle={() => setOpen(!open)} button={button} /> })}
       </header>
       {open && (
         <button
           className="docs-scrim"
           aria-label="Close the navigation"
+          tabIndex={-1}
           onClick={() => setOpen(false)}
         />
       )}
       <div className="docs-body">
         <div className="docs-navcol">
-          <Sidebar
+          <nav
             aria-label="Navigation"
-            width="w-full"
             className={navEmpty ? 'docs-nav empty' : 'docs-nav'}
             data-region="nav-bar"
           >
-            <SidebarContent aria-label="Navigation menu">
-              {switcher}
-              <div data-region="side" ref={regionRef('side')} />
-              <div data-region="nav" ref={regionRef('nav')} />
-            </SidebarContent>
-          </Sidebar>
+            {switcher}
+            <div data-region="side" ref={regionRef('side')} />
+            {groups}
+            <div data-region="nav" ref={regionRef('nav')} />
+          </nav>
         </div>
         <div className="docs-col">
           <div className="docs-bar">

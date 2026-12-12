@@ -18,6 +18,7 @@ import {
   type ShellDeps,
 } from '@agentage/shell-core';
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { DocsNav } from './frame/docs-nav.js';
 import { DocsFrame } from './frame/docs-frame.js';
 import { Account } from './frame/account.js';
 import { AppSwitcher } from './frame/app-switcher.js';
@@ -26,8 +27,9 @@ import { SectionLinks } from './frame/section-links.js';
 import { TopBar } from './frame/top-bar.js';
 import { Toasts } from './notices/toasts.js';
 import { NoExtensions, NotFound, Removed } from './route/pages.js';
+import { declaredPaths, sectionsOf } from './route/nav.js';
 import { setQuery } from './route/search.js';
-import { activeTab } from './route/tabs.js';
+import { activeTab, trim } from './route/tabs.js';
 
 const accountOf = ({ label, state, signIn, signOut, auth }: SessionAccess) => ({
   label,
@@ -72,8 +74,10 @@ export const ShellApp = ({ deps, view }: { deps: ShellDeps; view: ViewSource }) 
 
   const bare = !!row?.primary;
   const removed = !row && discovery && Object.hasOwn(seen, route.id) ? seen[route.id] : undefined;
+  // A host whose app row declares its pages (the manifest nav) answers not-found for any other path.
+  const unknown = !!row?.app.nav?.length && !declaredPaths(row.app.nav).has(trim(route.page));
   let page: ReactNode = null;
-  if (row && session)
+  if (row && session && !unknown)
     page = (
       <AppPage
         key={row.id}
@@ -88,6 +92,7 @@ export const ShellApp = ({ deps, view }: { deps: ShellDeps; view: ViewSource }) 
         onEnd={() => shellFor.clear(row.id)}
       />
     );
+  else if (unknown) page = <NotFound path={location.pathname} />;
   else if (row || !discovery) page = null;
   else if (removed) page = <Removed title={removed} />;
   else if (route.id) page = <NotFound path={location.pathname} />;
@@ -124,7 +129,20 @@ export const ShellApp = ({ deps, view }: { deps: ShellDeps; view: ViewSource }) 
         switcher={
           <AppSwitcher rows={switchRows} current={route.id} onOpen={(id) => navigate(`/${id}`)} />
         }
-        navEmpty={rows.length < 2 && !nav}
+        groups={
+          row?.app.nav?.length ? (
+            <DocsNav
+              key={row.id}
+              href={hrefOfPage}
+              groups={sectionsOf(row.app.nav)}
+              page={route.page}
+              query={query}
+              storeKey={`ag.docs.nav.${row.id}`}
+              onNavigate={navigate}
+            />
+          ) : null
+        }
+        navEmpty={rows.length < 2 && !nav && !row?.app.nav?.length}
         pageKey={`${route.id}/${route.page}`}
         regionRef={regions.ref}
       >

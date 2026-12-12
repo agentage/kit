@@ -1,8 +1,7 @@
 /* Under 1024 px the navbar is a drawer opened by the menu button in the top bar. */
 /* The file sits outside every cascade layer (shell.css imports it with no layer()):
-   the Sidebar component carries the utilities .flex, .h-screen and .w-full, and an app
-   sheet can carry them too; Tailwind v4 puts utilities in the last layer, so a rule in
-   the components layer can never beat them. An unlayered declaration does. */
+   an app sheet or a library part can carry utilities, and Tailwind v4 puts utilities in the
+   last layer, so a rule in the components layer can never beat them. An unlayered one does. */
 @media (max-width: 1023px) {
   .docs {
     --docs-gutter: 16px;
@@ -41,19 +40,16 @@
   }
   .docs.nav-open .docs-nav:not(.empty),
   .docs.nav-open .docs-nav.empty:has([data-region='side']:not(:empty)) {
-    display: flex;
+    display: block;
     position: fixed;
     z-index: 40;
     left: 0;
     top: var(--head-h);
-    /* top and bottom box the drawer between the top bar and the viewport edge, so
-       .h-screen (height: 100vh) cannot stretch it below the window; overflow-y comes
-       from the wide .docs-nav rule and keeps the scroll inside the drawer. */
+    /* top and bottom box the drawer between the top bar and the viewport edge; overflow-y
+       comes from the wide .docs-nav rule and keeps the scroll inside the drawer. */
     bottom: 0;
     height: auto;
     width: min(320px, 86vw);
-    padding-left: 16px;
-    flex: none;
     background: var(--color-background);
     border-right: 1px solid var(--color-border);
   }

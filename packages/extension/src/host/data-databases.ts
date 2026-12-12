@@ -19,6 +19,7 @@ import {
 import { DATA_ENV } from './data-env.js';
 import { gitDatabase } from './data-git.js';
 import { daemonDatabases } from './ipc-databases.js';
+import { localCallerDatabases } from './caller-databases.js';
 
 export { DATA_ENV };
 export const SERVICE_HEADER = 'x-agentage-service';
@@ -229,6 +230,7 @@ export const cloudDatabases = async (env: Env): Promise<DatabaseProvider | undef
   return dataDatabases(pkg, { url: dataUrlOf(url), key: await dataKeyIn(file) });
 };
 
-// HTTP when the data env is set, else IPC in a child of the daemon, else none (ctx.db() says why).
+// The files of each caller on a local stack, else HTTP when the data env is set, else IPC in a child of the daemon,
+// else none (ctx.db() says why).
 export const hostDatabases = async (env: Env): Promise<DatabaseProvider | undefined> =>
-  (await cloudDatabases(env)) ?? daemonDatabases(env);
+  (await localCallerDatabases(env)) ?? (await cloudDatabases(env)) ?? daemonDatabases(env);

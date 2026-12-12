@@ -8,7 +8,7 @@ interface Props {
   // The href of a page of the open app: bare on the primary row where the host serves it (D5).
   href: (path: string) => string;
   groups: NavSection[];
-  page: string;
+  page: string | null;
   query: string;
   // One key per site and app: the open groups are kept under it.
   storeKey: string;
@@ -26,20 +26,20 @@ export const DocsNav = ({ href, groups, page, query, storeKey, onNavigate }: Pro
   return (
     <NavList aria-label="Pages" data-region="groups">
       {shown.flatMap((g) => {
-        const open = !g.title || isOpen(g.title);
+        const open = !g.title || isOpen(g.id);
         const head = g.title && (
           <NavItem
-            key={g.title}
+            key={g.id}
             expanded={open}
-            onExpandedChange={(next) => setOpen(g.title, next)}
-            onClick={() => setOpen(g.title, !open)}
+            onExpandedChange={(next) => setOpen(g.id, next)}
+            onClick={() => setOpen(g.id, !open)}
           >
             {g.title}
           </NavItem>
         );
         const rows = g.items.map((i) => (
           <NavItem
-            key={`${g.title}/${i.path}`}
+            key={`${g.id}/${i.path}`}
             depth={g.title ? 1 : 0}
             href={href(i.path)}
             current={trim(i.path) === active}

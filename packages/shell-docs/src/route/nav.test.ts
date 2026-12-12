@@ -3,6 +3,7 @@ import { activeItem, filterNav, hasItem } from './nav.js';
 
 const GROUPS = [
   {
+    id: 'g0',
     title: 'Guides',
     items: [
       { title: 'Overview', path: '' },
@@ -10,6 +11,7 @@ const GROUPS = [
     ],
   },
   {
+    id: 'g1',
     title: 'API',
     items: [
       { title: 'Kit routes', path: 'api/kit' },

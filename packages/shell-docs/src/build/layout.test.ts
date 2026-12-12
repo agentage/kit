@@ -103,7 +103,7 @@ describe('the frame styles', () => {
   });
 });
 
-// The narrow layout is the cascade around the Sidebar component of the library: it carries
+// The narrow layout is the cascade around the navbar of the frame: it carries
 // .flex, .h-screen and .w-full, an app sheet can carry them too, and Tailwind v4 puts the
 // utilities in the last layer, so the drawer rules can only win outside every layer. This
 // reads the layers, the media queries and the specificity from the built sheet and resolves
@@ -185,7 +185,7 @@ describe('the narrow layout wins the cascade at 800 px', () => {
   const sheet = () =>
     parse(readFileSync(join(out, 'shell.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''));
 
-  // The navbar of the frame: the classes the Sidebar carries, under the .docs root (which
+  // The navbar of the frame: the classes the navbar carries, under the .docs root (which
   // holds nav-open while the drawer is open). Two levels is the whole ancestor chain.
   const NAV = ['docs-nav', 'flex', 'h-screen', 'flex-col', 'border-r', 'w-full'];
   const matches = (selector: string, open: boolean): boolean =>
@@ -244,7 +244,7 @@ describe('the narrow layout wins the cascade at 800 px', () => {
 
   it('the utilities of the navbar lose to the drawer rules, with the drawer closed and open', () => {
     const { rules, layers } = sheet();
-    // The premise: the utilities layer is the last one and carries the Sidebar classes,
+    // The premise: the utilities layer is the last one and carries the navbar classes,
     // so no rule inside a layer can beat them for the navbar element.
     expect(layers.indexOf('utilities')).toBeGreaterThan(layers.indexOf('components'));
     for (const [selector, prop, value] of [

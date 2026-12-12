@@ -74,8 +74,12 @@ export const ShellApp = ({ deps, view }: { deps: ShellDeps; view: ViewSource }) 
 
   const bare = !!row?.primary;
   const removed = !row && discovery && Object.hasOwn(seen, route.id) ? seen[route.id] : undefined;
-  // A host whose app row declares its pages (the manifest nav) answers not-found for any other path.
-  const unknown = !!row?.app.nav?.length && !declaredPaths(row.app.nav).has(trim(route.page));
+  // The primary app that declares its pages (the manifest nav) answers not-found for any other path; the root always opens.
+  const unknown =
+    !!row?.primary &&
+    !!row.app.nav?.length &&
+    trim(route.page) !== '' &&
+    !declaredPaths(row.app.nav).has(trim(route.page));
   let page: ReactNode = null;
   if (row && session && !unknown)
     page = (
@@ -135,7 +139,7 @@ export const ShellApp = ({ deps, view }: { deps: ShellDeps; view: ViewSource }) 
               key={row.id}
               href={hrefOfPage}
               groups={sectionsOf(row.app.nav)}
-              page={route.page}
+              page={unknown ? null : route.page}
               query={query}
               storeKey={`ag.docs.nav.${row.id}`}
               onNavigate={navigate}

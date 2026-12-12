@@ -2,6 +2,8 @@ import type { AppNavEntry } from '@agentage/shell-core';
 import { trim } from './tabs.js';
 
 export interface NavSection {
+  // The place of the group in the nav: the key of its state, so two groups of one title stay apart.
+  id: string;
   title: string;
   items: { title: string; path: string }[];
 }
@@ -10,9 +12,10 @@ export interface NavSection {
 export const sectionsOf = (nav: AppNavEntry[] | undefined): NavSection[] => {
   const out: NavSection[] = [];
   for (const e of nav ?? []) {
-    if ('items' in e) out.push({ title: e.title, items: e.items });
+    const id = `g${out.length}`;
+    if ('items' in e) out.push({ id, title: e.title, items: e.items });
     else if (out.at(-1)?.title === '') out.at(-1)!.items.push(e);
-    else out.push({ title: '', items: [e] });
+    else out.push({ id, title: '', items: [e] });
   }
   return out;
 };
@@ -26,7 +29,8 @@ const owns = (path: string, page: string) =>
   path === page || (path !== '' && page.startsWith(`${path}/`));
 
 // The path of the current nav item: the longest owning path over every group, else null.
-export const activeItem = (groups: NavSection[], page: string): string | null => {
+export const activeItem = (groups: NavSection[], page: string | null): string | null => {
+  if (page === null) return null;
   const here = trim(page);
   const paths = groups.flatMap((g) => g.items.map((i) => trim(i.path)));
   return paths.filter((p) => owns(p, here)).sort((a, b) => b.length - a.length)[0] ?? null;

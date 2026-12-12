@@ -48,12 +48,13 @@ export const TopBar = ({
       {menu}
       <a className="docs-brand" href={home} aria-label={title ? `Agentage ${title}` : 'Agentage'}>
         <Logo />
-        <span className="word">Agentage</span>
+        <span className="word" aria-hidden="true">
+          Agentage
+        </span>
         {title && (
-          <>
-            {' '}
-            <span className="sub">{title}</span>
-          </>
+          <span className="sub" aria-hidden="true">
+            {title}
+          </span>
         )}
       </a>
       {sections}

@@ -18,7 +18,7 @@ interface Input {
   storeKey: string;
   groups: NavSection[];
   active: string | null;
-  page: string;
+  page: string | null;
   searching: boolean;
 }
 
@@ -36,18 +36,17 @@ const useChoices = (storeKey: string, here: string | null) => {
 
 // Which groups show their pages: the hand choice, the group of the open page, or all while searching.
 export const useNavOpen = ({ storeKey, groups, active, page, searching }: Input) => {
-  const here = groups.find((g) => hasItem(g, active))?.title ?? null;
+  const here = groups.find((g) => hasItem(g, active))?.id ?? null;
   const [choices, setChoices] = useChoices(storeKey, here);
   // A group the user shut while its own page is open stays shut until the page changes.
-  const [shut, setShut] = useState<{ page: string; title: string } | null>(null);
-  const isOpen = (title: string) =>
-    searching ||
-    (title === here && !(shut?.page === page && shut.title === title)) ||
-    (title !== here && choices[title] === true);
-  const setOpen = (title: string, next: boolean) => {
+  const [shut, setShut] = useState<{ page: string | null; id: string } | null>(null);
+  if (shut && shut.page !== page) setShut(null);
+  const isOpen = (id: string) =>
+    searching || (id === here && shut?.id !== id) || (id !== here && choices[id] === true);
+  const setOpen = (id: string, next: boolean) => {
     if (searching) return;
-    if (title === here) setShut(next ? null : { page, title });
-    setChoices({ ...choices, [title]: next });
+    if (id === here) setShut(next ? null : { page, id });
+    setChoices({ ...choices, [id]: next });
   };
   return { isOpen, setOpen };
 };

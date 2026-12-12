@@ -11,7 +11,7 @@ A host finds the folder like this and serves `dist/*` at `/shell/*`:
 const page = import.meta.resolve('@agentage/shell-docs/dist/index.html');
 ```
 
-The left navigation comes from the manifest: `agentage.app.nav` of the primary extension, in discovery. An entry is a page (`{ title, path }`) or a group (`{ title, items: [{ title, path }] }`, one level; at most 40 entries and 100 items in a group). The shell draws each group as a row with a chevron and its pages one level in, in the dashboard row look (`NavList` and `NavItem` of `@agentage/components`: 30 px rows, 13.5 px text, 7 px radius, 14 px a level). The group of the open page is open on load; the other groups keep the state of the user per app in `localStorage` (`ag.docs.nav.<id>`). The open page is the row with `aria-current="page"`. A path of the app that the list does not declare shows the shell's not found page.
+The left navigation comes from the manifest: `agentage.app.nav` of the open app, in discovery. An entry is a page (`{ title, path }`) or a group (`{ title, items: [{ title, path }] }`, one level; at most 40 entries and 100 items in a group). The shell draws each group as a row with a chevron and its pages one level in, in the dashboard row look (`NavList` and `NavItem` of `@agentage/components`: 30 px rows, 13.5 px text, 7 px radius, 14 px a level). The group of the open page is open on load; the other groups keep the state of the user per app in `localStorage` (`ag.docs.nav.<id>`). The open page is the row with `aria-current="page"`. On the primary extension, a path that the list does not declare shows the shell's not found page (the root page always opens).
 
 ```json
 "agentage": { "app": { "title": "Docs", "nav": [
@@ -23,11 +23,10 @@ What the app gives the shell, through `@agentage/extension/app`:
 
 - `setPages(pages)`: the section tabs. The active tab is the longest page path above the open page.
 - `setActions(items)`: the page commands at the right side of the top bar (pinned items with an
-  icon as buttons, the rest in "..."). A pinned item with `href` is a real link.
+  icon as buttons, the rest in "...").
 - `Region` names `side` (at the top of the navbar), `nav` (the app's own navigation list, below
   `side`), `lead` (a thin row above the content) and `bottom`. The docs shell has no right panel.
 - The search field writes `?q=`; the shell filters the navigation groups by it, and the app can read `route.query.q` to filter its own content.
-- The shell draws "On this page" (the `Outline` of the library) in the right column from the `h2` and `h3` of the content that have an id (or open a section that has one). It shows from 1280 px and from 2 headings.
 
 The shell shares its host, loader, router and notices code with the dashboard shell through the
 private `@agentage/shell-core` and is built from `@agentage/components` and `lucide-react`, in one

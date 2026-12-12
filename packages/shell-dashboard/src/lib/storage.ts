@@ -1,19 +1,5 @@
-// localStorage that never throws: blocked storage keeps the value for this page only.
-export const readStore = (key: string): string | null => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-export const writeStore = (key: string, value: string): void => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Blocked storage: nothing to keep.
-  }
-};
+// localStorage that never throws: blocked storage keeps nothing and reads null (one helper in shell-core).
+export { readStore, writeStore } from '@agentage/shell-core';
 
 export const rootVarPx = (name: string, fallback: number, min: number, max: number): number => {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(name);

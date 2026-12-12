@@ -42,8 +42,8 @@ const GROUPS = [
 ];
 
 // The manifest nav of row a: two groups (agentage.app.nav).
-const navDoc = (nav: unknown[] = GROUPS): Discovery => {
-  const d = doc('a');
+const navDoc = (nav: unknown[] = GROUPS, primary?: string): Discovery => {
+  const d = { ...doc('a'), primary };
   d.extensions[0]!.app!.nav = nav as never;
   return d;
 };
@@ -463,7 +463,7 @@ describe('the navbar', () => {
 describe('the navigation groups', () => {
   const groupRows = () => [...document.querySelectorAll('[data-region="groups"] > li')];
 
-  it('draws the setNav groups with the group of the open page open and the others shut', async () => {
+  it('draws the manifest groups with the group of the open page open and the others shut', async () => {
     await start('/a/guide/start', navDoc());
     expect(groupRows().map((r) => r.textContent)).toEqual(['Guides', 'Overview', 'Start', 'API']);
     const link = document.querySelector<HTMLAnchorElement>(
@@ -481,7 +481,7 @@ describe('the navigation groups', () => {
     expect(api?.textContent).toBe('API');
     await clickEl(api);
     expect(groupRows().map((r) => r.textContent)).toContain('Routes');
-    expect(JSON.parse(localStorage.getItem('ag.docs.nav.a') ?? '{}')).toMatchObject({ API: true });
+    expect(JSON.parse(localStorage.getItem('ag.docs.nav.a') ?? '{}')).toMatchObject({ g1: true });
     act(() => root?.unmount());
     document.body.innerHTML = '';
     await start('/a/guide/start', navDoc());
@@ -507,12 +507,63 @@ describe('the navigation groups', () => {
     expect(api.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('draws flat items with no group row, and answers not-found outside the manifest', async () => {
+  it('draws flat items with no group row', async () => {
     await start('/a/x', navDoc([{ title: 'X', path: 'x' }]));
     expect(groupRows().map((r) => r.textContent)).toEqual(['X']);
-    expect(document.querySelector('[data-page="not-found"]')).toBeNull();
+  });
+
+  it('the primary app answers not found outside its nav, but the root page always opens', async () => {
+    const nav = [{ title: 'X', path: 'x' }];
+    await start('/other', navDoc(nav, 'a'));
+    expect(document.body.textContent).toContain('Not found');
+    act(() => root?.unmount());
+    document.body.innerHTML = '';
+    await start('/', navDoc(nav, 'a'));
+    expect(document.body.textContent).not.toContain('Not found');
+  });
+
+  it('an app that is not the primary keeps every path, and no row is current on not found', async () => {
     await start('/a/other', navDoc([{ title: 'X', path: 'x' }]));
-    expect(document.querySelector('[data-page="not-found"]')).not.toBeNull();
+    expect(document.body.textContent).not.toContain('Not found');
+    act(() => root?.unmount());
+    document.body.innerHTML = '';
+    await start('/zzz', navDoc([{ title: 'X', path: 'x' }], 'a'));
+    expect(document.querySelector('[data-region="groups"] [aria-current]')).toBeNull();
+  });
+
+  it('two groups with one title open and shut apart', async () => {
+    const twin = (id: string) => ({ title: 'Ref', items: [{ title: `Page ${id}`, path: id }] });
+    await start('/a/a', navDoc([twin('a'), twin('b')]));
+    const rows = () =>
+      [...document.querySelectorAll('[data-region="groups"] a')].map((a) => a.textContent);
+    expect(rows()).toEqual(['Page a']);
+    const heads = document.querySelectorAll<HTMLElement>(
+      '[data-region="groups"] button[aria-expanded]'
+    );
+    await clickEl(heads[2]);
+    expect(rows()).toEqual(['Page a', 'Page b']);
+  });
+
+  it('a group shut on its own page stays shut only on that page visit', async () => {
+    await start('/a/guide/start', navDoc());
+    const head = () =>
+      document.querySelector<HTMLElement>('[data-region="groups"] button[aria-expanded]')!;
+    await clickEl(head());
+    expect(head().getAttribute('aria-expanded')).toBe('false');
+    await act(async () => void history.pushState(null, '', '/a/api/routes'));
+    await act(async () => void window.dispatchEvent(new PopStateEvent('popstate')));
+    await act(async () => void history.pushState(null, '', '/a/guide/start'));
+    await act(async () => void window.dispatchEvent(new PopStateEvent('popstate')));
+    expect(head().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('a modified click on a nav row keeps the browser link handling', async () => {
+    await start('/a', navDoc());
+    const link = [...document.querySelectorAll<HTMLAnchorElement>('[data-region="groups"] a')][1]!;
+    const ev = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    await act(async () => void link.dispatchEvent(ev));
+    expect(ev.defaultPrevented).toBe(false);
+    expect(location.pathname).toBe('/a');
   });
 
   it('a link click navigates inside the shell and a group row does not', async () => {
@@ -526,7 +577,7 @@ describe('the navigation groups', () => {
     await start('/a', navDoc());
     await search('rout');
     expect(groupRows().map((r) => r.textContent)).toEqual(['API', 'Routes']);
-    expect(localStorage.getItem('ag.docs.nav.a')).toBe(JSON.stringify({ Guides: true }));
+    expect(localStorage.getItem('ag.docs.nav.a')).toBe(JSON.stringify({ g0: true }));
     await search('nothing');
     expect(document.querySelector('.docs-nav-empty')?.textContent).toContain('nothing');
   });

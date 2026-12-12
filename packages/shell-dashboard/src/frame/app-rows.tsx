@@ -1,4 +1,5 @@
 import { DropdownMenu, DropdownMenuItem } from '@agentage/components/dropdown-menu';
+import { IconButton } from '@agentage/components/icon-button';
 import { ChevronRight, Ellipsis, Link } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { readStore, writeStore } from '../lib/storage.js';
@@ -39,9 +40,13 @@ const Actions = ({ row }: { row: NavRow }) => (
   <DropdownMenu
     align="end"
     trigger={
-      <button className="ib sm" aria-label={`${row.title} actions`}>
-        <Ellipsis {...I} />
-      </button>
+      <IconButton
+        className="ib sm size-6"
+        label={`${row.title} actions`}
+        icon={<Ellipsis {...I} />}
+        tooltip={false}
+        onClick={() => undefined}
+      />
     }
   >
     <DropdownMenuItem
@@ -84,15 +89,16 @@ export const AppRow = ({ row, go, open, onOpen }: Props) => {
           <span className="lbl">{row.title}</span>
         </a>
         {items.length > 0 && (
-          <button
-            className="ib sm achev"
-            aria-label={`${open ? 'Hide' : 'Show'} ${row.title} items`}
+          <IconButton
+            className="ib sm achev aria-expanded:bg-transparent hover:aria-expanded:bg-accent"
+            size="sm"
+            label={`${open ? 'Hide' : 'Show'} ${row.title} items`}
+            icon={<ChevronRight className="i chev" aria-hidden="true" />}
+            tooltip={false}
             aria-expanded={open}
             tabIndex={-1}
             onClick={() => onOpen(!open)}
-          >
-            <ChevronRight className="i chev" aria-hidden="true" />
-          </button>
+          />
         )}
         <span className="rslot">
           <span className="rstat">

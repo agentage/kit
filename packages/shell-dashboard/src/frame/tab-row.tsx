@@ -1,4 +1,5 @@
 import { DropdownMenu, DropdownMenuItem } from '@agentage/components/dropdown-menu';
+import { IconButton } from '@agentage/components/icon-button';
 import { Check, ChevronsDown, Plus } from 'lucide-react';
 import { TabStrip, iconOf, type TabTypes } from './tab-strip.js';
 import type { RightTabs } from './use-right-tabs.js';
@@ -23,9 +24,13 @@ export const TabRow = ({ tabs, types, app, onType }: Props) => (
     <DropdownMenu
       align="start"
       trigger={
-        <button className="ib" aria-label="All tabs">
-          <ChevronsDown {...I} />
-        </button>
+        <IconButton
+          className="ib"
+          label="All tabs"
+          icon={<ChevronsDown {...I} />}
+          tooltip={false}
+          onClick={() => undefined}
+        />
       }
     >
       {tabs.tabs.map((t) => (
@@ -45,9 +50,13 @@ export const TabRow = ({ tabs, types, app, onType }: Props) => (
       <DropdownMenu
         align="start"
         trigger={
-          <button className="ib" aria-label="New tab">
-            <Plus {...I} />
-          </button>
+          <IconButton
+            className="ib"
+            label="New tab"
+            icon={<Plus {...I} />}
+            tooltip={false}
+            onClick={() => undefined}
+          />
         }
       >
         {appTypes(types, app).map(([k, spec]) => {

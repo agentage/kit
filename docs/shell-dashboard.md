@@ -128,7 +128,10 @@ shows only while it is open.
 ## Rules the code enforces
 
 - Tokens: only the Default theme of `@agentage/components` (`styles/tokens.css`, imported by
-  `src/styles/shell.css`), dark; nothing overrides it. `frame.css` reads only the token names
+  `src/styles/shell.css`), dark; the colours are not overridden. The root font is 14 px, so
+  `layout.css` sets the library rem sizes it uses in px (`--text-xs`, `--text-2xs`, `--radius-row`,
+  `--radius-card`, `--spacing-indent`), and `overrides.css` gives the icon buttons a 4 px
+  `--spacing`. `frame.css` reads only the token names
   (`--color-background`, `--color-card`, `--color-accent` = hover surface,
   `--color-primary` = amber).
 - No layout shift: the pre-paint script in `index.html` sets `--nav-full`, `--aside-w`, `--bot-h`
@@ -137,7 +140,7 @@ shows only while it is open.
   `ag.bot.open.<app>`) before any module.
 - Splitters (`role="separator"`): drag, arrows 16 px, Shift 64 px, Home, End.
 - `Ctrl+K` opens the command list (components `Command`): one line per app and "Toggle sidebar".
-- `@agentage/components` modules by subpath: `command`, `dropdown-menu` (account), `icon-button`, `kbd`.
+- `@agentage/components` modules by subpath: `command`, `dropdown-menu` (account), `icon-button` (every frame icon button but the dialog close), `kbd`.
 
 ## The shell at run time
 

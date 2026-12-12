@@ -39,6 +39,7 @@ const AppA = () => {
     ]);
     setActions([
       { label: 'Edit page', icon: <i />, pinned: true, onSelect: () => undefined },
+      { label: 'Wrap', icon: <i />, pinned: true, pressed: true, onSelect: () => undefined },
       { label: 'Copy link', onSelect: () => undefined },
     ]);
   });
@@ -305,10 +306,13 @@ describe('regions', () => {
   it('draws setActions in the top bar: pinned with an icon as a button, the rest in "..."', async () => {
     await start('/a', doc('a'));
     const bar = document.querySelector('.docs-actions')!;
-    expect([...bar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
+    const buttons = [...bar.querySelectorAll('button')];
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
       'Edit page',
+      'Wrap',
       'More actions',
     ]);
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual([null, 'true', null]);
   });
 });
 

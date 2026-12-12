@@ -29,7 +29,7 @@ describe('app bars', () => {
     bars.setActions('memory', [{ label: 'Copy', icon: icon(), onSelect: first, pinned: true }]);
     bars.setActions('memory', [{ label: 'Copy', icon: icon(), onSelect: later, pinned: true }]);
     expect(listener).toHaveBeenCalledTimes(1);
-    bars.snapshot().get('memory')?.actions?.[0]?.onSelect();
+    bars.snapshot().get('memory')?.actions?.[0]?.onSelect?.();
     expect(later).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();
   });

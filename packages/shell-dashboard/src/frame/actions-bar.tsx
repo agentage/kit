@@ -7,6 +7,7 @@ import {
 import { IconButton } from '@agentage/components/icon-button';
 import { Ellipsis } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { runAction } from '@agentage/shell-core';
 import { Tip } from './left-rows.js';
 
 const I = { className: 'i', 'aria-hidden': true } as const;
@@ -63,7 +64,7 @@ const useRoom = (group: RefObject<HTMLElement | null>, shown: boolean) => {
 
 const MenuEntry = ({ items, i }: { items: ActionItem[]; i: number }) => {
   const it = items[i]!;
-  const run = () => items[i]?.onSelect();
+  const run = () => runAction(items[i]);
   if (it.pressed === undefined)
     return (
       <DropdownMenuItem disabled={it.disabled} onClick={run}>
@@ -102,7 +103,8 @@ export const ActionsBar = ({ items, title }: { items: ActionItem[]; title: strin
           icon={items[i]!.icon}
           pressed={items[i]!.pressed}
           disabled={items[i]!.disabled}
-          onClick={() => items[i]?.onSelect()}
+          href={items[i]!.href}
+          onClick={() => runAction(items[i])}
         />
       ))}
       {menu.length > 0 && (

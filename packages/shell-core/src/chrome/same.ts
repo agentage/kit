@@ -21,6 +21,7 @@ const sameIcon = (a: ReactNode, b: ReactNode) =>
 const sameItem = (x: ActionItem, y: ActionItem | undefined) =>
   !!y &&
   x.label === y.label &&
+  x.href === y.href &&
   !!x.disabled === !!y.disabled &&
   !!x.pinned === !!y.pinned &&
   x.pressed === y.pressed &&

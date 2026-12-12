@@ -8,6 +8,7 @@ import {
   createRegionHost,
   navigate,
   replacePath,
+  siteOf,
   useAppBars,
   useHostFeeds,
   useRoute,
@@ -110,6 +111,8 @@ export const ShellApp = ({ deps, view }: { deps: ShellDeps; view: ViewSource }) 
   const top = ({ menu }: { menu: ReactNode }) => (
     <TopBar
       title={row?.app.title ?? null}
+      site={siteOf(discovery)}
+      onHome={() => navigate(row ? (bare ? '/' : `/${row.id}`) : '/')}
       home={row ? (bare ? '/' : `/${row.id}`) : first ? `/${first.id}` : '/'}
       sections={
         <SectionLinks

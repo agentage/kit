@@ -3,10 +3,14 @@ import { Kbd } from '@agentage/components/kbd';
 import { Search } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Logo } from './logo.js';
+import { plainClick } from './plain-click.js';
 
 interface Props {
   title: string | null;
   home: string;
+  // The main site (a normal link) and the client navigation to this site's start page.
+  site: string;
+  onHome: () => void;
   sections: ReactNode;
   actions: ReactNode;
   menu: ReactNode;
@@ -34,6 +38,8 @@ const useSearchKey = (field: RefObject<HTMLInputElement | null>) =>
 export const TopBar = ({
   title,
   home,
+  site,
+  onHome,
   sections,
   actions,
   menu,
@@ -46,24 +52,33 @@ export const TopBar = ({
   return (
     <div className="docs-top" data-region="top">
       {menu}
-      <a className="docs-brand" href={home} aria-label={title ? `Agentage ${title}` : 'Agentage'}>
-        <Logo />
-        <span className="word" aria-hidden="true">
-          Agentage
-        </span>
+      <div className="docs-brand">
+        <a className="docs-brand-main" href={site} aria-label="Agentage home">
+          <Logo />
+          <span className="word">Agentage</span>
+        </a>
         {title && (
-          <span className="sub" aria-hidden="true">
+          <a
+            className="docs-brand-site"
+            href={home}
+            aria-label={`${title} home`}
+            onClick={(e) => {
+              if (!plainClick(e)) return;
+              e.preventDefault();
+              onHome();
+            }}
+          >
             {title}
-          </span>
+          </a>
         )}
-      </a>
+      </div>
       {sections}
       <div className="docs-search" role="search">
         <Search className="i" aria-hidden="true" />
         <Input
           ref={field}
           type="search"
-          className="h-9 pl-8! pr-16!"
+          className="h-9 pl-8! pr-3! min-w-0 sm:pr-16!"
           value={query}
           placeholder="Search"
           aria-label="Search the navigation"

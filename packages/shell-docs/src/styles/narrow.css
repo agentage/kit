@@ -22,7 +22,7 @@
   }
   .docs-search {
     flex: 1 1 0;
-    min-width: 96px;
+    min-width: 72px;
     width: auto;
   }
   .docs-actions {

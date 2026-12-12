@@ -1,4 +1,4 @@
-import { IconButton } from '@agentage/components/icon-button';
+import { IconButton, iconButtonVariants } from '@agentage/components/icon-button';
 import { Tooltip } from '@agentage/components/tooltip';
 import { ChevronRight } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
@@ -15,24 +15,36 @@ export const Tip = ({
   className = 'ib',
   pressed,
   disabled,
+  href,
 }: {
   label: string;
   icon: ReactNode;
   onClick: () => void;
+  href?: string;
   className?: string;
   pressed?: boolean;
   disabled?: boolean;
 }) => (
   <Tooltip content={label} delayMs={TIP_DELAY}>
-    <IconButton
-      className={className}
-      label={label}
-      icon={icon}
-      tooltip={false}
-      pressed={pressed}
-      aria-disabled={disabled || undefined}
-      onClick={() => !disabled && onClick()}
-    />
+    {href && !disabled ? (
+      <a
+        className={`${iconButtonVariants({ size: 'sm' })} ${className}`}
+        aria-label={label}
+        href={href}
+      >
+        {icon}
+      </a>
+    ) : (
+      <IconButton
+        className={className}
+        label={label}
+        icon={icon}
+        tooltip={false}
+        pressed={pressed}
+        aria-disabled={disabled || undefined}
+        onClick={() => !disabled && onClick()}
+      />
+    )}
   </Tooltip>
 );
 

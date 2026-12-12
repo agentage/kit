@@ -4,6 +4,8 @@ The data service of one app host, as an image. The package is private: it is nev
 
 ## Changes
 
+Since 0.2.1 a postgres reply waits for the reply gate, and a user delete waits for the calls in flight and keeps the mark of the user. An SQLite integer past 2^53 is read as a bigint.
+
 Since 0.2.0 the admin door is open for `postgres` and for `git`, as it was for `sqlite`. The migrate route of postgres is on, and `AGENTAGE_DATA_PG_MIGRATE=off` refuses it.
 
 Since 0.2.0 a git database holds named repos beside its default repo, and a snapshot holds a bundle of each one.

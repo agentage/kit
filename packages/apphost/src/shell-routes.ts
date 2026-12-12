@@ -83,8 +83,10 @@ export const shellRoutes = (app: Express, { shell, entries, events, user }: Shel
       // The daemon has no primary row: the first segment is the app id.
       isPage: async (path) => {
         const [id = '', ...rest] = path.replace(/^\/+/, '').split('/');
+        if (id === '') return true;
         const entry = entries.get(id);
-        return isKnownPage((entry && (await appRowOf(entry))) ?? {}, rest.join('/'));
+        const row = entry && (await appRowOf(entry));
+        return !!row && isKnownPage(row, rest.join('/'));
       },
     });
 };

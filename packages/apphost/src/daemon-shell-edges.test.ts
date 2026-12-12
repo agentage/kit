@@ -91,6 +91,8 @@ describe('the shell routes at their edges', () => {
       ['/hosted/deep/a/b', 200],
       ['/hosted/nope', 404],
       ['//hosted/nope', 404],
+      ['//nope', 404],
+      ['/nope', 404],
       ['/hosted/deep', 404],
     ] as const) {
       const res = await fetch(at(path), { headers: html });

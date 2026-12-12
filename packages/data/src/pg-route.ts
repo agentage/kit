@@ -48,7 +48,7 @@ export const pgAnswer =
     // A delete of the user waits for the call: the count runs from the guard to the end of the work.
     const counted = <T>(work: () => Promise<T>) =>
       door.kind === 'system' ? work() : deleting.track(door.sub, work);
-    await counted(async () => {
+    const value = await counted(async () => {
       const call = sqlCallOf(req.body);
       const target = { service, database: name };
       // A global postgres database is not served (pgEntry), so the system door never comes here.
@@ -58,9 +58,10 @@ export const pgAnswer =
         return postgres.call(target, sub, verb === 'read' ? 'read' : 'write', call);
       };
       await audited({ file, audit, log }, req, res, { database: name, type: 'postgres' });
-      const value = await holdSlot(res, run).catch((err: unknown) => Promise.reject(errorOf(err)));
-      await sendValue(res, replies, value);
+      return holdSlot(res, run).catch((err: unknown) => Promise.reject(errorOf(err)));
     });
+    // The wait for the gate is outside the count: a delete of the user must not wait on other replies.
+    await sendValue(res, replies, value);
   };
 
 // The health check: degraded while a control connection is lost; never a 503 for sqlite's sake.

@@ -61,6 +61,7 @@ describe('the reply of a postgres call', () => {
     free();
     const res = await post;
     expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
     expect(await res.json()).toMatchObject({ data: ROWS });
   });
 });

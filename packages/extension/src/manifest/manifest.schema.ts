@@ -73,6 +73,27 @@ const AppPathSchema = z
   .regex(/^(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*)?$/)
   .refine((p) => !p.split('/').some((s) => s === '.' || s === '..'), 'no . or .. segment');
 
+const PAGE_SEGMENT = /^[A-Za-z0-9._~-]+$/;
+
+// A page with no nav row: a path under the app, written with a leading /; a final /* allows every path below it.
+export const AppPagePathSchema = z
+  .string()
+  .max(200)
+  .superRefine((path, ctx) => {
+    const bad = (message: string) => ctx.addIssue({ code: 'custom', message });
+    if (!path.startsWith('/')) return bad('a page path starts with /, for example /theming');
+    const star = path.indexOf('*');
+    if (star !== -1 && !(path.endsWith('/*') && star === path.length - 1))
+      return bad('* is allowed only at the end, written /*, for example /components/*');
+    const body = star === -1 ? path : path.slice(0, -2);
+    if (body === '' || (star === -1 && path === '/')) return;
+    const segments = body.slice(1).split('/');
+    if (segments.some((seg) => seg === '.' || seg === '..'))
+      return bad('a page path has no . or .. segment');
+    if (!segments.every((seg) => PAGE_SEGMENT.test(seg)))
+      return bad('a page path has segments of A-Z a-z 0-9 . _ ~ -, with no empty segment or end /');
+  });
+
 export const AppNavItemSchema = z.strictObject({
   title: z.string().min(1).max(40),
   path: AppPathSchema,
@@ -104,6 +125,8 @@ export const AppMetaSchema = z.strictObject({
     .array(z.union([AppNavItemSchema, AppNavGroupSchema]))
     .max(40)
     .optional(),
+  // Pages with no nav row (paths like /theming, a final /* allows all below). When the key is there (an empty list too), a path outside the nav and this list is not a page.
+  pages: z.array(AppPagePathSchema).max(200).optional(),
   // true: the shell lists the row in the first group, above Apps (a preinstalled extension).
   pinned: z.boolean().optional(),
   settings: AppSettingsSchema.optional(),

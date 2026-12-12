@@ -86,6 +86,33 @@ describe('the app part (S1.2.2 row 1)', () => {
     expect(appOf(pkg)?.nav).toEqual(nav);
   });
 
+  it('takes pages with no nav row: paths with a leading /, a final /* allows all below, an empty list is valid', () => {
+    const pages = ['/', '/theming', '/components/theming', '/components/*', '/*', '/a/b.c_d~e-f'];
+    expect(issuesOf(withApp({ app: true }, { ...APP, pages }))).toEqual([]);
+    expect(issuesOf(withApp({ app: true }, { ...APP, pages: [] }))).toEqual([]);
+    const pkg = PackageSchema.parse(withApp({ app: true }, { ...APP, pages })) as ExtensionPackage;
+    expect(appOf(pkg)?.pages).toEqual(pages);
+  });
+
+  it('refuses a pages entry with a clear message', () => {
+    const msg = (pages: unknown) =>
+      issuesOf(withApp({ app: true }, { ...APP, pages })).map((i) =>
+        i.replace(/^.*pages\.\d+: /, '')
+      );
+    expect(msg(['theming'])).toEqual(['a page path starts with /, for example /theming']);
+    expect(msg(['/a*', '/*/x', '/a/**', '/a/b*c'])).toEqual(
+      Array(4).fill(expect.stringContaining('* is allowed only at the end'))
+    );
+    expect(msg(['/a/../b', '/./a'])).toEqual(Array(2).fill('a page path has no . or .. segment'));
+    expect(msg(['/a/', '/a//b', '/a b', '/a?x=1', '/é'])).toEqual(
+      Array(5).fill(expect.stringContaining('segments of A-Z a-z 0-9'))
+    );
+    expect(msg([1])).not.toEqual([]);
+    expect(msg('/theming')).not.toEqual([]);
+    expect(msg(Array.from({ length: 201 }, (_, i) => `/p${i}`))).not.toEqual([]);
+    expect(msg(['/' + 'a'.repeat(200)])).not.toEqual([]);
+  });
+
   it('takes pinned and a settings page; discovery reads them from the row', () => {
     const app = { ...APP, pinned: true, settings: { title: 'Probe', path: 'settings' } };
     expect(issuesOf(withApp({ app: true }, app))).toEqual([]);

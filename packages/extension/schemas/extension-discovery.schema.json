@@ -352,6 +352,14 @@
             ]
           }
         },
+        "pages": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
         "pinned": {
           "type": "boolean"
         },

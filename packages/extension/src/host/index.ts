@@ -11,4 +11,4 @@ export {
 export { capabilities } from '../tool/capabilities.js';
 export { localOnly } from './guard.js';
 export { hostExtension, type HostedExtension, type HostOptions } from './host-extension.js';
-export { declaredPages, isDeclaredPage } from '../manifest/app-pages.js';
+export { declaredPages, isDeclaredPage, isKnownPage } from '../manifest/app-pages.js';

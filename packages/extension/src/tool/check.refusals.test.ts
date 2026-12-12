@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { json, SPEC_MANIFEST, tempPackage } from '../test-support/packages.js';
+import { API_MANIFEST, json, SPEC_MANIFEST, tempPackage } from '../test-support/packages.js';
 import { check, RULES } from './check.js';
 
 const entries = { rules: RULES.filter((rule) => rule.name === 'entries') };
@@ -23,6 +23,22 @@ describe('the first refusals a caller meets', () => {
     const dir = await tempPackage({ 'package.json': json({ name: '@x/lib', version: '1.0.0' }) });
     expect((await check(dir)).problems).toEqual([
       { rule: 'manifest', file: 'package.json', problem: 'has no agentage key: not an extension' },
+    ]);
+  });
+
+  it('a bad agentage.app.pages entry is one manifest line with the rule', async () => {
+    const app = { title: 'Docs', pages: ['theming', '/a/*/b'] };
+    const dir = await tempPackage({
+      'package.json': json({
+        ...API_MANIFEST,
+        agentage: { id: 'probe', parts: { app: true }, app },
+      }),
+    });
+    const problems = (await check(dir, { rules: RULES.filter((r) => r.name === 'manifest') }))
+      .problems;
+    expect(problems.map((p) => p.problem)).toEqual([
+      'agentage.app.pages.0: a page path starts with /, for example /theming',
+      'agentage.app.pages.1: * is allowed only at the end, written /*, for example /components/*',
     ]);
   });
 

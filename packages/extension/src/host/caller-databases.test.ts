@@ -5,7 +5,9 @@ import { hasAuthorizer } from '../database/open-database.js';
 import { linkModules } from '../test-support/http.js';
 import { AUDIENCE, ORIGIN, startIssuer, type TestIssuer } from '../test-support/issuer.js';
 import { json, removeTempPackages, tempDir, tempPackage } from '../test-support/packages.js';
-import { localCallerDatabases } from './caller-databases.js';
+import { callerDatabases, localCallerDatabases } from './caller-databases.js';
+import { validateManifest } from '../manifest/read-manifest.js';
+import { type DatabaseHandle } from '../database/sqlite-database.js';
 import { hostDatabases } from './data-databases.js';
 import { serveHost, type ServedHost } from './serve-host.js';
 
@@ -143,6 +145,24 @@ describe('ctx.db() of a container on a local stack', () => {
         expect.objectContaining({ code })
       );
   }, 30_000);
+
+  it('opens again after a failed open, and keeps one handle for each user and name', async () => {
+    const opens: string[] = [];
+    const handle = { all: async () => [{ ok: 1 }] } as unknown as DatabaseHandle;
+    const open = vi.fn(async (input: { user?: string }) => {
+      opens.push(input.user ?? '');
+      if (opens.length === 1) throw new Error('busy');
+      return handle;
+    });
+    const pkg = validateManifest(MANIFEST);
+    const db = callerDatabases(pkg, { dir: '/db', ownerDir: '/x', postgres: true, open });
+    const a = { sub: 'usr_a', scopes: ['cdb:write'] };
+    await expect(runAsCaller(a, () => db('lite').all('select 1'))).rejects.toThrow('busy');
+    expect(await runAsCaller(a, () => db('lite').all('select 1'))).toEqual([{ ok: 1 }]);
+    await runAsCaller(a, () => db('lite').all('select 1'));
+    await runAsCaller({ ...a, sub: 'usr_b' }, () => db('lite').all('select 1'));
+    expect(opens).toEqual(['usr_a', 'usr_a', 'usr_b']);
+  });
 
   it('never starts beside the data service env or an https issuer', async () => {
     const base = { AGENTAGE_LOCAL_DB_DIR: '/data/db', AGENTAGE_ISSUER: 'http://issuer:8080' };

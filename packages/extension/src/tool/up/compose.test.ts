@@ -241,4 +241,36 @@ describe('composeFile', () => {
       else process.env['AGENTAGE_CORE_URL'] = was;
     }
   });
+  it('serves ctx.db() from one volume per user folder; postgres in the first of api, mcp, worker', () => {
+    const pkg = validateManifest({
+      ...SPEC_MANIFEST,
+      agentage: { ...SPEC_MANIFEST.agentage, databases: { pg: { type: 'postgres' }, lite: {} } },
+    });
+    const file = composeFile({ pkg, tags: TAGS, ...FILES });
+    const services = file.services as Record<string, Service>;
+    expect(file.volumes).toEqual({ store: {}, db: {} });
+    expect(services['db-owner']).toEqual({
+      image: TAGS['api'],
+      user: 'root',
+      command: ['chown', 'node:node', '/db'],
+      volumes: ['db:/db'],
+      restart: 'no',
+    });
+    const done = { condition: 'service_completed_successfully' };
+    for (const part of ['api', 'mcp', 'worker']) {
+      expect(services[part]?.['volumes']).toContain('db:/db');
+      expect(services[part]?.['depends_on']).toMatchObject({ 'db-owner': done });
+      expect(services[part]?.['environment']).toMatchObject({ AGENTAGE_LOCAL_DB_DIR: '/db' });
+    }
+    expect(services['api']?.['environment']).toMatchObject({ AGENTAGE_LOCAL_DB_POSTGRES: 'on' });
+    for (const part of ['mcp', 'worker'])
+      expect(services[part]?.['environment']).not.toHaveProperty('AGENTAGE_LOCAL_DB_POSTGRES');
+    for (const part of ['ui', 'pages', 'migrate']) {
+      expect(services[part]?.['environment']).not.toHaveProperty('AGENTAGE_LOCAL_DB_DIR');
+      expect(services[part]?.['volumes'] ?? []).not.toContain('db:/db');
+    }
+    // No database: no volume, no job, no env.
+    expect(servicesOf()).not.toHaveProperty('db-owner');
+    expect(servicesOf()['api']?.['environment']).not.toHaveProperty('AGENTAGE_LOCAL_DB_DIR');
+  });
 });

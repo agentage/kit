@@ -142,8 +142,9 @@ returns a `LocalOnlyError` for the rest (`LOCAL_ONLY`).
 
 `_extension-ci.yml` follows this rule: only an extension with `uses` skips the docker gate; one with
 `databases` and no `uses` keeps it. `_extension-release.yml` has no such rule: it releases every folder
-that `.github/release-hold` does not hold. `up --docker` starts no data service, so the gate runs what
-needs no database and the data path is checked on the gate host. A caller that bumps its pin must add a
+that `.github/release-hold` does not hold. `up --docker` starts no data service: it serves `ctx.db()` from
+per-user folders (`docs/tool.md`, `up`), so the gate runs the boundary between users, and the data
+service path is checked on the gate host. A caller that bumps its pin must add a
 `min-executed` floor for each extension with databases and no `uses`, or its CI turns red.
 
 ### Read shared values
@@ -200,7 +201,7 @@ SQLite's own message and never holds a parameter value.
 | `TIMEOUT`        | the daemon or the data service did not answer in time                                            |
 | `TOO_LARGE`      | a call or a reply over the caps                                                                  |
 | `QUOTA`          | the database or the user folder is over its size                                                 |
-| `NO_CALLER`      | cloud only: a call with no user request in scope                                                 |
+| `NO_CALLER`      | cloud and a local stack: a call with no user request in scope                                    |
 | `UNAUTHORIZED`   | cloud only: the data service refused the service key or the user token                           |
 | `FORBIDDEN`      | cloud only: the token has the wrong extension or verb                                            |
 | `LOCAL_ADMIN`    | `admin()` on a host with no data service: the cli, a test, a child of the daemon                 |

@@ -92,6 +92,13 @@ change.
    the gateway sends `/files/{id}/` (git smart HTTP) to the api part. As on the app host, `/mcp/{id}`,
    `/connector/{id}` and their `/.well-known/oauth-protected-resource/...` documents go to the mcp part;
    bare `/mcp` and `/connector` stay for the e2e docker and next targets.
+   A package with `databases` gets the volume `db` at `/db` (a one-shot `db-owner` job gives it to
+   `node`) and `AGENTAGE_LOCAL_DB_DIR=/db` on api, mcp and worker. `ctx.db()` there needs no data
+   service: each user of the dev issuer (the token `sub`) has the daemon layout under `/db/<sub>/<id>/`
+   (SQLite, PGlite, git); no user is `NO_CALLER`; a shared or global name is `UNDECLARED`, as in the
+   cloud. PGlite is one process on one folder, so the first of api, mcp, worker serves postgres
+   (`AGENTAGE_LOCAL_DB_POSTGRES=on`); the others get `UNAVAILABLE`. A postgres database needs PGlite in
+   the image (today: a package with a postgres store); a git database needs git (a git store).
 3. Print one line per step, ending `ready N parts healthy`.
 
 Each working copy is its own compose project (`agentage-{id}-{8 hex of the folder}`). `up`

@@ -17,6 +17,7 @@ when it runs the image. The audience (`AGENTAGE_AUDIENCE`) is the host a token i
 | `AGENTAGE_DATA_DIR`, `AGENTAGE_RUN_DIR`                   | a git store: its repos (`/data/store` in the image, with `git`) and the folder of its store lock                                     |
 | `AGENTAGE_ISSUER`, `AGENTAGE_AUDIENCE`, `AGENTAGE_ORIGIN` | required for api and mcp. Without them the part does not start. It also does not start when its host is not in the audience.         |
 | `AGENTAGE_ISSUER`, `AGENTAGE_AUDIENCE` on pages           | CSP script-src, connect-src add these hosts; helmet's style-src keeps 'unsafe-inline'                                                |
+| `AGENTAGE_LOCAL_DB_DIR`, `AGENTAGE_LOCAL_DB_POSTGRES=on`  | `up --docker`: `ctx.db()` from each user's folders there; `on` in the one part that serves postgres                                  |
 | `AGENTAGE_DEV_ISSUER`                                     | set by `up` for the ui part only: its CSP then lets the harness reach the dev issuer                                                 |
 | `Cookie` request header                                   | dropped before any handler; a part sets no cookie and its CORS carries no credentials                                                |
 
@@ -81,6 +82,11 @@ handle ([daemon.md](daemon.md#shared-values-and-databases-d125)). The one contai
 through the data service of its app host when the estate sets `AGENTAGE_DATA_URL` and
 `AGENTAGE_DATA_KEY_FILE` (the service key, 32 to 256 hex, read once at start; one of the two
 alone, or a bad key, stops the start). With neither it has no database (`UNAVAILABLE`).
+On a local stack (`up --docker`, the local app host) `AGENTAGE_LOCAL_DB_DIR` beside an http dev
+issuer serves each user (the token `sub`) from its own folders under that path, in the daemon layout,
+with no data service; with the data env or an https issuer the part does not start. Each user of a
+postgres database keeps one PGlite instance open (some hundred MB) for the life of the process: it
+is for a few dev users, never for a real host.
 
 In the cloud `ctx.db('<name>')` serves an own database of cloud type `sqlite`, `postgres` or `git`;
 a `global` one and a used `<owner>.<name>` throw `UNDECLARED` for now. Each SQL call is one `POST

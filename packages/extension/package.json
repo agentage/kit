@@ -93,10 +93,10 @@
     "check:fixtures": "vitest run --root ../.. --reporter=tree packages/extension/src/tool/check.fixtures.test.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "cors": "^2.8.5",
-    "helmet": "^8.1.0",
-    "jose": "^6.2.19",
+    "helmet": "^9.0.0",
+    "jose": "^6.3.1",
     "pg": "^8.23.1",
     "semver": "^7.8.6",
     "zod": "^4.2.0"

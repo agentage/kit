@@ -125,12 +125,17 @@ Sharing is declared in the manifest only, with no grants in the installation fil
 - `uses` lists what the extension reads from others: `settings` and `secrets` as `<owner>.<key>`,
   `databases` as `<owner>.<name>` with an optional `:write`. The owner is an extension id. An
   entry may not name the extension itself, repeat, or start with `shared.`.
-- `system` is an optional top-level boolean in `agentage`, `false` by default. `true` says that the
-  extension works for its users with no caller present, for example in a worker or a webhook.
+- `system` is optional in `agentage`, `false` by default. `true` says that the extension works for
+  its users with no caller present, for example in a worker or a webhook: it reads and writes its
+  `global` data only. The object form asks for a grant for the parts with no user request:
+  `"system": { "scopes": ["notes:read", "notes:write"], "parts": ["worker"] }`. Each scope is
+  `<extension id>:read` or `<extension id>:write`; in this version the id is the extension's own id,
+  `admin` is refused, there is at least one scope, and none repeats. `parts` defaults to
+  `["worker"]` and names parts the manifest has; `api` and `mcp` answer a user, so they are refused.
   It is a declaration only: the kit has no runtime door for it yet. `isSystemExtension(agentage)`
-  reads it.
+  is true for both forms; `systemGrantOf(agentage)` returns the object form.
 
-`build --push` copies `databases`, `uses` and `system: true` into the release record
+`build --push` copies `databases`, `uses` and `system` (`true` or the object form) into the release record
 (`agentage-extension.json`, `agentage-container.json`), so the estate can read what an extension
 shares and uses. A record without these keys is still valid. Discovery does not serve them. `icon` and `color` (see `docs/parts.md`) go into the record and into discovery when declared.
 

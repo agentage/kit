@@ -129,6 +129,20 @@ export const AppMetaSchema = z.strictObject({
   settings: AppSettingsSchema.optional(),
 });
 
+const PART_NAMES = Object.keys(PartsSchema.shape) as [string, ...string[]];
+
+// The grant a part with no user request asks for: scopes on the own extension, and the parts that get it.
+export const SystemGrantSchema = z.strictObject({
+  scopes: z.array(z.string()).min(1, { error: 'at least one scope' }),
+  parts: z.array(z.enum(PART_NAMES)).min(1).default(['worker']),
+});
+
+const SystemSchema = z
+  .union([z.boolean(), SystemGrantSchema])
+  .describe(
+    'true: global data only. { scopes, parts }: a grant for the parts with no user request (a worker); default false'
+  );
+
 const AgentageBaseSchema = z.strictObject({
   id: ExtensionIdSchema,
   parts: PartsSchema,
@@ -140,12 +154,7 @@ const AgentageBaseSchema = z.strictObject({
   secrets: z.array(SecretSchema).optional(),
   databases: DatabasesSchema.optional(),
   uses: UsesSchema.optional(),
-  system: z
-    .boolean()
-    .describe(
-      'true: the extension works for its users with no caller present (a worker, a webhook); default false'
-    )
-    .optional(),
+  system: SystemSchema.optional(),
 });
 
 const AgentageSchema = AgentageBaseSchema.superRefine(crossFieldRules);
@@ -192,6 +201,41 @@ function crossFieldRules(manifest: z.infer<typeof AgentageBaseSchema>, ctx: z.Re
   }
   if (manifest.settings?.shared) issue('a shared setting is shared.<key>', ['settings', 'shared']);
   usesRules(manifest.id, manifest.uses, issue);
+  if (typeof manifest.system === 'object')
+    systemRules(manifest.id, manifest.parts, manifest.system, issue);
+}
+
+const SCOPE = /^([a-z][a-z0-9-]*):([a-z]+)$/;
+
+function systemRules(
+  id: string,
+  parts: z.infer<typeof PartsSchema>,
+  grant: z.infer<typeof SystemGrantSchema>,
+  issue: Issue
+): void {
+  const at = ['system', 'scopes'];
+  grant.scopes.forEach((scope, i) => {
+    const match = SCOPE.exec(scope);
+    const bad = (message: string) => issue(`system scope ${scope}: ${message}`, [...at, i]);
+    if (!match) return bad(`write it <extension id>:read or <extension id>:write`);
+    if (match[2] === 'admin') return bad('the admin scope is never granted to a part');
+    if (match[2] !== 'read' && match[2] !== 'write') return bad('the level is read or write');
+    if (match[1] !== id)
+      bad(`in this version a scope names the own extension (${id}), not ${match[1]}`);
+  });
+  if (new Set(grant.scopes).size !== grant.scopes.length) issue('system scopes must be unique', at);
+  const names = grant.parts;
+  if (new Set(names).size !== names.length)
+    issue('system parts must be unique', ['system', 'parts']);
+  for (const name of names) {
+    const bad = (message: string) => issue(`system part ${name}: ${message}`, ['system', 'parts']);
+    if (name === 'api' || name === 'mcp')
+      bad(
+        'the grant is for a part with no user request; api and mcp answer a user, so they are refused in this version'
+      );
+    else if (name !== 'worker') bad('in this version only the worker part gets a grant');
+    else if (!isOn(parts[name])) bad('the manifest has no such part');
+  }
 }
 
 function secretRules(manifest: z.infer<typeof AgentageBaseSchema>, issue: Issue): void {

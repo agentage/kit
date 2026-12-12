@@ -314,8 +314,48 @@
       "additionalProperties": false
     },
     "system": {
-      "type": "boolean",
-      "const": true
+      "anyOf": [
+        {
+          "type": "boolean",
+          "const": true
+        },
+        {
+          "type": "object",
+          "properties": {
+            "scopes": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "parts": {
+              "default": [
+                "worker"
+              ],
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "pages",
+                  "ui",
+                  "app",
+                  "api",
+                  "mcp",
+                  "worker",
+                  "cli",
+                  "store"
+                ]
+              }
+            }
+          },
+          "required": [
+            "scopes"
+          ],
+          "additionalProperties": false
+        }
+      ]
     },
     "secretParts": {
       "type": "object",

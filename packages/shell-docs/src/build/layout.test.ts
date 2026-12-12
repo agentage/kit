@@ -103,10 +103,14 @@ describe('the frame styles', () => {
   });
 
   it('the menu button is centred in the 56 px row and is a 40 px tap target', () => {
-    expect(css()).toMatch(/\.docs-menu\{[^}]*align-items:center[^}]*display:inline-flex/);
-    const button = /\.docs-menubutton\{([^}]*)\}/.exec(css())?.[1] ?? '';
+    const body = (sel: string) =>
+      [...css().matchAll(new RegExp(`${sel}\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join(';');
+    expect(body('\\.docs-menu')).toContain('align-items:center');
+    expect(body('\\.docs-menu')).toContain('display:inline-flex');
+    const button = body('\\.docs-menubutton');
     expect(button).toContain('width:40px');
     expect(button).toContain('height:40px');
+    expect(button).toMatch(/margin:0-6px/);
   });
 });
 

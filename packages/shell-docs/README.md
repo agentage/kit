@@ -38,6 +38,8 @@ Since 0.2.0 the shell has the top bar, the navbar, the drawer and the narrow lay
 
 Since 0.3.0 the shell reads the `primary` field of the host document: the row that it names is open at `/`, and its links use the bare form.
 
+Since 0.4.0 the docs shell has a left navigation from the manifest with library rows, a docs outline, top bar actions and two brand links, and it uses the `@agentage/components` 0.27 components.
+
 Since 0.3.1 the route that the shell gives the app keeps its identity between renders: an app that sets the nav in an effect on the shell no longer restarts it on every render of the shell.
 
 Since 0.3.2 the drawer works again below 1024 px: the narrow layout block sits outside the cascade layers, so the `flex`, `h-screen` and `w-full` utilities that the navbar component carries (and that an app sheet can carry too) no longer keep the full width column on the page and stretch the drawer.

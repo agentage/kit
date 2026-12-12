@@ -46,7 +46,7 @@ describe('migrateHost', () => {
       'package.json': json({
         name: 'x',
         version: '1.0.0',
-        engines: { agentage: '^0.27' },
+        engines: { agentage: '^0.28' },
         agentage: { id: 'x', parts },
       }),
     });
@@ -124,7 +124,7 @@ describe('migrateHost', () => {
       'package.json': json({
         name: 'x',
         version: '1.0.0',
-        engines: { agentage: '^0.27' },
+        engines: { agentage: '^0.28' },
         agentage: {
           id: 'x',
           parts: { api: true },

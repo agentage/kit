@@ -24,6 +24,8 @@ const page = import.meta.resolve('@agentage/shell-dashboard/dist/index.html');
 
 An app reaches the shell through `@agentage/extension/app` (`useAppShell`, `Region`, `Popup`, `PanelTab`).
 
+Since 0.7.0 the shell has three panels (tabs, account popover, settings), the app API is smaller (`setMenu` replaces the menu region), and `agentage.app.nav` items take groups, a meta hint and a depth. This is a breaking change for an app that used the old nav and aside regions.
+
 Since 0.5.0 the shell is built on `@agentage/components` (^0.22 since 0.6.2), not on `@agentage/design-system`. Since 0.6.3 the page has no sideways overflow while the aside is closed. Since 0.6.4 the shell takes its chrome from a shared core.
 
 - The bundle, the Content Security Policy, the regions, the nav and the tests:

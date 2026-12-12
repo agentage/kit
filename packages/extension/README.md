@@ -10,7 +10,7 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
-Since 0.29.0, `agentage.app.pages` declares pages that have no `nav` row (paths with a leading `/`, a final `/*` allows all below); `isKnownPage` of `@agentage/extension/host` tells whether a path is a page of an app row. See `docs/build-an-extension.md`.
+Since 0.28.1, `agentage.app.pages` declares pages that have no `nav` row (paths with a leading `/`, a final `/*` allows all below); `isKnownPage` of `@agentage/extension/host` tells whether a path is a page of an app row. See `docs/build-an-extension.md`.
 
 Since 0.28.0 the per-user data API is complete: the manifest key `databases` declares the databases of an extension, and `ctx.db()` opens them as SQLite, Postgres or git handles, in a local app host and through the data service (`docs/data-service.md`). A git database can declare `force: true`: the data service then admits a push that is not a fast-forward to `refs/heads/main` only, and audits each use. `admin(reason, { user })` reaches the data of one user, `agentage.app.nav` takes groups, and `migrate` posts the files of a Postgres database.
 

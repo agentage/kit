@@ -44,6 +44,8 @@ Since 0.3.1 the route that the shell gives the app keeps its identity between re
 
 Since 0.3.2 the drawer works again below 1024 px: the narrow layout block sits outside the cascade layers, so the `flex`, `h-screen` and `w-full` utilities that the navbar component carries (and that an app sheet can carry too) no longer keep the full width column on the page and stretch the drawer.
 
+Since 0.4.1 the link actions of the top bar are reachable in the drawer at phone width, the outline jump rule is outside the CSS layers, and a client move to a path outside `agentage.app.pages` shows the not found page.
+
 ## The primary extension of the host
 
 A host with a shell names one primary extension. That extension overrides the default place of an

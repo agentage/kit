@@ -31,6 +31,8 @@ Since 0.12.0 the daemon serves a local Postgres and a local git database for `ct
 
 Since 0.12.1 the carried dashboard shell is `@agentage/shell-dashboard` 0.7.1: a row of the navigation drawer takes a tap on a phone.
 
+Since 0.12.2 the carried docs shell is `@agentage/shell-docs` 0.4.1, and a path outside `agentage.app.pages` of an app row gets the shell page with status 404 in the router and the single-container host (an app with no `pages` key is as before). It needs `@agentage/extension` ~0.28.1, for `isKnownPage`.
+
 Since 0.11.2 the carried docs shell is `@agentage/shell-docs` 0.3.2: the drawer of the docs shell works again below 1024 px, where the utilities of the navbar component used to keep a full width column on the page and squeeze the article to width 0.
 
 Since 0.8.5 the host holds shared values and a database broker, and it needs `@agentage/extension` ~0.25.7.

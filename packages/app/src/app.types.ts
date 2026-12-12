@@ -67,10 +67,12 @@ export interface PanelTabNode {
 }
 
 // One page command; `pinned` shows it as an icon button (label = tooltip), `pressed` makes it a toggle.
+// With `href` it is a real link (a middle click, copy address): `onSelect` is then optional.
 export interface ActionItem {
   label: string;
   icon?: ReactNode;
-  onSelect: () => void;
+  onSelect?: () => void;
+  href?: string;
   disabled?: boolean;
   pinned?: boolean;
   pressed?: boolean;

@@ -77,6 +77,22 @@ const AppA = () => {
   );
 };
 
+const AppH = () => {
+  const { setActions } = useAppShell();
+  useEffect(() => {
+    setActions([{ label: 'GitHub', icon: <i />, href: 'https://example.test/repo', pinned: true }]);
+  });
+  return (
+    <div>
+      <section id="one">
+        <h2>One</h2>
+      </section>
+      <h3 id="two">Two</h3>
+      <h2>No id</h2>
+    </div>
+  );
+};
+
 const AppB = () => {
   const { notify } = useAppShell();
   useEffect(() => notify({ text: 'saved b', kind: 'error' }), [notify]);
@@ -227,11 +243,11 @@ describe('the primary row (D5)', () => {
     expect(document.querySelector('[data-page="not-found"]')).not.toBeNull();
   });
 
-  it('the brand link is / while the primary row is open', async () => {
+  it('the site name link is / while the primary row is open', async () => {
     await start('/connect', primaryDoc('a', 'a', 'b'));
-    const brand = document.querySelector<HTMLAnchorElement>('.docs-brand');
-    expect(brand?.getAttribute('href')).toBe('/');
-    expect(brand?.getAttribute('aria-label')).toBe('Agentage A');
+    const site = document.querySelector<HTMLAnchorElement>('.docs-brand-site');
+    expect(site?.getAttribute('href')).toBe('/');
+    expect(site?.getAttribute('aria-label')).toBe('A home');
   });
 
   it('the sections of the primary row are bare where the host serves them bare', async () => {
@@ -355,14 +371,28 @@ describe('section links', () => {
     expect(location.pathname).toBe('/a/api/kit');
   });
 
-  it('the brand is one link named after the open app, or Agentage alone', async () => {
-    await start('/a', doc('a'));
-    const brand = document.querySelector<HTMLAnchorElement>('.docs-brand');
-    expect(brand?.getAttribute('aria-label')).toBe('Agentage A');
-    expect(brand?.getAttribute('href')).toBe('/a');
-    await act(async () => history.replaceState(null, '', '/missing'));
-    await act(async () => window.dispatchEvent(new PopStateEvent('popstate')));
-    expect(document.querySelector('.docs-brand')?.getAttribute('aria-label')).toBe('Agentage');
+  it('the brand is two links: the main site and the start page of this site', async () => {
+    await start('/a/api', doc('a'));
+    const [main, site] = [...document.querySelectorAll<HTMLAnchorElement>('.docs-brand a')];
+    expect(main?.getAttribute('aria-label')).toBe('Agentage home');
+    expect(main?.getAttribute('href')).toBe('https://agentage.io');
+    expect(main?.hasAttribute('target')).toBe(false);
+    expect(site?.getAttribute('aria-label')).toBe('A home');
+    expect(site?.getAttribute('href')).toBe('/a');
+    await clickEl(site);
+    expect(location.pathname).toBe('/a');
+  });
+
+  it('the main site link follows the site of the host document', async () => {
+    await start('/a', { ...doc('a'), site: 'https://example.test/x' });
+    expect(document.querySelector('.docs-brand-main')?.getAttribute('href')).toBe(
+      'https://example.test'
+    );
+  });
+
+  it('with no open app the brand is the main site link alone', async () => {
+    await start('/missing', doc('a'));
+    expect(document.querySelectorAll('.docs-brand a')).toHaveLength(1);
   });
 });
 
@@ -457,6 +487,37 @@ describe('the navbar', () => {
     await clickEl(items[1]);
     expect(location.pathname).toBe('/b');
     expect(main()).toContain('App B');
+  });
+});
+
+describe('the outline and the link actions', () => {
+  const apps = { '/app/a/app-1.js': AppH };
+
+  it('lists the h2 and h3 that name a target and marks one as the location', async () => {
+    await start('/a', doc('a'), SIGNED_IN, apps);
+    const rows = [...document.querySelectorAll('.docs-aside [data-slot="outline-item"]')];
+    expect(rows.map((r) => r.textContent)).toEqual(['One', 'Two']);
+    expect(rows.filter((r) => r.getAttribute('aria-current') === 'location')).toHaveLength(1);
+  });
+
+  it('a click scrolls to the heading target', async () => {
+    await start('/a', doc('a'), SIGNED_IN, apps);
+    const target = document.getElementById('two')!;
+    const scroll = vi.fn();
+    target.scrollIntoView = scroll;
+    await clickEl(document.querySelectorAll('.docs-aside [data-slot="outline-item"]')[1]);
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it('has no column for a page with fewer than 2 headings', async () => {
+    await start('/a', doc('a'));
+    expect(document.querySelector('.docs-aside')).toBeNull();
+  });
+
+  it('draws a pinned item with an href as a real link', async () => {
+    await start('/a', doc('a'), SIGNED_IN, apps);
+    const link = document.querySelector<HTMLAnchorElement>('.docs-actions a[aria-label="GitHub"]');
+    expect(link?.getAttribute('href')).toBe('https://example.test/repo');
   });
 });
 

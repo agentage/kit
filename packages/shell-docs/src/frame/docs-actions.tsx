@@ -4,12 +4,30 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuItem,
 } from '@agentage/components/dropdown-menu';
-import { IconButton } from '@agentage/components/icon-button';
+import { IconButton, iconButtonVariants } from '@agentage/components/icon-button';
+import { runAction } from '@agentage/shell-core';
 import { Ellipsis } from 'lucide-react';
+
+// A link item is a real anchor in the library icon button look; any other is an IconButton.
+const Pinned = ({ item }: { item: ActionItem }) =>
+  item.href ? (
+    <a className={iconButtonVariants()} href={item.href} aria-label={item.label} title={item.label}>
+      {item.icon}
+    </a>
+  ) : (
+    <IconButton
+      label={item.label}
+      tooltip={false}
+      pressed={item.pressed}
+      disabled={item.disabled}
+      icon={item.icon}
+      onClick={() => runAction(item)}
+    />
+  );
 
 const Entry = ({ items, i }: { items: ActionItem[]; i: number }) => {
   const it = items[i]!;
-  const run = () => items[i]?.onSelect();
+  const run = () => runAction(items[i]);
   if (it.pressed === undefined)
     return (
       <DropdownMenuItem icon={it.icon} disabled={it.disabled} onClick={run}>
@@ -36,15 +54,7 @@ export const DocsActions = ({ items }: { items: ActionItem[] }) => {
   return (
     <div className="docs-actions">
       {pinned.map((i) => (
-        <IconButton
-          key={items[i]!.label}
-          label={items[i]!.label}
-          tooltip={false}
-          pressed={items[i]!.pressed}
-          disabled={items[i]!.disabled}
-          icon={items[i]!.icon}
-          onClick={() => items[i]?.onSelect()}
-        />
+        <Pinned key={items[i]!.label} item={items[i]!} />
       ))}
       {menu.length > 0 && (
         <DropdownMenu

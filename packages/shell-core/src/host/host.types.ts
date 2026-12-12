@@ -31,6 +31,8 @@ export interface Discovery {
   // The primary extension of the host (D5): its pages are at / and /<page>. Absent on a host
   // that names none, and in a document of an older program.
   primary?: string;
+  // The origin of the main site that the brand links to; the shell falls back to https://agentage.io.
+  site?: string;
   extensions: ExtensionRow[];
 }
 

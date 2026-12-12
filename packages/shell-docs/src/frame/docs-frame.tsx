@@ -1,6 +1,7 @@
 import type { RegionName } from '@agentage/app';
 import { IconButton } from '@agentage/components/icon-button';
 import { Menu, X } from 'lucide-react';
+import { PageOutline } from './page-outline.js';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 interface Props {
@@ -62,6 +63,7 @@ const MenuButton = ({ open, onToggle, button }: MenuProps) => (
 export const DocsFrame = (props: Props) => {
   const { top, switcher, groups, navEmpty, pageKey, regionRef, children } = props;
   const button = useRef<HTMLButtonElement>(null);
+  const main = useRef<HTMLElement>(null);
   const [open, setOpen] = useDrawer(pageKey, button);
   return (
     <div className={open ? 'docs nav-open' : 'docs'}>
@@ -94,9 +96,10 @@ export const DocsFrame = (props: Props) => {
             <div className="docs-lead" data-region="lead" ref={regionRef('lead')} />
           </div>
           <div className="docs-cols">
-            <main className="docs-main" data-region="main">
+            <main className="docs-main" data-region="main" ref={main}>
               {children}
             </main>
+            <PageOutline main={main} pageKey={pageKey} />
           </div>
           <div className="docs-bottom" data-region="bottom" ref={regionRef('bottom')} />
         </div>

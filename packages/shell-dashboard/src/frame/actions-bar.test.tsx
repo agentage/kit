@@ -81,4 +81,13 @@ describe('ActionsBar', () => {
     await click(items[0]);
     expect(rename).toHaveBeenCalledTimes(1);
   });
+
+  it('a pinned item with href is a link with the label as its name', async () => {
+    const el = await mount([
+      { label: 'GitHub', icon, pinned: true, href: 'https://example.com/r' },
+    ]);
+    const a = el.querySelector<HTMLAnchorElement>('a[aria-label="GitHub"]');
+    expect(a?.getAttribute('href')).toBe('https://example.com/r');
+    expect(el.querySelector('button[aria-label="GitHub"]')).toBeNull();
+  });
 });

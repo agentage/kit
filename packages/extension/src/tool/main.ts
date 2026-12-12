@@ -30,7 +30,7 @@ const USAGE = `usage: agentage-extension <build|app|up|down|token|types> [option
     --registry image registry and owner (default: ghcr.io/agentage)
   app        the app part only: dist/app (index.js, app.json, hashed js and css)
   up         the release images on Docker: store, dev issuer, gateway on localhost:4280
-  down       remove what up started; --keep-data keeps the store volume
+  down       remove what up started; --keep-data keeps the store and db volumes
   token      a dev token: --scope <id>:<verb> [--issuer <url>]
   types      write src/agentage-env.d.ts from the manifest and the owners it uses
     --check    write nothing; fail when the file differs

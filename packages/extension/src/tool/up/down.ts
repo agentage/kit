@@ -38,7 +38,7 @@ const summary = (removed: Removed, keepData?: boolean): string => {
     plural(removed.networks, 'network'),
     plural(removed.volumes, 'volume'),
   ];
-  return counts.join(' · ') + (keepData ? ' (the store volume kept)' : '');
+  return counts.join(' · ') + (keepData ? ' (the store and db volumes kept)' : '');
 };
 
 // This folder's own project; a copied compose.json naming another copy's project is ignored.
@@ -51,7 +51,7 @@ const targetOf = async (dir: string): Promise<ComposeTarget> => {
   return { project };
 };
 
-// Everything `up` started in this working copy goes, and only that; --keep-data keeps the store.
+// Everything `up` started in this working copy goes, and only that; --keep-data keeps the store and db volumes.
 export const down = async (
   options: DownOptions = {},
   run: Run = runCommand

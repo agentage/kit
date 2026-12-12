@@ -9,4 +9,6 @@
    .h-screen, .w-full) of the library and of app sheets, and Tailwind v4 puts utilities
    in the last layer, where no components rule can beat them. See narrow.css. */
 @import './narrow.css';
+/* The outline jump rule sits outside every layer too: a utility class on a heading cannot beat it. */
+@import './jump.css';
 @source '../';

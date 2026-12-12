@@ -39,7 +39,7 @@ describe('headingsOf', () => {
 
 describe('the jump target', () => {
   it('keeps the heading below the sticky header', () => {
-    const css = readFileSync(join(import.meta.dirname, '../styles/docs.css'), 'utf8');
+    const css = readFileSync(join(import.meta.dirname, '../styles/jump.css'), 'utf8');
     expect(css).toMatch(/\.docs-main \[id\] \{\s*scroll-margin-top: calc\(var\(--head-h\)/);
   });
 });

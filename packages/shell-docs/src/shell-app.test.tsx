@@ -519,6 +519,13 @@ describe('the outline and the link actions', () => {
     const link = document.querySelector<HTMLAnchorElement>('.docs-actions a[aria-label="GitHub"]');
     expect(link?.getAttribute('href')).toBe('https://example.test/repo');
   });
+
+  it('puts the link actions in the navbar as labeled rows, for the phone drawer', async () => {
+    await start('/a', doc('a'), SIGNED_IN, apps);
+    const rows = [...document.querySelectorAll('.docs-nav [data-region="links"] a')];
+    expect(rows.map((r) => r.textContent)).toEqual(['GitHub']);
+    expect(rows[0]?.getAttribute('href')).toBe('https://example.test/repo');
+  });
 });
 
 describe('the navigation groups', () => {

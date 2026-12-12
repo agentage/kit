@@ -277,4 +277,29 @@ describe('the narrow layout wins the cascade at 800 px', () => {
       rules.find((r) => r.selector === '.docs-nav' && r.layer === 'components')?.body
     ).toContain('position:sticky');
   });
+  // A utility on a heading (scroll-mt-*) sits in the utilities layer: the jump rule must be unlayered.
+  it('the outline jump rule sits outside every layer, so a utility class cannot beat it', () => {
+    const { rules, layers } = sheet();
+    expect(layers.indexOf('utilities')).toBeGreaterThan(layers.indexOf('components'));
+    const jump = rules.filter(
+      (r) => r.selector === '.docs-main [id]' && /scroll-margin-top:/.test(r.body)
+    );
+    expect(jump).toEqual([
+      expect.objectContaining({
+        layer: null,
+        media: null,
+        body: expect.stringContaining('--head-h'),
+      }),
+    ]);
+  });
+
+  it('up to 640 px the top bar actions and the Kbd hint hide and the drawer rows for links show', () => {
+    const { rules } = sheet();
+    const own = rules.filter((r) => r.selector === '.docs-nav-links');
+    expect(own.find((r) => r.media === null)?.body).toContain('display:none');
+    expect(own.find((r) => r.media === '(max-width:640px)')?.body).toContain('display:flex');
+    expect(own.every((r) => r.layer === null)).toBe(true);
+    const hide = rules.find((r) => r.selector === '.docs-actions,.docs-search kbd');
+    expect(hide).toEqual(expect.objectContaining({ layer: null, media: '(max-width:640px)' }));
+  });
 });

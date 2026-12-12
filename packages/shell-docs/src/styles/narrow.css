@@ -67,3 +67,34 @@
     padding-right: 0;
   }
 }
+
+/* The link actions of the app as drawer rows: the top bar hides its actions up to 640 px. */
+.docs-nav-links {
+  display: none;
+}
+@media (max-width: 640px) {
+  /* Unlayered: the Kbd of the library carries its own display utility. */
+  .docs-actions,
+  .docs-search kbd {
+    display: none;
+  }
+  .docs-nav-links {
+    display: flex;
+    flex-direction: column;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border);
+  }
+  .docs.nav-open .docs-nav.empty:has(.docs-nav-links) {
+    display: block;
+    position: fixed;
+    z-index: 40;
+    left: 0;
+    top: var(--head-h);
+    bottom: 0;
+    height: auto;
+    width: min(320px, 86vw);
+    background: var(--color-background);
+    border-right: 1px solid var(--color-border);
+  }
+}

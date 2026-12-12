@@ -9,6 +9,8 @@ interface Props {
   // The app switcher and the page groups the shell draws in the navbar, around the app's side and nav regions.
   switcher: ReactNode;
   groups: ReactNode;
+  // The link actions of the app as drawer rows (the top bar hides its actions on a phone).
+  links: ReactNode;
   navEmpty: boolean;
   // Changes on each page: the drawer closes after a pick.
   pageKey: string;
@@ -61,7 +63,7 @@ const MenuButton = ({ open, onToggle, button }: MenuProps) => (
 
 // The frame: head (one top bar row), the navbar (switcher, side and nav regions), then lead, main and bottom.
 export const DocsFrame = (props: Props) => {
-  const { top, switcher, groups, navEmpty, pageKey, regionRef, children } = props;
+  const { top, switcher, groups, links, navEmpty, pageKey, regionRef, children } = props;
   const button = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
   const [open, setOpen] = useDrawer(pageKey, button);
@@ -89,6 +91,7 @@ export const DocsFrame = (props: Props) => {
             <div data-region="side" ref={regionRef('side')} />
             {groups}
             <div data-region="nav" ref={regionRef('nav')} />
+            {links}
           </nav>
         </div>
         <div className="docs-col">

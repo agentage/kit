@@ -163,7 +163,7 @@ body {
   align-items: flex-start;
   padding: 0 var(--docs-gutter);
 }
-/* The navbar: a sticky column; Sidebar brings h-screen and a width, so both are set here. */
+/* The navbar: a sticky column that scrolls inside; its rows are the library NavList rows (30 px, 13.5 px, 7 px radius). */
 /* The column draws the border over the whole body height; the navbar inside it sticks and scrolls. */
 .docs-navcol {
   flex: 0 0 256px;
@@ -181,18 +181,15 @@ body {
   min-width: 0;
   height: calc(100dvh - var(--head-h));
   overflow-y: auto;
-  background: transparent;
-  /* The 6px left padding keeps the row fill the nav list hangs out of the scroll box. */
-  padding: 8px 8px 24px 6px;
+  overscroll-behavior: contain;
+  padding: 5px 0 24px;
 }
-.docs-nav > nav {
-  padding: 0;
-  /* The row fill starts at the brand's left edge; the 6px row padding keeps the text inset. */
-  margin-left: -6px;
-}
-.docs-nav [data-slot='nav-row'][aria-expanded]:not([aria-selected='true']):hover {
-  /* Only the active item is filled; a group header keeps the hover text color alone. */
-  background: transparent;
+/* The empty note lines up with the row text: 8px row inset plus 10px row padding. */
+.docs-nav-empty {
+  margin: 0;
+  padding: 6px 18px;
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
 }
 .docs-col {
   flex: 1 1 0;

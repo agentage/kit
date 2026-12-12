@@ -54,3 +54,4 @@ export { createView, layoutOf, NARROW, PHONE, platformOf } from './frame/view.js
 export { signOut } from './host/sign-out.js';
 export { appRows, type AppExtension } from './host/app-rows.js';
 export type { AppNavEntry, AppNavItem } from './host/host.types.js';
+export { readStore, writeStore } from './lib/storage.js';

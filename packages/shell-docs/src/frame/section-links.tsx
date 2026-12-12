@@ -1,5 +1,5 @@
 import type { PageLink } from '@agentage/app';
-import type { MouseEvent } from 'react';
+import { plainClick } from './plain-click.js';
 import { trim } from '../route/tabs.js';
 
 interface Props {
@@ -9,9 +9,6 @@ interface Props {
   active: string | null;
   onOpen: (path: string) => void;
 }
-
-const plain = (e: MouseEvent) =>
-  e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 // The top-level sections the open app gives with setPages: real links, client navigation on a plain click.
 export const SectionLinks = ({ href, links, active, onOpen }: Props) => (
@@ -24,7 +21,7 @@ export const SectionLinks = ({ href, links, active, onOpen }: Props) => (
           href={href(path)}
           aria-current={path === active ? 'page' : undefined}
           onClick={(e) => {
-            if (!plain(e)) return;
+            if (!plainClick(e)) return;
             e.preventDefault();
             onOpen(path);
           }}

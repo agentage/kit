@@ -1,4 +1,5 @@
 import { DialogShell } from './dialog-shell.js';
+import type { Platform } from '@agentage/app';
 import { Search } from 'lucide-react';
 import { Fragment, useCallback, useState, type ReactNode } from 'react';
 import { focusSoon } from '../frame/focus.js';
@@ -6,6 +7,7 @@ import { AppearanceSection, HostsSection, KeysSection } from './choice-sections.
 import {
   filterEntries,
   filterGroups,
+  sectionFor,
   type ExtensionSettings,
   type SettingsSection,
 } from './settings-sections.js';
@@ -17,6 +19,7 @@ interface Props {
   // The installed extensions that declare a settings page.
   entries: ExtensionSettings[];
   onNavigate: (href: string) => void;
+  platform: Platform;
 }
 
 const BODIES: Record<string, () => ReactNode> = {
@@ -49,7 +52,7 @@ const Entries = ({ list, go }: { list: ExtensionSettings[]; go: (href: string) =
 );
 
 // The settings dialog: search and the shell's sections on the left, the chosen section on the right.
-export const SettingsDialog = ({ section, onSection, entries, onNavigate }: Props) => {
+export const SettingsDialog = ({ section, onSection, entries, onNavigate, platform }: Props) => {
   const [query, setQuery] = useState('');
   const open = section !== null;
   const [wasOpen, setWasOpen] = useState(open);
@@ -58,7 +61,8 @@ export const SettingsDialog = ({ section, onSection, entries, onNavigate }: Prop
     setWasOpen(open);
     if (open) setQuery('');
   }
-  const groups = filterGroups(query);
+  const groups = filterGroups(query, platform);
+  const current = section === null ? null : sectionFor(section, platform);
   const list = filterEntries(query, entries);
   const close = useCallback(() => onSection(null), [onSection]);
   const go = (href: string) => (close(), onNavigate(href), focusSoon('#main'));
@@ -82,7 +86,7 @@ export const SettingsDialog = ({ section, onSection, entries, onNavigate }: Prop
                 {g.map((s) => (
                   <Row
                     key={s.id}
-                    current={s.id === section}
+                    current={s.id === current}
                     icon={iconOf(s)}
                     title={s.title}
                     onClick={() => onSection(s.id)}
@@ -97,7 +101,7 @@ export const SettingsDialog = ({ section, onSection, entries, onNavigate }: Prop
             )}
           </nav>
         </div>
-        <div className="smain">{section && BODIES[section]?.()}</div>
+        <div className="smain">{current && BODIES[current]?.()}</div>
       </div>
     </DialogShell>
   );

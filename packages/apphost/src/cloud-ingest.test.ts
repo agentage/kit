@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { serviceTokenOf } from './cloud-ingest.js';
 import { CloudInstallationSchema } from './cloud-installation.js';
 import {
   closeUpstreams,
@@ -39,6 +40,7 @@ const start = async (serviceIngest?: string[]) => {
 
 const jti = `tok_${'a'.repeat(20)}`;
 const SERVICE = `aga_${jwtOf({ sub: 'svc_shipper', jti, scope: 'logs:write' })}`;
+const XT_SERVICE = `aga_${jwtOf({ sub: 'svc_shipper', jti: `xt_${'c'.repeat(20)}` })}`;
 const USER = `aga_${jwtOf({ sub: 'user_1', jti, scope: 'logs:write' })}`;
 const post = (token: string) => ({ method: 'POST', headers: { authorization: `Bearer ${token}` } });
 
@@ -60,6 +62,7 @@ describe('serviceIngest: a service token on a named POST path skips the exchange
     ['another method', '/api/logs/events', 'GET', SERVICE, 403, 1],
     ['a user token', '/api/logs/events', 'POST', USER, 200, 1],
     ['a replayed exchange token', '/api/logs/events', 'POST', xtOf('logs', 1), 401, 0],
+    ['an xt_ token with a service subject', '/api/logs/events', 'POST', XT_SERVICE, 401, 0],
   ])('%s still gets the exchange', async (_name, path, method, token, status, asked) => {
     const { logs, auth, call } = await start(['/events']);
     const answer = await call(path, { ...post(token), method });
@@ -80,6 +83,13 @@ describe('serviceIngest: a service token on a named POST path skips the exchange
   });
 });
 
+describe('a row id that names an Object.prototype key', () => {
+  it('has no service ingest and does not throw', () => {
+    const req = { method: 'POST', path: '/api/constructor/events', headers: {} };
+    expect(serviceTokenOf(req, 'constructor', {})).toBeUndefined();
+  });
+});
+
 describe('serviceIngest in installation.json', () => {
   const row = (serviceIngest: unknown) => ({
     host: 'core',
@@ -89,10 +99,15 @@ describe('serviceIngest in installation.json', () => {
   it.each([[['/events']], [undefined]])('accepts %j', (value) => {
     expect(CloudInstallationSchema.safeParse(row(value)).success).toBe(true);
   });
-  it.each([['/events'], ['events'], [['events']], [['/a b']], [['/a/../b']], [[1]]])(
-    'refuses %j',
-    (value) => {
-      expect(CloudInstallationSchema.safeParse(row(value)).success).toBe(false);
-    }
-  );
+  it.each([
+    ['/events'],
+    ['events'],
+    [['events']],
+    [['/a b']],
+    [['/a/../b']],
+    [[1]],
+    [['/a', '/b', '/c', '/d', '/e']],
+  ])('refuses %j', (value) => {
+    expect(CloudInstallationSchema.safeParse(row(value)).success).toBe(false);
+  });
 });

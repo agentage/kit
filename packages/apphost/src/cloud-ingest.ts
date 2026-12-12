@@ -20,8 +20,8 @@ export const serviceTokenOf = (
   id: string,
   ingest: ServiceIngest
 ): string | undefined => {
-  if (req.method !== 'POST' || !ingest[id]?.some((path) => req.path === `/api/${id}${path}`))
-    return;
+  const paths = Object.hasOwn(ingest, id) ? ingest[id] : undefined;
+  if (req.method !== 'POST' || !paths?.some((path) => req.path === `/api/${id}${path}`)) return;
   const token = /^bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
   const { sub, jti } = claimsOf(token ?? '');
   const service = typeof sub === 'string' && sub.startsWith('svc_');

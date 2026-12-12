@@ -6,7 +6,7 @@ import { addressOf, type CloudRequest, type Credential } from './cloud-credentia
 import { foreignPage, tokenCookie } from './cloud-credentials.js';
 import { type ServiceIngest, serviceTokenOf } from './cloud-ingest.js';
 
-// AGENTAGE_EXCHANGE_ALL=1: every credential on a part path becomes a 5 min token of that one id.
+// AGENTAGE_EXCHANGE_ALL=1: every credential on a part path becomes a 5 min token of that one id (a named service ingest excepted).
 export type SwapPart = 'api' | 'mcp' | 'connector' | 'files';
 export type InputKind = 'cookie' | 'session-jwt' | 'bearer' | 'pat' | 'basic';
 export type SwapTarget = { id: string; part: SwapPart };
@@ -104,7 +104,7 @@ const limitedTo = (err: unknown) => {
   return fail('RATE_LIMITED', 'Too many sign-in checks', { retryAfter: limited, headers: CORS });
 };
 
-// The upstream gets only Bearer aga_<xt> of target.id, or nothing; a refused credential is never anonymous.
+// The upstream gets Bearer aga_<xt> of target.id or nothing (a named service ingest: its svc_ token); a refused credential is never anonymous.
 export const createSwap =
   (exchange: Exchange, own: string, signIn: boolean, ingest: ServiceIngest = {}): Swap =>
   async (req, target) => {

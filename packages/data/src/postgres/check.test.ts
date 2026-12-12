@@ -100,6 +100,9 @@ describe.runIf(live)('the one catalog check', () => {
       ['grant usage on language plpgsql to public', `plpgsql for ${app}`],
       [`alter role ${app} bypassrls`, `role ${app} is superuser or bypasses RLS`],
       [`grant ${owner} to ${app}`, `role ${app} is a member of ${owner}`],
+      [`alter role ${owner} bypassrls`, `role ${owner} is superuser or bypasses RLS`],
+      [`alter role ${owner} createrole`, `role ${owner} can create roles or databases`],
+      [`grant ${app} to ${owner}`, `role ${owner} is a member of ${app}`],
       [`create sequence sq; grant select on sq to ${app}`, `sequence public.sq grants of ${app}`],
     ];
     for (const [text, finding] of cases)

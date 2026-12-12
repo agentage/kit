@@ -17,7 +17,9 @@ export type Deleting = {
   // Throws UNAVAILABLE for a user that is parked. The text names no command: the service knows the close and
   // not the command that sent it.
   guard(sub: string): void;
-  // Marks the user, then closes each handle of that user. Answers when the last one is gone.
+  // The guard, then the work as one call in flight of the user: close() waits until it settles.
+  track<T>(sub: string, work: () => Promise<T>): Promise<T>;
+  // Marks the user, then closes each handle of that user. Answers when the last handle and the last call are gone.
   close(sub: string): Promise<void>;
   release(sub: string): void;
 };
@@ -32,6 +34,7 @@ export const createDeleting = (
   const ttlMs = times.ttlMs ?? TTL_MS;
   const waitMs = times.waitMs ?? WAIT_MS;
   const users = new Map<string, NodeJS.Timeout>();
+  const flying = new Map<string, number>();
   const is = (sub: string) => users.has(sub);
   const release = (sub: string) => {
     clearTimeout(users.get(sub));
@@ -51,9 +54,10 @@ export const createDeleting = (
     // A call that waits for room can open a handle after the first pass: each pass marks it too.
     do {
       await pool.invalidate(own);
-      if (pool.held(own) === 0) return;
+      if (pool.held(own) === 0 && !flying.get(sub)) return;
       await sleep(STEP_MS);
     } while (Date.now() < end);
+    if (flying.get(sub)) throw new Error(`calls of user ${sub} are still running`);
     throw new Error(`the handles of user ${sub} are still in use`);
   };
   const guard = (sub: string) => {
@@ -63,5 +67,16 @@ export const createDeleting = (
         `the data of user ${sub} is not available during an operator command; try again later`
       );
   };
-  return { is, guard, close, release };
+  const track = async <T>(sub: string, work: () => Promise<T>): Promise<T> => {
+    guard(sub);
+    flying.set(sub, (flying.get(sub) ?? 0) + 1);
+    try {
+      return await work();
+    } finally {
+      const left = (flying.get(sub) ?? 1) - 1;
+      if (left > 0) flying.set(sub, left);
+      else flying.delete(sub);
+    }
+  };
+  return { is, guard, track, close, release };
 };

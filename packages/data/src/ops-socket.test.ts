@@ -121,6 +121,7 @@ describe.runIf(SQLITE_TESTS)('the ops socket of a running data service', () => {
     const stub: Deleting = {
       is: () => false,
       guard: () => undefined,
+      track: (_sub, work) => work(),
       close: async () => {
         throw new Error(reason);
       },

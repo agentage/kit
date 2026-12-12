@@ -69,7 +69,16 @@ export const pgServer = async (more: More = {}) => {
     await Promise.all([pool.close(), postgres.end()]);
     await fx.drop();
   };
-  return { server, fx, postgres, secrets, dataDir: config.dataDir, deleting: app.deleting, close };
+  return {
+    server,
+    fx,
+    postgres,
+    secrets,
+    env,
+    dataDir: config.dataDir,
+    deleting: app.deleting,
+    close,
+  };
 };
 
 // POST /v1/migrate/pg of the notes service with its migrate key: the status and the reply.

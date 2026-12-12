@@ -123,7 +123,7 @@ beforeAll(async () => {
 });
 
 describe.runIf(live)('export-user and delete-user with the postgres rows of the user', () => {
-  it('delete-user --yes: the rows go first, then the files, and the user is released', async () => {
+  it('delete-user --yes: the rows go first, then the files, and the user stays parked', async () => {
     const s = service({ users });
     await s.listen();
     const got = await run(['delete-user', 'user-a', '--yes'], s);
@@ -137,7 +137,7 @@ describe.runIf(live)('export-user and delete-user with the postgres rows of the 
     expect(existsSync(join(s.data, 'user-a'))).toBe(false);
     expect(await rows()).toEqual([{ owner: 'user-b', body: 'b1' }]);
     // One close: it comes right before the rows and the folder.
-    expect(s.asked).toEqual(['close user-a', 'release user-a']);
+    expect(s.asked).toEqual(['close user-a']);
   });
 
   it('delete-user --files-only keeps the rows of postgres and says so', async () => {
@@ -232,7 +232,7 @@ describe.runIf(live)('export-user and delete-user with the postgres rows of the 
       'postgres removed notes/pg/notes: 1 rows\nno files of user-b\n',
     ]);
     expect(await rows()).toEqual([]);
-    expect(s.asked).toEqual(['close user-b', 'release user-b']);
+    expect(s.asked).toEqual(['close user-b']);
   });
 
   it('a user with rows and no folder and --files-only: the rows are kept, and the command says so', async () => {
@@ -246,7 +246,7 @@ describe.runIf(live)('export-user and delete-user with the postgres rows of the 
       'no files of user-b\npostgres: the rows of this user are kept (--files-only)\n',
     ]);
     expect(await rows()).toEqual([{ owner: 'user-b', body: 'b2' }]);
-    expect(s.asked).toEqual(['close user-b', 'release user-b']);
+    expect(s.asked).toEqual(['close user-b']);
   });
 
   it('a user with rows and no folder: export-user writes the rows and says that there are no files', async () => {
@@ -287,7 +287,7 @@ describe.runIf(live)('export-user and delete-user with the postgres rows of the 
       ),
     ]);
     expect(existsSync(join(s.data, 'user-a'))).toBe(false);
-    expect(s.asked).toEqual(['close user-a', 'release user-a']);
+    expect(s.asked).toEqual(['close user-a']);
     expect(await rows()).toEqual([
       { owner: 'user-b', body: 'b2' },
       { owner: 'user-a', body: 'again' },

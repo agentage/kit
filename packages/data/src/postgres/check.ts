@@ -54,18 +54,18 @@ const TABLES = `select c.oid::pg_catalog.regclass || ' is not under the rule' fr
     where c.relkind = 'S' and not (${SYSTEM}) and pg_catalog.has_schema_privilege(r, n.oid, 'USAGE')
       and pg_catalog.has_sequence_privilege(r, c.oid, 'SELECT, UPDATE')`;
 
-// The logins of 8.1: plain roles, and members of no role. An attribute or a membership reaches past the rule.
-const LOGIN_ROLES = `select 'role ' || l.r || ' is superuser or bypasses RLS' from logins l
+// The owner and the logins of 8.1: plain roles, and members of no role. An attribute or a membership reaches past the rule.
+const LOGIN_ROLES = `select 'role ' || l.r || ' is superuser or bypasses RLS' from users l
     where exists (select from pg_catalog.pg_roles p where p.rolname = l.r
       and (p.rolsuper or p.rolbypassrls))
-  union all select 'role ' || l.r || ' can create roles or databases, or replicate' from logins l
+  union all select 'role ' || l.r || ' can create roles or databases, or replicate' from users l
     where exists (select from pg_catalog.pg_roles p where p.rolname = l.r
       and (p.rolcreaterole or p.rolcreatedb or p.rolreplication))
   union all select 'role ' || p.rolname || ' is a member of ' || g.rolname
     from pg_catalog.pg_auth_members m
     join pg_catalog.pg_roles p on p.oid = m.member
     join pg_catalog.pg_roles g on g.oid = m.roleid
-    where p.rolname in (select r from logins)`;
+    where p.rolname in (select r from users)`;
 
 const OBJECTS = `select 'security definer ' || f.oid::pg_catalog.regprocedure from pg_catalog.pg_proc f
     join pg_catalog.pg_namespace n on n.oid = f.pronamespace

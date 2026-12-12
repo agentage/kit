@@ -131,6 +131,8 @@ export const deleteUser = async (dataDir: string, user: string, flags: Flags, io
     };
     let report = await walk();
     const parked = await parkUser(user, io);
+    // A success keeps the mark: a token minted before the delete lives 5 minutes, the mark 10.
+    let removed = false;
     try {
       // The close refuses the new calls of the user only: a call that passed the guard can still make the
       // folder of a user who had none. After the close the user is quiet: walk once more and go by that.
@@ -143,7 +145,10 @@ export const deleteUser = async (dataDir: string, user: string, flags: Flags, io
       if (rows && !flags['files-only']) await rows.remove(user, count);
       // The line of postgres comes before an early end too: a user with rows can have no folder.
       const pgLine = !rows ? PG_LINE : flags['files-only'] && rows.places.length ? KEPT_LINE : '';
-      if (!report.found) return void io.stderr.write(`no files of ${user}\n${pgLine}`);
+      if (!report.found) {
+        removed = true;
+        return void io.stderr.write(`no files of ${user}\n${pgLine}`);
+      }
       // The removal of the folder: one that is gone after the walk counts 0 and prints nothing. Any other
       // error stops the command.
       if (await realDir(dir)) {
@@ -155,8 +160,9 @@ export const deleteUser = async (dataDir: string, user: string, flags: Flags, io
         io.stderr.write(`removed ${user} ${report.total} bytes in all\n`);
       }
       if (pgLine) io.stderr.write(pgLine);
+      removed = true;
     } finally {
-      if (parked) await askOps(opsSocket(io.env), `release ${user}\n`);
+      if (parked && !removed) await askOps(opsSocket(io.env), `release ${user}\n`);
     }
   } finally {
     await rows?.end();

@@ -41,18 +41,22 @@ export const pgAnswer =
     const [{ service }, name] = [keyOf(res), String(req.params['name'])];
     if (!pgEntry(file, service, name)) return next();
     const door = doorOfResponse(res);
-    if (door.kind !== 'system') deleting.guard(door.sub);
-    const call = sqlCallOf(req.body);
-    const target = { service, database: name };
-    // A global postgres database is not served (pgEntry), so the system door never comes here.
-    const run = () => {
-      if (door.kind === 'admin') return postgres.adminCall(target, door.sub, call);
-      const { sub, verb } = userOf(res);
-      return postgres.call(target, sub, verb === 'read' ? 'read' : 'write', call);
-    };
-    await audited({ file, audit, log }, req, res, { database: name, type: 'postgres' });
-    const value = await holdSlot(res, run).catch((err: unknown) => Promise.reject(errorOf(err)));
-    res.set('Cache-Control', 'no-store').json(kit.ok(encodeValue(value ?? null)));
+    // A delete of the user waits for the call: the count runs from the guard to the end of the work.
+    const counted = <T>(work: () => Promise<T>) =>
+      door.kind === 'system' ? work() : deleting.track(door.sub, work);
+    await counted(async () => {
+      const call = sqlCallOf(req.body);
+      const target = { service, database: name };
+      // A global postgres database is not served (pgEntry), so the system door never comes here.
+      const run = () => {
+        if (door.kind === 'admin') return postgres.adminCall(target, door.sub, call);
+        const { sub, verb } = userOf(res);
+        return postgres.call(target, sub, verb === 'read' ? 'read' : 'write', call);
+      };
+      await audited({ file, audit, log }, req, res, { database: name, type: 'postgres' });
+      const value = await holdSlot(res, run).catch((err: unknown) => Promise.reject(errorOf(err)));
+      res.set('Cache-Control', 'no-store').json(kit.ok(encodeValue(value ?? null)));
+    });
   };
 
 // The health check: degraded while a control connection is lost; never a 503 for sqlite's sake.

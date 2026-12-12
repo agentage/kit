@@ -17,6 +17,8 @@ const log = { info: () => undefined } as never;
 let server: Server;
 afterAll(() => void server?.close());
 
+const counted = { settled: false };
+
 const start = async (replies: ReplyGate): Promise<string> => {
   const app = express();
   app.use((_req, res, next) => {
@@ -25,7 +27,9 @@ const start = async (replies: ReplyGate): Promise<string> => {
     res.locals['dataUser'] = { sub: 'user-a', verb: 'write' };
     next();
   });
-  const deleting = { track: (_sub: string, work: () => Promise<unknown>) => work() } as never;
+  const track = (_sub: string, work: () => Promise<unknown>) =>
+    work().finally(() => void (counted.settled = true));
+  const deleting = { track } as never;
   const answer = pgAnswer({
     file: DATA_FILE as unknown as DataFile,
     postgres,
@@ -58,6 +62,8 @@ describe('the reply of a postgres call', () => {
     const early = await Promise.race([post, new Promise((go) => setTimeout(go, 300, 'waiting'))]);
     expect(early).toBe('waiting');
     expect(asked).toEqual([sizeOf(ROWS)]);
+    // The count of the user ends before the reply waits: a delete never waits on other replies.
+    expect(counted.settled).toBe(true);
     free();
     const res = await post;
     expect(res.status).toBe(200);

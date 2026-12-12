@@ -21,7 +21,7 @@ const CookieSchema = z
     user: z.object({
       id: z.string().min(1),
       email: z.string().nullish(),
-      role: z.string().nullish(),
+      role: z.unknown().optional(),
     }),
     session: z.object({ expiresAt: z.string().optional() }).optional(),
   })
@@ -49,7 +49,8 @@ const parsed = <T>(schema: z.ZodType<T>, body: unknown): T => {
 const cookieSeen = (body: unknown): Seen => {
   const data = parsed(CookieSchema, body);
   if (!data) return null;
-  const { id, email, role } = data.user;
+  const { id, email } = data.user;
+  const role = typeof data.user.role === 'string' && data.user.role ? data.user.role : undefined;
   const user = { id, ...(email && { email }) };
   return { user, ...(role && { role }), ...endsOf(data.session?.expiresAt) };
 };

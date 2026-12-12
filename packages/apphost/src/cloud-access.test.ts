@@ -95,13 +95,28 @@ describe('an access key: only the role gets the host', () => {
     expect(echo.seen).toEqual([]);
   });
 
+  it('a bearer or Basic on a page request is the 403, never the redirect', async () => {
+    const { host: s } = await start(ACCESS, 'user');
+    for (const authorization of ['Bearer aga_0123456789abcdef0123', 'Basic dTpw']) {
+      const answer = await s.call('/', { headers: { accept: 'text/html', authorization } });
+      expect([answer.status, answer.headers.location]).toEqual([403, undefined]);
+    }
+  });
+
+  it('sign-out stays open to an account of another role', async () => {
+    const { host: s } = await start(ACCESS, 'user');
+    const answer = await s.call('/shell/sign-out', { method: 'POST', headers: PAGE });
+    expect(answer.status).not.toBe(403);
+    expect(answer.status).not.toBe(302);
+  });
+
   it('the role: as today, and the session names no role', async () => {
     const { host: s, echo } = await start(ACCESS, 'admin');
     expect(await statusOf(s, '/', HTML)).toBe(200);
-    expect(JSON.parse((await s.call('/shell/session', { headers: PAGE })).body)).toMatchObject({
-      user: USER,
-      signOut: '/shell/sign-out',
-    });
+    const session = JSON.parse((await s.call('/shell/session', { headers: PAGE })).body);
+    expect(Object.keys(session).sort()).toEqual(['host', 'signIn', 'signOut', 'user']);
+    expect(session).toMatchObject({ user: USER, signOut: '/shell/sign-out' });
+    expect(session.user).toEqual(USER);
     expect(await statusOf(s, '/api/echo/x')).toBe(200);
     expect(echo.seen).toHaveLength(1);
   });
@@ -142,6 +157,11 @@ describe('a bad access key refuses the start and --check', () => {
     expect(checkInstallation(doc).refusals.join()).toMatch(/^installation.json access/);
     const env = await cloudEnv({ extensions: [], upstreams: [], access }, ISSUER);
     await expect(startCloud(env)).rejects.toThrow(/access/);
+  });
+
+  it('an access key with no sign-in service refuses the start', async () => {
+    const env = await cloudEnv({ extensions: [], upstreams: [], access: ACCESS }, {});
+    await expect(startCloud(env)).rejects.toThrow(/access needs a sign-in service/);
   });
 
   it('an else on this host is a redirect loop', async () => {

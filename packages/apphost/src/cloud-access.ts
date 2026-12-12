@@ -26,6 +26,6 @@ export const accessGate =
   async (req, res, next) => {
     if (isSignOut(req) || (await allowed(access, session, req))) return next();
     res.set(NO_STORE);
-    if (isPage(req)) return res.redirect(302, access.else);
+    if (!req.headers.authorization && isPage(req)) return res.redirect(302, access.else);
     throw fail('FORBIDDEN', `this host is for the ${access.role} role only`);
   };

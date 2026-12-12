@@ -27,6 +27,8 @@ Since 0.11.0 a cloud host with a shell can also name one primary extension, `pri
 
 Since 0.11.1 the carried docs shell is `@agentage/shell-docs` 0.3.1: the route that it gives the app keeps its identity between renders, so the app of a primary host no longer restarts its effect on the shell and does not hit the maximum update depth at `/` and `/<page>`.
 
+Since 0.12.0 the daemon serves a local Postgres and a local git database for `ctx.db()`, the host reaches the data service of the cloud (`serviceIngest` in `installation.json`, `docs/apphost.md`), the logs ingest skips the exchange, and a page answers for any `Accept`, for HEAD and with a default 404. It carries `@agentage/shell-dashboard` 0.7.0 and `@agentage/shell-docs` 0.4.0, and it needs `@agentage/extension` ~0.28.0.
+
 Since 0.11.2 the carried docs shell is `@agentage/shell-docs` 0.3.2: the drawer of the docs shell works again below 1024 px, where the utilities of the navbar component used to keep a full width column on the page and squeeze the article to width 0.
 
 Since 0.8.5 the host holds shared values and a database broker, and it needs `@agentage/extension` ~0.25.7.

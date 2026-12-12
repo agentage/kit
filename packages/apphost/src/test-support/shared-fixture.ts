@@ -37,7 +37,7 @@ const manifestOf = (id: string, agentage: Record<string, unknown>) => ({
   name: `@agentage/extension-${id}`,
   version: '0.1.0',
   type: 'module',
-  engines: { agentage: '^0.27' },
+  engines: { agentage: '^0.28' },
   agentage: { id, parts: { api: true }, ...agentage },
 });
 

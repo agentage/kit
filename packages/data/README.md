@@ -4,6 +4,8 @@ The data service of one app host, as an image. The package is private: it is nev
 
 ## Changes
 
+Since 0.2.3 `ops delete-user <user> --yes --from <old repo> --ext <id>` also removes the refs and objects of the user from the old shared repo of the split, so a rollback cannot bring the user back.
+
 Since 0.2.2 `ops split-git --back-sync` marks the old repo as safe for `receive-pack`, so it runs as root on a repo of another owner.
 
 Since 0.2.1 a postgres reply waits for the reply gate, and a user delete waits for the calls in flight and keeps the mark of the user. An SQLite integer past 2^53 is read as a bigint.

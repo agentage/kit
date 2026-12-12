@@ -32,6 +32,26 @@ A GET or HEAD of a page path of a shell host gets the shell page for an Accept t
 
 A row whose manifest has `agentage.app.pages` (even an empty list) has a closed set of pages: the app root, each `path` of `agentage.app.nav` and each `pages` entry (`/a/*` allows every path below `a/`, not `a`). For a path of that row outside the set, the host answers the same shell page with status 404 (the docs shell draws "Not found"; the dashboard shell has no such rule), for GET and HEAD and any Accept, with the same headers. The path is not echoed. A trailing slash and the query do not change the answer. Api routes, `/app/*`, `/shell/*` and the files of the app (`/llms.txt`, `.md` mirrors, `robots.txt`, `sitemap.xml`) answer before the page rule and are not page paths. A row with no `pages` key keeps every path as a page.
 
+### Access by role (`access`)
+
+The optional key `access` keeps a host for one auth role. Example: `"access": { "role": "admin", "else": "https://example.com/" }`.
+
+- The host refuses to start when `access` is set and `AGENTAGE_ISSUER` is not set: with no sign-in service it could not see a role.
+- `role` is `admin`, the only value for now. `else` is an absolute https URL. Any other value, an extra key, or an `else` on this host refuses the start. `--check` refuses the same values but the loop.
+- The host reads the role from the auth session of the cookie. It uses the cached identity read of `/shell/session`, so a request costs no extra auth call.
+- A role change shows within the cache time of a signed-in read (up to 270 s).
+- A bearer never carries a role here. On a host with `access`, a PAT, a desktop bearer or git Basic gets the 403 envelope.
+
+| Visitor                            | Page (GET or HEAD, Accept names `text/html`) | `/shell/session`                    | Any other route (api, mcp, `/shell/events`, app files) |
+| ---------------------------------- | -------------------------------------------- | ----------------------------------- | ------------------------------------------------------ |
+| Signed out                         | as today: the shell page and its sign-in     | as today: `user: null` and `signIn` | as today                                               |
+| Signed in, another role or no role | 302 to `else`                                | 403 `FORBIDDEN`                     | 403 `FORBIDDEN`                                        |
+| Signed in, the role                | as today                                     | as today (no `role` key)            | as today                                               |
+| Bearer or Basic                    | 403 `FORBIDDEN`                              | 403 `FORBIDDEN`                     | 403 `FORBIDDEN`                                        |
+| Auth cannot answer                 | 503 `UNAVAILABLE`                            | 503 `UNAVAILABLE`                   | 503 `UNAVAILABLE`                                      |
+
+`/health`, the host and router documents, the record routes, the auth metadata mirror and `POST /shell/sign-out` stay open to all. A 403 or 302 of the gate has `Cache-Control: no-store`. The shell reads a 403 session as no session, so it never shows a signed-in frame. A host with no `access` key answers as before.
+
 ## Exchange of every credential (`AGENTAGE_EXCHANGE_ALL`)
 
 `AGENTAGE_EXCHANGE_ALL=1` turns it on; unset or `0` keeps today's rules (only a session cookie or a desktop bearer on `/api/{id}/*` is exchanged, a PAT and git Basic pass as sent). Any other value refuses the start. With it on, the router forwards to a part only `Authorization: Bearer aga_<xt>`: auth's 5 minute token (`jti` `xt_`) of that one id, from `POST /account/extension-token`.

@@ -37,6 +37,12 @@ const ProgramSchema = z.strictObject(
   { error: required('is required: { "version": "x.y.z" }') }
 );
 
+// Opt-in: only an account with this auth role gets the host; any other signed-in account goes to `else`.
+const AccessSchema = z.strictObject({
+  role: z.literal('admin'),
+  else: z.url({ protocol: /^https$/, error: 'is an absolute https URL' }),
+});
+
 const ImportSchema = z.strictObject({
   from: z.string().regex(NAME),
   id: z.string().regex(NAME),
@@ -56,9 +62,11 @@ export const CloudInstallationSchema = z.strictObject({
   primary: z.string().max(48).regex(NAME).optional(),
   extensions: z.array(RowSchema),
   imports: z.array(ImportSchema).optional(),
+  access: AccessSchema.optional(),
 });
 
 export type CloudInstallation = z.infer<typeof CloudInstallationSchema>;
+export type CloudAccess = NonNullable<CloudInstallation['access']>;
 export type CloudRow = CloudInstallation['extensions'][number];
 // The keys the discovery and the runs read.
 export type CloudRows = Pick<CloudInstallation, 'host' | 'primary' | 'extensions'>;

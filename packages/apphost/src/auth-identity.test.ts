@@ -38,6 +38,17 @@ describe('askIdentity: one read at auth, no extension id', () => {
   });
 
   it.each([
+    ['a string', 'admin', 'admin'],
+    ['null', null, undefined],
+    ['empty', '', undefined],
+    ['a list', ['admin'], undefined],
+    ['a number', 1, undefined],
+  ])('a role that is %s', async (_what, role, expected) => {
+    const seen = await ask(answering(200, { user: { id: 'u1', role } }), COOKIE);
+    expect(seen?.role).toBe(expected);
+  });
+
+  it.each([
     ['200 with null', 200, null],
     ['401', 401, {}],
     ['a PAT client row', 200, { userId: 'u2', clientId: 'pat:x' }],

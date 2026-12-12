@@ -64,6 +64,8 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   const shellDir = o.shellDir ?? carriedShellDir;
   const read = await readCloudFiles(env.installationFile, env.upstreamsFile, env.own, shellDir);
   const { files, shell } = read;
+  if (files.installation.access && env.issuer === null)
+    throw new Error(`${env.installationFile}: access needs a sign-in service (AGENTAGE_ISSUER)`);
   const entries = entriesOf(files);
   // The discovery is made below; the feed reads it only once a page connects.
   const events = shellEvents(HEARTBEAT_MS, () => discovery.current().document);
@@ -112,6 +114,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     runOptions,
     host,
     shell,
+    access: installation.access,
     fetcher: o.fetcher,
   };
 };

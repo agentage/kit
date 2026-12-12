@@ -25,7 +25,7 @@ export interface FakeAuth {
   signOut: number;
   // Both identity reads: the status, and the user of a 200 (null: 200 with a null body).
   identity: number;
-  user: typeof USER | null;
+  user: (typeof USER & { role?: string }) | null;
   // true: auth is unreachable (the fetch rejects).
   down: boolean;
   calls: AuthCall[];

@@ -43,5 +43,8 @@ export const readCloudFiles = async (
   if (upstreams === undefined) throw new Error(`${upstreamsFile}: absent beside installation.json`);
   const checked = await checkHost({ installation, upstreams, shellDir });
   if (!checked.files) throw new Error(`${installationFile}: ${checked.refusals.join('; ')}`);
+  const away = checked.files.installation.access?.else;
+  if (away && new URL(away).origin === new URL(own).origin)
+    throw new Error(`${installationFile}: access.else is this host: a redirect loop`);
   return { files: checked.files, ...(checked.shell && { shell: checked.shell }) };
 };

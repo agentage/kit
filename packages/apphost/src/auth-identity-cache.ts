@@ -23,6 +23,8 @@ export interface IdentityReadOptions {
 
 export interface IdentityRead {
   (credential: Credential, address?: string): Promise<SessionUser | null>;
+  // The same cached read with the role beside the user.
+  seen(credential: Credential, address?: string): Promise<Seen>;
   // A signed-out cookie keeps no user, also in flight.
   forget(credential: Credential): void;
 }
@@ -79,9 +81,10 @@ export const createIdentityRead = (options: IdentityReadOptions): IdentityRead =
       timeoutMs: options.timeoutMs ?? READ_MS,
     },
   };
-  const seen = seenOf(cache);
+  const ask = seenOf(cache);
+  const seen = (credential: Credential, address = '') => ask(credential, address);
   const read = async (credential: Credential, address = '') =>
     (await seen(credential, address))?.user ?? null;
   const forget = (credential: Credential) => void cache.entries.delete(keyOf(credential, KEY));
-  return Object.assign(read, { forget });
+  return Object.assign(read, { forget, seen });
 };

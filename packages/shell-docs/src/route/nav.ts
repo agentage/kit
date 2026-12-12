@@ -24,6 +24,24 @@ export const sectionsOf = (nav: AppNavEntry[] | undefined): NavSection[] => {
 export const declaredPaths = (nav: AppNavEntry[] | undefined): Set<string> =>
   new Set(sectionsOf(nav).flatMap((g) => g.items.map((i) => trim(i.path))));
 
+interface PageDecl {
+  nav?: AppNavEntry[];
+  pages?: string[];
+}
+
+// Whether the open page is a page of the app. With `pages`: the root, the nav paths and the entries (`/a/*` = each path below a/).
+// Without it only a primary app that has a nav is checked, against the nav; the root always opens. The server answers the same set.
+export const knownPage = (app: PageDecl, primary: boolean, page: string): boolean => {
+  const here = trim(page);
+  if (here === '') return true;
+  if (!app.pages) return !primary || !app.nav?.length || declaredPaths(app.nav).has(here);
+  if (declaredPaths(app.nav).has(here)) return true;
+  return app.pages.some((entry) => {
+    const base = trim(entry.endsWith('/*') ? entry.slice(0, -2) : entry);
+    return entry.endsWith('/*') ? here.startsWith(`${base}${base && '/'}`) : here === base;
+  });
+};
+
 // A nav item owns the page when it equals it or is a folder above it; '' only on an exact match.
 const owns = (path: string, page: string) =>
   path === page || (path !== '' && page.startsWith(`${path}/`));

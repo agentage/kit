@@ -29,9 +29,9 @@ import { SectionLinks } from './frame/section-links.js';
 import { TopBar } from './frame/top-bar.js';
 import { Toasts } from './notices/toasts.js';
 import { NoExtensions, NotFound, Removed } from './route/pages.js';
-import { declaredPaths, sectionsOf } from './route/nav.js';
+import { knownPage, sectionsOf } from './route/nav.js';
 import { setQuery } from './route/search.js';
-import { activeTab, trim } from './route/tabs.js';
+import { activeTab } from './route/tabs.js';
 
 const accountOf = ({ label, state, signIn, signOut, auth }: SessionAccess) => ({
   label,
@@ -76,12 +76,8 @@ export const ShellApp = ({ deps, view }: { deps: ShellDeps; view: ViewSource }) 
 
   const bare = !!row?.primary;
   const removed = !row && discovery && Object.hasOwn(seen, route.id) ? seen[route.id] : undefined;
-  // The primary app that declares its pages (the manifest nav) answers not-found for any other path; the root always opens.
-  const unknown =
-    !!row?.primary &&
-    !!row.app.nav?.length &&
-    trim(route.page) !== '' &&
-    !declaredPaths(row.app.nav).has(trim(route.page));
+  // An app that declares its pages (`agentage.app.pages`, or a nav on the primary app) answers not-found for any other path; the root always opens.
+  const unknown = !!row && !knownPage(row.app, !!row.primary, route.page);
   let page: ReactNode = null;
   if (row && session && !unknown)
     page = (

@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import express, { type Express, type Request, type RequestHandler } from 'express';
-import { fail } from '@agentage/extension/internal';
-import { hasApp } from './app-files.js';
+import { fail, isKnownPage } from '@agentage/extension/internal';
+import { appRowOf, hasApp } from './app-files.js';
 import { type CliUser } from './cli-user-watch.js';
 import { type Entries } from './entries.js';
 import { type ShellEvents } from './shell-events.js';
@@ -34,6 +34,9 @@ export interface PageRule {
   // The request asks for a page (true), takes any type ('known': a page only at a known page path
   // that names no file), or asks for something else (false).
   wantsPage(req: Request): boolean | 'known';
+  // Optional, for a path under a known app: false answers the same document with status 404 (the
+  // shell draws "Not found"). Absent: every path under a known app is a page.
+  isPage?(path: string): boolean | Promise<boolean>;
 }
 
 // The last segment has an extension (`/x.md`, `/llms.txt`): a file, never a page for a loose Accept.
@@ -43,7 +46,7 @@ const namesFile = (path: string): boolean => /\.[^/.]+$/.test(path);
 export const htmlFirst = (req: Request): boolean => req.accepts(['html', 'json']) === 'html';
 
 const page =
-  (shell: Shell, { isApp, wantsPage }: PageRule): RequestHandler =>
+  (shell: Shell, { isApp, wantsPage, isPage }: PageRule): RequestHandler =>
   async (req, res, next) => {
     const id = req.path.split('/')[1] ?? '';
     const read = req.method === 'GET' || req.method === 'HEAD';
@@ -51,7 +54,8 @@ const page =
     if (!asks) return next();
     const known = id === '' || (await isApp(id));
     if (asks === 'known' && (!known || namesFile(req.path))) return next();
-    res.status(known ? 200 : 404).set('Cache-Control', 'no-cache');
+    const here = known && (!isPage || (await isPage(req.path)));
+    res.status(here ? 200 : 404).set('Cache-Control', 'no-cache');
     // The daemon names this path: a dot folder above it (~/.agentage) is allowed.
     res.sendFile(
       join(shell.dir, 'dist', 'index.html'),
@@ -72,7 +76,19 @@ export const shellRoutes = (app: Express, { shell, entries, events, user }: Shel
   });
   app.get(LOCAL_SIGN_IN, signInPage);
   app.get('/shell/events', events.stream);
-  if (shell) shellFiles(app, shell, { isApp: (id) => hasApp(entries, id), wantsPage: htmlFirst });
+  if (shell)
+    shellFiles(app, shell, {
+      isApp: (id) => hasApp(entries, id),
+      wantsPage: htmlFirst,
+      // The daemon has no primary row: the first segment is the app id.
+      isPage: async (path) => {
+        const [id = '', ...rest] = path.replace(/^\/+/, '').split('/');
+        if (id === '') return true;
+        const entry = entries.get(id);
+        const row = entry && (await appRowOf(entry));
+        return !!row && isKnownPage(row, rest.join('/'));
+      },
+    });
 };
 
 // /shell/* (the files of dist/) and the page at / and /{id}: the same on the daemon and a cloud host.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeItem, filterNav, hasItem } from './nav.js';
+import { activeItem, filterNav, hasItem, knownPage } from './nav.js';
 
 const GROUPS = [
   {
@@ -48,5 +48,26 @@ describe('nav helpers', () => {
     expect(hasItem(GROUPS[1]!, 'api/kit')).toBe(true);
     expect(hasItem(GROUPS[0]!, 'api/kit')).toBe(false);
     expect(hasItem(GROUPS[0]!, null)).toBe(false);
+  });
+});
+
+describe('knownPage', () => {
+  const nav = [{ title: 'Guides', items: [{ title: 'Start', path: 'guide/start' }] }];
+  const app = { nav, pages: ['/theming', '/c/*'] };
+
+  it('with pages: the root, the nav paths, the entries and each path below a /* entry', () => {
+    for (const ok of ['', '/', 'guide/start', '/guide/start/', 'theming', 'c/a', 'c/a/b'])
+      expect(knownPage(app, false, ok), ok).toBe(true);
+    for (const no of ['guide', 'theming/x', 'c', 'cx/a', 'nope'])
+      expect(knownPage(app, false, no), no).toBe(false);
+    expect(knownPage({ pages: [] }, true, 'x')).toBe(false);
+    expect(knownPage({ pages: ['/*'] }, false, 'any/thing')).toBe(true);
+  });
+
+  it('with no pages key it is as before: only a primary app with a nav is checked against it', () => {
+    expect(knownPage({ nav }, true, 'theming')).toBe(false);
+    expect(knownPage({ nav }, true, 'guide/start')).toBe(true);
+    expect(knownPage({ nav }, false, 'theming')).toBe(true);
+    expect(knownPage({}, true, 'theming')).toBe(true);
   });
 });

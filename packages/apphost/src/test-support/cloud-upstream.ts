@@ -16,7 +16,11 @@ const APP = (id: string) => ({
   css: `/app/${id}/app-0123456789.css`,
 });
 
-export const docOf = (id: string, serves: string[] = ['api', 'mcp']) => ({
+export const docOf = (
+  id: string,
+  serves: string[] = ['api', 'mcp'],
+  app: { nav?: unknown[]; pages?: string[] } = {}
+) => ({
   id,
   version: '1.0.0',
   commit: 'a'.repeat(40),
@@ -24,7 +28,7 @@ export const docOf = (id: string, serves: string[] = ['api', 'mcp']) => ({
   host: OWN,
   parts: Object.fromEntries(serves.filter((p) => p !== 'app').map((p) => [p, {}])),
   serves,
-  ...(serves.includes('app') && { app: APP(id) }),
+  ...(serves.includes('app') && { app: { ...APP(id), ...app } }),
 });
 
 export interface Seen {

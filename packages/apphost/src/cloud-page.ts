@@ -1,4 +1,4 @@
-import { ROOT_ROUTE_OWN } from '@agentage/extension/internal';
+import { isKnownPage, ROOT_ROUTE_OWN } from '@agentage/extension/internal';
 import { type CloudDiscovery } from './cloud-discovery.js';
 import { type CloudInstallation } from './cloud-installation.js';
 import { CARRIED_SHELLS } from './shell-package.js';
@@ -48,11 +48,21 @@ export const servedShell = async (
 // no Accept, HEAD from a tool) gets it only at a known page path that names no file; an unknown path
 // stays the JSON 404. JSON asked is never a page. The page answers at /{id} of a row whose app
 // part is public; on a host with a primary extension also at every name of no row that the host
-// does not keep for itself (D3): those paths are pages of the primary row.
+// does not keep for itself (D3): those paths are pages of the primary row. A row with an
+// `agentage.app.pages` list answers its other paths with status 404 and the same page.
 export const cloudPageRule = (discovery: Pick<CloudDiscovery, 'current'>): PageRule => ({
   wantsPage: (req) => {
     if (/text\/html/.test(req.headers.accept ?? '')) return true;
     return req.accepts(['html', 'json']) === 'html' && 'known';
+  },
+  // The row of the path (a first segment that names a row, else the primary) lists its pages in
+  // `agentage.app.pages`; with no key every path is a page.
+  isPage: (path) => {
+    const doc = discovery.current().document;
+    const [, first = '', ...rest] = path.split('/');
+    const row = doc.extensions.find((e) => e.id === first);
+    if (row) return isKnownPage(row.app ?? {}, rest.join('/'));
+    return isKnownPage(doc.extensions.find((e) => e.id === doc.primary)?.app ?? {}, path);
   },
   isApp: (id) => {
     const doc = discovery.current().document;

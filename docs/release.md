@@ -56,6 +56,31 @@ run fails, stop and find the cause: never start a later step on a failed one.
    The template lock is the one place of the cli version: kit CI (`Template create`) and the
    template `release.yml` take the cli from it. `create` copies `template/` from master at once.
 
+## Places that name a version
+
+A version bump also changes every place that names it. Before the push, grep both repos for the old
+version strings.
+
+- `package.json` and `package-lock.json` (by script, see step 2), and the line "Since X.Y.Z" in the
+  package `README.md`.
+- The `@agentage/extension` peer and dev ranges of `packages/apphost/package.json`, and its exact pins
+  of `@agentage/shell-dashboard` and `@agentage/shell-docs`.
+- The five fixtures `packages/apphost/fixtures/check/*/installation.json` (`program.version`): the
+  apphost version.
+- `WIDGET_VERSION` in `packages/widget/src/host/version.ts`: the widget version.
+- The kit range `^<major.minor>` in `packages/extension/fixtures/*/package.json`,
+  `src/test-support/packages.ts` and the tests that name it (a kit minor only).
+- In `agentage/cli`: `package.json`, `package-lock.json`, `src/core/kit-bundle.test.ts`,
+  `e2e/daemon-shell.test.ts` (apphost and shell versions), and the fixtures of the extensions.
+- In `template/`: `package.json` and `package-lock.json`.
+
+## Non-extension packages
+
+A tag names one package version, so it starts the release of the extension only. A release with no
+extension change (for example a shell or the apphost alone) is started by a dispatch of
+`release.yml` on master: `gh workflow run release.yml -R agentage/kit --ref master`. It publishes
+every version that is not on npm yet. Npm publishes only from `release.yml`.
+
 ## When a release run fails
 
 Run the failed run of the tag again (`gh run rerun <id> -R agentage/kit`). Do not open a

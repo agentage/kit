@@ -94,12 +94,14 @@ export const createPagesApp = (options: PagesAppOptions): Express => {
   const site = SiteSchema.parse(options.site);
   const hashes = siteScriptHashes(site);
   const platform = options.platform ?? [];
-  const scripts = (req: IncomingMessage) =>
-    [
-      "'self'",
-      ...platform,
-      ...(hashes.get(new URL(req.url ?? '/', 'http://x').pathname) ?? []),
-    ].join(' ');
+  const ownNotFound = ['/404', '/404.html'].find((key) => site[key] !== undefined);
+  // The hashes of the entry that answers: its own key (also a /* key), else the not-found page's.
+  const keyOf = (path: string) =>
+    (NOT_FOUND_PATHS.has(path) ? undefined : lookup(site, path)?.key) ?? ownNotFound;
+  const scripts = (req: IncomingMessage) => {
+    const key = keyOf(new URL(req.url ?? '/', 'http://x').pathname);
+    return ["'self'", ...platform, ...((key && hashes.get(key)) ?? [])].join(' ');
+  };
   return createPartApp({
     ...options,
     part: 'pages',

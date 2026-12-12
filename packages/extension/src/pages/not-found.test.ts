@@ -67,4 +67,24 @@ describe('the 404 page of a pages part', () => {
     expect([head.status, await head.text()]).toEqual([404, '']);
     expect(head.headers.get('content-type')).toBe(get.headers.get('content-type'));
   });
+
+  it.each([
+    ['a static export (404.html)', true],
+    ['a site map with /404', false],
+  ])(
+    '%s with an inline script: the CSP allows it at an unknown path and at /404',
+    async (_w, fromDir) => {
+      const page = '<h1>own 404</h1><script>document.title="x"</script>';
+      const site = fromDir
+        ? siteFromDir(await tempPackage({ 'index.html': '<p>home</p>', '404.html': page }), {
+            origin: 'https://example.test',
+          })
+        : { '/': '<p>home</p>', '/404': page };
+      const go = await serve(site);
+      const csp = async (path: string) => (await go(path)).headers.get('content-security-policy');
+      expect(await csp('/nope')).toMatch(/script-src[^;]*'sha256-/);
+      expect(await csp('/404')).toBe(await csp('/nope'));
+      expect(await csp('/')).not.toMatch(/'sha256-/);
+    }
+  );
 });

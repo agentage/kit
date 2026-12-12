@@ -44,6 +44,11 @@ describe('known pages', () => {
     expect(isKnownPage({ pages: ['/*'] }, 'any/thing')).toBe(true);
   });
 
+  it('a dot segment is never a page, not even below a wildcard', () => {
+    for (const bad of ['components/../x', 'components/./a', '../theming', 'theming/..'])
+      expect(isKnownPage(app, bad), bad).toBe(false);
+  });
+
   it('a query or fragment does not change the answer', () => {
     expect(isKnownPage(app, 'theming?x=1#top')).toBe(true);
     expect(isKnownPage(app, 'nope?theming')).toBe(false);

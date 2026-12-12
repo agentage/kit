@@ -151,13 +151,13 @@ An extension can declare items under its row in the manifest, so they show befor
 "agentage": { "app": { "title": "Factory", "nav": [{ "title": "Runs", "path": "runs", "icon": "list" }] } }
 ```
 
-A page that has no navigation row is declared in `agentage.app.pages`: a list of paths with a leading `/`, relative to the app (`/theming` is `/{id}/theming`, and `/theming` on the primary extension). A final `/*` allows every path below it (`/components/*` allows `/components/forms` and `/components/forms/a`, not `/components`). The key is optional and is not in the template:
+A page that has no navigation row is declared in `agentage.app.pages`: a list of paths with a leading `/`, relative to the app (`/theming` is `/{id}/theming`, and `/theming` on the primary extension). A final `/*` allows every path below it (`/components/*` allows `/components/forms` and `/components/forms/a`, not `/components`). The key is optional:
 
 ```json
 "agentage": { "app": { "title": "Docs", "nav": [ ... ], "pages": ["/theming", "/components/*"] } }
 ```
 
-- With the key (an empty list too), the known pages are the app root, each `path` in `nav` (flat items and group items) and each entry of `pages`. The router of an app host answers any other path with status 404 and the same shell page, which shows "Not found"; the docs shell shows the same page on a client move. Api routes, static files and the files of the app (`/llms.txt`, `.md` mirrors, `robots.txt`, `sitemap.xml`) are not page paths.
+- With the key (an empty list too), the known pages are the app root, each `path` in `nav` (flat items and group items) and each entry of `pages`; any other path is not a page (an app host router and the docs shell answer it as "Not found", from the release that follows this key). `isKnownPage` of `@agentage/extension/host` gives the answer. Api routes, static files and the files of the app (`/llms.txt`, `.md` mirrors, `robots.txt`, `sitemap.xml`) are not page paths.
 - With no key, every path is a page (free routes, for an app that shows its own paths) and the status is as before.
 - An entry starts with `/`, has segments of `A-Z a-z 0-9 . _ ~ -` (no `.` or `..`, no empty segment, no end `/`, at most 200 characters) and `*` only as the last segment written `/*`; at most 200 entries. `extension check` and the manifest schema refuse anything else with the rule in the message. A trailing slash and the query of a request do not change the answer.
 

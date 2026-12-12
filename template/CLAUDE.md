@@ -23,7 +23,6 @@ npx agentage extension up       # needs one git commit; runs this folder on the 
 <!-- part:app -->
 
 - app: build the UI only from `@agentage/components`. Fix a missing component with a pull request in `agentage/components`, not with a local copy.
-- app pages: a page with no navigation row goes in `agentage.app.pages` (paths like `/theming`, a final `/*` allows all below); no key means every path is a page. Not set by default.
 
 <!-- /part:app -->
 <!-- part:ui -->

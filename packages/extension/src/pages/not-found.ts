@@ -28,6 +28,11 @@ const html = (entry: PagesEntry | undefined) => {
   return entry && 'type' in entry && entry.type.startsWith('text/html') ? entry.body : undefined;
 };
 
-// The site's own exported not-found document, else the kit page.
-export const notFoundOf = (site: PagesSite): string | Uint8Array =>
-  html(site['/404']) ?? html(site['/404.html']) ?? NOT_FOUND_PAGE;
+// The entry that answers a 404: the site's own HTML page (`/404`, else `/404.html`) or the kit page.
+export const notFoundOf = (site: PagesSite): { key?: string; body: string | Uint8Array } => {
+  for (const key of ['/404', '/404.html']) {
+    const body = html(site[key]);
+    if (body !== undefined) return { key, body };
+  }
+  return { body: NOT_FOUND_PAGE };
+};

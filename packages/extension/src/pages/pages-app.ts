@@ -94,12 +94,13 @@ export const createPagesApp = (options: PagesAppOptions): Express => {
   const site = SiteSchema.parse(options.site);
   const hashes = siteScriptHashes(site);
   const platform = options.platform ?? [];
-  const ownNotFound = ['/404', '/404.html'].find((key) => site[key] !== undefined);
-  // The hashes of the entry that answers: its own key (also a /* key), else the not-found page's.
+  const notFound = notFoundOf(site);
+  // The hashes of the entry that answers (also under a /* key), else the not-found page's.
   const keyOf = (path: string) =>
-    (NOT_FOUND_PATHS.has(path) ? undefined : lookup(site, path)?.key) ?? ownNotFound;
+    (NOT_FOUND_PATHS.has(path) ? undefined : lookup(site, path)?.key) ?? notFound.key;
   const scripts = (req: IncomingMessage) => {
-    const key = keyOf(new URL(req.url ?? '/', 'http://x').pathname);
+    // The raw path, as `serve` reads it: no dot segment resolved.
+    const key = keyOf((req.url ?? '/').split('?')[0] ?? '/');
     return ["'self'", ...platform, ...((key && hashes.get(key)) ?? [])].join(' ');
   };
   return createPartApp({
@@ -116,7 +117,7 @@ export const createPagesApp = (options: PagesAppOptions): Express => {
     },
     mount: (app) => {
       app.get(/.*/, serve(site));
-      app.get(/.*/, missing(notFoundOf(site)));
+      app.get(/.*/, missing(notFound.body));
     },
   });
 };

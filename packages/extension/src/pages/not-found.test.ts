@@ -1,3 +1,4 @@
+import { request } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import { recordedLog, serveApp, type Served } from '../test-support/http.js';
 import { API_MANIFEST, SHA, tempPackage } from '../test-support/packages.js';
@@ -16,6 +17,18 @@ const serve = async (site: PagesSite) => {
   served = await serveApp(createPagesApp({ pkg: PKG, build: BUILD, log: recordedLog().log, site }));
   return (path: string, init?: RequestInit) => fetch(`${served!.url}${path}`, init);
 };
+
+const rawGet = (url: string) =>
+  new Promise<{ status: number; csp: string | undefined }>((resolve, reject) => {
+    const { hostname, port } = new URL(url);
+    const path = url.slice(url.indexOf('/', 'http://'.length));
+    request({ hostname, port, path }, (res) => {
+      res.resume();
+      resolve({ status: res.statusCode ?? 0, csp: String(res.headers['content-security-policy']) });
+    })
+      .on('error', reject)
+      .end();
+  });
 
 describe('the 404 page of a pages part', () => {
   it('an unknown path: 404, the kit page, HTML, no-store, noindex, a link to the start page', async () => {
@@ -87,4 +100,21 @@ describe('the 404 page of a pages part', () => {
       expect(await csp('/')).not.toMatch(/'sha256-/);
     }
   );
+
+  it('a redirect at /404 and the page with a script at /404.html: one entry for body and policy', async () => {
+    const page = '<h1>own 404</h1><script>document.title="x"</script>';
+    const go = await serve({
+      '/': '<p>home</p>',
+      '/known': '<p>known</p>',
+      '/404': { redirect: 'https://example.test/' },
+      '/404.html': page,
+    });
+    const res = await go('/nope');
+    expect([res.status, await res.text()]).toEqual([404, page]);
+    expect(res.headers.get('content-security-policy')).toMatch(/script-src[^;]*'sha256-/);
+    // A raw target with a dot segment (fetch would resolve it): the 404 under the 404 page's policy.
+    const dots = await rawGet(`${served!.url}/x/../known`);
+    expect(dots.status).toBe(404);
+    expect(dots.csp).toBe(res.headers.get('content-security-policy'));
+  });
 });

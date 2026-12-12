@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { request } from 'node:http';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AuditRecord } from './audit.js';
@@ -170,6 +171,28 @@ describe('the list and the drop of the named repos of a git database', () => {
     } finally {
       s.deleting.release('user-b');
     }
+  });
+
+  it('a push in flight holds the close of its user until it ends', async () => {
+    const req = request(`${s.server.url}${path()}/repo.git/git-receive-pack`, {
+      method: 'POST',
+      headers: {
+        ...headers(await as('user-b')),
+        'content-type': 'application/x-git-receive-pack-request',
+        'transfer-encoding': 'chunked',
+      },
+    });
+    req.on('error', () => undefined);
+    // The body never ends, so the call stays in flight once it passed the guard; a late call fails the test.
+    req.write('0032');
+    await new Promise((done) => setTimeout(done, 500));
+    let closed = false;
+    const closing = s.deleting.close('user-b').then(() => void (closed = true));
+    await new Promise((done) => setTimeout(done, 300));
+    expect(closed).toBe(false);
+    req.destroy();
+    await closing;
+    s.deleting.release('user-b');
   });
 
   it('through the admin door a list and a drop write a record first; with the store down nothing goes', async () => {

@@ -83,10 +83,6 @@ describe.runIf(live)('POST /v1/migrate/:name on postgres', () => {
   });
 
   it('refuses a file that leaves its transaction, changes role or reaches past its rights', async () => {
-    await up.fx.sql(
-      `do $$ begin create role agentage_app; exception when duplicate_object then null; end $$`
-    );
-    await up.fx.sql(`grant agentage_app to ${up.fx.owner}`);
     const bad = [
       'create table t1 (x int); commit; create table t2 (x int)',
       'create table t1 (x int); do $d$ begin execute $e$rollback$e$; end $d$',

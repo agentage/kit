@@ -7,9 +7,11 @@ import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { dataLog } from './app.js';
 import { runOps } from './ops-commands.js';
+import { createDeleting } from './deleting.js';
 import { listenOps } from './ops-socket.js';
 import { as, seed, SQLITE_TESTS, sqlOn, sqlServer } from './test-support/sql-server.js';
 
+const ALL = { op: 'all', sql: 'SELECT body FROM t' };
 const PUT = { op: 'run', sql: 'INSERT INTO t (body) VALUES (?)', params: ['mine'] };
 const socketPath = async () => join(await mkdtemp(join(tmpdir(), 'ops-sock-')), 'ops.sock');
 // The operator command with its streams read to the end.
@@ -53,7 +55,7 @@ const aliceOf = (s: { root: string; path: string }) => {
 };
 
 describe.runIf(SQLITE_TESTS)('delete-user while the service runs', () => {
-  it('the service closes the handles, the command removes the folder, then releases the user', async () => {
+  it('the service closes the handles, the command removes the folder, and the user stays parked', async () => {
     const s = await sqlServer();
     const path = await socketPath();
     const stop = await listenOps(path, s.deleting, dataLog('0.1.0'));
@@ -71,7 +73,11 @@ describe.runIf(SQLITE_TESTS)('delete-user while the service runs', () => {
         expect.stringMatching(/^removed user-1 \d+ bytes in all$/m),
       ]);
       expect(existsSync(join(s.dataDir, 'user-1'))).toBe(false);
-      expect(s.deleting.is('user-1')).toBe(false);
+      // A success keeps the mark: a token that was minted before the delete is refused for 10 minutes.
+      expect(s.deleting.is('user-1')).toBe(true);
+      const refused = await sqlOn(() => s.server)(await as('user-1'), 'lite', ALL);
+      expect(refused).toMatchObject({ status: 503, error: { code: 'UNAVAILABLE' } });
+      s.deleting.release('user-1');
       // The user id is free again: its next call opens a new database, with no table of the old one.
       const fresh = await sqlOn(() => s.server)(await as('user-1'), 'lite', {
         op: 'get',
@@ -82,6 +88,31 @@ describe.runIf(SQLITE_TESTS)('delete-user while the service runs', () => {
     } finally {
       await stop();
       await s.close();
+      await rm(dirname(path), { recursive: true, force: true });
+    }
+  });
+});
+
+describe('delete-user and a call that does not end', () => {
+  it('fails closed after the wait: nothing is removed, and the user is released', async () => {
+    const users = createDeleting({ invalidate: async () => undefined, held: () => 0 }, '/x', {
+      waitMs: 300,
+    });
+    const path = await socketPath();
+    const stop = await listenOps(path, users, dataLog('0.1.0'));
+    const data = join(dirname(path), 'data');
+    mkdirSync(join(data, 'alice', 'notes'), { recursive: true });
+    void users.track('alice', () => new Promise<void>(() => undefined));
+    try {
+      const env = { AGENTAGE_DATA_DIR: data, AGENTAGE_DATA_OPS_SOCKET: path };
+      const got = await ops(['delete-user', 'alice', '--yes', '--files-only'], env);
+      expect([got.code, got.err.includes('calls of user alice are still running')]).toEqual([
+        1,
+        true,
+      ]);
+      expect([existsSync(join(data, 'alice')), users.is('alice')]).toEqual([true, false]);
+    } finally {
+      await stop();
       await rm(dirname(path), { recursive: true, force: true });
     }
   });
@@ -141,7 +172,7 @@ describe('delete-user and a service on the socket', () => {
       const got = await ops(['delete-user', 'alice', '--yes', '--files-only'], made.env);
       expect([got.code, s.asked, existsSync(join(data, 'alice'))]).toEqual([
         0,
-        ['close alice', 'release alice'],
+        ['close alice'],
         false,
       ]);
       // The numbers are those of the walk, which came before the close: the late file is not in them.
@@ -170,7 +201,7 @@ describe('delete-user and a service on the socket', () => {
       const got = await ops(['delete-user', 'alice', '--yes', '--files-only'], made.env);
       expect([got.code, s.asked, existsSync(join(data, 'alice'))]).toEqual([
         0,
-        ['close alice', 'release alice'],
+        ['close alice'],
         false,
       ]);
       // The numbers are those of the walk that came after the close: the folder made in between is in them.
@@ -198,7 +229,7 @@ describe('delete-user and a service on the socket', () => {
       const got = await ops(['delete-user', 'alice', '--yes', '--files-only'], made.env);
       expect([got.code, s.asked, existsSync(join(data, 'alice'))]).toEqual([
         0,
-        ['close alice', 'release alice'],
+        ['close alice'],
         false,
       ]);
       expect(got.err).not.toContain('removed alice');

@@ -46,6 +46,38 @@ describe('a user that is being deleted', () => {
     expect(users.is('alice')).toBe(false);
   });
 
+  it('waits for a call in flight, and the user is refused from the first moment', async () => {
+    const users = createDeleting(
+      poolOf(() => 0),
+      '/data',
+      { ttlMs: 60_000, waitMs: 2_000 }
+    );
+    let end: () => void = () => undefined;
+    const call = users.track('alice', () => new Promise<void>((done) => (end = done)));
+    let closed = false;
+    const closing = users.close('alice').then(() => void (closed = true));
+    await new Promise((done) => setTimeout(done, 200));
+    expect(closed).toBe(false);
+    await expect(users.track('alice', async () => 1)).rejects.toMatchObject({
+      code: 'UNAVAILABLE',
+    });
+    end();
+    await Promise.all([call, closing]);
+    expect(closed).toBe(true);
+  });
+
+  it('is an error when a call is still in flight at the end of the time, and a failed call is counted out', async () => {
+    const users = createDeleting(
+      poolOf(() => 0),
+      '/data',
+      { ttlMs: 60_000, waitMs: 300 }
+    );
+    void users.track('alice', () => new Promise<void>(() => undefined));
+    await expect(users.close('alice')).rejects.toThrow('calls of user alice are still running');
+    await expect(users.track('bob', () => Promise.reject(new Error('x')))).rejects.toThrow('x');
+    await users.close('bob');
+  });
+
   it('refuses a name that is not a user id', async () => {
     const users = createDeleting(
       poolOf(() => 0),

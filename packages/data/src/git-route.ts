@@ -221,7 +221,6 @@ const answer =
       op: service,
       route: `${req.method} ${req.baseUrl}${req.path}`,
     });
-    deps.deleting.guard(door.sub);
     const start = { ...ready, ...(service === 'git-upload-pack' && protocolOf(req)) };
     const call = {
       req,
@@ -236,15 +235,18 @@ const answer =
       ext,
       name,
     };
-    await holdSlot(res, async () => {
-      const free = deps.slots.take(ext);
-      try {
-        return await run(call);
-      } finally {
-        // The lock of a push refuses before a promise exists: the slot goes all the same.
-        free();
-      }
-    });
+    // The slot ends with the work: a delete of the user waits for a push that the caller left.
+    await deps.deleting.track(door.sub, () =>
+      holdSlot(res, async () => {
+        const free = deps.slots.take(ext);
+        try {
+          return await run(call);
+        } finally {
+          // The lock of a push refuses before a promise exists: the slot goes all the same.
+          free();
+        }
+      })
+    );
   };
 
 // GET /v1/git/:name: the named repos of the caller that hold a ref. DELETE /v1/git/:name/:repo: one goes,

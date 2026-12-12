@@ -108,7 +108,7 @@ describe('Frame slots', () => {
   it('the mobile avatar is a button that opens the account menu', async () => {
     const { el } = await mount();
     const av = el.querySelector<HTMLButtonElement>('[data-region="mobile-header"] button.av')!;
-    expect(av.getAttribute('aria-label')).toBe('Account menu');
+    expect(av.getAttribute('aria-label')).toBe(`${av.textContent}, Account menu`);
     await click(av);
     expect(menuItems()).toContain('Command list');
   });

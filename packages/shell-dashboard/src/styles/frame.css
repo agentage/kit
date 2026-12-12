@@ -603,7 +603,8 @@ dd {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.5);
-  z-index: 70;
+  /* Below the phone drawer (nav.side, 50) so a tap on a drawer row reaches the row. */
+  z-index: 49;
   display: none;
 }
 .scrim.on {
@@ -694,7 +695,8 @@ dd {
     transform: none;
   }
   nav.side .sep,
-  aside.insp .sep {
+  aside.insp .sep,
+  .rz {
     display: none;
   }
   .center {

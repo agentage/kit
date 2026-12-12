@@ -24,7 +24,11 @@ const I = { className: 'i', 'aria-hidden': true } as const;
 // A plain element, not a component: the menu's Slot passes its props onto the button.
 const trigger = ({ account, version, compact }: Pick<Props, 'account' | 'version' | 'compact'>) =>
   compact ? (
-    <button className="av" aria-label="Account menu" title={account.label ?? SIGNED_OUT}>
+    <button
+      className="av"
+      aria-label={`${account.initials}, Account menu`}
+      title={account.label ?? SIGNED_OUT}
+    >
       {account.initials}
     </button>
   ) : (

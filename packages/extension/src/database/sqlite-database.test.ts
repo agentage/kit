@@ -15,10 +15,20 @@ describe('the SQLite handle', () => {
       { n: 5 },
       { n: BIG },
     ]);
+    const edge = [2n ** 53n - 1n, -(2n ** 53n - 1n), 2n ** 53n, -(2n ** 53n)];
+    await db.run('delete from t');
+    for (const n of edge) await db.run('insert into t values (?)', [n]);
+    expect(await db.all('select n from t')).toEqual([
+      { n: Number(edge[0]) },
+      { n: Number(edge[1]) },
+      { n: edge[2] },
+      { n: edge[3] },
+    ]);
+    await db.run('insert into t values (?)', [BIG]);
     expect(await db.get('select max(n) as m from t')).toEqual({ m: BIG });
     expect(await db.run('insert into t values (?)', [7])).toEqual({
       changes: 1,
-      lastInsertRowid: 4,
+      lastInsertRowid: 6,
     });
   });
 });

@@ -44,6 +44,8 @@ A key file holds 32 to 256 hex digits. A missing key, a short key or a repeated 
 | `text`, `varchar`, `uuid`                                                               | text                                                          | text                             |
 | any other type (`numeric`, `json`, `jsonb`, dates and times, `interval`, arrays, enums) | its postgres text form                                        | its text form, cast in SQL       |
 
+A sqlite integer follows the `int8` row: a number inside the safe integer range, a `bigint` (the `$bigint` tag on the wire) outside it. An author who stringifies a row needs the `bigint` case.
+
 `json` and `jsonb` come back as text, as on sqlite: `JSON.parse` the column. Every connection sets `TimeZone=UTC`, `DateStyle=ISO,YMD` and `IntervalStyle=iso_8601`, so `timestamptz` reads `2026-12-05 08:00:00+00` and `interval` reads `P1D`.
 
 ## Logins

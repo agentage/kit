@@ -2,6 +2,7 @@ import { type ExtensionPackage } from '../../manifest/manifest.schema.js';
 import { hasStore, imageParts, mountedIn } from '../../manifest/parts.js';
 import { type ImagePartKind } from '../../manifest/primitives.schema.js';
 import { DATA_VOLUME } from '../container-recipe.js';
+import { DB_OWNER, dbDependsOn, dbEnv, dbOwnerService, dbVolumes } from './db-volume.js';
 import { DEV_AUDIENCE, DEV_ISSUER, UP_ISSUER } from './dev-issuer-app.js';
 import { GATEWAY_PORT, ISSUER_PORT, PART_PORT, TRAEFIK_COMMAND, TRAEFIK_IMAGE } from './gateway.js';
 
@@ -102,13 +103,14 @@ const withSecrets = (names: string[]) => (names.length ? { secrets: names } : {}
 
 const partService = (input: ComposeInput, part: ImagePartKind) => ({
   image: input.tags[part],
-  environment: partEnv(input.pkg, part),
+  environment: { ...partEnv(input.pkg, part), ...dbEnv(input.pkg, imageParts(input.pkg), part) },
   volumes: [
     `${input.recordFile}:${RECORD_TARGET}:ro`,
     ...(gitPart(input.pkg, part) ? [`store:${DATA_VOLUME}`] : []),
+    ...dbVolumes(input.pkg, part),
   ],
   ...withSecrets(mountedIn(input.pkg, part, Object.keys(input.secretFiles ?? {}))),
-  depends_on: dependsOn(input.pkg, part),
+  depends_on: { ...dependsOn(input.pkg, part), ...dbDependsOn(input.pkg, part) },
 });
 
 const secretsOf = (files: Record<string, string>) =>
@@ -153,7 +155,12 @@ export const composeFile = (input: ComposeInput) => {
   }
   if (hasStore(input.pkg, 'clickhouse'))
     services['store'] = clickhouseService(input.pkg.agentage.id);
-  const volumes = runsStore(input.pkg) || hasStore(input.pkg, 'git') ? { store: {} } : {};
+  const owner = dbOwnerService(input.pkg, parts, input.tags);
+  if (owner) services[DB_OWNER] = owner;
+  const volumes = {
+    ...(runsStore(input.pkg) || hasStore(input.pkg, 'git') ? { store: {} } : {}),
+    ...(owner && { db: {} }),
+  };
   const secrets = input.secretFiles ? { secrets: secretsOf(input.secretFiles) } : {};
   return { name: input.project, services, volumes, ...secrets };
 };

@@ -28,6 +28,8 @@ Since 0.7.0 the shell has three panels (tabs, account popover, settings), the ap
 
 Since 0.7.1 a row of the navigation drawer on a phone takes a tap, and the account name fits in its popover.
 
+Since 0.7.2 the Hosts section of the settings and the Hosts button of the nav foot show in the desktop app only.
+
 Since 0.5.0 the shell is built on `@agentage/components` (^0.22 since 0.6.2), not on `@agentage/design-system`. Since 0.6.3 the page has no sideways overflow while the aside is closed. Since 0.6.4 the shell takes its chrome from a shared core.
 
 - The bundle, the Content Security Policy, the regions, the nav and the tests:

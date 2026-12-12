@@ -19,11 +19,13 @@ const readOpen = (): Record<string, boolean> => {
   }
 };
 
-// Which app rows show their items: the current one by default, then the user's choice, kept.
+type Keyed = { id: string; current?: boolean };
+
+// Which app rows (and their groups, keyed `app/group`) show their items: the current one by default, then the user's choice, kept.
 export const useAppsOpen = () => {
   const [open, setOpen] = useState(readOpen);
-  const isOpen = (row: NavRow) => open[row.id] ?? !!row.current;
-  const set = (row: NavRow, on: boolean) => {
+  const isOpen = (row: Keyed) => open[row.id] ?? !!row.current;
+  const set = (row: Keyed, on: boolean) => {
     const next = { ...open, [row.id]: on };
     setOpen(next);
     writeStore(KEY, JSON.stringify(next));
@@ -63,11 +65,14 @@ interface Props {
   go: Go;
   open: boolean;
   onOpen: (on: boolean) => void;
+  // The group rows keep their own state under `app/group`; absent, a group is open.
+  groups?: ReturnType<typeof useAppsOpen>;
 }
 
 // One app row and the items it declares; ArrowRight and ArrowLeft open and close them, as a tree.
-export const AppRow = ({ row, go, open, onOpen }: Props) => {
+export const AppRow = ({ row, go, open, onOpen, groups }: Props) => {
   const items = row.items ?? [];
+  const leaves = items.flatMap((i) => i.group ?? [i]);
   const onKey = (e: KeyboardEvent) => {
     if (!items.length || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
     e.preventDefault();
@@ -80,7 +85,7 @@ export const AppRow = ({ row, go, open, onOpen }: Props) => {
           className="row"
           href={row.href}
           title={row.title}
-          aria-current={row.current && !items.some((i) => i.current) ? 'page' : undefined}
+          aria-current={row.current && !leaves.some((i) => i.current) ? 'page' : undefined}
           aria-expanded={items.length ? open : undefined}
           onClick={(e) => go(e, row.href)}
           onKeyDown={onKey}
@@ -109,18 +114,76 @@ export const AppRow = ({ row, go, open, onOpen }: Props) => {
           </span>
         </span>
       </div>
-      {open && items.map((it) => <ItemRow key={it.href} item={it} go={go} />)}
+      {open &&
+        items.map((it, index) =>
+          it.group ? (
+            <GroupItem
+              key={`g${index}`}
+              app={row.id}
+              index={index}
+              item={it}
+              go={go}
+              state={groups}
+            />
+          ) : (
+            <ItemRow key={it.href} item={it} go={go} />
+          )
+        )}
     </>
   );
 };
 
-const ItemRow = ({ item, go }: { item: NonNullable<NavRow['items']>[number]; go: Go }) => (
+type Item = NonNullable<NavRow['items']>[number];
+
+// A group of the manifest nav: a row with a chevron and its pages one level in (depth 2).
+const GroupItem = ({
+  app,
+  index,
+  item,
+  go,
+  state,
+}: {
+  app: string;
+  index: number;
+  item: Item;
+  go: Go;
+  state?: ReturnType<typeof useAppsOpen>;
+}) => {
+  const key = { id: `${app}/${index}`, current: item.group?.some((i) => i.current) };
+  const [local, setLocal] = useState(true);
+  const open = state ? state.isOpen(key) : local;
+  const set = (on: boolean) => (state ? state.set(key, on) : setLocal(on));
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    set(e.key === 'ArrowRight');
+  };
+  return (
+    <>
+      <div className="lrow">
+        <button
+          className="row"
+          data-depth="1"
+          aria-expanded={open}
+          onClick={() => set(!open)}
+          onKeyDown={onKey}
+        >
+          <span className="lbl">{item.title}</span>
+          <ChevronRight className="i chev" aria-hidden="true" />
+        </button>
+      </div>
+      {open && item.group?.map((it) => <ItemRow key={it.href} item={it} go={go} depth={2} />)}
+    </>
+  );
+};
+
+const ItemRow = ({ item, go, depth = 1 }: { item: Item; go: Go; depth?: number }) => (
   <div className="lrow">
     <a
       className="row"
       href={item.href}
       title={item.title}
-      data-depth="1"
+      data-depth={depth}
       aria-current={item.current ? 'page' : undefined}
       onClick={(e) => go(e, item.href)}
     >

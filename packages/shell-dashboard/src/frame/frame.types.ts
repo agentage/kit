@@ -18,7 +18,8 @@ export interface NavRow {
   settings?: { title: string; href: string };
 }
 
-export type NavItemView = PageItem & { icon?: ReactNode };
+// An item with `group` is a group row: its pages show one level in, and it has no page of its own.
+export type NavItemView = PageItem & { icon?: ReactNode; group?: NavItemView[] };
 
 export interface Account {
   // The name, else the email, else the user id; null when signed out.

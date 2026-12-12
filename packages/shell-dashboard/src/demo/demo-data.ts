@@ -1,9 +1,9 @@
-import type { Discovery, Session } from '@agentage/shell-core';
+import type { AppNavEntry, Discovery, Session } from '@agentage/shell-core';
 import type { ShellExtras } from '../frame/frame.types.js';
 import { pickDemoHost } from './demo-host.js';
 import type { Scenario } from './demo-scenario.js';
 
-type Nav = { title: string; path: string; icon?: string }[];
+type Nav = AppNavEntry[];
 type Meta = { nav?: Nav; pinned?: boolean; settings?: { title?: string; path: string } };
 
 // One extension row as discovery lists it; `meta` is the rest of its `agentage.app`.
@@ -20,8 +20,13 @@ const MEMORY_NAV: Nav = [
 ];
 const FACTORY_NAV: Nav = [
   { title: 'Board', path: '' },
-  { title: 'Runs', path: 'runs' },
-  { title: 'Failed', path: 'failed' },
+  {
+    title: 'Runs',
+    items: [
+      { title: 'All runs', path: 'runs' },
+      { title: 'Failed', path: 'failed' },
+    ],
+  },
 ];
 
 export const DEMO_DISCOVERY: Discovery = {

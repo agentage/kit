@@ -85,8 +85,8 @@ describe('the settings dialog', () => {
       entries: [],
       onNavigate: vi.fn(),
       onSection: vi.fn(),
-      platform: 'web',
-    } as const;
+      platform: 'web' as Platform,
+    };
     await act(async () => root?.render(<SettingsDialog {...props} section="hosts" />));
     expect(document.querySelector('.snav [aria-current="page"]')?.textContent).toBe('Appearance');
     expect(document.querySelector('.smain')?.textContent).toContain('Interface zoom');

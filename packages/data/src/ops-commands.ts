@@ -5,6 +5,7 @@ import { type Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
 import { createLog } from '@agentage/extension/internal';
 import { type Env } from './config.js';
+import { dropFromOldRepo, oldRepoOf } from './ops-old-repo.js';
 import { deleteMigration, type MigrationService } from './ops-migrations.js';
 import { type Count, rowsOf } from './ops-pg.js';
 import { askOps, serviceLive } from './ops-socket.js';
@@ -22,7 +23,7 @@ const PG_LINE =
   'postgres: the rows of this user are NOT covered here; run the command in the container of the data service (docker exec) to get them\n';
 const KEPT_LINE = 'postgres: the rows of this user are kept (--files-only)\n';
 const USAGE =
-  'usage: ops export-user <user> | delete-user <user> --yes [--files-only] | snapshot (archives go to stdout)\n' +
+  'usage: ops export-user <user> | delete-user <user> --yes [--files-only] [--from <old repo> --ext <id>] | snapshot (archives go to stdout)\n' +
   '       | split-git --from <bare repo> --ext <id> [--dry-run] (--copy | --back-sync)\n' +
   '       | delete-migration <ext> <name> <file> (--yes | --dry-run)\n';
 
@@ -110,6 +111,7 @@ export const deleteUser = async (dataDir: string, user: string, flags: Flags, io
   const rows = await rowsOf(io.env, opsLog(io.env));
   try {
     refuseDelete(flags, Boolean(rows));
+    const old = await oldRepoOf(dataDir, flags, io);
     // The walk of the folder only reads, and it can be long: it comes first. Nothing goes before the close, so
     // each refusal of the command leaves the user as it was, and the removal starts right after the close.
     // A part that is gone after its listing counts 0 and is not printed (the walk of ops-tree.ts).
@@ -146,12 +148,10 @@ export const deleteUser = async (dataDir: string, user: string, flags: Flags, io
       // The line of postgres comes before an early end too: a user with rows can have no folder.
       const pgLine = !rows ? PG_LINE : flags['files-only'] && rows.places.length ? KEPT_LINE : '';
       if (!report.found) {
-        removed = true;
-        return void io.stderr.write(`no files of ${user}\n${pgLine}`);
-      }
-      // The removal of the folder: one that is gone after the walk counts 0 and prints nothing. Any other
-      // error stops the command.
-      if (await realDir(dir)) {
+        io.stderr.write(`no files of ${user}\n${pgLine}`);
+      } else if (await realDir(dir)) {
+        // The removal of the folder: one that is gone after the walk counts 0 and prints nothing. Any other
+        // error stops the command.
         await rm(dir, { recursive: true, force: true });
         const rel = (p: string) => relative(resolve(dataDir), p);
         report.parts.forEach((p, i) =>
@@ -159,11 +159,12 @@ export const deleteUser = async (dataDir: string, user: string, flags: Flags, io
         );
         io.stderr.write(`removed ${user} ${report.total} bytes in all\n`);
       }
-      if (pgLine) io.stderr.write(pgLine);
+      if (pgLine && report.found) io.stderr.write(pgLine);
       removed = true;
     } finally {
       if (parked && !removed) await askOps(opsSocket(io.env), `release ${user}\n`);
     }
+    if (old) await dropFromOldRepo(old, user, io);
   } finally {
     await rows?.end();
   }
@@ -200,7 +201,8 @@ const unknownOption = (name: string) =>
 const refuseOptionsOfSplitGit = (command: string | undefined, flags: Flags): void => {
   if (command === 'split-git') return;
   const also = command === 'delete-migration' ? [] : (['dry-run'] as const);
-  for (const name of [...also, ...ONLY_SPLIT_GIT])
+  const own = command === 'delete-user' ? (['copy', 'back-sync'] as const) : ONLY_SPLIT_GIT;
+  for (const name of [...also, ...own])
     if (flags[name] !== undefined) throw new Error(unknownOption(name));
 };
 

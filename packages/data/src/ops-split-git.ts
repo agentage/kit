@@ -391,6 +391,19 @@ const guard = async (
   return now;
 };
 
+// Outside the data folder by real paths: a link out of it that points into it does not pass. realpath of
+// a missing folder falls back to the text, and the check of the bare repo refuses a missing path after.
+// A path leaves the folder only as `..`, under `..`, or from another root: `..old.git` is inside.
+export const refuseInsideData = async (from: string, root: string): Promise<void> => {
+  const [realFrom, realRoot] = await Promise.all([
+    realpath(from).catch(() => from),
+    realpath(root).catch(() => root),
+  ]);
+  const rel = relative(realRoot, realFrom);
+  if (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+    throw new Error('refused: the old repo is inside the data folder');
+};
+
 export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): Promise<number> => {
   // One of --copy and --back-sync; --dry-run is allowed with either, and alone it is the dry run of the copy.
   if (!flags['dry-run'] && !flags.copy && !flags['back-sync'])
@@ -403,16 +416,7 @@ export const splitGit = async (dataDir: string, flags: SplitFlags, io: OpsIo): P
   // The rule of the kit for an extension id, as for the folder of the data service: the repos go under it.
   if (!SEGMENT.test(ext) || !ExtensionIdSchema.safeParse(ext).success)
     throw new Error('refused: the extension id is not an id of the kit');
-  // Outside the data folder by real paths: a link out of it that points into it does not pass. realpath of
-  // a missing folder falls back to the text, and the check of the bare repo refuses a missing path after.
-  // A path leaves the folder only as `..`, under `..`, or from another root: `..old.git` is inside.
-  const [realFrom, realRoot] = await Promise.all([
-    realpath(from).catch(() => from),
-    realpath(root).catch(() => root),
-  ]);
-  const rel = relative(realRoot, realFrom);
-  if (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
-    throw new Error('refused: the old repo is inside the data folder');
+  await refuseInsideData(from, root);
   if (!existsSync(join(from, 'HEAD'))) throw new Error(`refused: ${from} is not a bare repo`);
   const lines = await refs(from, io);
   // The way back of the cut: the refs of the repos of the split go into the old repo (ops-split-git-back.ts).

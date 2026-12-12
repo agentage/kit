@@ -30,6 +30,8 @@ The route of the line is `/api/{id}/*` or `/mcp/{id}/*` for an id of a row. A pa
 
 A GET or HEAD of a page path of a shell host gets the shell page for an Accept that names `text/html`. A loose Accept (`*/*`, none, or HEAD from a tool) gets it too, at a known page path that names no file. An unknown path then stays the JSON 404, except on a host with a primary extension, where every name of no row is a page of the primary. An Accept of only `application/json` is never a page. HEAD answers the status and headers of GET with no body.
 
+A row whose manifest has `agentage.app.pages` (even an empty list) has a closed set of pages: the app root, each `path` of `agentage.app.nav` and each `pages` entry (`/a/*` allows every path below `a/`, not `a`). For a path of that row outside the set, the host answers the same shell page with status 404 (the shell draws "Not found"), for GET and HEAD and any Accept, with the same headers. The path is not echoed. A trailing slash and the query do not change the answer. Api routes, `/app/*`, `/shell/*` and the files of the app (`/llms.txt`, `.md` mirrors, `robots.txt`, `sitemap.xml`) answer before the page rule and are not page paths. A row with no `pages` key keeps every path as a page.
+
 ## Exchange of every credential (`AGENTAGE_EXCHANGE_ALL`)
 
 `AGENTAGE_EXCHANGE_ALL=1` turns it on; unset or `0` keeps today's rules (only a session cookie or a desktop bearer on `/api/{id}/*` is exchanged, a PAT and git Basic pass as sent). Any other value refuses the start. With it on, the router forwards to a part only `Authorization: Bearer aga_<xt>`: auth's 5 minute token (`jti` `xt_`) of that one id, from `POST /account/extension-token`.

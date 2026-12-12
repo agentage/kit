@@ -9,6 +9,8 @@ export interface AppRow {
   order?: number;
   // Items under the app row in the Apps list: a page path of the app, a title, a nav icon name.
   nav?: AppNavEntry[];
+  // Pages that have no nav row (paths with a leading /, a final /* allows all below). With the key, any other path is not found.
+  pages?: string[];
   // Listed in the first group of the left panel, above Apps.
   pinned?: boolean;
   // The app's settings page: an entry under Extensions in the settings dialog.

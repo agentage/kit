@@ -157,7 +157,7 @@ A page that has no navigation row is declared in `agentage.app.pages`: a list of
 "agentage": { "app": { "title": "Docs", "nav": [ ... ], "pages": ["/theming", "/components/*"] } }
 ```
 
-- With the key (an empty list too), the known pages are the app root, each `path` in `nav` (flat items and group items) and each entry of `pages`; any other path is not a page (an app host router and the docs shell answer it as "Not found", from the release that follows this key). `isKnownPage` of `@agentage/extension/host` gives the answer. Api routes, static files and the files of the app (`/llms.txt`, `.md` mirrors, `robots.txt`, `sitemap.xml`) are not page paths.
+- With the key (an empty list too), the known pages are the app root, each `path` in `nav` (flat items and group items) and each entry of `pages`; any other path is not a page: the router of an app host answers it with status 404 and the same shell page, which shows "Not found", and the docs shell shows the same page on a client move. `isKnownPage` of `@agentage/extension/host` gives the answer. Api routes, static files and the files of the app (`/llms.txt`, `.md` mirrors, `robots.txt`, `sitemap.xml`) are not page paths.
 - With no key, every path is a page (free routes, for an app that shows its own paths) and the status is as before.
 - An entry starts with `/`, has segments of `A-Z a-z 0-9 . _ ~ -` (no `.` or `..`, no empty segment, no end `/`, at most 200 characters) and `*` only as the last segment written `/*`; at most 200 entries. `extension check` and the manifest schema refuse anything else with the rule in the message. A trailing slash and the query of a request do not change the answer.
 

@@ -25,6 +25,7 @@ export { SERVES_KINDS } from '../discovery/served.schema.js';
 export { fail, ok } from '../envelope/envelope.js';
 export { parse } from '../envelope/parse.js';
 export { type AppRow, appRowIn, appStatic } from '../host/app-bundle.js';
+export { isKnownPage } from '../manifest/app-pages.js';
 export { childEnv, type LaunchSpec } from '../host/child-env.js';
 export { clearOldLock, DATA_DIR_LOCKED, lockDataDir } from '../host/data-lock.js';
 export { localOnly } from '../host/guard.js';

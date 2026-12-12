@@ -590,6 +590,22 @@ describe('the navigation groups', () => {
     expect(document.body.textContent).not.toContain('Not found');
   });
 
+  it('an app with a pages list opens a page of the list and answers not found for any other path', async () => {
+    const decl = (path: string) => {
+      const d = navDoc([{ title: 'X', path: 'x' }]);
+      d.extensions[0]!.app!.pages = ['/theming', '/c/*'];
+      return start(path, d);
+    };
+    for (const ok of ['/a/theming', '/a/c/deep/er', '/a/x']) {
+      await decl(ok);
+      expect(document.body.textContent, ok).not.toContain('Not found');
+      act(() => root?.unmount());
+      document.body.innerHTML = '';
+    }
+    await decl('/a/c');
+    expect(document.body.textContent).toContain('Not found');
+  });
+
   it('an app that is not the primary keeps every path, and no row is current on not found', async () => {
     await start('/a/other', navDoc([{ title: 'X', path: 'x' }]));
     expect(document.body.textContent).not.toContain('Not found');

@@ -61,6 +61,7 @@ type SettingsProps = Omit<ComponentProps<typeof SettingsDialog>, 'section' | 'on
 export const settingsOf = (p: FrameProps): SettingsProps => ({
   entries: p.rows.flatMap((r) => (r.settings ? [{ id: r.id, icon: r.icon, ...r.settings }] : [])),
   onNavigate: p.onNavigate,
+  platform: p.view.platform,
 });
 
 const ownSlots = () => ({ popups: createPopups(), tabs: createPanelTabs() });

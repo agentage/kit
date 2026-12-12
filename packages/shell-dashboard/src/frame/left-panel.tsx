@@ -123,7 +123,9 @@ export const LeftPanel = ({ access, rows, regionRef, account, state, platform, .
         <div className="acctslot" data-region="account">
           <AccountPopover {...account} />
         </div>
-        <Tip label="Hosts" icon={<Server {...I} />} onClick={() => on.onSettings('hosts')} />
+        {platform === 'desktop' && (
+          <Tip label="Hosts" icon={<Server {...I} />} onClick={() => on.onSettings('hosts')} />
+        )}
         <Tip label="Settings" icon={<Settings {...I} />} onClick={() => on.onSettings()} />
       </div>
       <Splitter {...NAV_SPLIT} />

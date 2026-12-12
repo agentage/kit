@@ -72,4 +72,29 @@ describe('the shell routes at their edges', () => {
     expect(added.status).toBe(201);
     expect(await rows()).toMatchObject([{ id: 'hosted', parts: ['app'], app: { title: 'H' } }]);
   });
+  it('an app with agentage.app.pages answers other paths with status 404 and the same page', async () => {
+    const shellDir = await tempPackage({
+      'package.json': json({ name: '@agentage/shell-docs', version: '0.1.0' }),
+      'dist/index.html': '<!doctype html>',
+    });
+    h = await startHarness({ shellDir });
+    await writeSecrets(h.configDir);
+    const manifest = withApp({ app: true });
+    manifest.agentage.app = { title: 'H', pages: ['/known', '/deep/*'] } as typeof app;
+    const dir = await hostedPackage(manifest);
+    await built(dir);
+    await h.call('POST', '/host/extensions', { source: dir });
+    const html = { accept: 'text/html' };
+    for (const [path, status] of [
+      ['/hosted', 200],
+      ['/hosted/known/', 200],
+      ['/hosted/deep/a/b', 200],
+      ['/hosted/nope', 404],
+      ['//hosted/nope', 404],
+      ['/hosted/deep', 404],
+    ] as const) {
+      const res = await fetch(at(path), { headers: html });
+      expect([path, res.status, await res.text()]).toEqual([path, status, '<!doctype html>']);
+    }
+  });
 });

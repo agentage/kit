@@ -105,6 +105,12 @@ describe('a row with agentage.app.pages answers an unknown path with status 404 
     expect([res.status, res.body]).toEqual([404, PAGE]);
   });
 
+  it('a double leading slash is refused by the host before the page rule (400), never a 200 page', async () => {
+    const { call } = await start({ pages: [] });
+    const res = await call('//nope', { headers: { accept: 'text/html' } });
+    expect(res.status).toBe(400);
+  });
+
   it('an empty list is valid: only the root and the nav paths are pages', async () => {
     const { call } = await start({ nav: NAV, pages: [] });
     expect((await call('/guide/start', { headers: { accept: 'text/html' } })).status).toBe(200);
@@ -117,7 +123,7 @@ describe('a row with agentage.app.pages answers an unknown path with status 404 
       expect((await call(path, { headers: { accept: 'text/html' } })).status, path).toBe(200);
   });
 
-  it('JSON asked is still the JSON 404, and a row id that has no app is still 404', async () => {
+  it('JSON asked is still the JSON 404', async () => {
     const { call } = await start({ nav: NAV, pages: PAGES });
     const json = await call('/theming', { headers: { accept: 'application/json' } });
     expect([json.status, json.headers['content-type']]).toEqual([

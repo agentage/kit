@@ -17,7 +17,7 @@ import { readManifest } from '../manifest/read-manifest.js';
 import { type PartAppBase } from '../server/app.js';
 import { serve, type ServeOptions } from '../server/serve.js';
 import { MCP_PATH, mcpPathOf } from '../mcp/mcp-app.js';
-import { cloudDatabases } from '../host/data-databases.js';
+import { partDatabases } from '../host/data-databases.js';
 import { hostEnvOf } from '../host/host-env.js';
 import { hostStoreChecks, type HostStore } from '../host/host-url-store.js';
 import { openStore } from '../host/open-store.js';
@@ -138,8 +138,7 @@ const baseFor = async (start: Start, store: HostStore | undefined, openapi: Open
 };
 
 // The ui part never asks for a ctx, so a half-set data env must not stop it.
-const databasesFor = (start: Start) =>
-  start.part === 'ui' ? undefined : cloudDatabases(start.env);
+const databasesFor = (start: Start) => (start.part === 'ui' ? undefined : partDatabases(start.env));
 
 const inputFor = async (options: RunPartOptions, start: Start): Promise<RunnerInput> => {
   const store = await storeFor(start, options.dir);

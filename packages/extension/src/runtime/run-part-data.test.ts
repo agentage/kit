@@ -4,6 +4,7 @@ import { type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { Router } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runAsCaller } from '../auth/caller-scope.js';
 import { type Database } from '../shared/shared.types.js';
 import { API_MANIFEST, json, tempPackage } from '../test-support/packages.js';
 import { runPart } from './run-part.js';
@@ -74,5 +75,26 @@ describe('runPart data client', () => {
       expect((await fetch(`http://127.0.0.1:${port}/ui/0.1.0/probe.js`)).status).toBe(200);
       server.close();
     }
+  });
+  it('gives each caller its own files on a local stack (http dev issuer, AGENTAGE_LOCAL_DB_DIR)', async () => {
+    const dir = await tempPackage({
+      'package.json': json({
+        ...API_MANIFEST,
+        agentage: { ...agentage, databases: { repos: { type: 'git' } } },
+      }),
+    });
+    const local = {
+      ...BASE_ENV,
+      AGENTAGE_ORIGIN: 'http://probe.next.agentage.io',
+      AGENTAGE_ISSUER: 'http://127.0.0.1:9',
+      AGENTAGE_EXTENSION_DIR: dir,
+      AGENTAGE_LOCAL_DB_DIR: join(dir, 'db'),
+    };
+    const db = await runApi(dir, local);
+    expect(() => db('repos').git).toThrow(expect.objectContaining({ code: 'NO_CALLER' }));
+    const caller = { sub: 'usr_a', scopes: ['probe:write'] };
+    expect(runAsCaller(caller, () => db('repos').git?.cwd)).toBe(
+      join(dir, 'db', 'usr_a', 'probe', 'git', 'repos')
+    );
   });
 });

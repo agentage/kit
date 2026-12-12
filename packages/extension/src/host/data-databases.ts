@@ -230,7 +230,10 @@ export const cloudDatabases = async (env: Env): Promise<DatabaseProvider | undef
   return dataDatabases(pkg, { url: dataUrlOf(url), key: await dataKeyIn(file) });
 };
 
-// The files of each caller on a local stack, else HTTP when the data env is set, else IPC in a child of the daemon,
-// else none (ctx.db() says why).
+// A part image: the files of each caller on a local stack, else HTTP when the data env is set, else none.
+export const partDatabases = async (env: Env): Promise<DatabaseProvider | undefined> =>
+  (await localCallerDatabases(env)) ?? cloudDatabases(env);
+
+// The same, else IPC in a child of the daemon, else none (ctx.db() says why).
 export const hostDatabases = async (env: Env): Promise<DatabaseProvider | undefined> =>
-  (await localCallerDatabases(env)) ?? (await cloudDatabases(env)) ?? daemonDatabases(env);
+  (await partDatabases(env)) ?? daemonDatabases(env);

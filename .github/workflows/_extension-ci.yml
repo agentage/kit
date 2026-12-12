@@ -227,8 +227,8 @@ jobs:
           hook="$GITHUB_WORKSPACE/.github/ci/${{ matrix.id }}.after-up.sh"
           if [ -f "$hook" ]; then bash "$hook"; fi
 
-      # `up --docker` starts no data service: an extension with databases boots, and ctx.db() answers
-      # with its reason. The smoke and the gate run what needs no database; the data path is checked on the gate host.
+      # `up --docker` starts no data service: ctx.db() is served from per-user folders (docs/tool.md, up), so the
+      # smoke and the gate run the boundary between users; the data service path is checked on the gate host.
       - name: Smoke and the widget tests through the local gateway
         env:
           OPTIONAL: ${{ inputs.optional-widget-tests }}

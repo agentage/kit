@@ -273,4 +273,21 @@ describe('composeFile', () => {
     expect(servicesOf()).not.toHaveProperty('db-owner');
     expect(servicesOf()['api']?.['environment']).not.toHaveProperty('AGENTAGE_LOCAL_DB_DIR');
   });
+  it('gives postgres to mcp with no api part, and no volume to a package with no api, mcp or worker', () => {
+    const databases = { pg: { type: 'postgres' } };
+    const of = (parts: object) =>
+      composeFile({
+        pkg: validateManifest({ ...API_MANIFEST, agentage: { id: 'probe', parts, databases } }),
+        tags: { mcp: 'm', worker: 'w', ui: 'u' },
+        ...FILES,
+      });
+    const both = of({ mcp: true, worker: true });
+    const services = both.services as Record<string, Service>;
+    expect(services['mcp']?.['environment']).toMatchObject({ AGENTAGE_LOCAL_DB_POSTGRES: 'on' });
+    expect(services['worker']?.['environment']).not.toHaveProperty('AGENTAGE_LOCAL_DB_POSTGRES');
+    expect(services['db-owner']).toMatchObject({ image: 'm' });
+    const none = of({ ui: true });
+    expect(none.services).not.toHaveProperty('db-owner');
+    expect(none.volumes).toEqual({});
+  });
 });

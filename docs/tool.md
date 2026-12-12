@@ -103,7 +103,7 @@ change.
 
 Each working copy is its own compose project (`agentage-{id}-{8 hex of the folder}`). `up`
 refuses while another copy holds 4280 or 4281, and names that copy. `down` removes this copy's
-project only; `--keep-data` keeps the store volume.
+project only; `--keep-data` keeps the store and `db` volumes.
 
 A git store can have more than one writer process: the api and mcp parts here, and the same on an
 app host. The kit holds no lock across containers (each part's store lock is in its own `/tmp`).

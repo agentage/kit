@@ -236,6 +236,24 @@
         "pattern": "^[a-z][a-z0-9-]*$"
       }
     },
+    "icon": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "color": {
+      "type": "string",
+      "enum": [
+        "amber",
+        "blue",
+        "green",
+        "violet",
+        "red",
+        "cyan",
+        "pink",
+        "slate"
+      ]
+    },
     "host": {
       "type": "string",
       "maxLength": 270,

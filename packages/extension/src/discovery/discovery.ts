@@ -47,13 +47,15 @@ export const recordOf = (
   images: PartImages,
   extras: RecordExtras = {}
 ): ExtensionRecord => {
-  const { id, commands } = pkg.agentage;
+  const { id, commands, icon, color } = pkg.agentage;
   const secrets = unscopedSecretNames(pkg);
   const { commit, buildTime } = build;
   const parts = partsOf(pkg, images, extras.migrations);
   const record: ExtensionRecord = { id, version: pkg.version, commit, buildTime, parts };
   if (extras.openapi) record.openapi = extras.openapi;
   if (extras.tools) record.tools = extras.tools;
+  if (icon) record.icon = icon;
+  if (color) record.color = color;
   if (commands) record.commands = commands.map((command) => command.name);
   if (extras.widgets) record.widgets = extras.widgets;
   if (secrets.length) record.secrets = secrets;

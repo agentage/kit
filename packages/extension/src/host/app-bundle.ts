@@ -35,7 +35,8 @@ export const appRowIn = async (
   const files = meta && (await builtFiles(dir).catch(() => undefined));
   if (!meta || !files) return undefined;
   const at = `/app/${id}/`;
-  return { ...meta, entry: `${at}${files.entry}`, css: `${at}${files.css}` };
+  const icon = meta.icon ?? pkg.agentage.icon;
+  return { ...meta, ...(icon && { icon }), entry: `${at}${files.entry}`, css: `${at}${files.css}` };
 };
 
 // K5: hashed files never change; index.js and app.json name the newest build.

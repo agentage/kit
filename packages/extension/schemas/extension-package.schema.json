@@ -183,6 +183,24 @@
           },
           "additionalProperties": false
         },
+        "icon": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "color": {
+          "type": "string",
+          "enum": [
+            "amber",
+            "blue",
+            "green",
+            "violet",
+            "red",
+            "cyan",
+            "pink",
+            "slate"
+          ]
+        },
         "app": {
           "type": "object",
           "properties": {

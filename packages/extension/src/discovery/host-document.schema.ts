@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import {
+  ColorSchema,
   CommitSchema,
   ExtensionIdSchema,
+  IconNameSchema,
   PackageNameSchema,
   VersionSchema,
 } from '../manifest/primitives.schema.js';
@@ -34,6 +36,8 @@ export const ExtensionEntrySchema = z
       .string()
       .regex(/^\/api\/[a-z][a-z0-9-]*\/openapi\.json$/)
       .optional(),
+    icon: IconNameSchema.optional(),
+    color: ColorSchema.optional(),
     app: AppRowSchema.optional(),
     expose: ExposeSchema,
     state: z.enum(ENTRY_STATES),

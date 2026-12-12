@@ -2,15 +2,19 @@ import { type RequestHandler } from 'express';
 import * as kit from '@agentage/extension/internal';
 import { type DataFile } from './data-file.js';
 import { type Deleting } from './deleting.js';
-import { encodeValue } from './encoding.js';
 import { keyOf } from './keys.js';
 import { holdSlot, sqlCallOf } from './limits.js';
 import { type PgDatabases } from './pg-databases.js';
 import { type AuditDeps, audited, doorOfResponse } from './doors.js';
+import { type ReplyGate, sendValue } from './reply-gate.js';
 import { failOf } from './sql-route.js';
 import { userOf } from './user-token.js';
 
-export type PgRouteDeps = { postgres: PgDatabases; deleting: Deleting } & AuditDeps;
+export type PgRouteDeps = {
+  postgres: PgDatabases;
+  deleting: Deleting;
+  replies: ReplyGate;
+} & AuditDeps;
 
 const HOST = { kind: 'cloud' } as const;
 type Entry = Parameters<typeof kit.databaseTypeOf>[0];
@@ -36,7 +40,7 @@ export const errorOf = (err: unknown) => (err instanceof kit.SharedError ? failO
 // POST /v1/db/:name/sql on postgres: as the token's sub, read only for a read token. The admin door
 // writes its record first, then runs as the admin login for the named user (doors.ts).
 export const pgAnswer =
-  ({ file, postgres, audit, log, deleting }: PgRouteDeps): RequestHandler =>
+  ({ file, postgres, audit, log, deleting, replies }: PgRouteDeps): RequestHandler =>
   async (req, res, next) => {
     const [{ service }, name] = [keyOf(res), String(req.params['name'])];
     if (!pgEntry(file, service, name)) return next();
@@ -55,7 +59,7 @@ export const pgAnswer =
       };
       await audited({ file, audit, log }, req, res, { database: name, type: 'postgres' });
       const value = await holdSlot(res, run).catch((err: unknown) => Promise.reject(errorOf(err)));
-      res.set('Cache-Control', 'no-store').json(kit.ok(encodeValue(value ?? null)));
+      await sendValue(res, replies, value);
     });
   };
 

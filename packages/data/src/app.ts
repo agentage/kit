@@ -85,7 +85,14 @@ export const dataApp = ({ config, file, ring, log }: DataParts, deps: Tokens): D
   const sql = { dataDir, file, ring, tokens, pool, guards, ...doors, deleting };
   const postgres =
     deps.postgres &&
-    pgAnswer({ file, postgres: deps.postgres, audit: doors.audit, log: doors.log, deleting });
+    pgAnswer({
+      file,
+      postgres: deps.postgres,
+      audit: doors.audit,
+      log: doors.log,
+      deleting,
+      replies,
+    });
   const body = { budget, bodyMs: limits.bodyMs };
   app.post('/v1/db/:name/sql', ...sqlRoute({ ...sql, ...body, replies, postgres }));
   const pg =

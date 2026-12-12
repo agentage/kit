@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Platform } from '@agentage/app';
 import type { FrameProps } from '../frame/frame.js';
 import type { NavRow } from '../frame/frame.types.js';
+import { SettingsDialog } from './settings-dialog.js';
 import { sectionFor } from './settings-sections.js';
 import { RoutedFrame } from '../test-support/routed-frame.js';
 
@@ -75,6 +76,20 @@ describe('the settings dialog', () => {
     expect(sectionFor('hosts', 'web')).toBe('appearance');
     expect(sectionFor('hosts', 'desktop')).toBe('hosts');
     expect(sectionFor('keys', 'web')).toBe('keys');
+  });
+
+  it('a hidden section on the web shows the first section as current, with its body', async () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    root = createRoot(el);
+    const props = {
+      entries: [],
+      onNavigate: vi.fn(),
+      onSection: vi.fn(),
+      platform: 'web',
+    } as const;
+    await act(async () => root?.render(<SettingsDialog {...props} section="hosts" />));
+    expect(document.querySelector('.snav [aria-current="page"]')?.textContent).toBe('Appearance');
+    expect(document.querySelector('.smain')?.textContent).toContain('Interface zoom');
   });
 
   it('an extension entry closes the dialog, navigates and puts the focus in the page', async () => {

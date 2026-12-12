@@ -85,18 +85,18 @@ view at the top right.
 The shell owns only the frame. Everything else comes from extensions, some of them preinstalled on
 a host. With zero extensions the shell shows a welcome page; signed out, its own sign-in page.
 
-| Feature                                                 | Owner                                                             |
-| ------------------------------------------------------- | ----------------------------------------------------------------- |
-| Host select (desktop), Back, Forward, Hide sidebar      | shell                                                             |
-| Search (Ctrl K): Go to each app, Open settings, toggles | shell; "Toggle right panel" only when the open app has a tab type |
-| Apps list, pinned group                                 | shell draws them; the rows come from extensions                   |
-| Settings: Appearance (zoom), Keyboard shortcuts, Hosts  | shell                                                             |
-| Settings: Extensions group                              | one entry per extension with `agentage.app.settings`              |
-| Account: name, shell version, Sign out, Sign in         | shell (from the session)                                          |
-| Welcome page, Not found, removed app, sign-in page      | shell                                                             |
-| Toasts of `notify`                                      | shell (5 s, no history)                                           |
-| Right panel, its toggle and "+"                         | shell frame; shown only when the open app has a `PanelTab` type   |
-| Inbox, Automations, Extensions market, Account, Logs    | extensions: `inbox`, `factory`, `market`, `account`, `logs`       |
+| Feature                                                          | Owner                                                             |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Host select (desktop), Back, Forward, Hide sidebar               | shell                                                             |
+| Search (Ctrl K): Go to each app, Open settings, toggles          | shell; "Toggle right panel" only when the open app has a tab type |
+| Apps list, pinned group                                          | shell draws them; the rows come from extensions                   |
+| Settings: Appearance (zoom), Keyboard shortcuts, Hosts (desktop) | shell                                                             |
+| Settings: Extensions group                                       | one entry per extension with `agentage.app.settings`              |
+| Account: name, shell version, Sign out, Sign in                  | shell (from the session)                                          |
+| Welcome page, Not found, removed app, sign-in page               | shell                                                             |
+| Toasts of `notify`                                               | shell (5 s, no history)                                           |
+| Right panel, its toggle and "+"                                  | shell frame; shown only when the open app has a `PanelTab` type   |
+| Inbox, Automations, Extensions market, Account, Logs             | extensions: `inbox`, `factory`, `market`, `account`, `logs`       |
 
 Demo mode is on when the server writes `<meta name="agentage-demo">` into the page, or on a loopback
 origin (`localhost`, `127.0.0.1`, `[::1]`) with `?demo=1`. Any other origin ignores `?demo=1`.

@@ -122,4 +122,20 @@ describe('app rows', () => {
     await act(async () => group.click());
     expect(titles(el)).toContain('Deploy');
   });
+
+  it('two groups with the same title keep their own state; ArrowLeft shuts a group', async () => {
+    const twin = (id: string) => ({
+      title: 'Ref',
+      href: '',
+      group: [{ title: `Page ${id}`, href: `/docs/${id}` }],
+    });
+    const el = await mount([{ ...GROUPED, items: [twin('a'), twin('b')] }]);
+    expect(titles(el)).toEqual(['Docs', 'Page a', 'Page b']);
+    const [first] = el.querySelectorAll<HTMLButtonElement>('button.row[aria-expanded]');
+    await act(
+      async () =>
+        void first?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    );
+    expect(titles(el)).toEqual(['Docs', 'Page b']);
+  });
 });

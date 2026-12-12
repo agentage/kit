@@ -85,6 +85,9 @@ export const AppNavGroupSchema = z.strictObject({
   items: z.array(AppNavItemSchema).min(1).max(100),
 });
 
+export type AppNavItem = z.infer<typeof AppNavItemSchema>;
+export type AppNavEntry = AppNavItem | z.infer<typeof AppNavGroupSchema>;
+
 // The app's own settings page, relative to `/{id}/`: an entry in the shell's settings dialog.
 export const AppSettingsSchema = z.strictObject({
   title: z.string().min(1).max(40).optional(),

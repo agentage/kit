@@ -115,9 +115,16 @@ export const AppRow = ({ row, go, open, onOpen, groups }: Props) => {
         </span>
       </div>
       {open &&
-        items.map((it) =>
+        items.map((it, index) =>
           it.group ? (
-            <GroupItem key={it.title} app={row.id} item={it} go={go} state={groups} />
+            <GroupItem
+              key={`g${index}`}
+              app={row.id}
+              index={index}
+              item={it}
+              go={go}
+              state={groups}
+            />
           ) : (
             <ItemRow key={it.href} item={it} go={go} />
           )
@@ -131,23 +138,36 @@ type Item = NonNullable<NavRow['items']>[number];
 // A group of the manifest nav: a row with a chevron and its pages one level in (depth 2).
 const GroupItem = ({
   app,
+  index,
   item,
   go,
   state,
 }: {
   app: string;
+  index: number;
   item: Item;
   go: Go;
   state?: ReturnType<typeof useAppsOpen>;
 }) => {
-  const key = { id: `${app}/${item.title}`, current: item.group?.some((i) => i.current) };
+  const key = { id: `${app}/${index}`, current: item.group?.some((i) => i.current) };
   const [local, setLocal] = useState(true);
   const open = state ? state.isOpen(key) : local;
   const set = (on: boolean) => (state ? state.set(key, on) : setLocal(on));
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    set(e.key === 'ArrowRight');
+  };
   return (
     <>
       <div className="lrow">
-        <button className="row" data-depth="1" aria-expanded={open} onClick={() => set(!open)}>
+        <button
+          className="row"
+          data-depth="1"
+          aria-expanded={open}
+          onClick={() => set(!open)}
+          onKeyDown={onKey}
+        >
           <span className="lbl">{item.title}</span>
           <ChevronRight className="i chev" aria-hidden="true" />
         </button>

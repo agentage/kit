@@ -1,10 +1,9 @@
-import type { Discovery, Session } from '@agentage/shell-core';
+import type { AppNavEntry, Discovery, Session } from '@agentage/shell-core';
 import type { ShellExtras } from '../frame/frame.types.js';
 import { pickDemoHost } from './demo-host.js';
 import type { Scenario } from './demo-scenario.js';
 
-type NavItem = { title: string; path: string; icon?: string };
-type Nav = (NavItem | { title: string; items: NavItem[] })[];
+type Nav = AppNavEntry[];
 type Meta = { nav?: Nav; pinned?: boolean; settings?: { title?: string; path: string } };
 
 // One extension row as discovery lists it; `meta` is the rest of its `agentage.app`.

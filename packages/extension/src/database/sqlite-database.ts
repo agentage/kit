@@ -23,9 +23,24 @@ const call =
     return stmt[method](params as Record<string, SQLInputValue>);
   };
 
+const SAFE = [BigInt(Number.MIN_SAFE_INTEGER), BigInt(Number.MAX_SAFE_INTEGER)] as const;
+
+// Read as bigint, so an integer past 2^53 is no ERR_OUT_OF_RANGE (BAD_SQL); a safe one stays a number.
+const readable = (stmt: StatementSync): StatementSync => (stmt.setReadBigInts(true), stmt);
+const plain = <T>(row: T): T => {
+  const cells = row as Record<string, unknown> | undefined;
+  for (const key in cells) {
+    const cell = cells[key];
+    if (typeof cell === 'bigint' && cell >= SAFE[0] && cell <= SAFE[1]) cells[key] = Number(cell);
+  }
+  return row;
+};
+
 const ITERATE = call('iterate');
-const ALL: Bound = (stmt, params) => cappedRows(ITERATE(stmt, params) as Iterable<unknown>);
-const GET = call('get');
+const ALL: Bound = (stmt, params) =>
+  cappedRows(ITERATE(readable(stmt), params) as Iterable<unknown>).map(plain);
+const GET_ROW = call('get');
+const GET: Bound = (stmt, params) => plain(GET_ROW(readable(stmt), params));
 const RUN = call('run');
 
 const changesOf = (result: unknown) => {

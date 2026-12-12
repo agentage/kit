@@ -4,6 +4,7 @@ import { fail, type Log } from '@agentage/extension/internal';
 import { createExchange, type Exchange } from './auth-exchange.js';
 import { createAddressLimit, createBudget } from './exchange-budget.js';
 import { createIdentityRead, type IdentityRead } from './auth-identity-cache.js';
+import { type Seen } from './auth-identity.js';
 import {
   addressOf,
   type CloudRequest,
@@ -48,6 +49,8 @@ export interface CloudSession {
   answer(req: CloudRequest): Promise<Session>;
   // The upstream headers of `id`: no auth cookie; a PAT stays; a session or a desktop bearer becomes the token.
   headersFor(req: CloudRequest, id: string): Promise<IncomingHttpHeaders>;
+  // The cached identity read with the role: null when signed out or with no session credential.
+  seen(req: CloudRequest): Promise<Seen>;
   swap?: Swap; // only with exchangeAll
   signOut: RequestHandler;
 }
@@ -55,7 +58,7 @@ export interface CloudSession {
 const forgetNone = { forget: () => undefined };
 const noOne = async () => null;
 const noExchange: Exchange = Object.assign(async () => null, forgetNone, { outcome: noOne });
-const noIdentity: IdentityRead = Object.assign(async () => null, forgetNone);
+const noIdentity: IdentityRead = Object.assign(async () => null, forgetNone, { seen: noOne });
 const signedOut = { exchange: noExchange, identity: noIdentity };
 
 // One address limit for both: a miss of either read costs one of the 30 a minute.
@@ -132,5 +135,9 @@ export const createCloudSession = (options: CloudSessionOptions): CloudSession =
   const swap = options.exchangeAll
     ? { swap: createSwap(exchange, own, issuer !== null, options.serviceIngest) }
     : {};
-  return { answer, headersFor: headersOf(exchange, own), signOut, ...swap };
+  const seen = async (req: CloudRequest) => {
+    const credential = credentialOf(req);
+    return credential ? identity.seen(credential, addressOf(req)) : null;
+  };
+  return { answer, seen, headersFor: headersOf(exchange, own), signOut, ...swap };
 };

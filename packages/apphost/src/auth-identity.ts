@@ -13,12 +13,16 @@ export interface IdentityOptions {
   timeoutMs: number;
 }
 
-// The user and the time the session ends (ms), if auth sent one; null when signed out.
-export type Seen = { user: SessionUser; ends?: number } | null;
+// The user, the auth role (a cookie session only) and the time the session ends (ms); null when signed out.
+export type Seen = { user: SessionUser; role?: string; ends?: number } | null;
 
 const CookieSchema = z
   .object({
-    user: z.object({ id: z.string().min(1), email: z.string().nullish() }),
+    user: z.object({
+      id: z.string().min(1),
+      email: z.string().nullish(),
+      role: z.string().nullish(),
+    }),
     session: z.object({ expiresAt: z.string().optional() }).optional(),
   })
   .nullable();
@@ -45,8 +49,9 @@ const parsed = <T>(schema: z.ZodType<T>, body: unknown): T => {
 const cookieSeen = (body: unknown): Seen => {
   const data = parsed(CookieSchema, body);
   if (!data) return null;
-  const { id, email } = data.user;
-  return { user: { id, ...(email && { email }) }, ...endsOf(data.session?.expiresAt) };
+  const { id, email, role } = data.user;
+  const user = { id, ...(email && { email }) };
+  return { user, ...(role && { role }), ...endsOf(data.session?.expiresAt) };
 };
 
 // A PAT is never a sign-in, the rule of the auth exchange.

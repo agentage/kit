@@ -1,10 +1,12 @@
 import express, { type Express } from 'express';
 import { agcidMiddleware, errorHandler, type Log, notFound } from '@agentage/extension/internal';
 import { requestLine } from '@agentage/extension/internal';
+import { accessGate } from './cloud-access.js';
 import { authMirror } from './cloud-auth-mirror.js';
 import { type CloudDiscovery } from './cloud-discovery.js';
 import { closeWhileDraining } from './cloud-drain.js';
 import { type CloudEnv } from './cloud-env.js';
+import { type CloudAccess } from './cloud-installation.js';
 import { HEAD, ownHostOnly, requestGuard } from './cloud-guards.js';
 import { cloudHealth } from './cloud-health.js';
 import { cloudPageRule } from './cloud-page.js';
@@ -27,6 +29,8 @@ export interface CloudParts {
   events: ShellEvents;
   // Set only for a host with a `shell` key: / and /shell/* serve it.
   shell?: Shell | undefined;
+  // The access key of installation.json: only that role gets the routes after the public ones.
+  access?: CloudAccess | undefined;
   log: Log;
   // The fetch of auth calls: the exchange, the sign-out, the metadata mirror.
   fetcher?: typeof fetch | undefined;
@@ -66,6 +70,7 @@ export const cloudApp = (parts: CloudParts): Express => {
   const records = { fetcher: parts.fetcher, bare: parts.env.exchangeAll };
   app.use(recordRoutes(parts.discovery, parts.env.own, records));
   app.use(authMirror(parts.env.issuer, { fetcher: parts.fetcher }));
+  if (parts.access) app.use(accessGate(parts.access, parts.session));
   shellRoutes(app, parts);
   app.use(streamRoutes(parts.discovery, parts.session.swap));
   app.use(partRoutes(parts.discovery, parts.session));

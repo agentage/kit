@@ -30,6 +30,25 @@ The route of the line is `/api/{id}/*` or `/mcp/{id}/*` for an id of a row. A pa
 
 A GET or HEAD of a page path of a shell host gets the shell page for an Accept that names `text/html`. A loose Accept (`*/*`, none, or HEAD from a tool) gets it too, at a known page path that names no file. An unknown path then stays the JSON 404, except on a host with a primary extension, where every name of no row is a page of the primary. An Accept of only `application/json` is never a page. HEAD answers the status and headers of GET with no body.
 
+### Access by role (`access`)
+
+The optional key `access` keeps a host for one auth role. Example: `"access": { "role": "admin", "else": "https://example.com/" }`.
+
+- `role` is `admin`, the only value for now. `else` is an absolute https URL. Any other value, an extra key, or an `else` on this host refuses the start. `--check` refuses the same values but the loop.
+- The host reads the role from the auth session of the cookie. It uses the cached identity read of `/shell/session`, so a request costs no extra auth call.
+- A role change shows within the cache time of a signed-in read (up to 270 s).
+- A bearer never carries a role here. On a host with `access`, a PAT, a desktop bearer or git Basic gets the 403 envelope.
+
+| Visitor                            | Page (GET or HEAD, Accept names `text/html`) | `/shell/session`                    | Any other route (api, mcp, `/shell/events`, app files) |
+| ---------------------------------- | -------------------------------------------- | ----------------------------------- | ------------------------------------------------------ |
+| Signed out                         | as today: the shell page and its sign-in     | as today: `user: null` and `signIn` | as today                                               |
+| Signed in, another role or no role | 302 to `else`                                | 403 `FORBIDDEN`                     | 403 `FORBIDDEN`                                        |
+| Signed in, the role                | as today                                     | as today (no `role` key)            | as today                                               |
+| Bearer or Basic                    | 403 `FORBIDDEN`                              | 403 `FORBIDDEN`                     | 403 `FORBIDDEN`                                        |
+| Auth cannot answer                 | 503 `UNAVAILABLE`                            | 503 `UNAVAILABLE`                   | 503 `UNAVAILABLE`                                      |
+
+`/health`, the host and router documents, the record routes, the auth metadata mirror and `POST /shell/sign-out` stay open to all. A 403 or 302 of the gate has `Cache-Control: no-store`. The shell reads a 403 session as no session, so it never shows a signed-in frame. A host with no `access` key answers as before.
+
 A row whose manifest has `agentage.app.pages` (even an empty list) has a closed set of pages: the app root, each `path` of `agentage.app.nav` and each `pages` entry (`/a/*` allows every path below `a/`, not `a`). For a path of that row outside the set, the host answers the same shell page with status 404 (the docs shell draws "Not found"; the dashboard shell has no such rule), for GET and HEAD and any Accept, with the same headers. The path is not echoed. A trailing slash and the query do not change the answer. Api routes, `/app/*`, `/shell/*` and the files of the app (`/llms.txt`, `.md` mirrors, `robots.txt`, `sitemap.xml`) answer before the page rule and are not page paths. A row with no `pages` key keeps every path as a page.
 
 ## Exchange of every credential (`AGENTAGE_EXCHANGE_ALL`)

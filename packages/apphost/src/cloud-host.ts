@@ -112,6 +112,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     runOptions,
     host,
     shell,
+    access: installation.access,
     fetcher: o.fetcher,
   };
 };

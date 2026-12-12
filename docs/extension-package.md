@@ -132,7 +132,7 @@ Sharing is declared in the manifest only, with no grants in the installation fil
 
 `build --push` copies `databases`, `uses` and `system: true` into the release record
 (`agentage-extension.json`, `agentage-container.json`), so the estate can read what an extension
-shares and uses. `icon` and `color` (see `docs/parts.md`) go into the record and into discovery when declared. A record without these keys is still valid. Discovery does not serve them.
+shares and uses. A record without these keys is still valid. Discovery does not serve them. `icon` and `color` (see `docs/parts.md`) go into the record and into discovery when declared.
 
 In the manifest a key stays bare (`echo.prefix`). Everywhere else it is qualified as
 `<owner>.<key>`, split on the first dot (`parseQualifiedKey`, `qualify`). The ids `shared` and

@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.29.0, the manifest takes `agentage.icon` and `agentage.color`: the look of an extension, which goes into the release record, the discovery document and the row of the host document (`docs/parts.md`). A record without them is still valid.
+
 Since 0.28.2, `agentage extension up --docker` serves `ctx.db()` per caller from a per-user volume: with `AGENTAGE_LOCAL_DB_DIR` beside an http dev issuer, each token `sub` gets its own SQLite, PGlite and git folders. `down --keep-data` keeps that volume too. See `docs/tool.md`.
 
 Since 0.28.1, `agentage.app.pages` declares pages that have no `nav` row (paths with a leading `/`, a final `/*` allows all below); `isKnownPage` of `@agentage/extension/host` tells whether a path is a page of an app row. See `docs/build-an-extension.md`.

@@ -31,6 +31,13 @@
   }
   .docs-menu {
     display: inline-flex;
+    align-items: center;
+  }
+  /* A 40 px tap target; the negative margin keeps the icon and the logo where they were. */
+  .docs-menu button {
+    width: 40px;
+    height: 40px;
+    margin: 0 -6px;
   }
   .docs-navcol {
     display: contents;

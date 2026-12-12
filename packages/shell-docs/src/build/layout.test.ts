@@ -101,6 +101,13 @@ describe('the frame styles', () => {
     expect(rule('.docs-nav')).toContain('position:sticky');
     expect(rule('.docs-nav')).toContain('overflow-y:auto');
   });
+
+  it('the menu button is centred in the 56 px row and is a 40 px tap target', () => {
+    expect(css()).toMatch(/\.docs-menu\{[^}]*align-items:center[^}]*display:inline-flex/);
+    const button = /\.docs-menubutton\{([^}]*)\}/.exec(css())?.[1] ?? '';
+    expect(button).toContain('width:40px');
+    expect(button).toContain('height:40px');
+  });
 });
 
 // The narrow layout is the cascade around the navbar of the frame: it carries

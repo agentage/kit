@@ -20,6 +20,7 @@ afterAll(() => void server?.close());
 const counted = { settled: false };
 
 const start = async (replies: ReplyGate): Promise<string> => {
+  counted.settled = false;
   const app = express();
   app.use((_req, res, next) => {
     res.locals['dataCaller'] = { service: 'notes', ext: 'notes', kind: 'service' };

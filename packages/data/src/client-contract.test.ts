@@ -138,14 +138,13 @@ describe.runIf(SQLITE_TESTS)('the ctx.db() cloud client against the real data se
     ]);
   });
 
-  it('every value kind round trips; SQLite gives integers back as numbers', async () => {
+  it('every value kind round trips; SQLite gives an integer past 2^53 back as a bigint', async () => {
     const bytes = new Uint8Array([0, 1, 255]);
     const big = 2n ** 53n + 1n;
     const sql = 'SELECT ? AS i, ? AS f, ? AS s, ? AS n, ? AS b, CAST(? AS TEXT) AS big';
     const row = await asUser(A, () => lite().get(sql, [7, 1.5, 'text', null, bytes, big]));
     expect(row).toEqual({ i: 7, f: 1.5, s: 'text', n: null, b: bytes, big: '9007199254740993' });
-    // The sqlite worker reads integers as numbers: one above 2^53 is BAD_SQL, never a bigint.
-    expect(await refused(asUser(A, () => lite().get('SELECT ? AS big', [big])))).toBe('BAD_SQL');
+    expect(await asUser(A, () => lite().get('SELECT ? AS big', [big]))).toEqual({ big });
   });
 
   it('a column literally named $bigint holds its text; a tag is a cell, never a row', async () => {

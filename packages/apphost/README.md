@@ -37,6 +37,8 @@ Since 0.12.3 the carried shells are `@agentage/shell-dashboard` 0.7.2 and `@agen
 
 Since 0.12.4 the cloud `installation.json` takes an optional `access` key (`docs/apphost.md`, "Access by role"): a host for the `admin` role only. Another role gets a redirect to `else` on a page and the 403 envelope on any other route. The start is refused when `access` is set with no sign-in service.
 
+Since 0.13.0 the host document row carries `icon` and `color` of an extension, also for one with no app part. It needs `@agentage/extension` ~0.29.0.
+
 Since 0.11.2 the carried docs shell is `@agentage/shell-docs` 0.3.2: the drawer of the docs shell works again below 1024 px, where the utilities of the navbar component used to keep a full width column on the page and squeeze the article to width 0.
 
 Since 0.8.5 the host holds shared values and a database broker, and it needs `@agentage/extension` ~0.25.7.

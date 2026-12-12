@@ -104,7 +104,7 @@ describe('hostDocumentOf: the host document from the discovery of each child (J.
     expect(doc.extensions[0]).toMatchObject({ id: 'a', commit: 'a'.repeat(40), parts: ['api'] });
   });
 
-  it('the look of an extension with no app part is in its row, running or stopped', async () => {
+  it('the look of a running extension with no app part is in its row', async () => {
     const lastGood: LastGood = new Map();
     const port = await child(200, JSON.stringify({ ...docOf('a'), icon: 'radar', color: 'cyan' }));
     const running = await hostDocumentOf(entriesOf(entryOf('a', 'running', port)), lastGood);

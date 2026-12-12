@@ -26,7 +26,7 @@ export const Tip = ({
   disabled?: boolean;
 }) => (
   <Tooltip content={label} delayMs={TIP_DELAY}>
-    {href ? (
+    {href && !disabled ? (
       <a
         className={`${iconButtonVariants({ size: 'sm' })} ${className}`}
         aria-label={label}

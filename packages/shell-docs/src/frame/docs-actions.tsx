@@ -10,7 +10,7 @@ import { Ellipsis } from 'lucide-react';
 
 // A link item is a real anchor in the library icon button look; any other is an IconButton.
 const Pinned = ({ item }: { item: ActionItem }) =>
-  item.href ? (
+  item.href && !item.disabled ? (
     <a className={iconButtonVariants()} href={item.href} aria-label={item.label} title={item.label}>
       {item.icon}
     </a>

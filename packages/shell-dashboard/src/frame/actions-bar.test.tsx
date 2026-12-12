@@ -90,4 +90,14 @@ describe('ActionsBar', () => {
     expect(a?.getAttribute('href')).toBe('https://example.com/r');
     expect(el.querySelector('button[aria-label="GitHub"]')).toBeNull();
   });
+
+  it('a disabled link is a disabled button, not a live link', async () => {
+    const el = await mount([
+      { label: 'GitHub', icon, pinned: true, href: 'https://example.com/r', disabled: true },
+    ]);
+    expect(el.querySelector('a[aria-label="GitHub"]')).toBeNull();
+    expect(el.querySelector('button[aria-label="GitHub"]')?.getAttribute('aria-disabled')).toBe(
+      'true'
+    );
+  });
 });

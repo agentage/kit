@@ -26,7 +26,7 @@ What the app gives the shell, through `@agentage/extension/app`:
   icon as buttons, the rest in "...").
 - `Region` names `side` (at the top of the navbar), `nav` (the app's own navigation list, below
   `side`), `lead` (a thin row above the content) and `bottom`. The docs shell has no right panel.
-- The brand is two links: the logo and "Agentage" go to the main site (the optional `site` origin of the host document, else `https://agentage.io`; same tab), the site name goes to `/` inside the shell.
+- The brand is two links: the logo and "Agentage" go to the main site (the optional `site` origin of the host document, else `https://agentage.io`; same tab), the site name goes to the start page of the open app inside the shell (`/` on the primary app, else `/<id>`).
 - The shell draws "On this page" (the `Outline` of the library) in the right column from the `h2` and `h3` of the content that have an id, or sit in a section that has one. It shows from 1280 px and from 2 headings.
 - The search field writes `?q=`; the shell filters the navigation groups by it, and the app can read `route.query.q` to filter its own content.
 

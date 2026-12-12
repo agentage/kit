@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { type OpsIo } from './ops-commands.js';
 import {
@@ -21,6 +22,13 @@ import { SEGMENT } from './sqlite-path.js';
 type Kind = 'heads' | 'conflicts' | 'state';
 type Refs = Map<string, string>;
 type Push = { repo: string; specs: string[]; leases: string[] };
+
+// The old repo may belong to another uid (the git store writes it), and a push runs receive-pack on it.
+// Git runs that command through a shell and drops -c and the environment on the way, so the command itself
+// carries the one exact path as safe; the path is single-quoted for that shell.
+const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
+const receivePack = async (old: string) =>
+  `--receive-pack=git -c ${quoted(`safe.directory=${await realpath(old).catch(() => old)}`)} receive-pack`;
 
 // The value of each ref of the old repo, from the lines of the one read.
 const oldRefs = (lines: string[]): Refs => {
@@ -173,6 +181,7 @@ export const backSync = async (
           'push',
           '--quiet',
           '--atomic',
+          await receivePack(from),
           `file://${from}`,
           ...p.leases,
           ...p.specs,

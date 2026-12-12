@@ -299,6 +299,22 @@ describe('the narrow layout wins the cascade at 800 px', () => {
     expect(own.find((r) => r.media === null)?.body).toContain('display:none');
     expect(own.find((r) => r.media === '(max-width:640px)')?.body).toContain('display:flex');
     expect(own.every((r) => r.layer === null)).toBe(true);
+    const empty = rules.find(
+      (r) => r.selector === '.docs.nav-open .docs-nav.empty:has(.docs-nav-links)'
+    );
+    expect(empty).toEqual(
+      expect.objectContaining({
+        layer: null,
+        media: '(max-width:640px)',
+        body: expect.stringContaining('display:block'),
+      })
+    );
+    const scrim = rules.find(
+      (r) => r.selector.endsWith('.docs-scrim') && r.selector.includes('.empty')
+    );
+    expect(scrim).toEqual(
+      expect.objectContaining({ layer: null, media: '(min-width:641px) and (max-width:1023px)' })
+    );
     const hide = rules.find((r) => r.selector === '.docs-actions,.docs-search kbd');
     expect(hide).toEqual(expect.objectContaining({ layer: null, media: '(max-width:640px)' }));
   });

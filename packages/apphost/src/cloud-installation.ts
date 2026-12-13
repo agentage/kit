@@ -27,6 +27,12 @@ const RowSchema = z.strictObject({
   admin: z.literal(true).optional(),
 });
 
+// An api answered by core: /api/{id}/* is forwarded to AGENTAGE_CORE_URL (cloud-remote.ts).
+const RemoteSchema = z.strictObject({
+  id: z.string().max(48).regex(NAME),
+  origin: z.literal('{core}', { error: 'is {core}, the only remote origin' }),
+});
+
 const ShellSchema = z.strictObject({
   package: PackageNameSchema,
   version: z.never({ error: 'is gone: the program carries the shell version' }).optional(),
@@ -63,6 +69,7 @@ export const CloudInstallationSchema = z.strictObject({
   // the files at /. A host with no primary routes as before.
   primary: z.string().max(48).regex(NAME).optional(),
   extensions: z.array(RowSchema),
+  remotes: z.array(RemoteSchema).max(8).optional(),
   imports: z.array(ImportSchema).optional(),
   access: AccessSchema.optional(),
 });

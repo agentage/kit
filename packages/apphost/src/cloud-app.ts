@@ -12,6 +12,7 @@ import { cloudHealth } from './cloud-health.js';
 import { cloudPageRule } from './cloud-page.js';
 import { partRoutes } from './cloud-parts.js';
 import { recordRoutes } from './cloud-records.js';
+import { type Remote, remoteApi } from './cloud-remote.js';
 import { hostHeaders } from './security-headers.js';
 import { streamRoutes } from './cloud-streams.js';
 import { CLOUD_SIGN_OUT, type CloudSession } from './cloud-session.js';
@@ -31,6 +32,8 @@ export interface CloudParts {
   shell?: Shell | undefined;
   // The access key of installation.json: only that role gets the routes after the public ones.
   access?: CloudAccess | undefined;
+  // The remote api rows: /api/{id}/* of these ids goes to core.
+  remote?: Remote | undefined;
   log: Log;
   // The fetch of auth calls: the exchange, the sign-out, the metadata mirror.
   fetcher?: typeof fetch | undefined;
@@ -73,6 +76,7 @@ export const cloudApp = (parts: CloudParts): Express => {
   if (parts.access) app.use(accessGate(parts.access, parts.session));
   shellRoutes(app, parts);
   app.use(streamRoutes(parts.discovery, parts.session.swap));
+  if (parts.remote) app.use(remoteApi(parts.remote, parts.session, parts.fetcher));
   app.use(partRoutes(parts.discovery, parts.session));
   if (parts.shell) shellFiles(app, parts.shell, cloudPageRule(parts.discovery));
   app.use(notFound);

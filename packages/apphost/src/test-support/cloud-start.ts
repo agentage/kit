@@ -21,7 +21,7 @@ export interface Answer {
 export const callAt = (
   port: number,
   path: string,
-  o: { method?: string; headers?: Record<string, string> } = {}
+  o: { method?: string; headers?: Record<string, string>; body?: string } = {}
 ) =>
   new Promise<Answer>((resolve, reject) => {
     const headers = { host: OWN_HOST, ...o.headers };
@@ -33,7 +33,7 @@ export const callAt = (
         res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body }));
       }
     );
-    req.on('error', reject).end();
+    req.on('error', reject).end(o.body);
   });
 
 export interface Rows {
@@ -48,6 +48,8 @@ export interface Rows {
   // The primary extension (D3): its pages are at / and /<page>, its api part the files at /.
   primary?: string;
   access?: Record<string, unknown>;
+  // The remote api rows: ids forwarded to AGENTAGE_CORE_URL.
+  remotes?: string[];
 }
 
 // The two mounted files in a temp folder, and the env of a cloud host on port 0.
@@ -59,10 +61,11 @@ export const cloudEnv = async (rows: Rows, extra: Record<string, string> = {}) =
   const shell = rows.shell && { shell: rows.shell };
   const primary = rows.primary !== undefined && { primary: rows.primary };
   const access = rows.access && { access: rows.access };
+  const remotes = rows.remotes && { remotes: rows.remotes.map((id) => ({ id, origin: '{core}' })) };
   const program = { version: PROGRAM_VERSION };
   await writeFile(
     installationFile,
-    json({ host: 'site', program, ...shell, ...primary, ...access, extensions })
+    json({ host: 'site', program, ...shell, ...primary, ...access, extensions, ...remotes })
   );
   const listed = rows.upstreams.map((u) => ({ ...u, service: u.id }));
   await writeFile(upstreamsFile, json(listed));
@@ -77,10 +80,7 @@ export const cloudEnv = async (rows: Rows, extra: Record<string, string> = {}) =
 };
 
 export interface Started extends CloudHost {
-  call: (
-    path: string,
-    o?: { method?: string; headers?: Record<string, string> }
-  ) => Promise<Answer>;
+  call: (path: string, o?: Parameters<typeof callAt>[2]) => Promise<Answer>;
 }
 
 // A cloud host on port 0 that read every document once; options as the cloud entry takes them.

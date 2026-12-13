@@ -54,6 +54,8 @@ export interface CloudSession {
   // The cached identity read with the role: null when signed out or with no session credential.
   seen(req: CloudRequest): Promise<Seen>;
   swap?: Swap; // only with exchangeAll
+  // The token of a remote api row (cloud-remote.ts): the swap rules on every host.
+  forward: Swap;
   signOut: RequestHandler;
 }
 
@@ -139,9 +141,10 @@ export const createCloudSession = (options: CloudSessionOptions): CloudSession =
         swap: createSwap(exchange, own, issuer !== null, options.serviceIngest, options.adminRows),
       }
     : {};
+  const forward = createSwap(exchange, own, issuer !== null);
   const seen = async (req: CloudRequest) => {
     const credential = credentialOf(req);
     return credential ? identity.seen(credential, addressOf(req)) : null;
   };
-  return { answer, seen, headersFor: headersOf(exchange, own), signOut, ...swap };
+  return { answer, seen, headersFor: headersOf(exchange, own), signOut, forward, ...swap };
 };

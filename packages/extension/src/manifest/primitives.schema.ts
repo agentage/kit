@@ -15,6 +15,7 @@ export const FIRST_PARTY_IDS = [
   'root',
   'cloud',
   'market',
+  'marketplace',
   'logs',
   'memory',
   'catalog',

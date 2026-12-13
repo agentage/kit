@@ -135,7 +135,10 @@ describe('the app part (S1.2.2 row 1)', () => {
     expect(issuesOf(market(['extensions', 'extensions']))).not.toEqual([]);
     const only = 'agentage.app.shell: app.shell is only for marketplace in an @agentage/ package';
     expect(issuesOf(withApp({ app: true }, app))).toEqual([only]);
-    expect(issuesOf(market(['extensions'], 'evil-marketplace'))).toEqual([only]);
+    expect(issuesOf(market(['extensions'], 'evil-marketplace'))).toEqual([
+      'name: a first-party id is claimed only by an @agentage/ package',
+      only,
+    ]);
     const pkg = PackageSchema.parse(market(['extensions'])) as ExtensionPackage;
     expect(appOf(pkg)).toEqual(app);
     const row = { ...app, entry: '/app/marketplace/app-1.js', css: '/app/marketplace/app-1.css' };

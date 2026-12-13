@@ -170,12 +170,13 @@ A page that has no navigation row is declared in `agentage.app.pages`: a list of
 - With no key, every path is a page (free routes, for an app that shows its own paths) and the status is as before.
 - An entry starts with `/`, has segments of `A-Z a-z 0-9 . _ ~ -` (no `.` or `..`, no empty segment, no end `/`, at most 200 characters) and `*` only as the last segment written `/*`; at most 200 entries. `extension check` and the manifest schema refuse anything else with the rule in the message. A trailing slash and the query of a request do not change the answer.
 
-Two more fields of `agentage.app` put an extension in the shell's own places:
+Three more fields of `agentage.app` put an extension in the shell's own places:
 
-| Field      | Type                       | What the shell does                                                                                                                                                   |
-| ---------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pinned`   | `boolean`, default `false` | Lists the row in the first group of the left panel, above Apps, with no heading, by `order`, then title. For an extension a host installs with the shell (an inbox).  |
-| `settings` | `{ title?, path }`         | One entry under "Extensions" in the settings dialog (`title`, else the app title). Choosing it closes the dialog and opens `/{id}/{path}`; the page is the app's own. |
+| Field      | Type                       | What the shell does                                                                                                                                                                               |
+| ---------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pinned`   | `boolean`, default `false` | Lists the row in the first group of the left panel, above Apps, with no heading, by `order`, then title. For an extension a host installs with the shell (an inbox).                              |
+| `settings` | `{ title?, path }`         | One entry under "Extensions" in the settings dialog (`title`, else the app title). Choosing it closes the dialog and opens `/{id}/{path}`; the page is the app's own.                             |
+| `shell`    | `["extensions"]`           | Only for the id `marketplace` of an `@agentage/` package: asks for the user's extension switches (the shell api comes with the shell change). An app host or cli of an older kit refuses the key. |
 
 ```json
 "agentage": { "app": { "title": "Inbox", "icon": "bell", "pinned": true } }

@@ -81,8 +81,10 @@ const presentedOf = (
 };
 
 // Admin is probed only where it can be held (a cookie, a session JWT) and only on /api.
-const levelsOf = (kind: InputKind, part: SwapPart): Access[] => {
+// A cookie on a row with `admin: true` asks the plain admin token alone: a refusal never falls to write.
+const levelsOf = (kind: InputKind, part: SwapPart, wide: boolean): Access[] => {
   if (part !== 'api') return ['held'];
+  if (kind === 'cookie' && wide) return ['wide'];
   if (kind === 'cookie') return ['admin', 'write'];
   return kind === 'session-jwt' ? ['admin', 'held'] : ['held'];
 };
@@ -106,7 +108,13 @@ const limitedTo = (err: unknown) => {
 
 // The upstream gets Bearer aga_<xt> of target.id or nothing (a named service ingest: its svc_ token); a refused credential is never anonymous.
 export const createSwap =
-  (exchange: Exchange, own: string, signIn: boolean, ingest: ServiceIngest = {}): Swap =>
+  (
+    exchange: Exchange,
+    own: string,
+    signIn: boolean,
+    ingest: ServiceIngest = {},
+    wide: ReadonlySet<string> = new Set()
+  ): Swap =>
   async (req, target) => {
     const service = target.part === 'api' && serviceTokenOf(req, target.id, ingest);
     if (service) return { ...bareHeaders(req.headers), authorization: `Bearer ${service}` };
@@ -114,7 +122,7 @@ export const createSwap =
     const rest = bareHeaders(req.headers);
     if (!presented) return rest;
     const { credential, kind } = presented;
-    const levels = levelsOf(kind, target.part);
+    const levels = levelsOf(kind, target.part, wide.has(target.id));
     const call = exchange.outcome(credential, target.id, levels, addressOf(req), kind);
     const outcome = await call.catch((err: unknown) => Promise.reject(limitedTo(err)));
     if (!outcome) throw refusal(outcome, own, target);

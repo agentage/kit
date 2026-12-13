@@ -5,7 +5,7 @@ import { cloudApp } from './cloud-app.js';
 import { ROUTER_PART } from './cloud-health.js';
 import { type Drain, drainOf } from './cloud-drain.js';
 import { createCloudDiscovery, type DiscoveryOptions } from './cloud-discovery.js';
-import { cloudEnvOf, programOf } from './cloud-env.js';
+import { type CloudEnv, cloudEnvOf, programOf } from './cloud-env.js';
 import { readCloudFiles } from './cloud-files.js';
 import { type CloudRows } from './cloud-installation.js';
 import { type ServiceIngest } from './cloud-ingest.js';
@@ -56,6 +56,16 @@ export interface CloudHostOptions {
 const ingestOf = ({ extensions }: Pick<CloudRows, 'extensions'>): ServiceIngest =>
   Object.fromEntries(extensions.flatMap((r) => (r.serviceIngest ? [[r.id, r.serviceIngest]] : [])));
 
+const adminRowsOf = ({ extensions }: Pick<CloudRows, 'extensions'>): Set<string> =>
+  new Set(extensions.flatMap((r) => (r.admin ? [r.id] : [])));
+
+// The plain admin token is asked only on the exchange-all path and only with the router key.
+const checkAdminRows = (rows: Set<string>, env: CloudEnv) => {
+  if (rows.size === 0 || (env.exchangeAll && env.routerKey)) return;
+  const need = 'needs AGENTAGE_EXCHANGE_ALL=1 and AGENTAGE_ROUTER_KEY_FILE';
+  throw new Error(`${env.installationFile}: a row with admin: true ${need}`);
+};
+
 // Env and files checked, the first combine done: a throw here refuses the start.
 const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   const env = cloudEnvOf(environment);
@@ -66,6 +76,8 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   const { files, shell } = read;
   if (files.installation.access && env.issuer === null)
     throw new Error(`${env.installationFile}: access needs a sign-in service (AGENTAGE_ISSUER)`);
+  const adminRows = adminRowsOf(files.installation);
+  checkAdminRows(adminRows, env);
   const entries = entriesOf(files);
   // The discovery is made below; the feed reads it only once a page connects.
   const events = shellEvents(HEARTBEAT_MS, () => discovery.current().document);
@@ -100,6 +112,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     exchangeBudget,
     ...(routerKey && { routerKey }),
     serviceIngest: ingestOf(installation),
+    adminRows,
     log,
     ...fetcher,
   });

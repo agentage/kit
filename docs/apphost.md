@@ -52,6 +52,16 @@ The optional key `access` keeps a host for one auth role. Example: `"access": { 
 
 `/health`, the host and router documents, the record routes, the auth metadata mirror and `POST /shell/sign-out` stay open to all. A 403 or 302 of the gate has `Cache-Control: no-store`. The shell reads a 403 session as no session, so it never shows a signed-in frame. A host with no `access` key answers as before.
 
+### The plain admin token (`"admin": true`)
+
+A row of a host with `access.role` `admin` may carry `"admin": true`. For that row, a cookie session gets auth's plain `admin` token instead of `<id>:admin`. The extension accepts it on its `admin` routes only ([build-an-extension.md](build-an-extension.md) "The plain admin scope").
+
+- The start and `--check` refuse the flag on a host whose `access.role` is not `admin`. The start also refuses it without `AGENTAGE_EXCHANGE_ALL=1` and `AGENTAGE_ROUTER_KEY_FILE`.
+- The router asks `{ "extension": "<id>", "access": "admin", "wide": true }` with the router key. It asks only this level: a refusal never falls back to `write`.
+- An answer whose token scope is not exactly `admin` is a refusal (403, kept 240 s). So an auth that ignores `wide` never gives the row an `<id>:admin` token.
+- A PAT, a session JWT, an OAuth bearer and every row without the flag are exchanged as before.
+- The cache key holds the level, so the plain token of one row never reaches another row.
+
 ## Exchange of every credential (`AGENTAGE_EXCHANGE_ALL`)
 
 `AGENTAGE_EXCHANGE_ALL=1` turns it on; unset or `0` keeps today's rules (only a session cookie or a desktop bearer on `/api/{id}/*` is exchanged, a PAT and git Basic pass as sent). Any other value refuses the start. With it on, the router forwards to a part only `Authorization: Bearer aga_<xt>`: auth's 5 minute token (`jti` `xt_`) of that one id, from `POST /account/extension-token`.

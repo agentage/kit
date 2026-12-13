@@ -65,6 +65,16 @@ const primaryRefusals = (doc: CloudInstallation): Refusal[] => {
   return out;
 };
 
+// The plain admin token opens every extension's admin routes: only an admin-only host may ask for it.
+const adminRefusals = (doc: CloudInstallation): Refusal[] =>
+  doc.access?.role === 'admin'
+    ? []
+    : doc.extensions.flatMap((row, i) =>
+        row.admin
+          ? [{ path: `extensions[${i}].admin`, message: 'needs access.role admin on this host' }]
+          : []
+      );
+
 const pathOf = (path: PropertyKey[]) =>
   path
     .map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`))
@@ -86,6 +96,7 @@ const fileRefusals = (doc: CloudInstallation, folder?: string): Refusal[] => {
     ...doc.extensions.flatMap(rowRefusals(doc, seen)),
     ...pagesRefusals(doc),
     ...primaryRefusals(doc),
+    ...adminRefusals(doc),
   ];
 };
 

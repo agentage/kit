@@ -23,6 +23,8 @@ const RowSchema = z.strictObject({
     .array(z.string().regex(/^\/[a-z0-9/_-]*$/))
     .max(4)
     .optional(),
+  // A cookie session gets auth's plain admin token for this row; only on a host of access.role admin.
+  admin: z.literal(true).optional(),
 });
 
 const ShellSchema = z.strictObject({

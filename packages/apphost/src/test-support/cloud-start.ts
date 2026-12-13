@@ -37,7 +37,12 @@ export const callAt = (
   });
 
 export interface Rows {
-  extensions: { id: string; expose?: Record<string, string>; serviceIngest?: string[] }[];
+  extensions: {
+    id: string;
+    expose?: Record<string, string>;
+    serviceIngest?: string[];
+    admin?: boolean;
+  }[];
   upstreams: { id: string; address: string }[];
   shell?: { package: string };
   // The primary extension (D3): its pages are at / and /<page>, its api part the files at /.

@@ -146,6 +146,20 @@ describe('postSqliteMigrations: the files of the own SQLite databases to the dat
     ]);
   });
 
+  it('a global sqlite database goes too for a system extension, never a global postgres one', async () => {
+    const system = validateManifest({ ...PKG, agentage: { ...PKG.agentage, system: true } });
+    const { log } = recordedLog();
+    const dir = await packageOf();
+    expect(await postSqliteMigrations(system, dir, target(), log)).toEqual([
+      'lite',
+      'plain',
+      'shared',
+    ]);
+    expect(sent.at(-1)?.url).toBe(`${URL}/v1/migrate/shared`);
+    sent = [];
+    expect(await postPostgresMigrations(system, dir, target(), log)).toEqual(['both', 'pg']);
+  });
+
   it('a refusal of the service stops the job with the route, the status and the reason; the key is never in it', async () => {
     const dir = await packageOf();
     reply = () =>

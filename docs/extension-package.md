@@ -219,6 +219,12 @@ call runs as the admin login of the extension. That login reaches every row, so 
 user. On `git` the `remote` of the handle carries the door, so a clone or a push reaches the repo of
 that user, and `repos()` and `drop()` list and remove its named repos, with a record for each request. A host with no data service throws `LOCAL_ADMIN`.
 
+A `global` sqlite database of an extension with `system` (`true` or the object form) is one set of rows for
+all users. In the cloud its calls go to the system door of the data service with the service key and no
+bearer, from a worker and from a user request alike, and the migrate job posts its migrations too. On a
+local stack (`up --docker`) it is the one `_global` file. It has no `admin()` (`FORBIDDEN` in the cloud).
+Any other `global` database is `UNDECLARED`, and a database of users with no caller is `NO_CALLER`.
+
 A host resolves the values with `resolveShared(own, owners, buckets)` from
 `@agentage/extension/tool`. The buckets map an owner (an extension id or `shared`) to its values.
 It checks each value against the declaring manifest and gives the qualified maps a ctx reads.

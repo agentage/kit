@@ -8,7 +8,7 @@ import { decodeReply, encodeValue } from '../database/value-encoding.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { readManifest } from '../manifest/read-manifest.js';
 import { type Env } from '../runtime/build-info.js';
-import { databaseTypeOf, isGlobalDatabase, ownKey } from '../shared/declared.js';
+import { databaseTypeOf, isGlobalDatabase, isSystemExtension, ownKey } from '../shared/declared.js';
 import { SharedError, type SharedErrorCode } from '../shared/shared-error.js';
 import {
   type Database,
@@ -70,13 +70,14 @@ const checkedText = (name: string, body: WireBody & { op: DbOp }): string => {
 const NO_CALLER_WHY = 'ctx.db() needs a user request; a worker needs the system grant';
 
 // The bearer of the request in scope, read at each call: a handle made in create() serves every user.
-const identityOf = (key: string, name: string): Record<string, string> => {
-  const bearer = currentBearer();
-  if (!bearer) throw fault('NO_CALLER', name, NO_CALLER_WHY);
+// A global database goes to the system door of the service: the key and no bearer, with or without a caller.
+const identityOf = (key: string, name: string, global = false): Record<string, string> => {
+  const bearer = global ? undefined : currentBearer();
+  if (!global && !bearer) throw fault('NO_CALLER', name, NO_CALLER_WHY);
   const agcid = currentAgcid();
   return {
     [SERVICE_HEADER]: key,
-    authorization: `Bearer ${bearer}`,
+    ...(bearer && { authorization: `Bearer ${bearer}` }),
     ...(agcid && { 'x-agentage-agcid': agcid }),
   };
 };
@@ -128,10 +129,11 @@ const doorHeaders = (door?: WireDoor): Record<string, string> =>
   door ? { [ADMIN.reason]: door.reason, [ADMIN.user]: door.user } : {};
 
 const callOf =
-  (t: DataTarget, door?: WireDoor) => async (name: string, op: DbOp, body: WireBody) => {
+  (t: DataTarget, door?: WireDoor, global = false) =>
+  async (name: string, op: DbOp, body: WireBody) => {
     const headers = {
       'content-type': 'application/json',
-      ...identityOf(t.key, name),
+      ...identityOf(t.key, name, global),
       ...doorHeaders(door),
     };
     const text = checkedText(name, { op, ...body });
@@ -181,15 +183,21 @@ const facade = (call: Call, name: string, admin: Database['admin']): Database =>
   batch: async (steps) => void (await call(name, 'batch', { steps: steps.map(stepOf) })),
 });
 
-// The service serves an own user database for now: the rest is refused with its codes.
+// The service serves an own user database, and a global sqlite one of a system extension: the rest is refused.
 const ownType = (pkg: ExtensionPackage, name: string) => {
   if (name.includes('.'))
     throw fault('UNDECLARED', name, 'a shared database is not served in the cloud yet');
   const entry = ownKey(pkg.agentage.databases, name);
   if (!entry) throw fault('UNDECLARED', name, `${pkg.agentage.id} declares no such database`);
-  if (isGlobalDatabase(entry))
-    throw fault('UNDECLARED', name, 'a global database is not served in the cloud yet');
-  return databaseTypeOf(entry, 'cloud');
+  const type = databaseTypeOf(entry, 'cloud');
+  if (!isGlobalDatabase(entry)) return type;
+  if (!isSystemExtension(pkg.agentage) || type !== 'sqlite')
+    throw fault(
+      'UNDECLARED',
+      name,
+      'only a global sqlite database of a system extension is served'
+    );
+  return 'global' as const;
 };
 
 // ctx.db() of a cloud part: each call goes to the data service of its app host over HTTP.
@@ -202,7 +210,14 @@ export const dataDatabases = (pkg: ExtensionPackage, target: DataTarget): Databa
       ? gitDatabase(target.url, name, headers, admin, gitRequest(target, name, door))
       : facade(callOf(target, door), name, admin);
   };
-  return (name) => handle(name);
+  // One set of rows for all users, with no admin door.
+  const global = (name: string): Database => {
+    const shut = (): never => {
+      throw fault('FORBIDDEN', name, 'a global database has no admin door');
+    };
+    return facade(callOf(target, undefined, true), name, shut);
+  };
+  return (name) => (ownType(pkg, name) === 'global' ? global(name) : handle(name));
 };
 
 // The service key of a file the name of which every error says; the value is never in a message.

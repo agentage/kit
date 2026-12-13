@@ -5,6 +5,7 @@ import {
   ColorSchema,
   ExtensionIdSchema,
   FIRST_PARTY_IDS,
+  SHELL_API_IDS,
   IconNameSchema,
   PackageNameSchema,
   PackagePathSchema,
@@ -180,6 +181,10 @@ export const PackageSchema = z
   .refine((pkg) => !isFirstParty(pkg.agentage.id) || pkg.name.startsWith('@agentage/'), {
     message: 'a first-party id is claimed only by an @agentage/ package',
     path: ['name'],
+  })
+  .refine((pkg) => !pkg.agentage.app?.shell?.length || mayUseShellApis(pkg), {
+    message: `app.shell is only for ${SHELL_API_IDS.join(', ')} in an @agentage/ package`,
+    path: ['agentage', 'app', 'shell'],
   });
 
 export type CodePart = z.infer<typeof CodePartSchema>;
@@ -189,6 +194,11 @@ export type ExtensionPackage = z.infer<typeof PackageSchema>;
 
 function isOn(part: unknown): boolean {
   return part !== undefined && part !== false;
+}
+
+function mayUseShellApis(pkg: { name: string; agentage: { id: string } }): boolean {
+  const known = (SHELL_API_IDS as readonly string[]).includes(pkg.agentage.id);
+  return known && pkg.name.startsWith('@agentage/');
 }
 
 function isFirstParty(id: string): boolean {

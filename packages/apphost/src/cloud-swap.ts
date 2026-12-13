@@ -110,8 +110,9 @@ const limitedTo = (err: unknown) => {
 // Unverified on purpose: it only picks a plain admin xt_ bearer to pass as sent; the extension verifies it.
 export const plainAdminOf = (req: CloudRequest): string | undefined => {
   const token = /^bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1] ?? '';
-  const { jti, scope } = claimsOf(token);
-  return String(jti).startsWith('xt_') && scope === 'admin' ? token : undefined;
+  const { jti, scope, via, act } = claimsOf(token);
+  const actor = via === 'actor' || act !== undefined;
+  return String(jti).startsWith('xt_') && scope === 'admin' && !actor ? token : undefined;
 };
 
 // The upstream gets Bearer aga_<xt> of target.id, a token passed as sent, or nothing; a refused credential is never anonymous.

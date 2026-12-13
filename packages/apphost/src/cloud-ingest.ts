@@ -17,7 +17,7 @@ export const claimsOf = (token: string): Claims => {
   try {
     const payload = JWT.exec(token.replace(/^aga_/, ''))?.[1] ?? '';
     const claims: unknown = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return typeof claims === 'object' && claims !== null ? claims : {};
+    return typeof claims === 'object' && claims !== null && !Array.isArray(claims) ? claims : {};
   } catch {
     return {};
   }

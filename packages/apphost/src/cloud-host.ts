@@ -80,8 +80,10 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   const adminRows = adminRowsOf(files.installation);
   checkAdminRows(adminRows, env);
   const accepts = new Set(files.installation.accepts ?? []);
-  if (accepts.size > 0 && !env.exchangeAll)
-    throw new Error(`${env.installationFile}: accepts needs AGENTAGE_EXCHANGE_ALL=1`);
+  if (accepts.size > 0 && (!env.exchangeAll || env.issuer === null))
+    throw new Error(
+      `${env.installationFile}: accepts needs AGENTAGE_EXCHANGE_ALL=1 and AGENTAGE_ISSUER`
+    );
   const remote = remoteOf(files.installation, env);
   const entries = entriesOf(files);
   // The discovery is made below; the feed reads it only once a page connects.

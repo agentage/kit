@@ -109,7 +109,7 @@ describe('an exchange token passes as sent only for an id the host accepts', () 
   );
 
   it('a host with no sign-in refuses it like any credential', async () => {
-    const { platform, call } = await start(['platform'], false);
+    const { platform, call } = await start(undefined, false);
     const answer = await call('/api/platform/x', { headers: { authorization: `Bearer ${READ}` } });
     expect([answer.status, platform.seen.length]).toEqual([401, 0]);
   });
@@ -169,6 +169,12 @@ describe('the start refuses an accepts key it cannot keep', () => {
       { accepts: ['platform'] },
       { AGENTAGE_EXCHANGE_ALL: '0' },
       /needs AGENTAGE_EXCHANGE_ALL=1/,
+    ],
+    [
+      'no sign-in service',
+      { accepts: ['platform'] },
+      { AGENTAGE_ISSUER: '' },
+      /and AGENTAGE_ISSUER/,
     ],
   ])('%s', async (_n, rows, env, error) => {
     const files = {

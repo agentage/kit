@@ -57,3 +57,17 @@ export type { AppNavEntry, AppNavItem } from './host/host.types.js';
 export { runAction } from './chrome/run-action.js';
 export { DEFAULT_SITE, siteOf } from './host/site.js';
 export { readStore, writeStore } from './lib/storage.js';
+export {
+  createPreferences,
+  PreferencesError,
+  type PreferencesSnapshot,
+  type PreferencesStatus,
+  type PreferencesStore,
+  type PreferenceUpdate,
+} from './host/preferences.js';
+export {
+  PREFERENCES_TIMEOUT_MS,
+  PREFERENCES_URL,
+  type PreferenceDocument,
+  type StoredPreference,
+} from './host/preferences-wire.js';

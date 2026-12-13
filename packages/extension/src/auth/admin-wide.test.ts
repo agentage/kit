@@ -124,6 +124,7 @@ describe('the plain admin scope of an exchange token', () => {
     // Express may run /both/{x} for /both/me: every matching operation must be admin.
     expect(await status(`${url}/api/probe/both/me`, bearer)).toBe(403);
     expect(await status(`${url}/api/probe/both/1`, bearer)).toBe(200);
+    expect(await status(`${url}/api/probe/caller`, bearer)).toBe(403);
   });
 
   it('refuses a token that is not a short session exchange token', async () => {
@@ -141,6 +142,11 @@ describe('the plain admin scope of an exchange token', () => {
         await status(`${url}/api/probe/admin`, await exchange(claims)),
         JSON.stringify(claims)
       ).toBe(403);
+    // Plain admin beside {id}:read on a token that is no exchange token: refused, fail closed.
+    const mixed = await exchange({ scope: 'admin probe:read', jti: 'tok_1' });
+    expect(await status(`${url}/api/probe/read`, mixed)).toBe(403);
+    const bound = await exchange({ scope: 'admin probe:read' });
+    expect(await status(`${url}/api/probe/read`, bound)).toBe(200);
   });
 
   it('leaves {id}:admin as it was: every route, own too', async () => {

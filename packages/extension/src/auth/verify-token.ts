@@ -35,8 +35,6 @@ const ClaimsSchema = z.object({
 });
 type Claims = z.infer<typeof ClaimsSchema>;
 
-const EXCHANGE_SECONDS = 300;
-
 const unavailable = (message: string) => fail('UNAVAILABLE', message, { retryAfter: 5 });
 
 const invalid = (origin: string, message = 'Invalid token', at = '') =>
@@ -92,15 +90,18 @@ export const grants = (scope: string, id: string, access: Access): boolean => {
   return VERBS.some((verb) => rank(verb) >= rank(access) && held.has(`${id}:${verb}`));
 };
 
-// Plain admin counts only on a short exchange token minted from a session, never a long-lived one.
-export const grantsWide = (claims: Claims, access: Access, wide = false): boolean =>
-  wide &&
-  access === 'admin' &&
-  claims.scope.split(' ').includes('admin') &&
-  claims.jti?.startsWith('xt_') === true &&
-  claims.via === 'session' &&
-  claims.iat !== undefined &&
-  claims.exp - claims.iat <= EXCHANGE_SECONDS;
+const holdsAdmin = (claims: Claims): boolean => claims.scope.split(' ').includes('admin');
+
+// Plain admin is held only by a short exchange token minted from a session, never a long-lived one.
+const isExchange = ({ jti, via, iat, exp }: Claims): boolean =>
+  jti?.startsWith('xt_') === true && via === 'session' && iat !== undefined && exp - iat <= 300;
+
+// A token with plain admin that is no exchange token is refused everywhere, fail closed.
+const allows = (claims: Claims, id: string, access: Access, wide = false) => {
+  if (holdsAdmin(claims) && !isExchange(claims)) return { ok: false, own: false };
+  const own = grants(claims.scope, id, access);
+  return { ok: own || (wide && access === 'admin' && holdsAdmin(claims)), own };
+};
 
 const callerFrom = ({ sub, scope, jti, azp }: Claims, wide: boolean): Caller => {
   const caller = withJti({ sub, scopes: scope.split(' '), ...(wide && azp && { azp }) }, jti);
@@ -117,8 +118,8 @@ export const createTokenCheck =
     const { jti } = claims;
     if (jti !== undefined && !deps.revoked.loaded()) throw unavailable('Revoked list unavailable');
     if (jti !== undefined && deps.revoked.has(jti)) throw invalid(deps.origin, 'Token revoked', at);
-    const own = grants(claims.scope, deps.id, access);
-    if (!own && !grantsWide(claims, access, wide)) throw forbidden(scopeOf(deps.id, access));
+    const { ok, own } = allows(claims, deps.id, access, wide);
+    if (!ok) throw forbidden(scopeOf(deps.id, access));
     // A stale list may miss a revoke: a change waits for a fresh one, a read does not.
     if (jti !== undefined && rank(access) >= rank('write') && !deps.revoked.fresh())
       throw unavailable('Revoked list stale');

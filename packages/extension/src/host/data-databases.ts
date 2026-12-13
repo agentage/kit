@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { currentAgcid } from '../agcid/current.js';
-import { currentBearer } from '../auth/caller-scope.js';
+import { currentActor, currentBearer } from '../auth/caller-scope.js';
 import { type DbOp } from '../database/broker-protocol.js';
 import { repoName } from '../database/database-path.js';
 import { REQUEST_CAPS } from '../database/db-run.js';
@@ -67,19 +67,40 @@ const checkedText = (name: string, body: WireBody & { op: DbOp }): string => {
   return text;
 };
 
-const NO_CALLER_WHY = 'ctx.db() needs a user request; a worker needs the system grant';
+const NO_CALLER_WHY = 'ctx.db() needs a user request; a worker needs ctx.runAs';
 
-// The bearer of the request in scope, read at each call: a handle made in create() serves every user.
-// A global database goes to the system door of the service: the key and no bearer, with or without a caller.
-const identityOf = (key: string, name: string, global = false): Record<string, string> => {
-  const bearer = global ? undefined : currentBearer();
-  if (!global && !bearer) throw fault('NO_CALLER', name, NO_CALLER_WHY);
+const headersOf = (key: string, bearer?: string): Record<string, string> => {
   const agcid = currentAgcid();
   return {
     [SERVICE_HEADER]: key,
     ...(bearer && { authorization: `Bearer ${bearer}` }),
     ...(agcid && { 'x-agentage-agcid': agcid }),
   };
+};
+
+// The bearer of the request in scope, read at each call: a handle made in create() serves every user.
+// A global database goes to the system door of the service: the key and no bearer, with or without a caller.
+// In runAs only SQL calls get a token: a git remote would hand it to the code of the extension.
+const identityOf = (key: string, name: string, global = false): Record<string, string> => {
+  if (global) return headersOf(key);
+  if (currentActor())
+    throw fault('NOT_ALLOWED', name, 'a git database and admin() are not served in runAs');
+  const bearer = currentBearer();
+  if (!bearer) throw fault('NO_CALLER', name, NO_CALLER_WHY);
+  return headersOf(key, bearer);
+};
+
+// A SQL call: the same, or in runAs the token of its user for the verb the service asks of the op.
+const sqlIdentityOf = async (
+  key: string,
+  name: string,
+  op: DbOp,
+  global: boolean,
+  door?: WireDoor
+) => {
+  const actor = currentActor();
+  if (!actor || global || door) return identityOf(key, name, global);
+  return headersOf(key, await actor.token(op === 'run' || op === 'batch' ? 'write' : 'read'));
 };
 
 const isTimeout = (err: unknown) => err instanceof DOMException && err.name === 'TimeoutError';
@@ -133,7 +154,7 @@ const callOf =
   async (name: string, op: DbOp, body: WireBody) => {
     const headers = {
       'content-type': 'application/json',
-      ...identityOf(t.key, name, global),
+      ...(await sqlIdentityOf(t.key, name, op, global, door)),
       ...doorHeaders(door),
     };
     const text = checkedText(name, { op, ...body });

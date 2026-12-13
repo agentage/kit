@@ -132,7 +132,7 @@ Sharing is declared in the manifest only, with no grants in the installation fil
   `<extension id>:read` or `<extension id>:write`; in this version the id is the extension's own id,
   `admin` is refused, there is at least one scope, and none repeats. `parts` defaults to
   `["worker"]` and names parts the manifest has; `api` and `mcp` answer a user, so they are refused.
-  It is a declaration only: the kit has no runtime door for it yet. `isSystemExtension(agentage)`
+  A granted part works for a user with `ctx.runAs` (below). `isSystemExtension(agentage)`
   is true for both forms; `systemGrantOf(agentage)` returns the object form.
 
 `build --push` copies `databases`, `uses` and `system` (`true` or the object form) into the release record
@@ -190,26 +190,28 @@ Every failure of `ctx.setting`, `ctx.secret` and `ctx.db` is a `SharedError` wit
 the same on the cli, through the daemon and through the data service. A SQLite error keeps
 SQLite's own message and never holds a parameter value.
 
-| Code             | Cause                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------ |
-| `UNDECLARED`     | the key, secret or database is not in the manifest                                               |
-| `NO_VALUE`       | declared, but the host gave no value                                                             |
-| `INVALID`        | a stored value does not fit its declaration, or `admin()` got a bad reason or user id            |
-| `UNAVAILABLE`    | the host serves no database, or the channel is closed                                            |
-| `NO_AUTHORIZER`  | a `write` handle on a Node without `setAuthorizer`                                               |
-| `BAD_NAME`       | a database owner or name that is not valid                                                       |
-| `BAD_SQL`        | a general SQL error (syntax, no such table or column, constraint), or a malformed call           |
-| `NOT_ALLOWED`    | the authorizer refused it: `ATTACH`, a schema change on a `write` handle, `PRAGMA`, temp objects |
-| `READ_ONLY`      | a write on a `read` handle                                                                       |
-| `NO_TRANSACTION` | transaction control outside `batch`                                                              |
-| `BUSY`           | the database is locked, or too many calls are open                                               |
-| `TIMEOUT`        | the daemon or the data service did not answer in time                                            |
-| `TOO_LARGE`      | a call or a reply over the caps                                                                  |
-| `QUOTA`          | the database or the user folder is over its size                                                 |
-| `NO_CALLER`      | cloud and a local stack: a call with no user request in scope, on a database of users            |
-| `UNAUTHORIZED`   | cloud only: the data service refused the service key or the user token                           |
-| `FORBIDDEN`      | cloud only: the token has the wrong extension or verb, or admin() on a global database           |
-| `LOCAL_ADMIN`    | `admin()` on a host with no data service: the cli, a test, a child of the daemon                 |
+| Code             | Cause                                                                                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UNDECLARED`     | the key, secret or database is not in the manifest                                                                                                                                                                  |
+| `NO_VALUE`       | declared, but the host gave no value                                                                                                                                                                                |
+| `INVALID`        | a stored value does not fit its declaration, or `admin()` got a bad reason or user id; `runAs` with a bad user or run id                                                                                            |
+| `UNAVAILABLE`    | the host serves no database, or the channel is closed; `runAs` with no or a bad actor key, or auth down                                                                                                             |
+| `NO_AUTHORIZER`  | a `write` handle on a Node without `setAuthorizer`                                                                                                                                                                  |
+| `BAD_NAME`       | a database owner or name that is not valid                                                                                                                                                                          |
+| `BAD_SQL`        | a general SQL error (syntax, no such table or column, constraint), or a malformed call                                                                                                                              |
+| `NOT_ALLOWED`    | the authorizer refused it: `ATTACH`, a schema change on a `write` handle, `PRAGMA`, temp objects; `runAs` inside a user request or another `runAs`, a git database or `admin()` in `runAs`, a call after `fn` ended |
+| `READ_ONLY`      | a write on a `read` handle                                                                                                                                                                                          |
+| `NO_TRANSACTION` | transaction control outside `batch`                                                                                                                                                                                 |
+| `BUSY`           | the database is locked, or too many calls are open                                                                                                                                                                  |
+| `TIMEOUT`        | the daemon or the data service did not answer in time                                                                                                                                                               |
+| `TOO_LARGE`      | a call or a reply over the caps                                                                                                                                                                                     |
+| `QUOTA`          | the database or the user folder is over its size                                                                                                                                                                    |
+| `NO_CALLER`      | cloud and a local stack: a call with no user request in scope, on a database of users                                                                                                                               |
+| `UNAUTHORIZED`   | cloud only: the data service refused the service key or the user token                                                                                                                                              |
+| `FORBIDDEN`      | cloud only: the token has the wrong extension or verb, or admin() on a global database; on every host: `runAs` in a part the manifest grant does not name, or a verb outside `system.scopes`                        |
+| `LOCAL_ADMIN`    | `admin()` on a host with no data service: the cli, a test, a child of the daemon                                                                                                                                    |
+| `CONSENT_NEEDED` | `runAs`: the user gave no grant, revoked it, or the grant lacks the scope (auth refused the mint)                                                                                                                   |
+| `RATE_LIMITED`   | `runAs`: auth asks to wait; `retryAfterS` on the error says how long                                                                                                                                                |
 
 `ctx.db(name).admin(reason, { user })` is the same database through the admin door of the data service.
 The request needs a token with the `admin` scope of the extension. The data service writes a record for
@@ -224,6 +226,34 @@ all users. In the cloud its calls go to the system door of the data service with
 bearer, from a worker and from a user request alike, and the migrate job posts its migrations too. On a
 local stack (`up --docker`) it is the one `_global` file. It has no `admin()` (`FORBIDDEN` in the cloud).
 In the cloud and on a local stack, any other `global` database is `UNDECLARED`, and a database of users with no caller is `NO_CALLER`. On a machine the daemon serves every global database.
+
+### ctx.runAs
+
+A part with no user request (a worker) works for one user who granted the extension:
+
+```ts
+const { granted } = await ctx.grantFor(sub); // asks auth, mints nothing
+if (granted)
+  await ctx.runAs(sub, { run: 'nightly-digest' }, async () => {
+    const rows = await ctx.db('notes').all('SELECT id FROM notes'); // the rows of sub only
+  });
+// a refused mint rejects the ctx.db() call: CONSENT_NEEDED, RATE_LIMITED (retryAfterS), UNAVAILABLE
+```
+
+- Only a part in `system.parts` of the object form calls it (else `FORBIDDEN`); `system: true` has no
+  grant. Inside a user request, or inside another `runAs`, it is `NOT_ALLOWED`.
+- `sub` follows the user id rule; `run` is a stable id of the job (`[A-Za-z0-9][A-Za-z0-9._-]{0,63}`):
+  auth admits 3 run ids for one user in 5 minutes. Bad values are `INVALID`, before any call.
+- In the cloud each SQL call carries a 300 s actor token of `sub` from auth (`/account/actor-token`
+  with the actor key). `run` and `batch` need `<id>:write`, `all` and `get` take `read` (or a held
+  `write`); a verb outside `system.scopes` is `FORBIDDEN` with no call to auth. The kit holds one
+  token per user, verb and run, renews it when 120 s or less remain (no call from `fn` is needed),
+  and concurrent calls share one mint. A refused mint leaves nothing held, so a revoke shows at the
+  first call after the held token ends (5 minutes at most). Auth down is `UNAVAILABLE`, never "no grant".
+- The token never reaches `fn`: no `ctx.auth`, no header, no log. A `git` database and `admin()` are
+  `NOT_ALLOWED` inside `runAs` in this version. A `global` database works as outside.
+- A call after `fn` has ended (a timer left behind) is `NOT_ALLOWED`.
+- `createTestContext()` runs `fn` and grants every user.
 
 A host resolves the values with `resolveShared(own, owners, buckets)` from
 `@agentage/extension/tool`. The buckets map an owner (an extension id or `shared`) to its values.

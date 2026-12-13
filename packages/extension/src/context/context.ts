@@ -1,4 +1,5 @@
 import { requestScope, sigtermOnce } from '../agcid/current.js';
+import { runAsOf, type ActorSource, type RunAs } from '../auth/run-as.js';
 import { callerOf, type Caller } from '../auth/token-check.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { storeOf } from '../manifest/parts.js';
@@ -34,7 +35,7 @@ export interface PlatformInfo {
 export const NO_PLATFORM: PlatformInfo = Object.freeze({ issuer: '', audience: '' });
 
 // The kit's subset of the host ctx; settings, secrets, setting(), secret() and db() come from Shared.
-export interface PartContext extends Shared {
+export interface PartContext extends Shared, RunAs {
   readonly extension: Readonly<ExtensionInfo>;
   // api only: who called, as the token check found it; null on a public route and in other parts.
   readonly auth: { caller(request: object): Caller | null };
@@ -95,6 +96,8 @@ export interface ContextInput {
   shared?: SharedValues;
   // ctx.db(name); left out, ctx.db() throws UNAVAILABLE.
   databases?: DatabaseProvider;
+  // The tokens of ctx.runAs; left out, runAs in a granted part throws UNAVAILABLE.
+  actor?: ActorSource;
   platform?: PlatformInfo;
   // The part's /health checks, the same object the health handler reads.
   checks?: Record<string, HealthCheck>;
@@ -126,12 +129,15 @@ export const createContext = (input: ContextInput): PartContext => {
   });
   const span = createSpan(log);
   const platform = Object.freeze({ ...(input.platform ?? NO_PLATFORM) });
+  const { runAs, grantFor } = runAsOf(pkg, part, input.actor);
   return Object.freeze({
     extension,
     auth,
     log,
     span,
     ...members,
+    runAs,
+    grantFor,
     store: store ?? NO_STORE,
     platform,
     exit: exitAfterAnswer(input.onExit),

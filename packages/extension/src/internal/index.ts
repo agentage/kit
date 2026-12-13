@@ -1,7 +1,16 @@
 // The kit modules the app host program (@agentage/apphost) builds on; not a public api.
 export { agcidMiddleware } from '../agcid/scope.js';
 export { download } from '../api/download.js';
-export { currentBearer, currentCaller, runAsCaller } from '../auth/caller-scope.js';
+export {
+  currentActor,
+  currentBearer,
+  currentCaller,
+  runAsActor,
+  runAsCaller,
+} from '../auth/caller-scope.js';
+export { actorClient, type ActorClient, type Grant } from '../auth/actor-client.js';
+export { actorTokens, RENEW_MS } from '../auth/actor-tokens.js';
+export { ACTOR_ENV, actorFromEnv, runAsOf, type ActorSource, type RunAs } from '../auth/run-as.js';
 export { rank } from '../auth/token-check.js';
 export { remoteKeys } from '../auth/verify-token.js';
 export { type ApiContext } from '../api/routes.js';

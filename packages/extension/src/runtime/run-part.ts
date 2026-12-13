@@ -6,6 +6,7 @@ import { settingsFromEnv } from '../context/settings.js';
 import { DEFAULT_RECORD_FILE, loadRecord } from '../discovery/discovery.js';
 import { type ExtensionRecord } from '../discovery/discovery.schema.js';
 import { declaredScopes, partAuth, platformOf } from '../auth/part-auth.js';
+import { actorFromEnv } from '../auth/run-as.js';
 import { readOpenapi } from '../discovery/openapi.js';
 import { createLog, type Log } from '../log/log.js';
 import { type HealthCheck } from '../health/health.js';
@@ -98,6 +99,7 @@ const contextFor = (
     secrets: start.secrets,
     shared: start.shared,
     platform: platformOf(start.env),
+    actor: actorFromEnv(start.env, start.pkg.agentage.id, platformOf(start.env).issuer),
     checks,
   });
 

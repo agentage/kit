@@ -5,7 +5,7 @@ export type ServiceIngest = Record<string, string[]>;
 
 const JWT = /^[\w-]+\.([\w-]+)\.[\w-]+$/;
 
-const claimsOf = (token: string): { sub?: unknown; jti?: unknown } => {
+export const claimsOf = (token: string): { sub?: unknown; jti?: unknown; scope?: unknown } => {
   try {
     const payload = JWT.exec(token.replace(/^aga_/, ''))?.[1] ?? '';
     return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) ?? {};

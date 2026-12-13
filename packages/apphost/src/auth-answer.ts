@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { fail } from '@agentage/extension/internal';
 import { type Credential } from './cloud-credentials.js';
+import { claimsOf } from './cloud-ingest.js';
 import { ROUTER_KEY_HEADER } from './router-key.js';
 import { type SessionUser } from './session.js';
 
 // held: no access in the body, so auth gives the verb the input holds (a PAT or an OAuth bearer).
-export type Access = 'read' | 'write' | 'admin' | 'held';
+// wide: auth's plain `admin` token (no `{id}:` prefix), only for a row with `admin: true`.
+export type Access = 'read' | 'write' | 'admin' | 'held' | 'wide';
 
 export interface ExchangeAnswer {
   token: string;
@@ -49,6 +51,15 @@ const limitedOf = (res: Response) =>
     limited: Math.min(Math.max(Number(res.headers.get('retry-after')) || 60, 1), 900),
   });
 
+const bodyOf = (id: string, access: Access) => {
+  if (access === 'wide') return { extension: id, access: 'admin', wide: true };
+  return { extension: id, ...(access !== 'held' && { access }) };
+};
+
+// An auth that ignores `wide` answers {id}:admin: a scope other than asked is no token (403, cached).
+const scopeFits = ({ token }: ExchangeAnswer, access: Access) =>
+  (claimsOf(token).scope === 'admin') === (access === 'wide');
+
 const post = (options: AskOptions, credential: Credential, id: string, access: Access) =>
   options
     .fetcher(`${options.issuer}/account/extension-token`, {
@@ -58,7 +69,7 @@ const post = (options: AskOptions, credential: Credential, id: string, access: A
         ...credential,
         ...(options.routerKey && { [ROUTER_KEY_HEADER]: options.routerKey }),
       },
-      body: JSON.stringify({ extension: id, ...(access !== 'held' && { access }) }),
+      body: JSON.stringify(bodyOf(id, access)),
       signal: AbortSignal.timeout(options.timeoutMs),
       // A redirect would send the credential to, and take a token from, another host.
       redirect: 'error',
@@ -75,7 +86,10 @@ export const askAuth = async (
   access: Access
 ): Promise<Outcome> => {
   const res = await post(options, credential, id, access);
-  if (res.status === 201) return answerOf(res);
+  if (res.status === 201) {
+    const answer = await answerOf(res);
+    return scopeFits(answer, access) && answer;
+  }
   // The body of any other status is not read: free the connection.
   void res.body?.cancel().catch(() => undefined);
   if (res.status === 403 || res.status === 400) return false;

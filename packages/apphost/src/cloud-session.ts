@@ -38,6 +38,8 @@ export interface CloudSessionOptions {
   routerKey?: string;
   // The rows with a serviceIngest key: those paths take a service token as sent (cloud-ingest.ts).
   serviceIngest?: ServiceIngest;
+  // The ids of rows with `admin: true`: a cookie session gets auth's plain admin token there.
+  adminRows?: ReadonlySet<string>;
   log?: Log;
 }
 
@@ -133,7 +135,9 @@ export const createCloudSession = (options: CloudSessionOptions): CloudSession =
   const links = { issuer, signIn, signOut: options.signOut ?? true };
   const answer = answerOf(identity, links);
   const swap = options.exchangeAll
-    ? { swap: createSwap(exchange, own, issuer !== null, options.serviceIngest) }
+    ? {
+        swap: createSwap(exchange, own, issuer !== null, options.serviceIngest, options.adminRows),
+      }
     : {};
   const seen = async (req: CloudRequest) => {
     const credential = credentialOf(req);

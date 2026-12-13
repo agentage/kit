@@ -5,8 +5,9 @@ import { type Exchange } from './auth-exchange.js';
 import { addressOf, type CloudRequest, type Credential } from './cloud-credentials.js';
 import { foreignPage, tokenCookie } from './cloud-credentials.js';
 import { claimsOf, type ServiceIngest, serviceTokenOf } from './cloud-ingest.js';
+import { exchangeTokenOf } from './cloud-pass.js';
 
-// AGENTAGE_EXCHANGE_ALL=1: every credential on a part path becomes a 5 min token of that one id (a named service ingest excepted).
+// AGENTAGE_EXCHANGE_ALL=1: every credential on a part path becomes a 5 min token of that one id (a service ingest, a plain admin xt_, an xt_ of that id pass).
 export type SwapPart = 'api' | 'mcp' | 'connector' | 'files';
 export type InputKind = 'cookie' | 'session-jwt' | 'bearer' | 'pat' | 'basic';
 export type SwapTarget = { id: string; part: SwapPart };
@@ -113,7 +114,7 @@ export const plainAdminOf = (req: CloudRequest): string | undefined => {
   return String(jti).startsWith('xt_') && scope === 'admin' ? token : undefined;
 };
 
-// The upstream gets Bearer aga_<xt> of target.id or nothing (a named service ingest: its svc_ token); a refused credential is never anonymous.
+// The upstream gets Bearer aga_<xt> of target.id, a token passed as sent, or nothing; a refused credential is never anonymous.
 export const createSwap =
   (
     exchange: Exchange,
@@ -125,7 +126,8 @@ export const createSwap =
   async (req, target) => {
     const service = target.part === 'api' && serviceTokenOf(req, target.id, ingest);
     const plain = target.part === 'api' && signIn && plainAdminOf(req);
-    const passed = service || plain;
+    const forwarded = target.part === 'api' && signIn && exchangeTokenOf(req, target.id);
+    const passed = service || plain || forwarded;
     if (passed) return { ...bareHeaders(req.headers), authorization: `Bearer ${passed}` };
     const presented = presentedOf(req, target, own, signIn);
     const rest = bareHeaders(req.headers);

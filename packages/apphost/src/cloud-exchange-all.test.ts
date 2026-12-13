@@ -79,7 +79,7 @@ describe('AGENTAGE_EXCHANGE_ALL=1: every credential becomes a token of one id (D
     ]);
   });
 
-  it('a replayed xt_ token (also as a git password) is a 401 at the router, auth never asked', async () => {
+  it('a replayed xt_ token off /api (also as a git password) is a 401 at the router, auth never asked', async () => {
     const { cloud, auth, call } = await start();
     const sent = [`Bearer ${XT}`, basic(XT), 'Bearer', 'Digest x'];
     for (const authorization of sent)

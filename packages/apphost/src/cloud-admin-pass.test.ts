@@ -47,7 +47,7 @@ describe('a plain admin xt_ bearer passes the router unchanged', () => {
   });
 
   it.each([
-    ['an id scope', `Bearer ${xt({ scope: 'core:admin' })}`, '/api/core/x'],
+    ['the scope of another id', `Bearer ${xt({ scope: 'other:admin' })}`, '/api/core/x'],
     ['a scope list with admin', `Bearer ${xt({ scope: 'admin core:read' })}`, '/api/core/x'],
     ['a scope array', `Bearer ${xt({ scope: ['admin'] })}`, '/api/core/x'],
     ['no scope', `Bearer ${xt({})}`, '/api/core/x'],

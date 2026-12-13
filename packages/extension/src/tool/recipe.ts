@@ -1,5 +1,5 @@
 import { type ImagePartKind } from '../manifest/primitives.schema.js';
-import { DATA_VOLUME_LINES, GIT_INSTALL, STORE_DIR } from './container-recipe.js';
+import { DATA_VOLUME_LINES, GIT_INSTALL, STORE_DIR, WORKER_LINES } from './container-recipe.js';
 
 const PART_PORT = 3000;
 
@@ -43,10 +43,11 @@ const gitLines = (git: boolean) => ({
 });
 
 // The one recipe for a Node server part; the staged context holds deps/ (npm ci) and app/ (code).
-export const serverPartRecipe = (part: ImagePartKind, git = false): string =>
+export const serverPartRecipe = (part: ImagePartKind, git = false, worker = false): string =>
   [
     ...BASE,
     ...gitLines(git).env,
+    ...(worker ? WORKER_LINES : []),
     ...APP,
     ...gitLines(git).volume,
     ...RUN,

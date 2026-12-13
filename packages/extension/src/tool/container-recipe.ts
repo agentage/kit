@@ -1,3 +1,5 @@
+import { WORK_ROOT } from '../work/work.js';
+
 export const CONTAINER_PORT = 8080;
 
 // The volume holds the store folder, so its <dir>.lock sibling persists with it.
@@ -5,6 +7,11 @@ export const DATA_VOLUME = '/data';
 export const STORE_DIR = `${DATA_VOLUME}/store`;
 // git-daemon brings git http-backend, which a part serving smart HTTP spawns.
 export const GIT_INSTALL = 'RUN apk add --no-cache git git-daemon';
+// An own worker clones with git into its work folder; /work is the node user's for a named volume.
+export const WORKER_LINES = [
+  'RUN apk add --no-cache git',
+  `RUN mkdir -p ${WORK_ROOT} && chown node:node ${WORK_ROOT}`,
+];
 export const DATA_VOLUME_LINES = [
   `RUN mkdir -p ${DATA_VOLUME} && chown node:node ${DATA_VOLUME}`,
   `VOLUME ${DATA_VOLUME}`,
@@ -49,11 +56,14 @@ interface Stores {
   pglite?: string;
   // A git store: the git binary for the part, its repos on the /data volume.
   git?: boolean;
+  // An own worker (parts.worker.own): git and the /work folder.
+  worker?: boolean;
 }
 
-const runner = ({ pglite, git }: Stores) => [
+const runner = ({ pglite, git, worker }: Stores) => [
   ...runnerEnv(pglite !== undefined || Boolean(git)),
   ...(git ? [GIT_INSTALL] : []),
+  ...(worker ? WORKER_LINES : []),
   'WORKDIR /app',
   'COPY --from=deps /app/node_modules ./node_modules',
   ...(pglite !== undefined

@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
+import { containerRecipe } from './container-recipe.js';
 import { serverPartRecipe } from './recipe.js';
 
 // Runs the recipe's own HEALTHCHECK command with PORT set to a server answering `status`.
@@ -75,5 +76,19 @@ describe('server part recipe', () => {
     expect(git).toContain('VOLUME /data');
     expect(git.indexOf('VOLUME /data')).toBeLessThan(git.indexOf('USER node'));
     expect(recipe).not.toContain('git');
+  });
+
+  it('an own worker part and the one image get git and a /work folder the node user owns', () => {
+    const lines = ['RUN apk add --no-cache git', 'RUN mkdir -p /work && chown node:node /work'];
+    for (const made of [
+      serverPartRecipe('worker', false, true),
+      containerRecipe({ worker: true }),
+    ]) {
+      const all = made.split('\n');
+      for (const line of lines) expect(all.indexOf(line)).toBeLessThan(all.indexOf('USER node'));
+      expect(all).toEqual(expect.arrayContaining(lines));
+    }
+    expect(serverPartRecipe('worker')).not.toContain('/work');
+    expect(containerRecipe({})).not.toContain('git');
   });
 });

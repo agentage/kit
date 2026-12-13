@@ -5,6 +5,7 @@ import { parseObject } from '../context/settings.js';
 import { readOpenapi } from '../discovery/openapi.js';
 import { type Log } from '../log/log.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
+import { type HostPartKind } from '../manifest/parts.js';
 import { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
 import { portFromEnv, type Env } from '../runtime/build-info.js';
 import { GRACE_MS } from '../server/serve.js';
@@ -22,6 +23,18 @@ const TOKEN_ENV = ['AGENTAGE_ISSUER', 'AGENTAGE_AUDIENCE', 'AGENTAGE_ORIGIN'];
 // A limit: a positive integer of ms, else the default.
 const msOf = (value = '', fallback: number): number =>
   /^[1-9][0-9]*$/.test(value) ? Number(value) : fallback;
+
+const HOST_PART_NAMES: readonly HostPartKind[] = ['api', 'mcp', 'worker'];
+
+// AGENTAGE_PARTS=worker: this process runs only the named server parts (the worker as its own service).
+export const partsFromEnv = (value: string | undefined): HostPartKind[] | undefined => {
+  if (value === undefined || value.trim() === '') return undefined;
+  const names = value.split(',').map((name) => name.trim());
+  const bad = names.filter((name) => !(HOST_PART_NAMES as readonly string[]).includes(name));
+  if (bad.length || new Set(names).size !== names.length)
+    throw new Error(`AGENTAGE_PARTS ${value}: a comma list of api, mcp, worker, none repeated`);
+  return names as HostPartKind[];
+};
 
 // The entry's env with its defaults: port 8080, the current folder, loopback.
 export const hostEnvOf = (env: Env) => {
@@ -42,6 +55,7 @@ export const hostEnvOf = (env: Env) => {
     storeOpenMs: msOf(env['AGENTAGE_STORE_OPEN_MS'], STORE_OPEN_MS),
     // G1, G2: the estate's postgres or clickhouse; unset keeps PGlite in dataDir.
     storeUrlFile: env['AGENTAGE_STORE_URL_FILE'] || undefined,
+    parts: partsFromEnv(env['AGENTAGE_PARTS']),
   };
 };
 

@@ -19,6 +19,8 @@ beforeAll(async () => {
   await symlink(join(root, 'u1'), join(root, 'in'));
   await symlink(join(outside, 'later'), join(root, 'dangling'));
   await writeFile(join(root, 'file'), 'x');
+  await writeFile(join(outside, 'secret'), 'x');
+  await symlink(join(outside, 'secret'), join(root, 'to-file'));
 });
 afterAll(() => rm(base, { recursive: true, force: true }));
 beforeEach(() => void delete process.env[WORK_DIR_ENV]);
@@ -69,6 +71,13 @@ describe('workPathIn', () => {
 
   it('is CONFLICT when a part of the path is a file', () => {
     expect(codeOf(() => workPathIn(root, ['file', 'x']))).toBe('CONFLICT');
+    expect(codeOf(() => workPathIn(root, ['file', 'x', 'y']))).toBe('CONFLICT');
+    expect(workPathIn(root, ['file'])).toBe(join(root, 'file'));
+  });
+
+  it('is FORBIDDEN, not CONFLICT, for a link to a file outside', () => {
+    expect(codeOf(() => workPathIn(root, ['to-file']))).toBe('FORBIDDEN');
+    expect(codeOf(() => workPathIn(root, ['to-file', 'x']))).toBe('FORBIDDEN');
   });
 });
 

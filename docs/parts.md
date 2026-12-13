@@ -198,7 +198,8 @@ const same = workPath(user, 'cache', `r${repoId}`); // anywhere, reads the env a
   A dot, a slash or `..` is `VALIDATION_ERROR`. Join a file name such as `repo.git` yourself.
 - The deepest part of the path that exists must resolve inside the root. A link that leads out,
   or a dangling link, is `FORBIDDEN`. Check again after you create a link yourself.
-- With no `AGENTAGE_WORK_DIR`, or a folder that does not exist, a call is `UNAVAILABLE`.
+- With no `AGENTAGE_WORK_DIR`, or a root that is not an existing folder, a call is `UNAVAILABLE`.
+- A path below a part that exists as a file is `CONFLICT`. A link out is `FORBIDDEN` first.
 - `ctx.work` in any part but the worker is `FORBIDDEN` on use. `workPath` reads only the env.
 - `createTestContext({ extension: { part: 'worker' }, workDir })` gives a test folder.
 

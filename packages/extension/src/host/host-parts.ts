@@ -121,11 +121,22 @@ const recordOf = async (h: Hosting, parts: HostPartKind[], mounts: PartMount[]) 
   return hostedRecordOf(h.pkg, h.build, parts, extras);
 };
 
+// A selection keeps the package order; a name the package lacks refuses the start.
+const selectedParts = (pkg: ExtensionPackage, only?: HostPartKind[]): HostPartKind[] => {
+  const all = hostParts(pkg);
+  if (!only) return all;
+  const missing = only.filter((part) => !all.includes(part));
+  if (missing.length)
+    throw new Error(`AGENTAGE_PARTS names ${missing.join(', ')}: not a server part of the package`);
+  return all.filter((part) => only.includes(part));
+};
+
 // The api at /api/{id}/*, the mcp at /mcp/{id}, the app at /app/{id}/*, the jobs; one /health.
 export const hostPartsOf = async (h: Hosting, base: PartAppBase): Promise<HostedParts> => {
-  const parts = hostParts(h.pkg);
+  const parts = selectedParts(h.pkg, h.opts.parts);
   const mounts = await mountsOf(h, parts, base);
-  const row = await appRowIn(h.dir, h.pkg);
+  // The app files go with the api: a worker-only service serves no app.
+  const row = !h.opts.parts || parts.includes('api') ? await appRowIn(h.dir, h.pkg) : undefined;
   const mount = (app: Express) => {
     mountAppBundle(app, h.dir, h.pkg.agentage.id, row);
     mounts.forEach((m) => m.mount(app));

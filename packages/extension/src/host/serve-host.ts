@@ -85,6 +85,7 @@ export const serveHost = async (env: Env, deps: ServeHostDeps = {}): Promise<Ser
     origin,
     platform,
     ...store,
+    ...(at.parts && { parts: at.parts }),
     onExit: hook.onExit,
     ...local,
   };

@@ -61,6 +61,12 @@ describe('manifest: share, uses, databases', () => {
     expect(ExtensionRecordSchema.safeParse(record).error?.issues).toBeUndefined();
   });
 
+  it('takes hostData as table to reason, and refuses a bad table name or a short reason', () => {
+    expect(issuesOf({ hostData: { audit_log: 'the audit row names the caller' } })).toEqual([]);
+    expect(issuesOf({ hostData: { Audit: 'the audit row names the caller' } })).not.toEqual([]);
+    expect(issuesOf({ hostData: { audit: 'too short' } })).not.toEqual([]);
+  });
+
   it('refuses a share the field does not take', () => {
     expect(issuesOf({ settings: { a: { type: 'string', default: '', share: 'write' } } })).toEqual([
       expect.stringMatching(/^settings\.a\.share: /),

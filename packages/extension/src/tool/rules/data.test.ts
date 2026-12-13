@@ -130,9 +130,11 @@ describe('data rule', () => {
     const hostData = {
       audit: 'the audit row names the caller',
       t: 'host rows of the installations',
+      gone: 'a table that moved to a database of users',
     };
     const allowed = await run(files, { ...SPEC_MANIFEST.agentage, hostData });
-    expect(allowed.warnings?.map((w) => w.file)).toEqual(['migrations/001-a.sql']);
+    expect(allowed.warnings?.map((w) => w.file)).toEqual(['migrations/001-a.sql', 'package.json']);
+    expect(allowed.warnings?.[1]?.problem).toContain('hostData names table gone');
   });
 
   it('warns on a user column in a global database, not in a database of users', async () => {
@@ -160,6 +162,8 @@ describe('user columns', () => {
       't account_id 1|t email 1',
     ],
     ['alter table t rename column a to user', 't user 1'],
+    ['alter table t rename a to owner_sub', 't owner_sub 1'],
+    ['create global temporary table x (owner text)', 'x owner 1'],
   ])('%s', (sql, want) => {
     const got = userColumns(sql).map((c) => `${c.table} ${c.column} ${c.line}`);
     expect(got.join('|')).toBe(want);
@@ -170,5 +174,7 @@ describe('user columns', () => {
     'alter table t add constraint owner check (true)',
     "insert into t (user_id) values ('x')",
     'create index on t (user_id)',
+    'alter table t rename to email',
+    'alter table t rename constraint c to owner',
   ])('none in: %s', (sql) => expect(userColumns(sql)).toEqual([]));
 });

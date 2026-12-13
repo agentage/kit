@@ -7,6 +7,7 @@ export const USER_COLUMNS = [
   'user_sub',
   'owner',
   'owner_id',
+  'owner_sub',
   'sub',
   'account',
   'account_id',
@@ -16,7 +17,19 @@ export const USER_COLUMNS = [
 export type UserColumn = { table: string; column: string; line: number };
 
 const NOT_COLUMNS = ['constraint', 'primary', 'unique', 'check', 'foreign', 'exclude', 'like'];
-const SKIP = ['if', 'not', 'exists', 'only', 'or', 'replace', 'temp', 'temporary', 'unlogged'];
+const SKIP = [
+  'if',
+  'not',
+  'exists',
+  'only',
+  'or',
+  'replace',
+  'global',
+  'local',
+  'temp',
+  'temporary',
+  'unlogged',
+];
 const isName = (t: Token | undefined) => t?.kind === 'word' || t?.kind === 'ident';
 const text = (t: Token) => t.text.toLowerCase();
 
@@ -47,10 +60,18 @@ const createdColumns = (s: Token[], from: number): Token[] => {
   return out;
 };
 
+// rename column x to <name> and rename x to <name>; not rename to (a table) or rename constraint.
+const renamedColumn = (s: Token[], i: number): Token[] => {
+  const at = s[i + 1]?.text === 'column' ? i + 2 : i + 1;
+  if (!isName(s[at]) || ['to', 'constraint'].includes(text(s[at]!))) return [];
+  return s[at + 1]?.text === 'to' && isName(s[at + 2]) ? [s[at + 2]!] : [];
+};
+
 // alter table ... add [column] [if not exists] <name>, and rename [column] x to <name>.
 const alteredColumns = (s: Token[], from: number): Token[] =>
   s.flatMap((t, i) => {
     if (i < from || t.kind !== 'word') return [];
+    if (t.text === 'rename') return renamedColumn(s, i);
     if (t.text === 'add') {
       let at = i + 1;
       while (s[at]?.kind === 'word' && ['column', 'if', 'not', 'exists'].includes(s[at]!.text))
@@ -60,9 +81,7 @@ const alteredColumns = (s: Token[], from: number): Token[] =>
         ? [name!]
         : [];
     }
-    return t.text === 'to' && s.slice(from, i).some((w) => w.text === 'rename') && isName(s[i + 1])
-      ? [s[i + 1]!]
-      : [];
+    return [];
   });
 
 const columnsOf = (s: Token[]): { table: string; columns: Token[] } | undefined => {

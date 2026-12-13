@@ -63,17 +63,32 @@ const userFindings = (file: string, sql: string, problem: (t: string, c: string)
     warning: true as const,
   }));
 
+type Found = Finding & { table: string; store: boolean };
+
 // migrations/*.sql is the store; migrations/<engine>/<name>/ is the database <name>.
-const userData = (input: CheckInput, file: string, sql: string): Finding[] => {
+const userData = (input: CheckInput, file: string, sql: string): Found[] => {
   const name = /^migrations\/(?:postgres|sqlite)\/([^/]+)\//.exec(file)?.[1];
+  if (!name) return userFindings(file, sql, STORE_USER).map((f) => ({ ...f, store: true }));
+  if (input.pkg.agentage?.databases?.[name]?.global !== true) return [];
+  const found = userFindings(file, sql, (t, c) => GLOBAL_USER(name, t, c));
+  return found.map((f) => ({ ...f, store: false }));
+};
+
+// hostData allows a store table; an entry that matches no such table is stale and named.
+const allowedOf = (input: CheckInput, found: Found[]): Finding[] => {
   const allowed = input.pkg.agentage?.hostData ?? {};
-  if (!name)
-    return userFindings(file, sql, STORE_USER)
-      .filter((f) => !Object.hasOwn(allowed, f.table))
-      .map(({ table: _t, ...f }) => f);
-  const entry = input.pkg.agentage?.databases?.[name];
-  if (entry?.global !== true) return [];
-  return userFindings(file, sql, (t, c) => GLOBAL_USER(name, t, c)).map(({ table: _t, ...f }) => f);
+  const kept = found
+    .filter((f) => !(f.store && Object.hasOwn(allowed, f.table)))
+    .map(({ table: _t, store: _s, ...f }) => f);
+  const used = new Set(found.filter((f) => f.store).map((f) => f.table));
+  const stale = Object.keys(allowed)
+    .filter((table) => !used.has(table))
+    .map((table) => ({
+      file: 'package.json',
+      problem: `data-store-user: hostData names table ${table}, but no store migration gives it a user column: remove the entry`,
+      warning: true as const,
+    }));
+  return [...kept, ...stale];
 };
 
 // An early warning from the text of the migrations; the runtime checks of the data service are the boundary.
@@ -83,8 +98,13 @@ export const data: CheckRule = {
     const files = await migrationFiles(input.dir);
     const read = files.map(async ([file, dialect]) => {
       const sql = await readFile(join(input.dir, file), 'utf8');
-      return [...sqlFindings(file, sql, dialect), ...userData(input, file, sql)];
+      return { sql: sqlFindings(file, sql, dialect), user: userData(input, file, sql) };
     });
-    return [...globalWrite(input), ...(await Promise.all(read)).flat()];
+    const all = await Promise.all(read);
+    const users = allowedOf(
+      input,
+      all.flatMap((r) => r.user)
+    );
+    return [...globalWrite(input), ...all.flatMap((r) => r.sql), ...users];
   },
 };

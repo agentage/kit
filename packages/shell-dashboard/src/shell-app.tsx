@@ -11,6 +11,7 @@ import {
   navigate,
   replacePath,
   setTab,
+  useAppPreferencePorts,
   SHELL_DOCUMENT,
   useAppBars,
   useHostFeeds,
@@ -56,7 +57,9 @@ export const ShellApp = ({
   const { label, signIn, signOut: out } = signed;
   const bottom = useSyncExternalStore(regions.subscribe, () => regions.info('bottom'));
   // The rows the user did not switch off; until the one read settles, no row and no app shows.
-  const prefs = usePreferencesSnapshot(useShellPreferences(deps, signed));
+  const prefStore = useShellPreferences(deps, signed);
+  const prefs = usePreferencesSnapshot(prefStore);
+  const ports = useAppPreferencePorts(prefStore, row, row && shellFor(row.id));
   const held = prefs.status === 'pending';
   const manager = rows.find(managesSwitches)?.app.title;
   // With no manager installed there is no way back in this shell: the choices then hide nothing.
@@ -100,7 +103,8 @@ export const ShellApp = ({
         access={signed}
         view={view}
         deps={deps}
-        shell={shellFor(row.id)}
+        shell={ports.shell ?? shellFor(row.id)}
+        prefs={ports.prefs}
         route={route.app}
         store={store}
         regions={regions}

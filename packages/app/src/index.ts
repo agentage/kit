@@ -6,6 +6,9 @@ export type {
   AppUser,
   HostAdapter,
   ExtensionInfo,
+  ExtensionSwitches,
+  PreferenceDocument,
+  PreferencesPort,
   ActionItem,
   Notice,
   NoticeKind,
@@ -38,3 +41,4 @@ export { PanelTab, type PanelTabProps } from './panel-tab.js';
 export { Popup, type PopupProps } from './popup.js';
 export { Region, type RegionProps } from './region.js';
 export { createStateStore, useAppState } from './state-store.js';
+export { useAppPreferences, type AppPreferences, type PreferenceChange } from './preferences.js';

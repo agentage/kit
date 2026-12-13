@@ -37,6 +37,34 @@ export interface ShellPort {
   openTab: (type: string, options?: PanelTabOptions) => void;
   // Closes the tab of that type and key; with no key, every tab of that type.
   closeTab: (type: string, key?: string) => void;
+  // The user's extension switches: only for an app whose manifest has app.shell ["extensions"].
+  extensions?: ExtensionSwitches;
+}
+
+// One JSON object per user and extension id, kept by platform on core.
+export type PreferenceDocument = Record<string, unknown>;
+
+// The app's own preferences document, as the shell holds it (one read per page).
+export interface PreferencesPort {
+  // {} when none is stored, or when the shell has no preferences.
+  document: () => PreferenceDocument;
+  // false until the shell's one read succeeded; save then rejects and writes nothing.
+  ready: () => boolean;
+  // One PUT of the whole document; on a 412 the update runs again on the stored one, once.
+  save: (
+    update: (current: PreferenceDocument) => PreferenceDocument
+  ) => Promise<PreferenceDocument>;
+  subscribe: (listener: () => void) => () => void;
+}
+
+// The shell document { enabled: { "<id>": boolean } }: "off for me" hides that id's nav row and app.
+export interface ExtensionSwitches {
+  // The stored choice; null when none is stored (on).
+  get: (id: string) => boolean | null;
+  // true or false stores the choice, null removes it; one PUT of the shell document.
+  set: (id: string, enabled: boolean | null) => Promise<void>;
+  ready: () => boolean;
+  subscribe: (listener: () => void) => () => void;
 }
 
 export type PopupSize = 'sm' | 'md' | 'lg';
@@ -177,4 +205,6 @@ export interface AppContextValue {
   view: ViewSource;
   store: StateStore;
   regions: RegionHost;
+  // Absent in an older shell: useAppPreferences then gives {} and is not ready.
+  prefs?: PreferencesPort;
 }

@@ -4,6 +4,7 @@ import {
   type AppContextValue,
   type AppRoute,
   type HostAdapter,
+  type PreferencesPort,
   type RegionHost,
   type ShellPort,
   type StateStore,
@@ -22,6 +23,7 @@ interface Props {
   route: AppRoute;
   store: StateStore;
   regions: RegionHost;
+  prefs?: PreferencesPort;
   // Runs when this build of the app leaves (close, another app, a new build, a crash).
   onEnd?: () => void;
 }
@@ -54,11 +56,12 @@ export const AppRoot = ({
   route,
   store,
   regions,
+  prefs,
   onEnd,
 }: Props) => {
   const value = useMemo<AppContextValue>(
-    () => ({ id, route, host, view, shell, store, regions }),
-    [id, route, host, view, shell, store, regions]
+    () => ({ id, route, host, view, shell, store, regions, ...(prefs && { prefs }) }),
+    [id, route, host, view, shell, store, regions, prefs]
   );
   return (
     <AppContext.Provider value={value}>

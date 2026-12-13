@@ -1,4 +1,11 @@
-import type { AppRoute, RegionHost, ShellPort, StateStore, ViewSource } from '@agentage/app';
+import type {
+  AppRoute,
+  PreferencesPort,
+  RegionHost,
+  ShellPort,
+  StateStore,
+  ViewSource,
+} from '@agentage/app';
 import { useMemo } from 'react';
 import { adapterFor } from '../host/host-adapter.js';
 import type { ExtensionRow, Session, ShellDeps } from '../host/host.types.js';
@@ -15,6 +22,7 @@ interface Props {
   route: AppRoute;
   store: StateStore;
   regions: RegionHost;
+  prefs?: PreferencesPort;
   onEnd?: () => void;
 }
 

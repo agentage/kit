@@ -79,3 +79,8 @@ export {
   visibleRows,
 } from './host/enabled-rule.js';
 export { usePreferencesSnapshot, useShellPreferences } from './host/use-shell-preferences.js';
+export {
+  extensionSwitchesOf,
+  preferencesPortOf,
+  useAppPreferencePorts,
+} from './host/preference-ports.js';

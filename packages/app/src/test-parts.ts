@@ -5,6 +5,8 @@ import type {
   HostAdapter,
   Notice,
   PageLink,
+  PreferenceDocument,
+  PreferencesPort,
   RegionHost,
   RegionInfo,
   RegionName,
@@ -111,4 +113,20 @@ export const useRegionHost = (
     listeners.forEach((fn) => fn());
   };
   return [host, ref];
+};
+
+// The app's preferences in memory: ready, and each save replaces the document at once.
+export const createTestPreferences = (initial: PreferenceDocument = {}): PreferencesPort => {
+  let doc = initial;
+  const listeners = new Set<() => void>();
+  return {
+    document: () => doc,
+    ready: () => true,
+    save: async (update) => {
+      doc = update(doc);
+      listeners.forEach((fn) => fn());
+      return doc;
+    },
+    subscribe: (fn) => (listeners.add(fn), () => void listeners.delete(fn)),
+  };
 };

@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAppPreferences, useAppShell } from '@agentage/app';
 import { createView, type Discovery } from '@agentage/shell-core';
 import { ShellApp } from './shell-app.js';
 import { DOC, Fixture, Probe, fakeHost } from '@agentage/shell-core/test-support';
@@ -42,16 +43,19 @@ const MANAGED: Discovery = {
 // The shell on `path` of a host of `kind`; `prefs` answers the one preferences read.
 const start = async (
   path: string,
-  prefs: () => Response | Promise<Response>,
+  prefs: (url: string, init?: RequestInit) => Response | Promise<Response>,
   kind = 'cloud',
   doc: Discovery = MANAGED
 ) => {
   const host = fakeHost(structuredClone(doc), { user: { id: 'u1' }, host: { kind } });
   host.modules.set('/app/probe/app-1.js', Probe);
   host.modules.set('/app/fixture/app-1.js', Fixture);
+  host.modules.set('/app/throws/app-1.js', Switcher);
   const base = host.deps.fetch;
   const fetchImpl = (async (input, init) =>
-    String(input) === PREFS ? prefs() : base(input, init)) as typeof fetch;
+    String(input).startsWith('/api/platform/preferences')
+      ? prefs(String(input), init)
+      : base(input, init)) as typeof fetch;
   history.replaceState(null, '', path);
   const div = Object.assign(document.createElement('div'), { id: 'host' });
   document.body.append(div);
@@ -68,6 +72,17 @@ const start = async (
   await flush();
   await flush();
   return host;
+};
+
+// A lab app: what it may switch, its own document, and a button that switches fixture off.
+const Switcher = () => {
+  const { extensions } = useAppShell();
+  const { data } = useAppPreferences();
+  return (
+    <div data-switcher={extensions ? 'yes' : 'no'} data-own={JSON.stringify(data)}>
+      <button onClick={() => void extensions?.set('fixture', false)}>Switch fixture off</button>
+    </div>
+  );
 };
 
 beforeEach(() => {
@@ -154,5 +169,62 @@ describe('preferences unavailable: everything visible, no error surface', () => 
     expect(location.pathname).toBe('/fixture');
     expect(navTitles()).toEqual(['Fixture', 'Marketplace']);
     expect(document.querySelector('#nav')?.hasAttribute('data-pending')).toBe(false);
+  });
+});
+
+describe('the app api of preferences', () => {
+  // The throws row with app.shell, under the id marketplace (or another id, which gets nothing).
+  const managed = (id = 'marketplace') => {
+    const doc = structuredClone(DOC);
+    doc.extensions = doc.extensions.map((x) =>
+      x.id === 'throws' ? { ...x, id, app: { ...x.app!, shell: ['extensions' as const] } } : x
+    );
+    return doc;
+  };
+  const list = (body: unknown[]) => () => json({ success: true, data: body });
+  const own = {
+    extensionId: 'throws',
+    data: { view: 'grid' },
+    etag: '"t1"',
+    updatedAt: '2026-12-13T10:00:00.000Z',
+  };
+
+  it('an app without app.shell gets no switches, and its own document only', async () => {
+    await start('/throws', list([own]), 'cloud', DOC);
+    const app = main().querySelector('[data-switcher]');
+    expect(app?.getAttribute('data-switcher')).toBe('no');
+    expect(app?.getAttribute('data-own')).toBe('{"view":"grid"}');
+  });
+
+  it('a served row of another id with app.shell gets no switches', async () => {
+    await start('/throws', list([]), 'cloud', managed('throws'));
+    expect(main().querySelector('[data-switcher]')?.getAttribute('data-switcher')).toBe('no');
+  });
+
+  it('the manager app switches a row off: one PUT of the shell document, the nav drops it', async () => {
+    const saved = { ...own, extensionId: 'shell', data: { enabled: { fixture: false } } };
+    const puts: unknown[] = [];
+    const answer = (url: string, init?: RequestInit) => {
+      if (url === PREFS) return json({ success: true, data: [] });
+      puts.push({ url, ...init?.headers, body: JSON.parse(String(init?.body)) });
+      return json({ success: true, data: saved }, 201);
+    };
+    await start('/marketplace', answer, 'cloud', managed());
+    expect(main().querySelector('[data-switcher]')?.getAttribute('data-switcher')).toBe('yes');
+    expect(navTitles()).toEqual(['Probe', 'Fixture', 'Throws']);
+    await act(async () =>
+      main().querySelector<HTMLButtonElement>('[data-switcher] button')?.click()
+    );
+    await flush();
+    expect(puts).toEqual([
+      {
+        url: '/api/platform/preferences/shell',
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'If-None-Match': '*',
+        body: { data: { enabled: { fixture: false } } },
+      },
+    ]);
+    expect(navTitles()).toEqual(['Probe', 'Throws']);
   });
 });

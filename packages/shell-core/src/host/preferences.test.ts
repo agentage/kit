@@ -22,7 +22,8 @@ const LIST = [
 ];
 
 // A fake host: each answer in turn; every request is kept.
-const hostOf = (...answers: (() => Response | Promise<Response>)[]) => {
+type Answer = (url?: unknown, init?: RequestInit) => Response | Promise<Response>;
+const hostOf = (...answers: Answer[]) => {
   const sent: Sent[] = [];
   const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
@@ -30,7 +31,7 @@ const hostOf = (...answers: (() => Response | Promise<Response>)[]) => {
     sent.push({ url: String(url), method: init?.method ?? 'GET', headers, body });
     const next = answers.shift();
     if (!next) throw new Error('no answer left');
-    return next();
+    return next(url, init);
   }) as unknown as typeof fetch;
   return { sent, fetchImpl };
 };
@@ -90,7 +91,7 @@ describe('the preferences read', () => {
 });
 
 describe('the preferences write', () => {
-  const ready = async (...answers: (() => Response)[]) => {
+  const ready = async (...answers: Answer[]) => {
     const host = hostOf(listed, ...answers);
     const prefs = createPreferences(host.fetchImpl);
     await prefs.load();
@@ -171,6 +172,29 @@ describe('the preferences write', () => {
     expect(host.sent).toHaveLength(3);
     await expect(prefs.save('memory', () => ({ v: 5 }))).rejects.toMatchObject({ status: 500 });
     expect(prefs.document('memory')).toEqual({ v: 9 });
+  });
+
+  it('a PUT that does not answer throws after the time-out: no second PUT, no change', async () => {
+    vi.useFakeTimers();
+    const hung = (_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_ok, fail) =>
+        init?.signal?.addEventListener('abort', () => fail(new Error('aborted')))
+      );
+    const { host, prefs } = await ready(hung);
+    const saved = prefs.save('memory', () => ({ v: 7 }));
+    const failed = expect(saved).rejects.toMatchObject({ status: 0 });
+    await vi.advanceTimersByTimeAsync(4_000);
+    await failed;
+    expect(host.sent).toHaveLength(2);
+    expect(prefs.document('memory')).toEqual({ v: 1 });
+  });
+
+  it('a host with no preferences route starts unavailable and asks nothing', async () => {
+    const host = hostOf();
+    const prefs = createPreferences(host.fetchImpl, 'unavailable');
+    await prefs.load();
+    expect(prefs.current().status).toBe('unavailable');
+    expect(host.sent).toEqual([]);
   });
 
   it('a 412 with no details is a failure, not a blind replay', async () => {

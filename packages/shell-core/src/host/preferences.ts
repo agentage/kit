@@ -42,7 +42,8 @@ const EMPTY: PreferenceDocument = Object.freeze({});
 
 export const createPreferences = (
   fetchImpl: typeof fetch,
-  first: PreferencesStatus = 'pending'
+  // unavailable: a host with no preferences route; nothing is read and nothing is written.
+  first: 'pending' | 'unavailable' = 'pending'
 ): PreferencesStore => {
   let snap: PreferencesSnapshot = { status: first, docs: new Map() };
   let loading: Promise<void> | null = null;

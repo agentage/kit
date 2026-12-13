@@ -104,11 +104,14 @@ describe('runAs on a machine keeps the rules of the cloud', () => {
       actor: localActor('u-me', ['probe:read']),
       databases,
     });
+    const before = ctx.db('tree');
+    expect(before.git?.cwd).toBe('/g/tree');
     let late: (() => Promise<unknown>) | undefined;
     await ctx.runAs('u-me', run, async () => {
       await ctx.db('notes').all('SELECT 1');
       expect(await codeOf(ctx.db('notes').run('DELETE FROM t'))).toBe('FORBIDDEN');
-      expect(() => ctx.db('tree')).toThrow(expect.objectContaining({ code: 'NOT_ALLOWED' }));
+      expect(() => ctx.db('tree').git).toThrow(expect.objectContaining({ code: 'NOT_ALLOWED' }));
+      expect(() => before.git).toThrow(expect.objectContaining({ code: 'NOT_ALLOWED' }));
       late = later(() => ctx.db('notes').all('SELECT 1'));
     });
     expect(await codeOf(late!())).toBe('NOT_ALLOWED');

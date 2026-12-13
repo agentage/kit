@@ -128,12 +128,18 @@ export const childDatabases = (
     // The daemon names own git databases only: a handle of that folder is own, and nothing else.
     const folder = Object.hasOwn(git, name) && modes[name] === 'own' ? git[name] : undefined;
     if (!folder) return sql(name);
-    if (currentActor())
-      throw new SharedError(
-        'NOT_ALLOWED',
-        `database ${name}: a git database is not served in runAs`
-      );
-    return localGitDatabase(folder, name);
+    const { git: folderOf, ...db } = localGitDatabase(folder, name);
+    // Checked at each read, as on a local stack: a handle taken before runAs is refused inside it.
+    return Object.defineProperty(db, 'git', {
+      enumerable: true,
+      get: () => {
+        if (!currentActor()) return folderOf;
+        throw new SharedError(
+          'NOT_ALLOWED',
+          `database ${name}: a git database is not served in runAs`
+        );
+      },
+    }) as Database;
   };
 };
 

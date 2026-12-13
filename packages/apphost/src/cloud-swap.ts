@@ -4,7 +4,7 @@ import { type Access, type Outcome } from './auth-answer.js';
 import { type Exchange } from './auth-exchange.js';
 import { addressOf, type CloudRequest, type Credential } from './cloud-credentials.js';
 import { foreignPage, tokenCookie } from './cloud-credentials.js';
-import { type ServiceIngest, serviceTokenOf } from './cloud-ingest.js';
+import { claimsOf, type ServiceIngest, serviceTokenOf } from './cloud-ingest.js';
 
 // AGENTAGE_EXCHANGE_ALL=1: every credential on a part path becomes a 5 min token of that one id (a named service ingest excepted).
 export type SwapPart = 'api' | 'mcp' | 'connector' | 'files';
@@ -106,6 +106,13 @@ const limitedTo = (err: unknown) => {
   return fail('RATE_LIMITED', 'Too many sign-in checks', { retryAfter: limited, headers: CORS });
 };
 
+// Unverified on purpose: it only picks a plain admin xt_ bearer to pass as sent; the extension verifies it.
+export const plainAdminOf = (req: CloudRequest): string | undefined => {
+  const token = /^bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1] ?? '';
+  const { jti, scope } = claimsOf(token);
+  return String(jti).startsWith('xt_') && scope === 'admin' ? token : undefined;
+};
+
 // The upstream gets Bearer aga_<xt> of target.id or nothing (a named service ingest: its svc_ token); a refused credential is never anonymous.
 export const createSwap =
   (
@@ -117,7 +124,9 @@ export const createSwap =
   ): Swap =>
   async (req, target) => {
     const service = target.part === 'api' && serviceTokenOf(req, target.id, ingest);
-    if (service) return { ...bareHeaders(req.headers), authorization: `Bearer ${service}` };
+    const plain = target.part === 'api' && signIn && plainAdminOf(req);
+    const passed = service || plain;
+    if (passed) return { ...bareHeaders(req.headers), authorization: `Bearer ${passed}` };
     const presented = presentedOf(req, target, own, signIn);
     const rest = bareHeaders(req.headers);
     if (!presented) return rest;

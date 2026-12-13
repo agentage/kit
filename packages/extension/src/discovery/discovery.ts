@@ -1,6 +1,6 @@
 import { formatIssues, readJsonIfExists } from '../manifest/read-manifest.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
-import { isSystemExtension, systemGrantOf } from '../shared/declared.js';
+import { isSystemExtension, systemGrantOf, workerAskOf } from '../shared/declared.js';
 import {
   normalizeParts,
   scopedSecrets,
@@ -63,6 +63,8 @@ export const recordOf = (
   if (databases) record.databases = databases;
   if (uses) record.uses = uses;
   if (isSystemExtension(pkg.agentage)) record.system = systemGrantOf(pkg.agentage) ?? true;
+  const worker = workerAskOf(pkg.agentage);
+  if (worker) record.boundary = { worker };
   if (Object.keys(scopedSecrets(pkg)).length) record.secretParts = scopedSecrets(pkg);
   return record;
 };
@@ -111,6 +113,7 @@ export const discoveryDocument = (record: ServedRecord, host: string, serving: S
   delete rest.databases;
   delete rest.uses;
   delete rest.system;
+  delete rest.boundary;
   const app = serving.app && { app: serving.app };
   return { id, version, commit, buildTime, host, ...rest, serves: serving.serves, ...app };
 };

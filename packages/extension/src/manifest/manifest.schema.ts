@@ -21,6 +21,7 @@ import {
   usesRules,
   UsesSchema,
 } from './share.schema.js';
+import { WorkerPartSchema } from './worker-ask.schema.js';
 
 const CodePartSchema = z.union([
   z.boolean(),
@@ -40,7 +41,7 @@ const PartsSchema = z
     app: z.boolean().optional(),
     api: CodePartSchema.optional(),
     mcp: CodePartSchema.optional(),
-    worker: CodePartSchema.optional(),
+    worker: z.union([z.boolean(), WorkerPartSchema]).optional(),
     cli: CodePartSchema.optional(),
     store: StorePartSchema.optional(),
   })
@@ -184,7 +185,7 @@ export type CommandSpec = z.infer<typeof CommandSchema>;
 export type Parts = z.infer<typeof PartsSchema>;
 export type ExtensionPackage = z.infer<typeof PackageSchema>;
 
-function isOn(part: CodePart | undefined): boolean {
+function isOn(part: unknown): boolean {
   return part !== undefined && part !== false;
 }
 

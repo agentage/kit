@@ -12,9 +12,12 @@ interface NormalizedParts {
   store?: StoreKind;
 }
 
-const normalizeCode = (part: CodePart | undefined): { entry?: string } | undefined => {
+// Only the entry: the worker's own-service ask is read by workerAskOf.
+const normalizeCode = (
+  part: CodePart | Parts['worker'] | undefined
+): { entry?: string } | undefined => {
   if (part === undefined || part === false) return undefined;
-  return part === true ? {} : part;
+  return part === true || part.entry === undefined ? {} : { entry: part.entry };
 };
 
 const storeKind = (store: Parts['store']): StoreKind | undefined =>

@@ -357,6 +357,50 @@
         }
       ]
     },
+    "boundary": {
+      "type": "object",
+      "properties": {
+        "worker": {
+          "type": "object",
+          "properties": {
+            "own": {
+              "type": "boolean",
+              "const": true
+            },
+            "work": {
+              "type": "object",
+              "properties": {
+                "sizeMb": {
+                  "type": "integer",
+                  "minimum": 64,
+                  "maximum": 8192
+                }
+              },
+              "required": [
+                "sizeMb"
+              ],
+              "additionalProperties": false
+            },
+            "egress": {
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "own",
+            "egress"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "worker"
+      ],
+      "additionalProperties": false
+    },
     "secretParts": {
       "type": "object",
       "propertyNames": {

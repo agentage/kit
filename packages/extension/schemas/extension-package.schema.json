@@ -125,6 +125,30 @@
                       "type": "string",
                       "maxLength": 256,
                       "pattern": "^\\.\\/[A-Za-z0-9._/-]+$"
+                    },
+                    "own": {
+                      "type": "boolean"
+                    },
+                    "work": {
+                      "type": "object",
+                      "properties": {
+                        "sizeMb": {
+                          "type": "integer",
+                          "minimum": 64,
+                          "maximum": 8192
+                        }
+                      },
+                      "required": [
+                        "sizeMb"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "egress": {
+                      "maxItems": 16,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "additionalProperties": false

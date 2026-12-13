@@ -136,12 +136,23 @@ Sharing is declared in the manifest only, with no grants in the installation fil
   A granted part works for a user with `ctx.runAs` (below). `isSystemExtension(agentage)`
   is true for both forms; `systemGrantOf(agentage)` returns the object form.
 
+- `parts.worker` also takes an object that asks for the worker as its own service:
+  `{ "own": true, "work": { "sizeMb": 512 }, "egress": ["github.com"] }`. The manifest asks, the
+  host config grants, and the estate enforces. `own: true` asks for an own service with its own
+  limits and secrets. `work.sizeMb` (64 to 8192) asks for a fixed-size work folder. `egress` lists
+  at most 16 unique host names the worker may reach through the egress proxy. A host name has no
+  scheme, path, port, `*` or IP address, and is lower case. `work` and `egress` need `own: true`:
+  `agentage extension check` refuses them without it. `entry` stays valid in the object.
+  `workerAskOf(agentage)` returns the ask, normalized (`egress` is `[]` when absent), or
+  `undefined` without `own: true`. `build --push` writes it to the release record as
+  `boundary.worker`. Discovery does not serve it.
+
 - `hostData` is optional: store tables that name a user but hold host data (an audit row, a log),
   each with the reason (10 to 200 characters), for example
   `"hostData": { "events": "the log row names the caller; no user content" }`. Only the check
   rule `data-store-user` reads it. User data never goes to the store: it goes to a database of users.
 
-`build --push` copies `databases`, `uses` and `system` (`true` or the object form) into the release record
+`build --push` copies `databases`, `uses`, `system` (`true` or the object form) and `boundary` into the release record
 (`agentage-extension.json`, `agentage-container.json`), so the estate can read what an extension
 shares and uses. A record without these keys is still valid. Discovery does not serve them. `icon` and `color` (see `docs/parts.md`) go into the record and into discovery when declared.
 

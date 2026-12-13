@@ -2,6 +2,7 @@ import { type DatabaseDeclaration, type DatabaseType } from '../manifest/share.s
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { isSharedKey, parseDatabaseUse, qualify } from '../manifest/qualified-key.js';
 import { type DatabaseMode } from './shared.types.js';
+import { type WorkerAsk } from '../manifest/worker-ask.schema.js';
 
 export type Agentage = ExtensionPackage['agentage'];
 
@@ -54,3 +55,10 @@ export const qualifiedSecretNames = (agentage: Agentage): string[] => [
   ...sharedSecretNames(agentage),
   ...(agentage.uses?.secrets ?? []),
 ];
+
+// The worker's own-service ask, normalized; undefined unless parts.worker says own: true.
+export const workerAskOf = (agentage: Agentage): WorkerAsk | undefined => {
+  const worker = agentage.parts.worker;
+  if (typeof worker !== 'object' || worker.own !== true) return undefined;
+  return { own: true, ...(worker.work && { work: worker.work }), egress: worker.egress ?? [] };
+};

@@ -243,7 +243,9 @@ if (granted)
 - Only a part in `system.parts` of the object form calls it (else `FORBIDDEN`); `system: true` has no
   grant. Inside a user request, or inside another `runAs`, it is `NOT_ALLOWED`.
 - `sub` follows the user id rule; `run` is a stable id of the job (`[A-Za-z0-9][A-Za-z0-9._-]{0,63}`):
-  auth admits 3 run ids for one user in 5 minutes. Bad values are `INVALID`, before any call.
+  auth admits 3 run ids for one user in 5 minutes, 30 tokens a minute for one user and 600 a
+  minute for the extension; over a limit the call is `RATE_LIMITED`. Bad values are `INVALID`,
+  before any call.
 - In the cloud each SQL call carries a 300 s actor token of `sub` from auth (`/account/actor-token`
   with the actor key). `run` and `batch` need `<id>:write`, `all` and `get` take `read` (or a held
   `write`); a verb outside `system.scopes` is `FORBIDDEN` with no call to auth. The kit holds one

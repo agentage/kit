@@ -110,4 +110,16 @@ describe('up writes the actor files and the compose wiring', () => {
     expect(services['issuer']?.environment?.['AGENTAGE_DEV_ACTOR_EXT']).toBe('probe');
     expect(await writeActorFiles(dir, validateManifest(API_MANIFEST), undefined)).toBeUndefined();
   });
+
+  it('answers in the envelope of auth', async () => {
+    const res = await fetch(`${url}/account/actor-token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-agentage-actor-key': KEY },
+      body: JSON.stringify({ extension: 'probe', user: 'u-a', access: 'read', run: 'r' }),
+    });
+    expect(res.status).toBe(201);
+    const { data } = (await res.json()) as { data: Record<string, unknown> };
+    expect(Object.keys(data).sort()).toEqual(['expiresAt', 'extension', 'scopes', 'token']);
+    expect(Date.parse(String(data['expiresAt'])) - Date.now()).toBeGreaterThan(290_000);
+  });
 });

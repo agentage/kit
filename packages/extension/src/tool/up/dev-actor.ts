@@ -18,7 +18,11 @@ export const DEV_ACTOR_ENV = {
 } as const;
 
 type Answer = { status: number; body: unknown };
-type Mint = (sub: string, scope: string, act: { sub: string; run: string }) => { token: string };
+type Mint = (
+  sub: string,
+  scope: string,
+  act: { sub: string; run: string }
+) => { token: string; expiresAt: string };
 
 const CheckSchema = z.strictObject({
   extension: z.string().max(64),
@@ -68,8 +72,9 @@ export const actorAnswer = async (
   const { access, run } = parsed.data as z.infer<typeof MintSchema>;
   const scope = `${extension}:${access}`;
   if (!granted.includes(scope)) return CONSENT;
-  const { token } = mint(user, scope, { sub: `ext:${extension}`, run });
-  return { status: 201, body: { success: true, data: { token, extension, scopes: [scope] } } };
+  const { token, expiresAt } = mint(user, scope, { sub: `ext:${extension}`, run });
+  const data = { token, extension, scopes: [scope], expiresAt };
+  return { status: 201, body: { success: true, data } };
 };
 
 export const actorKeyHeader = ACTOR_KEY_HEADER;

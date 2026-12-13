@@ -1,0 +1,139 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createView, type Discovery } from '@agentage/shell-core';
+import { ShellApp } from './shell-app.js';
+import { DOC, Fixture, Probe, fakeHost } from '@agentage/shell-core/test-support';
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+const flush = () => act(async () => new Promise((done) => setTimeout(done, 0)));
+const main = () => document.querySelector('#main')!;
+const navTitles = () =>
+  [...document.querySelectorAll('#nav a.row:not([data-depth])')].map((r) => r.textContent);
+const PREFS = '/api/platform/preferences?limit=200';
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const listOf = (enabled: Record<string, boolean>) =>
+  json({
+    success: true,
+    data: [
+      {
+        extensionId: 'shell',
+        data: { enabled },
+        etag: '"e1"',
+        updatedAt: '2026-12-13T10:00:00.000Z',
+      },
+    ],
+  });
+
+// The shell on `path` of a host of `kind`; `prefs` answers the one preferences read.
+const start = async (
+  path: string,
+  prefs: () => Response | Promise<Response>,
+  kind = 'cloud',
+  doc: Discovery = DOC
+) => {
+  const host = fakeHost(structuredClone(doc), { user: { id: 'u1' }, host: { kind } });
+  host.modules.set('/app/probe/app-1.js', Probe);
+  host.modules.set('/app/fixture/app-1.js', Fixture);
+  const base = host.deps.fetch;
+  const fetchImpl = (async (input, init) =>
+    String(input) === PREFS ? prefs() : base(input, init)) as typeof fetch;
+  history.replaceState(null, '', path);
+  const div = Object.assign(document.createElement('div'), { id: 'host' });
+  document.body.append(div);
+  root = createRoot(div);
+  await act(async () =>
+    root?.render(
+      <ShellApp
+        deps={{ ...host.deps, fetch: fetchImpl }}
+        version="0.1.0"
+        view={createView('web')}
+      />
+    )
+  );
+  await flush();
+  await flush();
+  return host;
+};
+
+beforeEach(() => {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as typeof window.matchMedia;
+});
+afterEach(() => {
+  act(() => root?.unmount());
+  document.body.innerHTML = '';
+});
+
+describe('the nav hides what the user switched off', () => {
+  it('hides the row, and a direct URL shows the switched-off state, not the app', async () => {
+    const read = vi.fn(() => listOf({ fixture: false, probe: true }));
+    await start('/fixture', read);
+    expect(navTitles()).toEqual(['Probe', 'Throws']);
+    expect(main().querySelector('[data-page="switched-off"]')?.textContent).toContain(
+      'Fixture is off for you'
+    );
+    expect(main().querySelector('[data-app="fixture"]')).toBeNull();
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it('/ opens the first row the user did not switch off', async () => {
+    await start('/', () => listOf({ probe: false }));
+    expect(location.pathname).toBe('/fixture');
+    expect(main().textContent).toContain('Fixture');
+    expect(navTitles()).toEqual(['Fixture', 'Throws']);
+  });
+
+  it('never hides the app that manages the switches, and names it on the off page', async () => {
+    const doc = structuredClone(DOC);
+    doc.extensions = doc.extensions.map((x) =>
+      x.id === 'throws'
+        ? {
+            ...x,
+            id: 'marketplace',
+            app: { ...x.app!, title: 'Marketplace', shell: ['extensions'] },
+          }
+        : x
+    );
+    await start('/fixture', () => listOf({ marketplace: false, fixture: false }), 'cloud', doc);
+    expect(navTitles()).toEqual(['Probe', 'Marketplace']);
+    expect(main().textContent).toContain('Turn it on again in Marketplace.');
+  });
+});
+
+describe('preferences unavailable: everything visible, no error surface', () => {
+  it.each([
+    ['404', () => json({ success: false, error: { code: 'NOT_FOUND' } }, 404)],
+    ['401', () => json({ success: false, error: { code: 'UNAUTHORIZED' } }, 401)],
+    ['500', () => json({ success: false, error: { code: 'INTERNAL' } }, 500)],
+    ['a network error', () => Promise.reject(new TypeError('offline'))],
+  ])('%s', async (_name, answer) => {
+    const read = vi.fn(answer);
+    await start('/fixture', read);
+    expect(navTitles()).toEqual(['Probe', 'Fixture', 'Throws']);
+    expect(main().querySelector('[data-app="fixture"]')).not.toBeNull();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it('a local host asks nothing and shows every row', async () => {
+    const read = vi.fn(() => listOf({ fixture: false }));
+    await start('/probe', read, 'local');
+    expect(read).not.toHaveBeenCalled();
+    expect(navTitles()).toEqual(['Probe', 'Fixture', 'Throws']);
+  });
+
+  it('holds the nav and the app until the read settles, then shows them', async () => {
+    let answer: (r: Response) => void = () => undefined;
+    await start('/', () => new Promise<Response>((ok) => (answer = ok)));
+    expect(navTitles()).toEqual([]);
+    expect(location.pathname).toBe('/');
+    await act(async () => answer(listOf({ probe: false })));
+    await flush();
+    expect(location.pathname).toBe('/fixture');
+    expect(navTitles()).toEqual(['Fixture', 'Throws']);
+  });
+});

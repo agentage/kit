@@ -71,3 +71,11 @@ export {
   type PreferenceDocument,
   type StoredPreference,
 } from './host/preferences-wire.js';
+export {
+  enabledMapOf,
+  isEnabled,
+  managesSwitches,
+  SHELL_DOCUMENT,
+  visibleRows,
+} from './host/enabled-rule.js';
+export { usePreferencesSnapshot, useShellPreferences } from './host/use-shell-preferences.js';

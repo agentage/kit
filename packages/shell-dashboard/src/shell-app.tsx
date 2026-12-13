@@ -5,14 +5,20 @@ import {
   createNotices,
   createPorts,
   createRegionHost,
+  enabledMapOf,
   initials,
+  managesSwitches,
   navigate,
   replacePath,
   setTab,
+  SHELL_DOCUMENT,
   useAppBars,
   useHostFeeds,
+  usePreferencesSnapshot,
   useRoute,
   useSessionAccess,
+  useShellPreferences,
+  visibleRows,
   type ShellDeps,
 } from '@agentage/shell-core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -21,7 +27,7 @@ import type { ShellExtras } from './frame/frame.types.js';
 import { Toasts } from './notices/notice-list.js';
 import { pageItems } from './route/page-items.js';
 import { appRows, navRowsOf } from './route/nav-rows.js';
-import { NoExtensions, NotFound, Removed } from './route/pages.js';
+import { NoExtensions, NotFound, Removed, SwitchedOff } from './route/pages.js';
 import { SignInScreen } from './frame/sign-in-screen.js';
 
 // The shell: discovery and session from the daemon, the route, the open app with its context.
@@ -49,10 +55,16 @@ export const ShellApp = ({
   const signed = useSessionAccess(deps, session, reloadSession);
   const { label, signIn, signOut: out } = signed;
   const bottom = useSyncExternalStore(regions.subscribe, () => regions.info('bottom'));
+  // The rows the user did not switch off; until the one read settles, no row and no app shows.
+  const prefs = usePreferencesSnapshot(useShellPreferences(deps, signed));
+  const held = prefs.status === 'pending';
+  const shown = visibleRows(rows, enabledMapOf(prefs.docs.get(SHELL_DOCUMENT)?.data));
+  const off = !!row && !shown.includes(row);
+  const manager = rows.find(managesSwitches)?.app.title;
 
-  const first = rows[0];
+  const first = shown[0];
   const access = signed.state;
-  const toFirst = !!first && !route.id && !!discovery && access === 'in';
+  const toFirst = !!first && !route.id && !!discovery && access === 'in' && !held;
   useEffect(() => {
     if (toFirst) replacePath(`/${first.id}${location.search}`);
   }, [toFirst, first?.id]);
@@ -76,6 +88,8 @@ export const ShellApp = ({
         origin={location.origin}
       />
     );
+  else if (row && (held || off))
+    page = held ? null : <SwitchedOff title={row.app.title} manager={manager} />;
   else if (row && session)
     page = (
       <AppPage
@@ -105,8 +119,8 @@ export const ShellApp = ({
           access === 'out' ? 'sign in' : access === 'in' && welcome ? 'welcome' : undefined
         }
         rows={
-          access === 'in'
-            ? navRowsOf(rows, { id: route.id, page: route.page, pages: own.pages }, extras?.states)
+          access === 'in' && !held
+            ? navRowsOf(shown, { id: route.id, page: route.page, pages: own.pages }, extras?.states)
             : []
         }
         account={{

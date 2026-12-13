@@ -7,7 +7,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 
 // The extension ids of next and the plan: none may be a literal in the app host program.
 export const EXTENSION_IDS =
-  '/^(account|catalog|cloud|dashboard|docs|fixture|logs|market|memory|platform|probe|root|users)$/';
+  '/^(account|catalog|cloud|dashboard|docs|fixture|logs|market|marketplace|memory|platform|probe|root|users)$/';
 
 // The host kind 'cloud' is also an extension id: allowed only as a kind value or a kind comparison.
 const KIND_VALUE = "Property[key.name='kind'] > Literal[value='cloud']";

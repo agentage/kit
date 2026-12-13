@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AppRowSchema } from '../discovery/served.schema.js';
 import { API_MANIFEST } from '../test-support/packages.js';
 import { PackageSchema, type ExtensionPackage } from './manifest.schema.js';
 import { appOf, imageParts, normalizeParts } from './parts.js';
@@ -119,6 +120,29 @@ describe('the app part (S1.2.2 row 1)', () => {
     expect(issuesOf(withApp({ app: true }, { ...APP, settings: { path: '' } }))).toEqual([]);
     const pkg = PackageSchema.parse(withApp({ app: true }, app)) as ExtensionPackage;
     expect(appOf(pkg)).toEqual(app);
+  });
+
+  it('takes app.shell extensions once, only for the marketplace of @agentage; the row carries it', () => {
+    const app = { ...APP, shell: ['extensions'] };
+    const market = (shell: unknown, name = '@agentage/extension-marketplace') => ({
+      ...withApp({ app: true }, { ...APP, shell }),
+      name,
+      agentage: { id: 'marketplace', parts: { app: true }, app: { ...APP, shell } },
+    });
+    expect(issuesOf(market(['extensions']))).toEqual([]);
+    expect(issuesOf(market([]))).toEqual([]);
+    expect(issuesOf(market(['users']))).not.toEqual([]);
+    expect(issuesOf(market(['extensions', 'extensions']))).not.toEqual([]);
+    const only = 'agentage.app.shell: app.shell is only for marketplace in an @agentage/ package';
+    expect(issuesOf(withApp({ app: true }, app))).toEqual([only]);
+    expect(issuesOf(market(['extensions'], 'evil-marketplace'))).toEqual([
+      'name: a first-party id is claimed only by an @agentage/ package',
+      only,
+    ]);
+    const pkg = PackageSchema.parse(market(['extensions'])) as ExtensionPackage;
+    expect(appOf(pkg)).toEqual(app);
+    const row = { ...app, entry: '/app/marketplace/app-1.js', css: '/app/marketplace/app-1.css' };
+    expect(AppRowSchema.safeParse(row).success).toBe(true);
   });
 
   it('reserves the ids app, shell and host: they are first path segments of the daemon', () => {

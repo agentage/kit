@@ -15,6 +15,8 @@ export interface AppRow {
   pinned?: boolean;
   // The app's settings page: an entry under Extensions in the settings dialog.
   settings?: { title?: string; path: string };
+  // The shell apis this app may use beyond its own (manifest `app.shell`).
+  shell?: 'extensions'[];
   // `/app/{id}/app-<hash>.js`, immutable; a new build gives a new name.
   entry: string;
   css?: string;

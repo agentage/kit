@@ -400,6 +400,14 @@
           ],
           "additionalProperties": false
         },
+        "shell": {
+          "maxItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "const": "extensions"
+          }
+        },
         "entry": {
           "type": "string",
           "pattern": "^\\/app\\/[a-z][a-z0-9-]*\\/app-[0-9a-f]+\\.js$"

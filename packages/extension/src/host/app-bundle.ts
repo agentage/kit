@@ -13,6 +13,7 @@ export interface AppRow {
   pages?: string[];
   pinned?: boolean;
   settings?: { title?: string; path: string };
+  shell?: 'extensions'[];
   entry: string;
   css: string;
 }

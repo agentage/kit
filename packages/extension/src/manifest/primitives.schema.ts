@@ -15,12 +15,16 @@ export const FIRST_PARTY_IDS = [
   'root',
   'cloud',
   'market',
+  'marketplace',
   'logs',
   'memory',
   'catalog',
   'dashboard',
   'docs',
 ] as const;
+
+// The ids that may ask for the shell apis beyond their own (agentage.app.shell): the marketplace.
+export const SHELL_API_IDS = ['marketplace'] as const;
 
 export const PackageNameSchema = z
   .string()

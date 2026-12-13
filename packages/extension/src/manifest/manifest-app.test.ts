@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AppRowSchema } from '../discovery/served.schema.js';
 import { API_MANIFEST } from '../test-support/packages.js';
 import { PackageSchema, type ExtensionPackage } from './manifest.schema.js';
 import { appOf, imageParts, normalizeParts } from './parts.js';
@@ -119,6 +120,20 @@ describe('the app part (S1.2.2 row 1)', () => {
     expect(issuesOf(withApp({ app: true }, { ...APP, settings: { path: '' } }))).toEqual([]);
     const pkg = PackageSchema.parse(withApp({ app: true }, app)) as ExtensionPackage;
     expect(appOf(pkg)).toEqual(app);
+  });
+
+  it('takes app.shell extensions once; discovery carries it in the row', () => {
+    const app = { ...APP, shell: ['extensions'] };
+    expect(issuesOf(withApp({ app: true }, app))).toEqual([]);
+    expect(issuesOf(withApp({ app: true }, { ...APP, shell: [] }))).toEqual([]);
+    expect(issuesOf(withApp({ app: true }, { ...APP, shell: ['users'] }))).not.toEqual([]);
+    expect(
+      issuesOf(withApp({ app: true }, { ...APP, shell: ['extensions', 'extensions'] }))
+    ).not.toEqual([]);
+    const pkg = PackageSchema.parse(withApp({ app: true }, app)) as ExtensionPackage;
+    expect(appOf(pkg)).toEqual(app);
+    const row = { ...app, entry: '/app/probe/app-1.js', css: '/app/probe/app-1.css' };
+    expect(AppRowSchema.safeParse(row).success).toBe(true);
   });
 
   it('reserves the ids app, shell and host: they are first path segments of the daemon', () => {

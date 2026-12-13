@@ -128,6 +128,8 @@ export const AppMetaSchema = z.strictObject({
   // true: the shell lists the row in the first group, above Apps (a preinstalled extension).
   pinned: z.boolean().optional(),
   settings: AppSettingsSchema.optional(),
+  // The shell apis beyond the app's own: extensions = the user's switches (the marketplace).
+  shell: z.array(z.literal('extensions')).max(1).optional(),
 });
 
 const PART_NAMES = Object.keys(PartsSchema.shape) as [string, ...string[]];

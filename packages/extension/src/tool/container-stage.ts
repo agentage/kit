@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { OPENAPI_FILE } from '../discovery/openapi.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { hasStore, imageParts, migratesStore } from '../manifest/parts.js';
+import { workerAskOf } from '../shared/declared.js';
 import { containerRecipe } from './container-recipe.js';
 import { kitPgliteVersion } from './kit-version.js';
 import { assertBuilt, copyDeps, exists } from './stage.js';
@@ -57,6 +58,11 @@ export const stageContainer = async (
   for (const path of await containerPaths(dir, pkg))
     await cp(join(dir, path), join(root, 'app', path), { recursive: true, filter });
   const pglite = hasStore(pkg, 'postgres') ? await pgliteVersion(dir) : undefined;
-  await writeFile(join(root, 'Dockerfile'), containerRecipe({ pglite, git: hasStore(pkg, 'git') }));
+  const stores = {
+    pglite,
+    git: hasStore(pkg, 'git'),
+    worker: workerAskOf(pkg.agentage) !== undefined,
+  };
+  await writeFile(join(root, 'Dockerfile'), containerRecipe(stores));
   return root;
 };

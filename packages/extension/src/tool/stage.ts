@@ -5,6 +5,7 @@ import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { entryOf, hasStore, migratesStore } from '../manifest/parts.js';
 import { type ImagePartKind } from '../manifest/primitives.schema.js';
 import { OPENAPI_FILE } from '../discovery/openapi.js';
+import { workerAskOf } from '../shared/declared.js';
 import { serverPartRecipe } from './recipe.js';
 
 export const RECORD_FILE = 'agentage-extension.json';
@@ -101,7 +102,11 @@ export const stageContext = async (
   await copyApp(dir, root, pkg, part);
   await writeFile(
     join(root, 'Dockerfile'),
-    serverPartRecipe(part, part !== 'ui' && hasStore(pkg, 'git'))
+    serverPartRecipe(
+      part,
+      part !== 'ui' && hasStore(pkg, 'git'),
+      part === 'worker' && workerAskOf(pkg.agentage) !== undefined
+    )
   );
   return root;
 };

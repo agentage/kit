@@ -37,8 +37,8 @@ const present = (path: string): boolean => {
   try {
     return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOTDIR')
-      throw fail('CONFLICT', 'a part of the work path is a file, not a folder');
+    // Below a file: go up, so a link to an outside file is still FORBIDDEN first.
+    if ((err as NodeJS.ErrnoException).code === 'ENOTDIR') return false;
     throw fail('FORBIDDEN', 'a part of the work path cannot be read');
   }
 };
@@ -54,6 +54,8 @@ const insideRoot = (root: string, target: string): void => {
     throw fail('FORBIDDEN', LINK_OUT);
   }
   if (real !== root && !real.startsWith(root + sep)) throw fail('FORBIDDEN', LINK_OUT);
+  if (at !== target && !statSync(real).isDirectory())
+    throw fail('CONFLICT', 'a part of the work path is a file, not a folder');
 };
 
 export const workPathIn = (dir: string | undefined, segments: readonly string[]): string => {

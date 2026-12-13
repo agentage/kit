@@ -44,6 +44,8 @@ export interface HostOptions {
   storeOpenMs?: number;
   // AGENTAGE_STORE_URL_FILE: postgres or clickhouse in place of PGlite (G1, G2); git: its push remote.
   storeUrlFile?: string;
+  // Only these server parts (AGENTAGE_PARTS); each must be a part of the package. All when left out.
+  parts?: HostPartKind[];
 }
 
 export interface HostedExtension {

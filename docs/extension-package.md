@@ -223,7 +223,7 @@ A `global` sqlite database of an extension with `system` (`true` or the object f
 all users. In the cloud its calls go to the system door of the data service with the service key and no
 bearer, from a worker and from a user request alike, and the migrate job posts its migrations too. On a
 local stack (`up --docker`) it is the one `_global` file. It has no `admin()` (`FORBIDDEN` in the cloud).
-Any other `global` database is `UNDECLARED`, and a database of users with no caller is `NO_CALLER`.
+In the cloud and on a local stack, any other `global` database is `UNDECLARED`, and a database of users with no caller is `NO_CALLER`. On a machine the daemon serves every global database.
 
 A host resolves the values with `resolveShared(own, owners, buckets)` from
 `@agentage/extension/tool`. The buckets map an owner (an extension id or `shared`) to its values.

@@ -95,7 +95,7 @@ change.
    A package with `databases` gets the volume `db` at `/db` (a one-shot `db-owner` job gives it to
    `node`) and `AGENTAGE_LOCAL_DB_DIR=/db` on api, mcp and worker. `ctx.db()` there needs no data
    service: each user of the dev issuer (the token `sub`) has the daemon layout under `/db/<sub>/<id>/`
-   (SQLite, PGlite, git); no user is `NO_CALLER`; a shared or global name is `UNDECLARED`, as in the
+   (SQLite, PGlite, git); no user is `NO_CALLER` (a global sqlite database of an extension with `system` is the one `_global` file and needs no caller); a shared name, or a global one with no such grant, is `UNDECLARED`, as in the
    cloud. PGlite is one process on one folder, so the first of api, mcp, worker serves postgres
    (`AGENTAGE_LOCAL_DB_POSTGRES=on`); the others get `UNAVAILABLE`. A postgres database needs PGlite in
    the image (today: a package with a postgres store); a git database needs git (a git store).

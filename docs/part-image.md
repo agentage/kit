@@ -89,7 +89,7 @@ postgres database keeps one PGlite instance open (some hundred MB) for the life 
 is for a few dev users, never for a real host.
 
 In the cloud `ctx.db('<name>')` serves an own database of cloud type `sqlite`, `postgres` or `git`;
-a `global` one and a used `<owner>.<name>` throw `UNDECLARED` for now. Each SQL call is one `POST
+a `global` one (unless it is sqlite and the extension has `system`) and a used `<owner>.<name>` throw `UNDECLARED` for now. Each SQL call is one `POST
 /v1/db/<name>/sql` with the service key and the bearer of the current request, so each user gets
 their own file or rows. A plain handle takes no user id: the user is the one of the token in scope.
 Only `admin()` names one other user: see [the admin door](extension-package.md).

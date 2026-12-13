@@ -1,5 +1,5 @@
 // ctx.db() of a container on a local stack (`agentage extension up --docker`, the local app host): the files of each
-// user under <dir>/<sub>/<id>/, the user read from the verified token of the request at each call. No data service.
+// user under <dir>/<sub>/<id>/ (and the one <dir>/_global file of a system extension), the user read from the verified token of the request at each call. No data service.
 import { currentCaller } from '../auth/caller-scope.js';
 import { daemonOpenInput } from '../database/daemon-open.js';
 import { noAdmin } from '../database/database-path.js';
@@ -25,7 +25,7 @@ export interface CallerDatabasesInput {
 const fault = (code: SharedErrorCode, name: string, why: string) =>
   new SharedError(code, `database ${name}: ${why}`);
 
-// The cloud's rule: only an own user database, with the same refusals.
+// The cloud's rule: an own user database, or a global sqlite one of a system extension, with the same refusals.
 const typeOf = (pkg: ExtensionPackage, name: string, postgres: boolean) => {
   if (name.includes('.'))
     throw fault('UNDECLARED', name, 'a shared database is not served in the cloud yet');

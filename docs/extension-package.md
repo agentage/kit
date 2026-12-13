@@ -190,28 +190,28 @@ Every failure of `ctx.setting`, `ctx.secret` and `ctx.db` is a `SharedError` wit
 the same on the cli, through the daemon and through the data service. A SQLite error keeps
 SQLite's own message and never holds a parameter value.
 
-| Code             | Cause                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------- |
-| `UNDECLARED`     | the key, secret or database is not in the manifest                                                |
-| `NO_VALUE`       | declared, but the host gave no value                                                              |
-| `INVALID`        | a stored value does not fit its declaration, or `admin()` got a bad reason or user id             |
-| `UNAVAILABLE`    | the host serves no database, or the channel is closed                                             |
-| `NO_AUTHORIZER`  | a `write` handle on a Node without `setAuthorizer`                                                |
-| `BAD_NAME`       | a database owner or name that is not valid                                                        |
-| `BAD_SQL`        | a general SQL error (syntax, no such table or column, constraint), or a malformed call            |
-| `NOT_ALLOWED`    | the authorizer refused it: `ATTACH`, a schema change on a `write` handle, `PRAGMA`, temp objects  |
-| `READ_ONLY`      | a write on a `read` handle                                                                        |
-| `NO_TRANSACTION` | transaction control outside `batch`                                                               |
-| `BUSY`           | the database is locked, or too many calls are open                                                |
-| `TIMEOUT`        | the daemon or the data service did not answer in time                                             |
-| `TOO_LARGE`      | a call or a reply over the caps                                                                   |
-| `QUOTA`          | the database or the user folder is over its size                                                  |
-| `NO_CALLER`      | cloud and a local stack: a call with no user request in scope, on a database of users             |
-| `UNAUTHORIZED`   | cloud only: the data service refused the service key or the user token                            |
-| `FORBIDDEN`      | cloud only: the token has the wrong extension or verb, or admin() on a global database            |
-| `LOCAL_ADMIN`    | `admin()` on a host with no data service: the cli, a test, a child of the daemon                  |
-| `CONSENT_NEEDED` | `runAs`: the user gave no grant, revoked it, or the grant lacks the scope (auth refused the mint) |
-| `RATE_LIMITED`   | `runAs`: auth asks to wait; `retryAfterS` on the error says how long                              |
+| Code             | Cause                                                                                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UNDECLARED`     | the key, secret or database is not in the manifest                                                                                                                                                                  |
+| `NO_VALUE`       | declared, but the host gave no value                                                                                                                                                                                |
+| `INVALID`        | a stored value does not fit its declaration, or `admin()` got a bad reason or user id; `runAs` with a bad user or run id                                                                                            |
+| `UNAVAILABLE`    | the host serves no database, or the channel is closed; `runAs` with no or a bad actor key, or auth down                                                                                                             |
+| `NO_AUTHORIZER`  | a `write` handle on a Node without `setAuthorizer`                                                                                                                                                                  |
+| `BAD_NAME`       | a database owner or name that is not valid                                                                                                                                                                          |
+| `BAD_SQL`        | a general SQL error (syntax, no such table or column, constraint), or a malformed call                                                                                                                              |
+| `NOT_ALLOWED`    | the authorizer refused it: `ATTACH`, a schema change on a `write` handle, `PRAGMA`, temp objects; `runAs` inside a user request or another `runAs`, a git database or `admin()` in `runAs`, a call after `fn` ended |
+| `READ_ONLY`      | a write on a `read` handle                                                                                                                                                                                          |
+| `NO_TRANSACTION` | transaction control outside `batch`                                                                                                                                                                                 |
+| `BUSY`           | the database is locked, or too many calls are open                                                                                                                                                                  |
+| `TIMEOUT`        | the daemon or the data service did not answer in time                                                                                                                                                               |
+| `TOO_LARGE`      | a call or a reply over the caps                                                                                                                                                                                     |
+| `QUOTA`          | the database or the user folder is over its size                                                                                                                                                                    |
+| `NO_CALLER`      | cloud and a local stack: a call with no user request in scope, on a database of users                                                                                                                               |
+| `UNAUTHORIZED`   | cloud only: the data service refused the service key or the user token                                                                                                                                              |
+| `FORBIDDEN`      | cloud only: the token has the wrong extension or verb, or admin() on a global database; on every host: `runAs` in a part the manifest grant does not name, or a verb outside `system.scopes`                        |
+| `LOCAL_ADMIN`    | `admin()` on a host with no data service: the cli, a test, a child of the daemon                                                                                                                                    |
+| `CONSENT_NEEDED` | `runAs`: the user gave no grant, revoked it, or the grant lacks the scope (auth refused the mint)                                                                                                                   |
+| `RATE_LIMITED`   | `runAs`: auth asks to wait; `retryAfterS` on the error says how long                                                                                                                                                |
 
 `ctx.db(name).admin(reason, { user })` is the same database through the admin door of the data service.
 The request needs a token with the `admin` scope of the extension. The data service writes a record for

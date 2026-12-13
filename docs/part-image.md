@@ -96,7 +96,7 @@ Only `admin()` names one other user: see [the admin door](extension-package.md).
 
 A worker part with the manifest grant (`system: { scopes, parts }`) works for one user with
 `ctx.runAs` (see [extension-package.md](extension-package.md#ctxrunas)). The host gives such a part
-`AGENTAGE_ACTOR_KEY_FILE` (the actor key, 32 to 256 hex, read on the first `runAs`; the estate secret
+`AGENTAGE_ACTOR_KEY_FILE` (the actor key, 32 to 256 lower-case hex, read on the first `runAs`; the estate secret
 `apphost-<host>_<service>-actor_1` at `/run/secrets/actor-key`) and `AGENTAGE_ISSUER` (auth, where
 the key mints). With no key, `runAs` throws `UNAVAILABLE` and says why; the part still starts.
 A `postgres` handle has the same four methods; its values follow the type rule of

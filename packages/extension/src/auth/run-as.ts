@@ -53,12 +53,28 @@ export const actorFromEnv = (env: Env, ext: string, issuer: string): ActorSource
     if (!/^[0-9a-f]{32,256}$/.test(key))
       throw fault(
         'UNAVAILABLE',
-        `${ACTOR_ENV.keyFile}: the key cannot be read or is not 32 to 256 hex`
+        `${ACTOR_ENV.keyFile}: the key cannot be read or is not 32 to 256 lower-case hex`
       );
     const client = actorClient({ issuer: issuer.replace(/\/+$/, ''), ext, key });
     return { client, tokens: actorTokens(client) };
   };
-  return () => (made ??= make());
+  // A failed read is not kept: the next call reads the file again.
+  return () => (made ??= make().catch((err: unknown) => ((made = undefined), Promise.reject(err))));
+};
+
+export const checkUser = (sub: string): void => {
+  if (!ACTOR_USER.test(sub))
+    throw fault('INVALID', 'the user id is a letter or digit, then up to 63 of A-Z a-z 0-9 _ -');
+};
+
+// The checks that need no manifest and no host: no request in scope, not nested, the ids of auth.
+export const checkRunAs = (sub: string, run: string | undefined): void => {
+  if (currentCaller())
+    throw fault('NOT_ALLOWED', 'a user request is in scope; runAs is for a worker');
+  if (currentActor()) throw fault('NOT_ALLOWED', 'runAs inside runAs');
+  checkUser(sub);
+  if (!ACTOR_RUN.test(run ?? ''))
+    throw fault('INVALID', 'run is a letter or digit, then up to 63 of A-Z a-z 0-9 . _ -');
 };
 
 const NO_ACTOR: ActorSource = () =>
@@ -83,19 +99,10 @@ export const runAsOf = (
       throw fault('FORBIDDEN', `the manifest system grant names no part ${part}`);
     return grant;
   };
-  const user = (sub: string) => {
-    if (!ACTOR_USER.test(sub))
-      throw fault('INVALID', 'the user id is a letter or digit, then up to 63 of A-Z a-z 0-9 _ -');
-  };
   return {
     runAs: async (sub, options, fn) => {
       const { scopes } = granted();
-      if (currentCaller())
-        throw fault('NOT_ALLOWED', 'a user request is in scope; runAs is for a worker');
-      if (currentActor()) throw fault('NOT_ALLOWED', 'runAs inside runAs');
-      user(sub);
-      if (!ACTOR_RUN.test(options?.run ?? ''))
-        throw fault('INVALID', 'run is a letter or digit, then up to 63 of A-Z a-z 0-9 . _ -');
+      checkRunAs(sub, options?.run);
       const actor = await source();
       let ended = false;
       const scope: ActorScope = {
@@ -113,7 +120,7 @@ export const runAsOf = (
     },
     grantFor: async (sub) => {
       granted();
-      user(sub);
+      checkUser(sub);
       return (await source()).client.grant(sub);
     },
   };

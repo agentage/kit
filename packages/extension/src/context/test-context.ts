@@ -4,7 +4,7 @@ import { type RootRouteEntry, type RootRouteRegistrar } from '../api/root-routes
 import { type WellKnownRegistrar } from '../api/well-known.js';
 import type { HealthCheck } from '../health/health.js';
 import { runAsActor } from '../auth/caller-scope.js';
-import { type RunAsOptions } from '../auth/run-as.js';
+import { checkRunAs, checkUser, type RunAsOptions } from '../auth/run-as.js';
 import { type Log } from '../log/log.js';
 import { createSpan, type SpanRecord } from '../log/span.js';
 import {
@@ -90,12 +90,12 @@ const testStore = (option: TestContextOptions['store'], log: Log): TestStore | u
 
 // Test databases have no users: runAs runs fn in its scope, and every user is granted.
 const testRunAs = {
-  runAs: async <T>(sub: string, _o: RunAsOptions, fn: () => T | Promise<T>): Promise<T> =>
-    runAsActor(
-      { sub, token: () => Promise.reject(new Error('a test context mints no token')) },
-      fn
-    ),
-  grantFor: async () => ({ granted: true, scopes: [] }),
+  runAs: async <T>(sub: string, o: RunAsOptions, fn: () => T | Promise<T>): Promise<T> => {
+    checkRunAs(sub, o?.run);
+    const token = () => Promise.reject(new Error('a test context mints no token'));
+    return runAsActor({ sub, token }, fn);
+  },
+  grantFor: async (sub: string) => (checkUser(sub), { granted: true, scopes: [] }),
 };
 
 const TEST_EXTENSION: ExtensionInfo = {

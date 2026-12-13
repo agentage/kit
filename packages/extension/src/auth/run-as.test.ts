@@ -1,15 +1,16 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContext } from '../context/context.js';
+import { createTestContext } from '../context/test-context.js';
 import { dataDatabases } from '../host/data-databases.js';
 import { validateManifest } from '../manifest/read-manifest.js';
 import { fakeAuth, type FakeAuth } from '../test-support/fake-auth.js';
 import { API_MANIFEST } from '../test-support/packages.js';
 import { actorClient } from './actor-client.js';
 import { actorTokens } from './actor-tokens.js';
-import { currentBearer, currentCaller, runAsCaller } from './caller-scope.js';
+import { currentActor, currentBearer, currentCaller, runAsCaller } from './caller-scope.js';
 import { actorFromEnv, type ActorSource } from './run-as.js';
 
 const GRANT = { scopes: ['probe:read', 'probe:write'], parts: ['worker'] };
@@ -165,5 +166,40 @@ describe('ctx.grantFor and the actor key', () => {
     const pkg = manifest();
     const none = createContext({ pkg, part: 'worker', origin: 'http://x', commit: 'c' });
     expect(await codeOf(none.runAs('u-a', run, () => 1))).toBe('UNAVAILABLE');
+  });
+
+  it('reads a good key once, to the issuer with no trailing slash; a failed read is tried again', async () => {
+    const file = join(await mkdtemp(join(tmpdir(), 'actor-')), 'actor-key');
+    const source = actorFromEnv({ AGENTAGE_ACTOR_KEY_FILE: file }, 'probe', 'https://auth.test/');
+    expect(await codeOf(source())).toBe('UNAVAILABLE');
+    await writeFile(file, `${'ab'.repeat(32)}\n`);
+    const actor = await source();
+    expect(await source()).toBe(actor);
+    const seen: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      seen.push(url);
+      return Response.json({ success: true, data: { granted: true, scopes: ['probe:read'] } });
+    });
+    await actor.client.grant('u-a');
+    vi.unstubAllGlobals();
+    expect(seen).toEqual(['https://auth.test/account/actor-grant']);
+    const noIssuer = actorFromEnv({ AGENTAGE_ACTOR_KEY_FILE: file }, 'probe', '');
+    expect(await codeOf(noIssuer())).toBe('UNAVAILABLE');
+  });
+});
+
+describe('createTestContext runAs', () => {
+  it('checks the ids, the request and nesting as a host does, and grants every user', async () => {
+    const ctx = createTestContext();
+    expect(await ctx.runAs('u-a', run, () => currentActor()?.sub)).toBe('u-a');
+    expect(await codeOf(ctx.runAs('../u', run, () => 1))).toBe('INVALID');
+    expect(await codeOf(ctx.runAs('u-a', { run: '' }, () => 1))).toBe('INVALID');
+    expect(await codeOf(ctx.runAs('u-a', run, () => ctx.runAs('u-a', run, () => 1)))).toBe(
+      'NOT_ALLOWED'
+    );
+    const inRequest = runAsCaller({ sub: 'u-b', scopes: [] }, () => ctx.runAs('u-a', run, () => 1));
+    expect(await codeOf(inRequest)).toBe('NOT_ALLOWED');
+    expect(await ctx.grantFor('u-a')).toEqual({ granted: true, scopes: [] });
+    expect(await codeOf(ctx.grantFor(''))).toBe('INVALID');
   });
 });

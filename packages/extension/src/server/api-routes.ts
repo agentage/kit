@@ -6,7 +6,7 @@ import { createRouteRegistry, type ApiContext, type RouteEntry } from '../api/ro
 import { type WellKnownEntry } from '../api/well-known.js';
 import { type PartContext } from '../context/context.js';
 import { runAsCaller } from '../auth/caller-scope.js';
-import { clearedAt, rank } from '../auth/token-check.js';
+import { callerOf, clearedAt, isWide, rank } from '../auth/token-check.js';
 import { fail, isReply, ok, reply } from '../envelope/envelope.js';
 import { parse } from '../envelope/parse.js';
 import { type RootRouteEntry } from '../api/root-routes.js';
@@ -44,6 +44,8 @@ const sendJson = (req: Request, res: Response, spec: RouteEntry['spec'], answer:
 const refuseUncleared = (req: Request, { spec }: RouteEntry): void => {
   const need = spec.scope ?? 'read';
   if (need === 'public' || need === 'optional') return;
+  if (isWide(callerOf(req)) && (need !== 'admin' || spec.admin === 'own'))
+    throw fail('FORBIDDEN', 'The plain admin scope does not open this route');
   const at = clearedAt(req);
   if (at === 'open' || (at !== undefined && rank(at) >= rank(need))) return;
   throw fail('UNAUTHORIZED', 'The route was not checked for a token');

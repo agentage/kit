@@ -6,7 +6,7 @@ import { agcidMiddleware } from '../agcid/scope.js';
 import { mountFiles } from '../api/files.js';
 import { type FilesEntry } from '../api/files-registry.js';
 import { CALLER_PATH } from '../auth/caller.schema.js';
-import { methodsOf, routeAccess, sameShape } from '../auth/route-access.js';
+import { methodsOf, routeAccess, routeWide, sameShape } from '../auth/route-access.js';
 import { callerScopeMiddleware } from '../auth/caller-scope.js';
 import { setCaller, setCleared, type TokenCheck } from '../auth/token-check.js';
 import { type BuildInfo, type ServedRecord } from '../discovery/discovery.js';
@@ -165,8 +165,10 @@ const routeGuard = (options: ApiAppOptions): RequestHandler => {
       setCleared(req, 'open');
       return next();
     }
-    const access = routeAccess(options.openapi, req.method, `${prefix}${req.path}`);
-    const caller = await options.tokenCheck(req.get('authorization'), access);
+    const [doc, at] = [options.openapi, `${prefix}${req.path}`];
+    const access = routeAccess(doc, req.method, at);
+    const wide = routeWide(doc, req.method, at);
+    const caller = await options.tokenCheck(req.get('authorization'), access, undefined, wide);
     if (caller) res.setHeader('Cache-Control', 'no-store');
     setCaller(req, caller);
     setCleared(req, access);

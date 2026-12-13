@@ -1,5 +1,6 @@
 import { type Request, type RequestHandler, type Response } from 'express';
 import { requestScope, sigtermOnce } from '../agcid/current.js';
+import { callerOf, wideFieldsOf } from '../auth/token-check.js';
 import { type Log } from '../log/log.js';
 
 const MOUNT = /^\/(?:api\/[^/]+|mcp|\.well-known|ui)(?=\/|$)/;
@@ -42,6 +43,7 @@ export const requestLine =
           reason: localOf(res, 'authReason'),
           errorType: localOf(res, 'errorType'),
           clientInfo: localOf(res, 'clientInfo'),
+          ...wideFieldsOf(callerOf(req)),
         });
       if (scope?.exit) onExit();
     });

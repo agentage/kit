@@ -59,17 +59,25 @@ const messagesOf = (body: unknown): (Message | null)[] =>
 const isListing = (body: unknown): boolean =>
   messagesOf(body).some((message) => message?.method === 'tools/list');
 
-// Each tools/call needs its tool's declared scope (read when it declares none).
-const callAccess = (options: McpAppOptions, body: unknown): Access[] =>
+// The tool of each tools/call; undefined for a name no tool has.
+const calledTools = (options: McpAppOptions, body: unknown): (ToolEntry | undefined)[] =>
   messagesOf(body)
     .filter((message) => message?.method === 'tools/call')
     .map((message) => {
       const id = options.pkg.agentage.id;
-      const entry = options.tools.find(
-        (t) => nameOf(id, t.name, options.bare) === message?.params?.name
-      );
-      return entry?.spec.scope ?? 'read';
+      return options.tools.find((t) => nameOf(id, t.name, options.bare) === message?.params?.name);
     });
+
+// Each tools/call needs its tool's declared scope (read when it declares none).
+const callAccess = (options: McpAppOptions, body: unknown): Access[] =>
+  calledTools(options, body).map((entry) => entry?.spec.scope ?? 'read');
+
+// Plain admin may pass only when all that needs a token is calls of admin tools, none admin: own.
+const isWideCall = (options: McpAppOptions, body: unknown, needed: Access[]): boolean => {
+  const called = calledTools(options, body);
+  const wide = called.every((t) => t?.spec.scope === 'admin' && t.spec.admin !== 'own');
+  return wide && called.length > 0 && called.length === needed.length;
+};
 
 const OPENING = new Set(['initialize', 'server/discover']);
 
@@ -92,7 +100,8 @@ const guard = async (options: McpAppOptions, req: Request, body: unknown, at: st
   const caller: Caller | null = await options.tokenCheck(
     req.get('authorization'),
     strongest(needed),
-    at
+    at,
+    isWideCall(options, body, needed)
   );
   setCaller(req, caller);
   return caller;

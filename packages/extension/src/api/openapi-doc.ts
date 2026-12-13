@@ -117,6 +117,7 @@ const operation = (id: string, entry: RouteEntry): Json => {
   return {
     summary,
     security: securityOf(id, scope),
+    ...(entry.spec.admin && { 'x-agentage-admin': entry.spec.admin }),
     ...(params.length > 0 && { parameters: params }),
     ...(input &&
       !inQuery(entry.method) && {

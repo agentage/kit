@@ -1,7 +1,7 @@
 import { McpServer, type AuthInfo, type McpRequestContext } from '@modelcontextprotocol/server';
 import { agcidOf } from '../agcid/agcid.js';
 import { runAsCaller } from '../auth/caller-scope.js';
-import { type Caller } from '../auth/token-check.js';
+import { wideFieldsOf, type Caller } from '../auth/token-check.js';
 import { currentAgcid } from '../agcid/current.js';
 import { fail, isFailure, type Failure } from '../envelope/envelope.js';
 import { type Log } from '../log/log.js';
@@ -74,11 +74,12 @@ const callback =
         authorization
       );
       const result = resultOf(entry, answer);
-      log.mcp({ tool, ms: ms() });
+      log.mcp({ tool, ms: ms(), ...wideFieldsOf(caller) });
       return result;
     } catch (err) {
       // A 4xx is a rejection, not a failure: the row stays info.
-      log.mcp({ tool, ms: ms(), ...(isFailure(err) && err.status < 500 ? {} : { error: err }) });
+      const error = isFailure(err) && err.status < 500 ? {} : { error: err };
+      log.mcp({ tool, ms: ms(), ...error, ...wideFieldsOf(caller) });
       return errorResult(entry, err, log, tool);
     }
   };

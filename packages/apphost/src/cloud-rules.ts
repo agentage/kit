@@ -75,6 +75,20 @@ const adminRefusals = (doc: CloudInstallation): Refusal[] =>
           : []
       );
 
+// A remote id runs nothing here: no row, no primary, listed once.
+const remoteRefusals = (doc: CloudInstallation): Refusal[] => {
+  const seen = new Set<string>();
+  return (doc.remotes ?? []).flatMap(({ id }, i) => {
+    const local = doc.extensions.some((row) => row.id === id) || doc.primary === id;
+    const twice = seen.has(id);
+    seen.add(id);
+    const why = twice ? `${id} is listed twice` : local ? `${id} is a row of this host` : '';
+    const reserved = RESERVED.has(id) && `${id} is reserved`;
+    const message = why || reserved;
+    return message ? [{ path: `remotes[${i}].id`, message }] : [];
+  });
+};
+
 const pathOf = (path: PropertyKey[]) =>
   path
     .map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`))
@@ -97,6 +111,7 @@ const fileRefusals = (doc: CloudInstallation, folder?: string): Refusal[] => {
     ...pagesRefusals(doc),
     ...primaryRefusals(doc),
     ...adminRefusals(doc),
+    ...remoteRefusals(doc),
   ];
 };
 

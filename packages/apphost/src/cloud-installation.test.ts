@@ -18,3 +18,14 @@ describe('the installation core key', () => {
     });
   });
 });
+
+describe('the remotes key', () => {
+  const remote = (value: unknown) => CloudInstallationSchema.safeParse({ ...BASE, remotes: value });
+
+  it('takes ids with the origin {core} only', () => {
+    expect(remote([{ id: 'platform', origin: '{core}' }]).success).toBe(true);
+    expect(remote([{ id: 'platform', origin: 'https://core.b.io' }]).success).toBe(false);
+    expect(remote([{ id: 'platform', origin: '{core}', version: '1.0.0' }]).success).toBe(false);
+    expect(remote([{ id: 'Platform', origin: '{core}' }]).success).toBe(false);
+  });
+});

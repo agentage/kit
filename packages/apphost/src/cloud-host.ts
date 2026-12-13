@@ -9,6 +9,7 @@ import { type CloudEnv, cloudEnvOf, programOf } from './cloud-env.js';
 import { readCloudFiles } from './cloud-files.js';
 import { type CloudRows } from './cloud-installation.js';
 import { type ServiceIngest } from './cloud-ingest.js';
+import { remoteOf } from './cloud-remote.js';
 import { createCloudSession } from './cloud-session.js';
 import { carriedShellDir } from './shell-package.js';
 import { entriesOf, startRuns } from './cloud-run.js';
@@ -78,6 +79,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     throw new Error(`${env.installationFile}: access needs a sign-in service (AGENTAGE_ISSUER)`);
   const adminRows = adminRowsOf(files.installation);
   checkAdminRows(adminRows, env);
+  const remote = remoteOf(files.installation, env);
   const entries = entriesOf(files);
   // The discovery is made below; the feed reads it only once a page connects.
   const events = shellEvents(HEARTBEAT_MS, () => discovery.current().document);
@@ -128,6 +130,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     host,
     shell,
     access: installation.access,
+    remote,
     fetcher: o.fetcher,
   };
 };

@@ -24,7 +24,7 @@ The bin `agentage-apphost-cloud` runs a cloud app host. It reads `installation.j
 - `source` and `enabled` are for a machine only. A row needs a `version`.
 - The ids `router` and `host`, an id that ends in `-pages` and a shell package as a row are refused. Only one row serves pages.
 
-The router writes one request line per call as extension `host`, part `router`. Its route names the id of the matched row (`/api/{id}/*` with the real id, also on a 503 of a starting row); a path of no row is `(unmatched)`. It sends its `agcid` upstream, so the upstream rows carry the same id. Env: `AGENTAGE_URL` is required; `AGENTAGE_CORE_URL` is optional and not read (a value that is set must still be an https origin).
+The router writes one request line per call as extension `host`, part `router`. Its route names the id of the matched row (`/api/{id}/*` with the real id, also on a 503 of a starting row); a path of no row is `(unmatched)`. It sends its `agcid` upstream, so the upstream rows carry the same id. Env: `AGENTAGE_URL` is required; `AGENTAGE_CORE_URL` is optional and read only for remote api rows (a value that is set must still be an https origin).
 
 The route of the line is `/api/{id}/*` or `/mcp/{id}/*` for an id of a row. A path of a pages host that no row of `/api`, `/mcp` or `/app` takes has the route `/*`, and its `/.well-known/` names have `/.well-known/*`. `(unmatched)` is the route of every request that no row and no route answers: an `/api`, `/mcp` or `/app` path whose id is of no row (a caller id never reaches the line), and any other path on a host with no pages row. A file of the primary (a path of no other row whose last segment has a dot) has the route `/api/{id}/*` of the primary row; a page of it has `(unmatched)`, like every shell page on a host with no pages row.
 
@@ -62,6 +62,16 @@ A row of a host with `access.role` `admin` may carry `"admin": true`. For that r
 - An answer whose token scope is not exactly `admin` is a refusal (403, kept 240 s). So an auth that ignores `wide` never gives the row an `<id>:admin` token.
 - A PAT, a session JWT, an OAuth bearer and every row without the flag are exchanged as before.
 - The cache key holds the level, so the plain token of one row never reaches another row.
+
+### Remote api rows (`remotes`)
+
+`"remotes": [{ "id": "platform", "origin": "{core}" }]` lists ids whose api runs on core, not on this host (at most 8). The router forwards `/api/{id}/*` of such an id to `AGENTAGE_CORE_URL` with the same path and query. The browser calls only its own host.
+
+- A remote row runs nothing here: it is no row of the host document, and `/mcp/{id}`, `/app/{id}/*` and `/files/{id}` of it stay a 404. The start and `--check` refuse a remote id that is also a row or the primary, a reserved id and an id listed twice. The start refuses remotes with no `AGENTAGE_CORE_URL` or with `AGENTAGE_CORE_URL` equal to `AGENTAGE_URL`. `origin` takes only `{core}`.
+- The credential follows the exchange-all rules on every host, also with the exchange off: a session cookie (on a page of this host only: a foreign page is a 403), a session JWT, a PAT or an OAuth bearer becomes auth's 5 minute token of that id (`Bearer aga_<xt>`). A cookie asks `admin`, then `write`. No credential goes with none, and core decides (a public route). A refusal answers as on a local row. Core passes that token to its part ("Exchange of every credential", exchange token pass).
+- Sent to core: the token, the body, `accept`, `content-type`, `if-match`, `if-none-match`, `cache-control` and the router's `agcid`. Nothing else: no cookie, no `Origin`, no client address, no other `x-agentage-*` header.
+- Answered: core's status and body as sent (the error envelope with its `agcid` too) and the headers `content-type`, `etag`, `last-modified`, `cache-control`, `retry-after`, `ratelimit`, `ratelimit-policy`, `www-authenticate`, `vary`, `deprecation` and `sunset`. No `set-cookie`, no `location`.
+- Limits: a body over 1 MB is a 413 before core is called. Core gets 10 s for the whole answer; the answer has no size cap. No answer is a 503 with `Retry-After: 5`. A redirect (3xx but 304) is never followed: it is a 502.
 
 ## Exchange of every credential (`AGENTAGE_EXCHANGE_ALL`)
 

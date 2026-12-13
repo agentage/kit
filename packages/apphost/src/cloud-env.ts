@@ -18,6 +18,8 @@ export interface CloudEnv {
   exchangeBudget: number;
   // AGENTAGE_ROUTER_KEY_FILE: the file with the router key sent to auth on an exchange; unset, none.
   routerKey?: string;
+  // AGENTAGE_CORE_URL: where the remote api rows go (cloud-remote.ts); unset, none.
+  core?: string;
   build: { version: string; commit: string; buildTime: string };
 }
 
@@ -89,10 +91,9 @@ export const programOf = ({ build }: Pick<CloudEnv, 'build'>): Program | undefin
     ? { version: build.version, commit: build.commit }
     : undefined;
 
-// The program reads no core URL; a set value is still checked, as the estate sets it on every host.
-const checkCore = (env: NodeJS.ProcessEnv, local: boolean): void => {
-  if (env['AGENTAGE_CORE_URL'] !== undefined) originOf(env, 'AGENTAGE_CORE_URL', local);
-};
+// Read only for the remote api rows; a set value is always checked, as the estate sets it on every host.
+const coreOf = (env: NodeJS.ProcessEnv, local: boolean): string | undefined =>
+  env['AGENTAGE_CORE_URL'] === undefined ? undefined : originOf(env, 'AGENTAGE_CORE_URL', local);
 
 const exchangeAllOf = (value = '0'): boolean => {
   if (!['0', '1'].includes(value)) throw new Error(`AGENTAGE_EXCHANGE_ALL "${value}": not 1 or 0`);
@@ -108,7 +109,7 @@ const budgetOf = (value = '3000'): number => {
 // The start checks of the cloud entry (J.4.4): AGENTAGE_URL is an https origin.
 export const cloudEnvOf = (env: NodeJS.ProcessEnv): CloudEnv => {
   const local = env[LOCAL_FLAG] === '1';
-  checkCore(env, local);
+  const core = coreOf(env, local);
   const routerKey = routerKeyOf(env['AGENTAGE_ROUTER_KEY_FILE']);
   return {
     own: ownOf(env, local),
@@ -120,6 +121,7 @@ export const cloudEnvOf = (env: NodeJS.ProcessEnv): CloudEnv => {
     exchangeAll: exchangeAllOf(env['AGENTAGE_EXCHANGE_ALL']),
     exchangeBudget: budgetOf(env['AGENTAGE_EXCHANGE_BUDGET']),
     ...(routerKey && { routerKey }),
+    ...(core && { core }),
     build: buildOf(env),
   };
 };

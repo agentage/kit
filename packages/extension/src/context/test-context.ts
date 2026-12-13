@@ -31,6 +31,7 @@ import {
 import { packageExtension } from './package-extension.js';
 import { testMembers, type TestMembersOptions } from './test-members.js';
 import { recordingLog, type LogEntry } from './recording-log.js';
+import { WORK_DIR_ENV, workOf } from '../work/work.js';
 import {
   commandContext,
   type TestCommandContext,
@@ -80,6 +81,8 @@ export interface TestContextOptions extends TestMembersOptions {
   // on by default when ./package.json declares a postgres store, false turns it off.
   store?: boolean | { dir: string };
   platform?: PlatformInfo;
+  // The worker part's ctx.work folder; process.env.AGENTAGE_WORK_DIR when left out.
+  workDir?: string;
 }
 
 const testStore = (option: TestContextOptions['store'], log: Log): TestStore | undefined => {
@@ -157,6 +160,7 @@ const serverContext = (options: TestContextOptions): TestContext => {
     exits,
     exit: () => void exits.push(Date.now()),
     ...testRunAs,
+    work: workOf(extension.part, options.workDir ?? process.env[WORK_DIR_ENV]),
     checks,
     health: healthRegistrar(checks),
     close: async () => {

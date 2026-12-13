@@ -19,7 +19,8 @@ export const isEgressHost = (host: string): boolean => {
 };
 
 const EgressHostSchema = z.string().refine(isEgressHost, {
-  error: 'a host name only, in lower case (api.example.com): no scheme, path, port, * or IP',
+  error:
+    'a host name only, lower case, two labels or more (api.example.com): no scheme, path, port, * or IP',
 });
 
 // The worker part may ask for its own service; the host config grants it, the estate enforces it.

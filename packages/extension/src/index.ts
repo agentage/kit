@@ -129,3 +129,4 @@ export { type JobOptions } from './worker/job-options.js';
 export { type JobRun, type RunStatus } from './worker/runs.js';
 export { type Job, type Schedule } from './worker/scheduler.js';
 export { type WorkerContext } from './worker/worker.types.js';
+export { workPath, type Work } from './work/work.js';

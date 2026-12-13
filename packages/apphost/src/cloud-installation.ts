@@ -70,6 +70,8 @@ export const CloudInstallationSchema = z.strictObject({
   primary: z.string().max(48).regex(NAME).optional(),
   extensions: z.array(RowSchema),
   remotes: z.array(RemoteSchema).max(8).optional(),
+  // Rows whose /api takes an exchange token of their id as sent (a remote row of another host).
+  accepts: z.array(z.string().max(48).regex(NAME)).max(16).optional(),
   imports: z.array(ImportSchema).optional(),
   access: AccessSchema.optional(),
 });

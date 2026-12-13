@@ -7,7 +7,7 @@ import { foreignPage, tokenCookie } from './cloud-credentials.js';
 import { claimsOf, type ServiceIngest, serviceTokenOf } from './cloud-ingest.js';
 import { exchangeTokenOf } from './cloud-pass.js';
 
-// AGENTAGE_EXCHANGE_ALL=1: every credential on a part path becomes a 5 min token of that one id (a service ingest, a plain admin xt_, an xt_ of that id pass).
+// AGENTAGE_EXCHANGE_ALL=1: every credential on a part path becomes a 5 min token of that one id (a service ingest, a plain admin xt_, an xt_ of an accepted id pass).
 export type SwapPart = 'api' | 'mcp' | 'connector' | 'files';
 export type InputKind = 'cookie' | 'session-jwt' | 'bearer' | 'pat' | 'basic';
 export type SwapTarget = { id: string; part: SwapPart };
@@ -110,8 +110,9 @@ const limitedTo = (err: unknown) => {
 // Unverified on purpose: it only picks a plain admin xt_ bearer to pass as sent; the extension verifies it.
 export const plainAdminOf = (req: CloudRequest): string | undefined => {
   const token = /^bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1] ?? '';
-  const { jti, scope } = claimsOf(token);
-  return String(jti).startsWith('xt_') && scope === 'admin' ? token : undefined;
+  const { jti, scope, via, act } = claimsOf(token);
+  const actor = via === 'actor' || act !== undefined;
+  return String(jti).startsWith('xt_') && scope === 'admin' && !actor ? token : undefined;
 };
 
 // The upstream gets Bearer aga_<xt> of target.id, a token passed as sent, or nothing; a refused credential is never anonymous.
@@ -121,12 +122,13 @@ export const createSwap =
     own: string,
     signIn: boolean,
     ingest: ServiceIngest = {},
-    wide: ReadonlySet<string> = new Set()
+    wide: ReadonlySet<string> = new Set(),
+    accepts: ReadonlySet<string> = new Set()
   ): Swap =>
   async (req, target) => {
     const service = target.part === 'api' && serviceTokenOf(req, target.id, ingest);
     const plain = target.part === 'api' && signIn && plainAdminOf(req);
-    const forwarded = target.part === 'api' && signIn && exchangeTokenOf(req, target.id);
+    const forwarded = target.part === 'api' && signIn && exchangeTokenOf(req, target.id, accepts);
     const passed = service || plain || forwarded;
     if (passed) return { ...bareHeaders(req.headers), authorization: `Bearer ${passed}` };
     const presented = presentedOf(req, target, own, signIn);

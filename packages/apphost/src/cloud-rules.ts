@@ -89,6 +89,15 @@ const remoteRefusals = (doc: CloudInstallation): Refusal[] => {
   });
 };
 
+// An accepted id is a row of this host, listed once.
+const acceptRefusals = (doc: CloudInstallation): Refusal[] =>
+  (doc.accepts ?? []).flatMap((id, i, all) => {
+    const local = doc.extensions.some((row) => row.id === id);
+    const message =
+      all.indexOf(id) < i ? `${id} is listed twice` : !local && `${id} is no row of this host`;
+    return message ? [{ path: `accepts[${i}]`, message }] : [];
+  });
+
 const pathOf = (path: PropertyKey[]) =>
   path
     .map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`))
@@ -112,6 +121,7 @@ const fileRefusals = (doc: CloudInstallation, folder?: string): Refusal[] => {
     ...primaryRefusals(doc),
     ...adminRefusals(doc),
     ...remoteRefusals(doc),
+    ...acceptRefusals(doc),
   ];
 };
 

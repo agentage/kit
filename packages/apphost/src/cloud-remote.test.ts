@@ -78,15 +78,11 @@ describe('a remote api row: /api/{id}/* goes to core with a token of that id', (
     ]);
   });
 
-  it('an exchange token of the remote id passes as sent; one of another id is a 401 here', async () => {
+  it('a client xt_, also of the remote id, is a 401 here: this host accepts no id', async () => {
     const { core, auth, call } = await start();
-    const xt = (scope: string) => `aga_${jwtOf({ jti: `xt_${'9'.repeat(20)}`, scope })}`;
-    const own = { authorization: `Bearer ${xt('platform:read')}` };
-    expect((await call('/api/platform/x', { headers: own })).status).toBe(200);
-    const other = { authorization: `Bearer ${xt('memory:read')}` };
-    expect((await call('/api/platform/x', { headers: other })).status).toBe(401);
-    const sent = core.seen.map((s) => s.headers.authorization);
-    expect([auth.calls.length, sent]).toEqual([0, [own.authorization]]);
+    const xt = `aga_${jwtOf({ jti: `xt_${'9'.repeat(20)}`, scope: 'platform:read' })}`;
+    const answer = await call('/api/platform/x', { headers: { authorization: `Bearer ${xt}` } });
+    expect([answer.status, auth.calls.length, core.seen.length]).toEqual([401, 0, 0]);
   });
 
   it('no credential goes with none: core decides (a public route)', async () => {

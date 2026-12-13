@@ -51,6 +51,12 @@ describe('a plain admin xt_ bearer passes the router unchanged', () => {
     ['a scope list with admin', `Bearer ${xt({ scope: 'admin core:read' })}`, '/api/core/x'],
     ['a scope array', `Bearer ${xt({ scope: ['admin'] })}`, '/api/core/x'],
     ['no scope', `Bearer ${xt({})}`, '/api/core/x'],
+    ['an actor token (via actor)', `Bearer ${xt({ scope: 'admin', via: 'actor' })}`, '/api/core/x'],
+    [
+      'an actor token (act claim)',
+      `Bearer ${xt({ scope: 'admin', act: { sub: 'ext:x' } })}`,
+      '/api/core/x',
+    ],
     ['plain admin on /mcp', `Bearer ${PLAIN}`, '/mcp/core'],
     ['plain admin as a git password', basic(PLAIN), '/api/core/x'],
   ])('%s is still a 401, auth never asked', async (_name, authorization, path) => {

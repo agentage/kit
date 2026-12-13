@@ -133,6 +133,7 @@ export {
   isForceDatabase,
   isGlobalDatabase,
   isSystemExtension,
+  systemGrantOf,
   qualifiedSecretNames,
 } from '../shared/declared.js';
 export {

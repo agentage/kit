@@ -1,6 +1,6 @@
 import { formatIssues, readJsonIfExists } from '../manifest/read-manifest.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
-import { isSystemExtension } from '../shared/declared.js';
+import { isSystemExtension, systemGrantOf } from '../shared/declared.js';
 import {
   normalizeParts,
   scopedSecrets,
@@ -62,7 +62,7 @@ export const recordOf = (
   const { databases, uses } = pkg.agentage;
   if (databases) record.databases = databases;
   if (uses) record.uses = uses;
-  if (isSystemExtension(pkg.agentage)) record.system = true;
+  if (isSystemExtension(pkg.agentage)) record.system = systemGrantOf(pkg.agentage) ?? true;
   if (Object.keys(scopedSecrets(pkg)).length) record.secretParts = scopedSecrets(pkg);
   return record;
 };

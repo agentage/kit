@@ -599,8 +599,48 @@
           "additionalProperties": false
         },
         "system": {
-          "type": "boolean",
-          "description": "true: the extension works for its users with no caller present (a worker, a webhook); default false"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "scopes": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "parts": {
+                  "default": [
+                    "worker"
+                  ],
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "pages",
+                      "ui",
+                      "app",
+                      "api",
+                      "mcp",
+                      "worker",
+                      "cli",
+                      "store"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "scopes"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "true: global data only. { scopes, parts }: a grant for the parts with no user request (a worker); default false"
         }
       },
       "required": [

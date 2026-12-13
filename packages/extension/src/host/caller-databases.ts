@@ -1,6 +1,7 @@
 // ctx.db() of a container on a local stack (`agentage extension up --docker`, the local app host): the files of each
-// user under <dir>/<sub>/<id>/ (and the one <dir>/_global file of a system extension), the user read from the verified token of the request at each call. No data service.
-import { currentCaller } from '../auth/caller-scope.js';
+// user under <dir>/<sub>/<id>/ (and the one <dir>/_global file of a system extension), the user read from the verified token of the request at each call,
+// or in ctx.runAs the runAs user after a token for the verb of the call. No data service.
+import { currentActor, currentCaller } from '../auth/caller-scope.js';
 import { daemonOpenInput } from '../database/daemon-open.js';
 import { noAdmin } from '../database/database-path.js';
 import { gitFolderOf } from '../database/git-database.js';
@@ -47,14 +48,19 @@ const typeOf = (pkg: ExtensionPackage, name: string, postgres: boolean) => {
 
 // The same refusal as the cloud: a call with no verified user has no folder.
 const userOf = (name: string): string => {
+  if (currentActor()) throw fault('NOT_ALLOWED', name, 'a git database is not served in runAs');
   const sub = currentCaller()?.sub;
   if (!sub)
-    throw fault(
-      'NO_CALLER',
-      name,
-      'ctx.db() needs a user request; a worker needs the system grant'
-    );
+    throw fault('NO_CALLER', name, 'ctx.db() needs a user request; a worker needs ctx.runAs');
   return sub;
+};
+
+// In runAs the dev issuer mints a token as auth does (the grant is checked there); its user is the folder.
+const sqlUserOf = async (name: string, access: 'read' | 'write'): Promise<string> => {
+  const actor = currentActor();
+  if (!actor) return userOf(name);
+  await actor.token(access);
+  return actor.sub;
 };
 
 export const callerDatabases = (
@@ -71,8 +77,8 @@ export const callerDatabases = (
     ...(type !== 'sqlite' && { type }),
   });
   // One handle for each user and name; a failed open is tried again on the next call.
-  const handle = (name: string, type: 'sqlite' | 'postgres') => {
-    const user = userOf(name);
+  const handle = async (name: string, type: 'sqlite' | 'postgres', access: 'read' | 'write') => {
+    const user = await sqlUserOf(name, access);
     const key = `${user}\u0000${name}`;
     const found = opened.get(key);
     if (found) return found;
@@ -85,11 +91,11 @@ export const callerDatabases = (
     mode: 'own',
     admin: noAdmin(name),
     all: async <Row>(text: string, params?: SqlParams) =>
-      (await handle(name, type)).all<Row>(text, params),
+      (await handle(name, type, 'read')).all<Row>(text, params),
     get: async <Row>(text: string, params?: SqlParams) =>
-      (await handle(name, type)).get<Row>(text, params),
-    run: async (text, params) => (await handle(name, type)).run(text, params),
-    batch: async (steps) => (await handle(name, type)).batch(steps),
+      (await handle(name, type, 'read')).get<Row>(text, params),
+    run: async (text, params) => (await handle(name, type, 'write')).run(text, params),
+    batch: async (steps) => (await handle(name, type, 'write')).batch(steps),
   });
   const noSql = (name: string) => () =>
     Promise.reject(fault('NOT_ALLOWED', name, 'git has no SQL, use git'));

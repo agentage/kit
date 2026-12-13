@@ -99,6 +99,13 @@ change.
    cloud. PGlite is one process on one folder, so the first of api, mcp, worker serves postgres
    (`AGENTAGE_LOCAL_DB_POSTGRES=on`); the others get `UNAVAILABLE`. A postgres database needs PGlite in
    the image (today: a package with a postgres store); a git database needs git (a git store).
+   A manifest with a system grant (`system: { scopes, parts }`) gets `ctx.runAs` as in the cloud:
+   `up` writes a new actor key (`.agentage/secrets/actor-key`, mounted only in the granted parts
+   with `AGENTAGE_ACTOR_KEY_FILE`, and in the issuer) and, once, `.agentage/actor/grants.json`
+   (`{ "*": [the grant scopes] }`: every dev user is granted). The dev issuer answers
+   `/account/actor-token` and `/account/actor-grant` with the shapes of auth and reads the file on
+   each call: `"<sub>": []` removes the grant of that user, so the next mint (at most 5 minutes
+   later for a held token) is `CONSENT_NEEDED`. The kit runs the same token code as in the cloud.
 3. Print one line per step, ending `ready N parts healthy`.
 
 Each working copy is its own compose project (`agentage-{id}-{8 hex of the folder}`). `up`

@@ -8,6 +8,7 @@ import { build } from '../build.js';
 import { quietly, runCommand } from '../exec.js';
 import { exists } from '../stage.js';
 import { TIMEOUTS } from '../timeouts.js';
+import { type ActorFiles, writeActorFiles } from './actor-files.js';
 import { compose, type ComposeTarget } from './compose-run.js';
 import { CLICKHOUSE_IMAGE, composeFile, runsStore, STORE_IMAGE } from './compose.js';
 import { GATEWAY_PORT, gatewayConfig, ISSUER_PORT, PART_PATHS, partPath } from './gateway.js';
@@ -41,6 +42,7 @@ interface Session {
   line: (label: string, what: string, detail?: string) => void;
   deps: UpDeps;
   secretFiles: Record<string, string> | undefined;
+  actor: ActorFiles | undefined;
 }
 
 const GATEWAY = `http://localhost:${GATEWAY_PORT}`;
@@ -56,11 +58,11 @@ const renderFiles = async (s: Session, recordFile: string, tags: Record<string, 
     gatewayFile,
     gatewayConfig(imageParts(s.pkg), { id: s.pkg.agentage.id, version: s.pkg.version })
   );
-  const { pkg, secretFiles, target } = s;
+  const { pkg, secretFiles, target, actor } = s;
   const project = target.project;
   await jsonFile(
     target.file,
-    composeFile({ pkg, project, tags, recordFile, gatewayFile, seedsDir, secretFiles })
+    composeFile({ pkg, project, tags, recordFile, gatewayFile, seedsDir, secretFiles, actor })
   );
 };
 
@@ -116,7 +118,8 @@ const sessionOf = async (options: UpOptions, deps: UpDeps): Promise<Session> => 
     options.onLine?.(stepLine(label, what, detail));
   const declared = await writeUpSecrets(dir, pkg, options.env ?? process.env);
   const secretFiles = await withStoreUrl(dir, pkg, declared);
-  return { dir, pkg, target, line, deps: { ...deps, run: quietly(deps.run) }, secretFiles };
+  const actor = await writeActorFiles(dir, pkg, secretFiles);
+  return { dir, pkg, target, line, deps: { ...deps, run: quietly(deps.run) }, secretFiles, actor };
 };
 
 // The laptop shape of a deployment: the release images, a local record, store, issuer, gateway.

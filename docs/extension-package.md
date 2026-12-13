@@ -141,7 +141,8 @@ Sharing is declared in the manifest only, with no grants in the installation fil
   host config grants, and the estate enforces. `own: true` asks for an own service with its own
   limits and secrets. `work.sizeMb` (64 to 8192) asks for a fixed-size work folder. `egress` lists
   at most 16 unique host names the worker may reach through the egress proxy. A host name has no
-  scheme, path, port, `*` or IP address, and is lower case. `work` and `egress` need `own: true`:
+  scheme, path, port, `*` or IP address, and is lower case. It has two labels or more, and its
+  last label is not all digits (`localhost` and `example.123` are refused). `work` and `egress` need `own: true`:
   `agentage extension check` refuses them without it. `entry` stays valid in the object.
   `workerAskOf(agentage)` returns the ask, normalized (`egress` is `[]` when absent), or
   `undefined` without `own: true`. `build --push` writes it to the release record as

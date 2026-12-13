@@ -180,6 +180,28 @@ writable (`checks.store`, `checks["store:git"]`).
 - Commands answer with `out.log/warn/error/table/json/fail`.
 - Exit codes: 0 ok, 2 usage, 1 failure. `--json` sends only `out.json` to stdout.
 
+### Work folder
+
+A worker that asks for `work` (see `parts.worker` in `docs/extension-package.md`) gets a
+fixed-size work folder. The host names it in `AGENTAGE_WORK_DIR`. Use it for clones and other
+files of one run.
+
+```ts
+import { workPath } from '@agentage/extension';
+
+const repo = ctx.work.path(user, 'cache', `r${repoId}`); // in the worker part
+const same = workPath(user, 'cache', `r${repoId}`); // anywhere, reads the env at each call
+```
+
+- `ctx.work.root` is the real path of the folder. `ctx.work.path(...segments)` joins under it.
+- Each segment matches `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`, as the folders of the data service.
+  A dot, a slash or `..` is `VALIDATION_ERROR`. Join a file name such as `repo.git` yourself.
+- The deepest part of the path that exists must resolve inside the root. A link that leads out,
+  or a dangling link, is `FORBIDDEN`. Check again after you create a link yourself.
+- With no `AGENTAGE_WORK_DIR`, or a folder that does not exist, a call is `UNAVAILABLE`.
+- `ctx.work` in any part but the worker is `FORBIDDEN` on use. `workPath` reads only the env.
+- `createTestContext({ extension: { part: 'worker' }, workDir })` gives a test folder.
+
 ## Logs and spans
 
 - `ctx.span(name, fn)` runs `fn` and writes one `span` row on the current agcid. The value and

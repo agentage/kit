@@ -1,5 +1,6 @@
 import { requestScope, sigtermOnce } from '../agcid/current.js';
 import { runAsOf, type ActorSource, type RunAs } from '../auth/run-as.js';
+import { WORK_DIR_ENV, workOf, type Work } from '../work/work.js';
 import { callerOf, type Caller } from '../auth/token-check.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { storeOf } from '../manifest/parts.js';
@@ -48,6 +49,8 @@ export interface PartContext extends Shared, RunAs {
   readonly exit: () => void;
   // Adds a named check to /health (checks.clickhouse, say): ok, degraded or unavailable.
   readonly health: (name: string, check: HealthCheck) => void;
+  // worker only: the work folder of AGENTAGE_WORK_DIR; another part throws FORBIDDEN on use.
+  readonly work: Work;
 }
 
 const CHECK_NAME = /^[a-z][a-z0-9-]*$/;
@@ -103,6 +106,8 @@ export interface ContextInput {
   checks?: Record<string, HealthCheck>;
   // What ctx.exit() does once due; the image's SIGTERM by default, a host's own stop.
   onExit?: () => void;
+  // The work folder; process.env.AGENTAGE_WORK_DIR when left out.
+  workDir?: string;
 }
 
 export const createContext = (input: ContextInput): PartContext => {
@@ -142,5 +147,6 @@ export const createContext = (input: ContextInput): PartContext => {
     platform,
     exit: exitAfterAnswer(input.onExit),
     health: healthRegistrar(input.checks ?? {}),
+    work: workOf(part, input.workDir ?? process.env[WORK_DIR_ENV]),
   });
 };

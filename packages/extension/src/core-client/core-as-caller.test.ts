@@ -37,21 +37,36 @@ describe('coreAsCaller: the caller token to an api path of the core host', () =>
     });
   });
 
+  it('takes any path segment and a query with dots', async () => {
+    const { calls, fetch } = recorder();
+    const call = coreAsCaller(requestOf({}), { url: CORE, fetch });
+    await call("/api/users/a@b.test/at/2026-12-13T09:54:48Z;v=1,(x)!*'?from=../x");
+    expect(calls[0]?.url).toBe(
+      `${CORE}/api/users/a@b.test/at/2026-12-13T09:54:48Z;v=1,(x)!*'?from=../x`
+    );
+  });
+
   it('with no caller token sends none', async () => {
     const { calls, fetch } = recorder();
     await coreAsCaller(requestOf({}), { url: CORE, fetch })('/api/market');
     expect(calls[0]?.init.headers).toEqual({ accept: 'application/json' });
   });
 
-  it.each(['https://evil.test/api/x', '//evil.test/api/x', '/app/x', '/api/x/../../y', 'api/x'])(
-    'refuses %s: not an api path of the core',
-    async (path) => {
-      const { calls, fetch } = recorder();
-      const call = coreAsCaller(requestOf({ authorization: TOKEN }), { url: CORE, fetch });
-      await expect(call(path)).rejects.toThrow(/not an api path/);
-      expect(calls).toEqual([]);
-    }
-  );
+  it.each([
+    'https://evil.test/api/x',
+    '//evil.test/api/x',
+    '/app/x',
+    '/api/x/../../y',
+    '/api/market/%2e%2e/%2e%2e/app/users',
+    '/api/x/%2E%2E/%2e%2E/y',
+    '/api',
+    'api/x',
+  ])('refuses %s: not an api path of the core', async (path) => {
+    const { calls, fetch } = recorder();
+    const call = coreAsCaller(requestOf({ authorization: TOKEN }), { url: CORE, fetch });
+    await expect(call(path)).rejects.toThrow(/not an api path/);
+    expect(calls).toEqual([]);
+  });
 
   it('refuses with no core address', async () => {
     const call = coreAsCaller(requestOf({ authorization: TOKEN }), { env: {} });

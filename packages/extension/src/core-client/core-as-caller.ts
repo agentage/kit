@@ -21,7 +21,15 @@ export interface CoreCallInit {
 
 export type CoreAsCaller = (path: string, init?: CoreCallInit) => Promise<Response>;
 
-const API_PATH = /^\/api\/[a-z][a-z0-9-]*(\/[\w\-./~%]*)?(\?[^#]*)?$/;
+const API_PATH = /^\/api\/[a-z][a-z0-9-]*(\/|$)/;
+
+// Tested after the URL parser resolved dot segments (also %2e), so the path cannot leave /api/<id>.
+const urlOf = (origin: string, path: string): string => {
+  const url = path.startsWith('/') && !path.startsWith('//') ? new URL(path, origin) : undefined;
+  if (url?.origin !== origin || !API_PATH.test(url.pathname) || url.hash)
+    throw new Error(`${path}: not an api path`);
+  return url.href;
+};
 
 const originOf = (o: CoreAsCallerOptions): string => {
   const raw = o.url ?? coreUrlOf(o.env ?? {});
@@ -42,9 +50,8 @@ const headersOf = (req: CallerHeaders, init: CoreCallInit) => {
 export const coreAsCaller =
   (req: CallerHeaders, o: CoreAsCallerOptions = {}): CoreAsCaller =>
   async (path, init = {}) => {
-    const origin = originOf(o);
-    if (!API_PATH.test(path) || path.includes('..')) throw new Error(`${path}: not an api path`);
-    return (o.fetch ?? fetch)(`${origin}${path}`, {
+    const url = urlOf(originOf(o), path);
+    return (o.fetch ?? fetch)(url, {
       method: init.method ?? 'GET',
       headers: headersOf(req, init),
       ...(init.body !== undefined && { body: init.body }),

@@ -82,7 +82,7 @@ caller's own token. An extension of the admin host uses it to reach an `admin` r
 
 - `req` is the route request: only its `authorization` header goes on. No cookie and no other header is sent.
 - The origin is `url`, else `AGENTAGE_CORE_URL` of `env`, never a value of the request. With none, the call throws.
-- The path must start with `/api/<id>`. A full URL, `..` or any other path throws before a request.
+- The path must stay below `/api/<id>` after the URL parser resolves dot segments (`..`, also `%2e%2e`). A full URL, `//host`, a fragment or any other path throws before a request. The query is free.
 - It returns the `Response` (default deadline 10 s) and never follows a redirect.
 
 `agentage extension check [dir] --json` prints the conformance report (exit 1 when `conforms` is

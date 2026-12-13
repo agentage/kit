@@ -10,6 +10,7 @@ docker-deploy, security, backend); this file only adds what the tree does not sa
 - `create(ctx)`, part kinds, pages map and redirects: `docs/parts.md` "Write the parts" (proof: `src/pages/`, `src/manifest/`).
 - Migrations, seeds, store timeouts: `docs/parts.md` "Store" (proof: `src/store/migrations.ts`, `src/store/store.ts`).
 - Job runs, command output, exit codes: `docs/parts.md` "Workers and commands" (proof: `src/worker/`, `src/command/`).
+- Work folder of the worker (`ctx.work`, `workPath`, `AGENTAGE_WORK_DIR`): `docs/parts.md` "Work folder" (proof: `src/work/`).
 - Spans, log rows, agcid, `ctx.exit`, `ctx.health`: `docs/parts.md` "Logs and spans".
 - Test helpers: `docs/parts.md` "Tests" (proof: `src/context/test-context.ts`, `src/testing/`).
 - Build steps, seven rules, image recipe, `up`, `down`, `token`, timeouts: `docs/tool.md` (proof: `src/tool/`).
@@ -76,6 +77,7 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
   `server/api-routes.ts` mounts the routes
 - `mcp/` tool registry, SDK v2 server factory, the `/mcp` app, the two-era snapshot client
 - `worker/` cron, scheduler (no overlap, run log capture), `agentage_job_runs`
+- `work/` the work folder path helper (`workPath`, `ctx.work`): segment rule, link check
 - `store/` the pg pool, migrations and seeds, the migrate entry `dist/store/migrate.js`, the
   in-process test store (PGlite, an optional peer)
 - `pages/`, `ui/` the static page helper and the ui file server; `command/` the cli part runner

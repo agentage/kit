@@ -7,6 +7,7 @@ import {
   clearOldLock,
   parseQualifiedKey,
   qualifiedSecretNames,
+  workerAskOf,
   type ExtensionPackage,
 } from '@agentage/extension/internal';
 import { runDirOf } from './daemon-files.js';
@@ -26,6 +27,8 @@ export interface RunFolders {
   runDir: string;
   secretsDir: string;
   tmpDir: string;
+  // run/{id}/work, set by fillRun when the worker asks for a work folder.
+  workDir?: string;
   // The first folder this launch made up to run/{id}, and data/{id}: a failed first start leaves none.
   made: { run?: string; data: boolean; git: [string, string][] };
 }
@@ -75,6 +78,15 @@ export const makeRun = async (spec: RunSpec): Promise<RunFolders> => {
   return run;
 };
 
+// Empty at each start, as the tmpfs of up --docker; the daemon does not cap its size.
+const freshWork = async (run: RunFolders, pkg: ExtensionPackage): Promise<void> => {
+  const workDir = join(run.runDir, 'work');
+  await rm(workDir, { recursive: true, force: true });
+  if (!workerAskOf(pkg.agentage)?.work) return void delete run.workDir;
+  await mkdir(workDir, { mode: 0o700 });
+  run.workDir = workDir;
+};
+
 // Fresh secrets and tmp; the old lock beside data/{id} and a left-over run lock are cleared.
 export const fillRun = async (run: RunFolders, spec: RunSpec): Promise<void> => {
   for (const dir of [run.secretsDir, run.tmpDir]) {
@@ -84,6 +96,7 @@ export const fillRun = async (run: RunFolders, spec: RunSpec): Promise<void> => 
   await clearOldLock(`${spec.dataDir}.lock`);
   await clearRunLock(join(run.runDir, 'store.lock'), run.runDir);
   const pkg = await readManifest(spec.dir);
+  await freshWork(run, pkg);
   for (const [name, value] of [...declared(pkg, spec), ...sharedFiles(pkg, spec)])
     await writeFile(join(run.secretsDir, name), value, { mode: 0o600 });
 };

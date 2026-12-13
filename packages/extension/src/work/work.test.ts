@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestContext } from '../context/test-context.js';
 import { WORK_DIR_ENV, workOf, workPath, workPathIn } from './work.js';
 
@@ -18,8 +18,10 @@ beforeAll(async () => {
   await symlink(outside, join(root, 'out'));
   await symlink(join(root, 'u1'), join(root, 'in'));
   await symlink(join(outside, 'later'), join(root, 'dangling'));
+  await writeFile(join(root, 'file'), 'x');
 });
 afterAll(() => rm(base, { recursive: true, force: true }));
+beforeEach(() => void delete process.env[WORK_DIR_ENV]);
 afterEach(() => void delete process.env[WORK_DIR_ENV]);
 
 const codeOf = (fn: () => unknown) => {
@@ -62,6 +64,11 @@ describe('workPathIn', () => {
     expect(codeOf(() => workPathIn(undefined, ['a']))).toBe('UNAVAILABLE');
     expect(codeOf(() => workPathIn('', ['a']))).toBe('UNAVAILABLE');
     expect(codeOf(() => workPathIn(join(base, 'gone'), ['a']))).toBe('UNAVAILABLE');
+    expect(codeOf(() => workPathIn(join(root, 'file'), ['a']))).toBe('UNAVAILABLE');
+  });
+
+  it('is CONFLICT when a part of the path is a file', () => {
+    expect(codeOf(() => workPathIn(root, ['file', 'x']))).toBe('CONFLICT');
   });
 });
 

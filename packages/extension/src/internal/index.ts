@@ -136,6 +136,7 @@ export {
   type TransactionalStore,
 } from '../store/owned-store.js';
 export { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
+export { WORK_DIR_ENV, WORK_ROOT } from '../work/work.js';
 export {
   EGRESS_MAX,
   isEgressHost,

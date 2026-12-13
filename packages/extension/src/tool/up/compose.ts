@@ -4,6 +4,7 @@ import { type ImagePartKind } from '../../manifest/primitives.schema.js';
 import { DATA_VOLUME } from '../container-recipe.js';
 import { ACTOR_SECRET, type ActorFiles, issuerActor, partActor } from './actor-files.js';
 import { DB_OWNER, dbDependsOn, dbEnv, dbOwnerService, dbVolumes } from './db-volume.js';
+import { workEnv, workTmpfs } from './work-folder.js';
 import { DEV_AUDIENCE, DEV_ISSUER, UP_ISSUER } from './dev-issuer-app.js';
 import { GATEWAY_PORT, ISSUER_PORT, PART_PORT, TRAEFIK_COMMAND, TRAEFIK_IMAGE } from './gateway.js';
 
@@ -113,12 +114,14 @@ const partService = (input: ComposeInput, part: ImagePartKind) => {
       ...partEnv(input.pkg, part),
       ...dbEnv(input.pkg, imageParts(input.pkg), part),
       ...actor.env,
+      ...workEnv(input.pkg, part),
     },
     volumes: [
       `${input.recordFile}:${RECORD_TARGET}:ro`,
       ...(gitPart(input.pkg, part) ? [`store:${DATA_VOLUME}`] : []),
       ...dbVolumes(input.pkg, part),
     ],
+    ...workTmpfs(input.pkg, part),
     ...withSecrets([...declared, ...actor.secrets]),
     depends_on: { ...dependsOn(input.pkg, part), ...dbDependsOn(input.pkg, part) },
   };

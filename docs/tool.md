@@ -102,6 +102,9 @@ change.
    cloud. PGlite is one process on one folder, so the first of api, mcp, worker serves postgres
    (`AGENTAGE_LOCAL_DB_POSTGRES=on`); the others get `UNAVAILABLE`. A postgres database needs PGlite in
    the image (today: a package with a postgres store); a git database needs git (a git store).
+   A worker that asks for `work` (`parts.worker.work.sizeMb`) gets a tmpfs of that size at `/work`
+   (owned by `node`, empty at each start) and `AGENTAGE_WORK_DIR=/work`, the worker service only.
+   `up` does not run an egress proxy: the network of the worker stays open.
    A manifest with a system grant (`system: { scopes, parts }`) gets `ctx.runAs` as in the cloud:
    `up` writes an actor key once (`.agentage/secrets/actor-key`, mounted only in the granted parts
    with `AGENTAGE_ACTOR_KEY_FILE`, and in the issuer) and, once, `.agentage/actor/grants.json`

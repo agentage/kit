@@ -11,7 +11,7 @@ import { API_MANIFEST } from '../../test-support/packages.js';
 import { validateManifest } from '../../manifest/read-manifest.js';
 import { GRANTS_FILE, writeActorFiles } from './actor-files.js';
 import { composeFile } from './compose.js';
-import { newActorKey } from './dev-actor.js';
+import { devActorFromEnv, newActorKey } from './dev-actor.js';
 import { createIssuer, newKeys } from './dev-issuer-app.js';
 
 const KEY = newActorKey();
@@ -57,9 +57,12 @@ describe('the actor routes of the dev issuer', () => {
     expect(await codeOf(client().mint('u-off', 'read', 'r'))).toBe('CONSENT_NEEDED');
     expect(await client().grant('u-off')).toEqual({ granted: false, scopes: [] });
     const tokens = actorTokens(client());
-    await tokens.token('u-a', 'write', 'r');
-    await writeFile(grantsFile, JSON.stringify({ '*': [], 'u-a': ['probe:read'] }));
+    const held = await tokens.token('u-a', 'write', 'r');
+    await writeFile(grantsFile, JSON.stringify({ '*': [], 'u-a': ['probe:read', 'other:write'] }));
+    // A held token stays good to its end (at most 5 minutes); a new mint is refused at once.
+    expect(await tokens.token('u-a', 'write', 'r')).toBe(held);
     expect(await codeOf(client().mint('u-a', 'write', 'r'))).toBe('CONSENT_NEEDED');
+    expect(await client().grant('u-a')).toEqual({ granted: true, scopes: ['probe:read'] });
     expect(await codeOf(client().mint('u-b', 'read', 'r'))).toBe('CONSENT_NEEDED');
   });
 
@@ -109,6 +112,23 @@ describe('up writes the actor files and the compose wiring', () => {
     expect(services['api']?.secrets).toBeUndefined();
     expect(services['issuer']?.environment?.['AGENTAGE_DEV_ACTOR_EXT']).toBe('probe');
     expect(await writeActorFiles(dir, validateManifest(API_MANIFEST), undefined)).toBeUndefined();
+    // A second up keeps the key: a container that compose leaves running still matches.
+    const key = await readFile(join(dir, '.agentage/secrets/actor-key'), 'utf8');
+    await writeActorFiles(dir, pkg, undefined);
+    expect(await readFile(join(dir, '.agentage/secrets/actor-key'), 'utf8')).toBe(key);
+    expect(devActorFromEnv({})).toBeUndefined();
+    const env = {
+      AGENTAGE_DEV_ACTOR_EXT: 'probe',
+      AGENTAGE_DEV_ACTOR_KEY_FILE: join(dir, '.agentage/secrets/actor-key'),
+      AGENTAGE_DEV_GRANTS_FILE: join(dir, GRANTS_FILE),
+    };
+    expect(devActorFromEnv(env)).toEqual({
+      ext: 'probe',
+      key: key.trim(),
+      grantsFile: env.AGENTAGE_DEV_GRANTS_FILE,
+    });
+    const named = writeActorFiles(dir, pkg, { 'actor-key': '/s' });
+    await expect(named).rejects.toThrow(/declared secret actor-key/);
   });
 
   it('answers in the envelope of auth', async () => {

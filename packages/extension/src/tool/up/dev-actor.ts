@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { ACTOR_KEY_HEADER, ACTOR_RUN, ACTOR_USER } from '../../auth/actor-client.js';
@@ -65,17 +66,29 @@ export const actorAnswer = async (
     return refuse(403, 'FORBIDDEN', 'The key does not act for this extension');
   const granted = await grantsOf(actor.grantsFile, user).catch(() => null);
   if (!granted) return refuse(503, 'AUTH_UNAVAILABLE', `${actor.grantsFile} cannot be read`);
+  const scopes = granted.filter((s) => s.startsWith(`${extension}:`));
   if (route === 'actor-grant')
-    return granted.length
-      ? { status: 200, body: { success: true, data: { granted: true, scopes: granted } } }
+    return scopes.length
+      ? { status: 200, body: { success: true, data: { granted: true, scopes } } }
       : CONSENT;
   const { access, run } = parsed.data as z.infer<typeof MintSchema>;
   const scope = `${extension}:${access}`;
-  if (!granted.includes(scope)) return CONSENT;
+  if (!scopes.includes(scope)) return CONSENT;
   const { token, expiresAt } = mint(user, scope, { sub: `ext:${extension}`, run });
   const data = { token, extension, scopes: [scope], expiresAt };
   return { status: 201, body: { success: true, data } };
 };
 
 export const actorKeyHeader = ACTOR_KEY_HEADER;
+
+// The actor routes when `up` gives the issuer the key of a granted worker and the grants file.
+export const devActorFromEnv = (env: NodeJS.ProcessEnv): DevActor | undefined => {
+  const [ext, keyFile, grantsFile] = [
+    env[DEV_ACTOR_ENV.ext],
+    env[DEV_ACTOR_ENV.keyFile],
+    env[DEV_ACTOR_ENV.grantsFile],
+  ];
+  if (!ext || !keyFile || !grantsFile) return undefined;
+  return { ext, key: readFileSync(keyFile, 'utf8').trim(), grantsFile };
+};
 export const newActorKey = (): string => randomBytes(32).toString('hex');

@@ -100,7 +100,7 @@ change.
    (`AGENTAGE_LOCAL_DB_POSTGRES=on`); the others get `UNAVAILABLE`. A postgres database needs PGlite in
    the image (today: a package with a postgres store); a git database needs git (a git store).
    A manifest with a system grant (`system: { scopes, parts }`) gets `ctx.runAs` as in the cloud:
-   `up` writes a new actor key (`.agentage/secrets/actor-key`, mounted only in the granted parts
+   `up` writes an actor key once (`.agentage/secrets/actor-key`, mounted only in the granted parts
    with `AGENTAGE_ACTOR_KEY_FILE`, and in the issuer) and, once, `.agentage/actor/grants.json`
    (`{ "*": [the grant scopes] }`: every dev user is granted). The dev issuer answers
    `/account/actor-token` and `/account/actor-grant` with the shapes of auth and reads the file on

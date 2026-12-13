@@ -8,7 +8,7 @@ import { exists } from '../stage.js';
 import { DEV_ACTOR_ENV, newActorKey } from './dev-actor.js';
 import { LOCAL_DIR } from './local-record.js';
 
-// ctx.runAs on `up`: a new actor key each run, for the granted parts and the dev issuer, and a grants file.
+// ctx.runAs on `up`: one actor key (made once, so a container left running keeps it) and a grants file.
 export const ACTOR_SECRET = 'actor-key';
 export const GRANTS_FILE = `${LOCAL_DIR}/actor/grants.json`;
 const ISSUER_KEY = '/run/actor-key';
@@ -36,7 +36,7 @@ export const writeActorFiles = async (
     );
   await mkdir(join(dir, LOCAL_DIR, 'secrets'), { recursive: true, mode: 0o700 });
   const keyFile = join(dir, LOCAL_DIR, 'secrets', ACTOR_SECRET);
-  await readable(keyFile, newActorKey());
+  if (!(await exists(keyFile))) await readable(keyFile, newActorKey());
   const grantsDir = join(dir, LOCAL_DIR, 'actor');
   await mkdir(grantsDir, { recursive: true, mode: 0o755 });
   const grants = join(dir, GRANTS_FILE);
@@ -64,6 +64,6 @@ export const partActor = (
   part: ImagePartKind,
   files: ActorFiles | undefined
 ) =>
-  files && systemGrantOf(pkg.agentage)?.parts.includes(part as never)
+  files && systemGrantOf(pkg.agentage)?.parts.some((granted) => granted === part)
     ? { env: { [ACTOR_ENV.keyFile]: `/run/secrets/${ACTOR_SECRET}` }, secrets: [ACTOR_SECRET] }
     : { env: {}, secrets: [] };

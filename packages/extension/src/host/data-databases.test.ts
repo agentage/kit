@@ -85,7 +85,7 @@ describe('ctx.db() in the cloud: the data service over HTTP', () => {
   it('no request in scope is NO_CALLER and sends nothing', async () => {
     const err = await refusalOf(ctxOf().db('notes').all('SELECT'));
     expect(err instanceof SharedError && err.code).toBe('NO_CALLER');
-    expect(err?.message).toContain('a worker needs the system grant');
+    expect(err?.message).toContain('a worker needs ctx.runAs');
     expect(sent).toEqual([]);
   });
 

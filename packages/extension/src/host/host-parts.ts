@@ -1,4 +1,5 @@
 import { type Express } from 'express';
+import { actorFromEnv } from '../auth/run-as.js';
 import { createContext, type PartContext } from '../context/context.js';
 import { readSecrets, secretsFrom } from '../context/secrets.js';
 import { settingsOf } from '../context/settings.js';
@@ -73,6 +74,7 @@ const contextOf = async (h: Hosting, part: HostPartKind, checks: Record<string, 
     secrets: await secretsOf(h, part),
     shared: await sharedOf(h),
     databases: h.opts.databases,
+    actor: actorFromEnv(process.env, h.pkg.agentage.id, h.opts.platform?.issuer ?? ''),
     checks,
     onExit: h.onExit,
   });

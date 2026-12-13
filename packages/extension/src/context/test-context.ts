@@ -3,6 +3,8 @@ import { createRouteRegistry, type RouteEntry, type RouteRegistrar } from '../ap
 import { type RootRouteEntry, type RootRouteRegistrar } from '../api/root-routes.js';
 import { type WellKnownRegistrar } from '../api/well-known.js';
 import type { HealthCheck } from '../health/health.js';
+import { runAsActor } from '../auth/caller-scope.js';
+import { type RunAsOptions } from '../auth/run-as.js';
 import { type Log } from '../log/log.js';
 import { createSpan, type SpanRecord } from '../log/span.js';
 import {
@@ -86,6 +88,16 @@ const testStore = (option: TestContextOptions['store'], log: Log): TestStore | u
   return createTestStore((store) => migrate(store, dir, log));
 };
 
+// Test databases have no users: runAs runs fn in its scope, and every user is granted.
+const testRunAs = {
+  runAs: async <T>(sub: string, _o: RunAsOptions, fn: () => T | Promise<T>): Promise<T> =>
+    runAsActor(
+      { sub, token: () => Promise.reject(new Error('a test context mints no token')) },
+      fn
+    ),
+  grantFor: async () => ({ granted: true, scopes: [] }),
+};
+
 const TEST_EXTENSION: ExtensionInfo = {
   id: 'test',
   version: '0.0.0',
@@ -144,6 +156,7 @@ const serverContext = (options: TestContextOptions): TestContext => {
     platform: Object.freeze({ ...(options.platform ?? NO_PLATFORM) }),
     exits,
     exit: () => void exits.push(Date.now()),
+    ...testRunAs,
     checks,
     health: healthRegistrar(checks),
     close: async () => {

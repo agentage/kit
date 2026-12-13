@@ -1,10 +1,18 @@
 import { act, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import type { AppContextValue, AppRoute, AppUser, RegionName, StateStore } from './app.types.js';
+import type {
+  AppContextValue,
+  AppRoute,
+  AppUser,
+  PreferencesPort,
+  RegionName,
+  StateStore,
+} from './app.types.js';
 import { AppContext } from './context.js';
 import type { HostInfo, Layout, Platform } from './host.js';
 import { createStateStore } from './state-store.js';
 import {
+  createTestPreferences,
   createTestRecord,
   testAuth,
   testRequest,
@@ -16,7 +24,7 @@ import {
 } from './test-parts.js';
 import { createTestSlots, TestSlotNodes, type TestTab } from './test-slots.js';
 
-export { createTestRecord, type TestCall, type TestRecord, type TestTab };
+export { createTestPreferences, createTestRecord, type TestCall, type TestRecord, type TestTab };
 
 export interface TestHostProps {
   id: string;
@@ -35,6 +43,8 @@ export interface TestHostProps {
   record?: TestRecord;
   store?: StateStore;
   route?: AppRoute;
+  // The app's preferences; default: in memory, empty and ready (createTestPreferences).
+  prefs?: PreferencesPort;
 }
 
 const REGIONS: RegionName[] = ['lead', 'side', 'nav', 'bottom'];
@@ -49,6 +59,7 @@ export const TestHost = (props: TestHostProps) => {
   const [record] = useState(() => props.record ?? createTestRecord());
   const [store] = useState(() => props.store ?? createStateStore());
   const [slots] = useState(() => createTestSlots(props.id, record));
+  const [prefs] = useState(() => props.prefs ?? createTestPreferences());
   const [regions, regionRef] = useRegionHost(slots, record);
   const { id, user = TEST_USER, scopes = NO_SCOPES, reply = echo, route = HOME } = props;
   const { version = '0.0.0', at = TEST_AT } = props;
@@ -69,8 +80,9 @@ export const TestHost = (props: TestHostProps) => {
         ...testAuth(record),
       },
       shell: testShell(record, slots),
+      prefs,
     }),
-    [id, route, store, regions, view, user, scopes, record, reply, version, at, slots]
+    [id, route, store, regions, view, user, scopes, record, reply, version, at, slots, prefs]
   );
   return (
     <AppContext.Provider value={value}>

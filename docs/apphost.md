@@ -56,6 +56,7 @@ The optional key `access` keeps a host for one auth role. Example: `"access": { 
 
 A row of a host with `access.role` `admin` may carry `"admin": true`. For that row, a cookie session gets auth's plain `admin` token instead of `<id>:admin`. The extension accepts it on its `admin` routes only ([build-an-extension.md](build-an-extension.md) "The plain admin scope").
 
+- The plain token opens only `admin` routes. On a flagged row a cookie session gets 403 on `read`, `write` and `optional` routes and on `admin: 'own'` routes. Flag only a row whose routes for the admin are `admin` routes.
 - The start and `--check` refuse the flag on a host whose `access.role` is not `admin`. The start also refuses it without `AGENTAGE_EXCHANGE_ALL=1` and `AGENTAGE_ROUTER_KEY_FILE`.
 - The router asks `{ "extension": "<id>", "access": "admin", "wide": true }` with the router key. It asks only this level: a refusal never falls back to `write`.
 - An answer whose token scope is not exactly `admin` is a refusal (403, kept 240 s). So an auth that ignores `wide` never gives the row an `<id>:admin` token.

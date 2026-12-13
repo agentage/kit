@@ -38,7 +38,7 @@ const keyFile = async () => {
 };
 
 // auth with the admin role; the exchange mints `admin` on a wide body unless `ignoreWide` (today's auth).
-const authOf = (status = 201, ignoreWide = false) => {
+const authOf = (status = 201, ignoreWide = false, alwaysPlain = false) => {
   const auth = fakeAuth();
   auth.user = { ...auth.user!, role: 'admin' };
   const bodies: Body[] = [];
@@ -46,7 +46,8 @@ const authOf = (status = 201, ignoreWide = false) => {
     if (!String(input).endsWith(EXCHANGE)) return auth.fetcher(input, init);
     const body = JSON.parse(String(init?.body)) as Body;
     bodies.push(body);
-    const scope = body.wide && !ignoreWide ? 'admin' : `${body.extension}:${body.access}`;
+    const plain = alwaysPlain || (body.wide && !ignoreWide);
+    const scope = plain ? 'admin' : `${body.extension}:${body.access}`;
     const token = `aga_${jwtOf({ jti: `xt_${bodies.length}`, scope })}`;
     const expiresAt = new Date(Date.now() + 300_000).toISOString();
     return Response.json({ data: { token, user: { id: 'u1' }, expiresAt } }, { status });
@@ -115,6 +116,13 @@ describe('a row with admin: true: a cookie session gets the plain admin token', 
     expect((await call('/api/users/y', { headers: PAGE })).status).toBe(403);
     expect([auth.bodies.length, users.seen.length]).toEqual([1, 0]);
   });
+
+  it('a plain admin answer to an ask without wide is refused on the other row', async () => {
+    const auth = authOf(201, false, true);
+    const { other, call } = await start(auth);
+    expect((await call('/api/other/x', { headers: PAGE })).status).toBe(403);
+    expect(other.seen).toEqual([]);
+  });
 });
 
 describe('createSwap: only a cookie on a flagged row asks wide', () => {
@@ -169,7 +177,11 @@ describe('admin: true in installation.json', () => {
       upstreams: [{ id: 'users', address: 'http://127.0.0.1:9' }],
       access: ACCESS,
     };
-    const env = await cloudEnv(rows, { AGENTAGE_ISSUER: ISSUER });
-    await expect(startCloud(env)).rejects.toThrow(/admin: true needs AGENTAGE_EXCHANGE_ALL=1/);
+    const all = { AGENTAGE_EXCHANGE_ALL: '1' };
+    const key = { AGENTAGE_ROUTER_KEY_FILE: await keyFile() };
+    for (const extra of [{}, all, key] as Record<string, string>[]) {
+      const env = await cloudEnv(rows, { AGENTAGE_ISSUER: ISSUER, ...extra });
+      await expect(startCloud(env)).rejects.toThrow(/admin: true needs AGENTAGE_EXCHANGE_ALL=1/);
+    }
   });
 });

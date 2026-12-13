@@ -1,5 +1,5 @@
 // ctx.db() of a container on a local stack (`agentage extension up --docker`, the local app host): the files of each
-// user under <dir>/<sub>/<id>/, the user read from the verified token of the request at each call. No data service.
+// user under <dir>/<sub>/<id>/ (and the one <dir>/_global file of a system extension), the user read from the verified token of the request at each call. No data service.
 import { currentCaller } from '../auth/caller-scope.js';
 import { daemonOpenInput } from '../database/daemon-open.js';
 import { noAdmin } from '../database/database-path.js';
@@ -9,7 +9,7 @@ import { type DatabaseHandle } from '../database/sqlite-database.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { readManifest } from '../manifest/read-manifest.js';
 import { type Env } from '../runtime/build-info.js';
-import { databaseTypeOf, isGlobalDatabase, ownKey } from '../shared/declared.js';
+import { databaseTypeOf, isGlobalDatabase, isSystemExtension, ownKey } from '../shared/declared.js';
 import { SharedError, type SharedErrorCode } from '../shared/shared-error.js';
 import { type Database, type DatabaseProvider, type SqlParams } from '../shared/shared.types.js';
 import { DATA_ENV, LOCAL_DB_ENV } from './data-env.js';
@@ -25,15 +25,21 @@ export interface CallerDatabasesInput {
 const fault = (code: SharedErrorCode, name: string, why: string) =>
   new SharedError(code, `database ${name}: ${why}`);
 
-// The cloud's rule: only an own user database, with the same refusals.
+// The cloud's rule: an own user database, or a global sqlite one of a system extension, with the same refusals.
 const typeOf = (pkg: ExtensionPackage, name: string, postgres: boolean) => {
   if (name.includes('.'))
     throw fault('UNDECLARED', name, 'a shared database is not served in the cloud yet');
   const entry = ownKey(pkg.agentage.databases, name);
   if (!entry) throw fault('UNDECLARED', name, `${pkg.agentage.id} declares no such database`);
-  if (isGlobalDatabase(entry))
-    throw fault('UNDECLARED', name, 'a global database is not served in the cloud yet');
   const type = databaseTypeOf(entry, 'cloud');
+  // The cloud serves a global sqlite database of a system extension only.
+  if (isGlobalDatabase(entry) && (!isSystemExtension(pkg.agentage) || type !== 'sqlite'))
+    throw fault(
+      'UNDECLARED',
+      name,
+      'only a global sqlite database of a system extension is served'
+    );
+  if (isGlobalDatabase(entry)) return 'global' as const;
   if (type === 'postgres' && !postgres)
     throw fault('UNAVAILABLE', name, 'on this local stack another part serves postgres');
   return type;
@@ -105,8 +111,29 @@ export const callerDatabases = (
     run: noSql(name),
     batch: noSql(name),
   });
+  // The one _global file of a global database, for every caller and with no caller.
+  const globals = new Map<string, Promise<DatabaseHandle>>();
+  const globalOf = (name: string): Database => {
+    const opened = () => {
+      const found = globals.get(name);
+      if (found) return found;
+      const started = open(daemonOpenInput(i.dir, { ...target(name, 'sqlite'), global: true }));
+      globals.set(name, started);
+      started.catch(() => globals.delete(name));
+      return started;
+    };
+    return {
+      mode: 'own',
+      admin: noAdmin(name),
+      all: async <Row>(text: string, params?: SqlParams) => (await opened()).all<Row>(text, params),
+      get: async <Row>(text: string, params?: SqlParams) => (await opened()).get<Row>(text, params),
+      run: async (text, params) => (await opened()).run(text, params),
+      batch: async (steps) => (await opened()).batch(steps),
+    };
+  };
   return (name) => {
     const type = typeOf(pkg, name, i.postgres);
+    if (type === 'global') return globalOf(name);
     return type === 'git' ? git(name) : sql(name, type);
   };
 };

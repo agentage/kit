@@ -10,7 +10,7 @@ import {
 } from '../database/sqlite-migrate.js';
 import { type Log } from '../log/log.js';
 import { type Env } from '../runtime/build-info.js';
-import { databaseTypeOf, isGlobalDatabase } from '../shared/declared.js';
+import { databaseTypeOf, isGlobalDatabase, isSystemExtension } from '../shared/declared.js';
 import { DATA_ENV, dataKeyIn, dataUrlOf, SERVICE_HEADER } from './data-databases.js';
 
 // The file that holds the migrate key of the service (estate docs/apphosts.md, "Router key" beside it).
@@ -37,12 +37,14 @@ export const migrateTargetOf = async (env: Env): Promise<MigrateTarget | undefin
   return { url: dataUrlOf(url), migrateKey: await dataKeyIn(file, MIGRATE_KEY_ENV) };
 };
 
-// The own databases of the package in the cloud, by engine. A used name (with a dot) and a global one stay out.
+// The own databases of the package in the cloud, by engine. A used name (with a dot) stays out, and a global
+// one too, but a global sqlite one of a system extension (the data service serves it).
 const ownOf = (pkg: ExtensionPackage, engine: 'sqlite' | 'postgres'): string[] =>
   Object.keys(pkg.agentage.databases ?? {}).filter((name) => {
     if (name.includes('.')) return false;
     const entry = pkg.agentage.databases?.[name];
-    return !!entry && !isGlobalDatabase(entry) && databaseTypeOf(entry, 'cloud') === engine;
+    if (!entry || databaseTypeOf(entry, 'cloud') !== engine) return false;
+    return !isGlobalDatabase(entry) || (engine === 'sqlite' && isSystemExtension(pkg.agentage));
   });
 
 // One post; the messages name the route and never the key. `waitMs` covers what the service runs for this post.

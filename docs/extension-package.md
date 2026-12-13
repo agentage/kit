@@ -206,9 +206,9 @@ SQLite's own message and never holds a parameter value.
 | `TIMEOUT`        | the daemon or the data service did not answer in time                                            |
 | `TOO_LARGE`      | a call or a reply over the caps                                                                  |
 | `QUOTA`          | the database or the user folder is over its size                                                 |
-| `NO_CALLER`      | cloud and a local stack: a call with no user request in scope                                    |
+| `NO_CALLER`      | cloud and a local stack: a call with no user request in scope, on a database of users            |
 | `UNAUTHORIZED`   | cloud only: the data service refused the service key or the user token                           |
-| `FORBIDDEN`      | cloud only: the token has the wrong extension or verb                                            |
+| `FORBIDDEN`      | cloud only: the token has the wrong extension or verb, or admin() on a global database           |
 | `LOCAL_ADMIN`    | `admin()` on a host with no data service: the cli, a test, a child of the daemon                 |
 
 `ctx.db(name).admin(reason, { user })` is the same database through the admin door of the data service.
@@ -218,6 +218,12 @@ user is one other user, by its id. On `sqlite` the call opens the database of th
 call runs as the admin login of the extension. That login reaches every row, so the SQL must name the
 user. On `git` the `remote` of the handle carries the door, so a clone or a push reaches the repo of
 that user, and `repos()` and `drop()` list and remove its named repos, with a record for each request. A host with no data service throws `LOCAL_ADMIN`.
+
+A `global` sqlite database of an extension with `system` (`true` or the object form) is one set of rows for
+all users. In the cloud its calls go to the system door of the data service with the service key and no
+bearer, from a worker and from a user request alike, and the migrate job posts its migrations too. On a
+local stack (`up --docker`) it is the one `_global` file. It has no `admin()` (`FORBIDDEN` in the cloud).
+In the cloud and on a local stack, any other `global` database is `UNDECLARED`, and a database of users with no caller is `NO_CALLER`. On a machine the daemon serves every global database.
 
 A host resolves the values with `resolveShared(own, owners, buckets)` from
 `@agentage/extension/tool`. The buckets map an owner (an extension id or `shared`) to its values.

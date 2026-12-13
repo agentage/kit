@@ -164,6 +164,23 @@ describe('ctx.db() of a container on a local stack', () => {
     expect(opens).toEqual(['usr_a', 'usr_a', 'usr_b']);
   });
 
+  it('a global sqlite database of a system extension is one _global file, with or without a caller', async () => {
+    const places: { user?: string; global?: boolean }[] = [];
+    const handle = { all: async () => [{ ok: 1 }] } as unknown as DatabaseHandle;
+    const open = vi.fn(async (input: { user?: string; global?: boolean }) => {
+      places.push({ user: input.user, global: input.global });
+      return handle;
+    });
+    const input = { dir: '/db', ownerDir: '/x', postgres: true, open };
+    const system = { ...MANIFEST, agentage: { ...MANIFEST.agentage, system: true } };
+    const db = callerDatabases(validateManifest(system), input);
+    expect(await db('all').all('select 1')).toEqual([{ ok: 1 }]);
+    const a = { sub: 'usr_a', scopes: ['cdb:write'] };
+    expect(await runAsCaller(a, () => db('all').all('select 1'))).toEqual([{ ok: 1 }]);
+    expect(places).toEqual([{ user: undefined, global: true }]);
+    await expect(db('lite').all('select 1')).rejects.toMatchObject({ code: 'NO_CALLER' });
+  });
+
   it('never starts beside the data service env or an https issuer', async () => {
     const base = { AGENTAGE_LOCAL_DB_DIR: '/data/db', AGENTAGE_ISSUER: 'http://issuer:8080' };
     await expect(

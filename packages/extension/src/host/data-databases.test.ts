@@ -95,6 +95,30 @@ describe('ctx.db() in the cloud: the data service over HTTP', () => {
       expect(() => ctx.db(name)).toThrow(expect.objectContaining({ code: 'UNDECLARED' }));
   });
 
+  it('a global sqlite database of a system extension: the key and no bearer, with no door', async () => {
+    const system = validateManifest({
+      ...API_MANIFEST,
+      agentage: {
+        ...API_MANIFEST.agentage,
+        databases: { routing: { global: true }, gpg: { type: 'postgres', global: true } },
+        system: true,
+      },
+    });
+    const db = dataDatabases(system, { url: 'http://data.test', key: KEY, fetch: stub });
+    await db('routing').all('SELECT');
+    await as('a', () => db('routing').run('INSERT'));
+    expect(sent).toHaveLength(2);
+    for (const { headers } of sent) {
+      expect(headers).toMatchObject({ 'x-agentage-service': KEY });
+      expect(headers).not.toHaveProperty('authorization');
+      expect(headers).not.toHaveProperty('x-agentage-for-user');
+    }
+    expect(() => db('routing').admin('why', { user: 'u_2' })).toThrow(
+      expect.objectContaining({ code: 'FORBIDDEN' })
+    );
+    expect(() => db('gpg')).toThrow(expect.objectContaining({ code: 'UNDECLARED' }));
+  });
+
   it('a postgres database takes the same route; its run has no row id', async () => {
     reply = () => ok({ changes: 2 });
     const ran = await as('a', () => ctxOf().db('both').run('UPDATE'));

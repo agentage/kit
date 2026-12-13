@@ -150,6 +150,23 @@ describe('container context', () => {
     );
   });
 
+  it('carries the migrations of a package with databases and no store', async () => {
+    const lite = validateManifest({
+      ...API_MANIFEST,
+      agentage: { ...API_MANIFEST.agentage, databases: { notes: { type: 'sqlite' } } },
+    });
+    const files = { 'migrations/sqlite/notes/001-notes.sql': 'create table notes (id int);' };
+    const dir = await packageDir(lite, files);
+    const root = await stageContainer(dir, lite, dir);
+    expect(await readdir(join(root, 'app', 'migrations', 'sqlite', 'notes'))).toEqual([
+      '001-notes.sql',
+    ]);
+    const none = await packageDir(API_MANIFEST, files);
+    expect(
+      await readdir(join(await stageContainer(none, API_MANIFEST, none), 'app'))
+    ).not.toContain('migrations');
+  });
+
   it('leaves out compiled tests, source maps and earlier records', async () => {
     const files = {
       'dist/api/index.test.js': 'x',

@@ -134,7 +134,9 @@ each own postgres database. The service runs each file at once, as the owner rol
 rule on each new table. A file that fails rolls back its transaction, the files before it stay applied, and
 the job stops there. The postgres databases go before the SQLite ones: a refusal there leaves nothing stored.
 The per-part api image of `build` carries `migrations/` only for a package whose store migrates. So a package
-with only cloud databases has no file to post from that image; the one container image carries the whole package.
+with only cloud databases has no file to post from that image. The one container image carries `migrations/`
+for a package whose store migrates or that declares a database (before this fix only the first, so a package
+with databases and no store had no file to post).
 
 A setting value that is exactly `{core}` becomes `AGENTAGE_CORE_URL`; a value that starts with `{core}/` becomes that address plus the rest of the path (a trailing slash of the address is dropped). Nothing else is a placeholder. It is resolved once, where `AGENTAGE_SETTINGS` is read, before the value is checked against its declared type. With `AGENTAGE_CORE_URL` unset or empty the start stops with `setting <key>: {core} needs AGENTAGE_CORE_URL, which is not set`. Only declared settings are resolved. `{core}` needs the app host to know its core address (`AGENTAGE_CORE_URL`, passed on to a child of the daemon and to the parts of `up` when the tool has it); the installation rows of cloud app hosts are the intended use. The installation key `core` is optional and not read.
 

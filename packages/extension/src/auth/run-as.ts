@@ -32,6 +32,8 @@ export interface RunAs {
 export interface Actor {
   client: Pick<ActorClient, 'grant'>;
   tokens: ActorTokens;
+  // A host that serves one user (a machine) refuses any other before fn runs.
+  admit?: (sub: string) => void;
 }
 export type ActorSource = () => Promise<Actor>;
 
@@ -104,6 +106,7 @@ export const runAsOf = (
       const { scopes } = granted();
       checkRunAs(sub, options?.run);
       const actor = await source();
+      actor.admit?.(sub);
       let ended = false;
       const scope: ActorScope = {
         sub,

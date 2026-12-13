@@ -288,6 +288,10 @@ an old `data/<owner>/sqlite/<name>.db` (with `-wal` and `-shm`) to the new place
 overwrites a new file (when both exist, both stay, the new one is used, and each open logs a warn line): a failed move fails the open and leaves the old file. A shared database opens in the owner's
 folder under the same user. `extension remove --purge` deletes `data/{id}/` and the owner's folder of the current user (not `_global`).
 
+`ctx.runAs(sub, ...)` (a worker with the manifest grant) acts on the daemon for the signed-in user
+only, with no token, since the daemon adds that user to each call: any other `sub`, or no signed-in
+user, is `FORBIDDEN`, and `ctx.grantFor` answers granted (the manifest scopes) for that user only.
+
 `ctx.db()` on the daemon and in the cloud (proof: `packages/data/src/client-contract-local.test.ts`):
 
 | Item                                            | Daemon                                     | Cloud (data service)                                                                                |

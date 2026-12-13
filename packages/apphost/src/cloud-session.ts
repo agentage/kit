@@ -40,6 +40,8 @@ export interface CloudSessionOptions {
   serviceIngest?: ServiceIngest;
   // The ids of rows with `admin: true`: a cookie session gets auth's plain admin token there.
   adminRows?: ReadonlySet<string>;
+  // The installation key `accepts`: ids whose /api takes an exchange token of that id as sent.
+  accepts?: ReadonlySet<string>;
   log?: Log;
 }
 
@@ -138,7 +140,14 @@ export const createCloudSession = (options: CloudSessionOptions): CloudSession =
   const answer = answerOf(identity, links);
   const swap = options.exchangeAll
     ? {
-        swap: createSwap(exchange, own, issuer !== null, options.serviceIngest, options.adminRows),
+        swap: createSwap(
+          exchange,
+          own,
+          issuer !== null,
+          options.serviceIngest,
+          options.adminRows,
+          options.accepts
+        ),
       }
     : {};
   const forward = createSwap(exchange, own, issuer !== null);

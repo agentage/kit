@@ -79,6 +79,9 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     throw new Error(`${env.installationFile}: access needs a sign-in service (AGENTAGE_ISSUER)`);
   const adminRows = adminRowsOf(files.installation);
   checkAdminRows(adminRows, env);
+  const accepts = new Set(files.installation.accepts ?? []);
+  if (accepts.size > 0 && !env.exchangeAll)
+    throw new Error(`${env.installationFile}: accepts needs AGENTAGE_EXCHANGE_ALL=1`);
   const remote = remoteOf(files.installation, env);
   const entries = entriesOf(files);
   // The discovery is made below; the feed reads it only once a page connects.
@@ -115,6 +118,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     ...(routerKey && { routerKey }),
     serviceIngest: ingestOf(installation),
     adminRows,
+    accepts,
     log,
     ...fetcher,
   });

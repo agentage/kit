@@ -50,6 +50,8 @@ export interface Rows {
   access?: Record<string, unknown>;
   // The remote api rows: ids forwarded to AGENTAGE_CORE_URL.
   remotes?: string[];
+  // The ids whose /api takes an exchange token of their id as sent.
+  accepts?: string[];
 }
 
 // The two mounted files in a temp folder, and the env of a cloud host on port 0.
@@ -62,11 +64,10 @@ export const cloudEnv = async (rows: Rows, extra: Record<string, string> = {}) =
   const primary = rows.primary !== undefined && { primary: rows.primary };
   const access = rows.access && { access: rows.access };
   const remotes = rows.remotes && { remotes: rows.remotes.map((id) => ({ id, origin: '{core}' })) };
+  const accepts = rows.accepts && { accepts: rows.accepts };
   const program = { version: PROGRAM_VERSION };
-  await writeFile(
-    installationFile,
-    json({ host: 'site', program, ...shell, ...primary, ...access, extensions, ...remotes })
-  );
+  const keys = { ...shell, ...primary, ...access, extensions, ...remotes, ...accepts };
+  await writeFile(installationFile, json({ host: 'site', program, ...keys }));
   const listed = rows.upstreams.map((u) => ({ ...u, service: u.id }));
   await writeFile(upstreamsFile, json(listed));
   return {

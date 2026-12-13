@@ -1,9 +1,11 @@
-import { lstatSync, realpathSync } from 'node:fs';
+import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fail } from '../envelope/envelope.js';
 
 // The work folder of an own worker service: a fixed-size volume the estate mounts.
 export const WORK_DIR_ENV = 'AGENTAGE_WORK_DIR';
+// Where a container mounts it: the estate and `up --docker` use the same path.
+export const WORK_ROOT = '/work';
 
 // The same folder name rule as the data service (user ids, database and repo names).
 export const WORK_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
@@ -17,17 +19,29 @@ export interface Work {
 
 const rootOf = (dir: string | undefined): string => {
   if (!dir) throw fail('UNAVAILABLE', `${WORK_DIR_ENV} is not set: this part has no work folder`);
+  let root: string | undefined;
   try {
-    return realpathSync(dir);
+    root = realpathSync(dir);
   } catch {
-    throw fail('UNAVAILABLE', `the work folder ${WORK_DIR_ENV} does not exist`);
+    root = undefined;
   }
+  if (!root || !statSync(root).isDirectory())
+    throw fail('UNAVAILABLE', `the work folder ${WORK_DIR_ENV} is not an existing folder`);
+  return root;
 };
 
 const LINK_OUT = 'a work path leads out of the work folder through a link';
 
 // lstat, not exists: a dangling link counts, else a later mkdir would follow it out.
-const present = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+const present = (path: string): boolean => {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOTDIR')
+      throw fail('CONFLICT', 'a part of the work path is a file, not a folder');
+    throw fail('FORBIDDEN', 'a part of the work path cannot be read');
+  }
+};
 
 // The deepest part that exists must resolve inside the root, so a link never leads out of it.
 const insideRoot = (root: string, target: string): void => {

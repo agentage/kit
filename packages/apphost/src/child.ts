@@ -7,6 +7,7 @@ import {
   CLOCK_RATE_ENV,
   parseClockRate,
   readManifest,
+  WORK_DIR_ENV,
 } from '@agentage/extension/internal';
 import { configDirOf, fillRun, makeRun, undoRun, type RunFolders } from './child-files.js';
 import { lastWords } from './last-words.js';
@@ -130,6 +131,7 @@ const envOf = (spec: LaunchSpec, run: RunFolders, clockRate: number) => ({
   ...passedEnv(),
   ...childEnv(spec, run.secretsDir, run.runDir),
   TMPDIR: run.tmpDir,
+  ...(run.workDir && { [WORK_DIR_ENV]: run.workDir }),
   ...(clockRate === 1 ? {} : { [CLOCK_RATE_ENV]: String(clockRate) }),
 });
 

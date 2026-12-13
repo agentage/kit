@@ -206,7 +206,9 @@ wildcard.
 The secrets the package declares go to `run/{id}/secrets` (0600 files, 0700 folder). A shared
 or used secret is the file `<owner>.<name>` there, only for a `shared.<name>` the package declares
 or an `<owner>.<name>` in its `uses` that the owner marks `share`. They are
-removed once the child reports its port. `TMPDIR` is `run/{id}/tmp`. The seal is on from Node
+removed once the child reports its port. `TMPDIR` is `run/{id}/tmp`. A worker that asks for
+`work` gets `AGENTAGE_WORK_DIR=run/{id}/work`, empty (0700) at each start. The daemon does not cap
+its size and runs no egress proxy. The seal is on from Node
 22.22.2 (22.x), 24.14.1 (24.x) and on each even major above 24; an odd major is off. Below the
 floor the child still gets the flags where Node has `--permission` (22.13.0, 23.5.0, 24.0.0 and
 newer), and `/health` says `seal: "off"`. Older Node starts the child with no flags.

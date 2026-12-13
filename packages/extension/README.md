@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.30.2, `AGENTAGE_PARTS` (for example `worker`) makes the one image run only the named server parts, so the worker can run as its own service. An own worker (`parts.worker.own`) gets `git` and a `/work` folder in its image. Nothing changes without them.
+
 Since 0.30.1, a plain `admin` scope on a session exchange token passes the route rules of an extension, and `coreAsCaller` in `@agentage/extension/core` calls the core as the caller. The worker part may ask for its own service, and `ctx.work` with `workPath` gives it a work folder. All of it is optional: nothing changes for an extension that does not use it.
 
 Since 0.30.0, a part named in `system.parts` runs work for a user who granted the extension: `ctx.runAs(sub, { run }, fn)` and `ctx.grantFor(sub)` (`docs/extension-package.md`). In the cloud each SQL call carries a short actor token of auth, from the key in `AGENTAGE_ACTOR_KEY_FILE`; on the daemon it acts for the signed-in user only; `up --docker` gives a dev key and a grants file. `agentage extension check` warns about a user column in the shared store (`data-store-user`, allow per table with `agentage.hostData`) and refuses a global database with `share: write`.

@@ -1,6 +1,6 @@
 {
   "host": "platform",
-  "program": { "version": "0.14.1" },
+  "program": { "version": "0.14.2" },
   "shell": { "package": "@agentage/shell-dashboard" },
   "extensions": [
     {

@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.30.0, a part named in `system.parts` runs work for a user who granted the extension: `ctx.runAs(sub, { run }, fn)` and `ctx.grantFor(sub)` (`docs/extension-package.md`). In the cloud each SQL call carries a short actor token of auth, from the key in `AGENTAGE_ACTOR_KEY_FILE`; on the daemon it acts for the signed-in user only; `up --docker` gives a dev key and a grants file. `agentage extension check` warns about a user column in the shared store (`data-store-user`, allow per table with `agentage.hostData`) and refuses a global database with `share: write`.
+
 Since 0.29.0, the manifest takes `agentage.icon` and `agentage.color`: the look of an extension, which goes into the release record, the discovery document and the row of the host document (`docs/parts.md`). A record without them is still valid.
 
 Since 0.28.2, `agentage extension up --docker` serves `ctx.db()` per caller from a per-user volume: with `AGENTAGE_LOCAL_DB_DIR` beside an http dev issuer, each token `sub` gets its own SQLite, PGlite and git folders. `down --keep-data` keeps that volume too. See `docs/tool.md`.

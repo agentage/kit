@@ -55,7 +55,10 @@ const refusalOf = (res: Response, body: Envelope, scope: string): SharedError =>
     );
   }
   if (res.status === 403 && code === 'FORBIDDEN')
-    return fault('FORBIDDEN', `${scope} is outside the key of this part`);
+    return fault(
+      'FORBIDDEN',
+      `auth refuses ${scope} to this actor key (other extension, disabled or outside its scopes)`
+    );
   if (res.status === 401) return fault('UNAVAILABLE', 'auth does not know the actor key');
   if (res.status === 404) return fault('UNAVAILABLE', 'the actor routes of auth are off');
   if (res.status === 400) return fault('INVALID', 'auth refused the request body');

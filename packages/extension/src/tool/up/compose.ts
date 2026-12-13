@@ -2,6 +2,7 @@ import { type ExtensionPackage } from '../../manifest/manifest.schema.js';
 import { hasStore, imageParts, mountedIn } from '../../manifest/parts.js';
 import { type ImagePartKind } from '../../manifest/primitives.schema.js';
 import { DATA_VOLUME } from '../container-recipe.js';
+import { ACTOR_SECRET, type ActorFiles, issuerActor, partActor } from './actor-files.js';
 import { DB_OWNER, dbDependsOn, dbEnv, dbOwnerService, dbVolumes } from './db-volume.js';
 import { DEV_AUDIENCE, DEV_ISSUER, UP_ISSUER } from './dev-issuer-app.js';
 import { GATEWAY_PORT, ISSUER_PORT, PART_PORT, TRAEFIK_COMMAND, TRAEFIK_IMAGE } from './gateway.js';
@@ -26,6 +27,8 @@ interface ComposeInput {
   seedsDir?: string;
   // Declared secret name to the local file holding its value; absent when none is declared.
   secretFiles?: Record<string, string>;
+  // The actor key and grants of a manifest with a system grant (actor-files.ts).
+  actor?: ActorFiles;
 }
 
 // A local-only credential: the store has no published port, only the parts' network reaches it.
@@ -101,17 +104,25 @@ const dependsOn = (pkg: ExtensionPackage, part: ImagePartKind) => ({
 
 const withSecrets = (names: string[]) => (names.length ? { secrets: names } : {});
 
-const partService = (input: ComposeInput, part: ImagePartKind) => ({
-  image: input.tags[part],
-  environment: { ...partEnv(input.pkg, part), ...dbEnv(input.pkg, imageParts(input.pkg), part) },
-  volumes: [
-    `${input.recordFile}:${RECORD_TARGET}:ro`,
-    ...(gitPart(input.pkg, part) ? [`store:${DATA_VOLUME}`] : []),
-    ...dbVolumes(input.pkg, part),
-  ],
-  ...withSecrets(mountedIn(input.pkg, part, Object.keys(input.secretFiles ?? {}))),
-  depends_on: { ...dependsOn(input.pkg, part), ...dbDependsOn(input.pkg, part) },
-});
+const partService = (input: ComposeInput, part: ImagePartKind) => {
+  const actor = partActor(input.pkg, part, input.actor);
+  const declared = mountedIn(input.pkg, part, Object.keys(input.secretFiles ?? {}));
+  return {
+    image: input.tags[part],
+    environment: {
+      ...partEnv(input.pkg, part),
+      ...dbEnv(input.pkg, imageParts(input.pkg), part),
+      ...actor.env,
+    },
+    volumes: [
+      `${input.recordFile}:${RECORD_TARGET}:ro`,
+      ...(gitPart(input.pkg, part) ? [`store:${DATA_VOLUME}`] : []),
+      ...dbVolumes(input.pkg, part),
+    ],
+    ...withSecrets([...declared, ...actor.secrets]),
+    depends_on: { ...dependsOn(input.pkg, part), ...dbDependsOn(input.pkg, part) },
+  };
+};
 
 const secretsOf = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([name, file]) => [name, { file }]));
@@ -128,6 +139,7 @@ const fixedServices = (input: ComposeInput, anyImage: string) => ({
     image: anyImage,
     command: ['node', ISSUER_ENTRY],
     ports: [`127.0.0.1:${ISSUER_PORT}:${PART_PORT}`],
+    ...issuerActor(input.pkg, input.actor),
     healthcheck: { start_period: '15s', start_interval: '1s' }, // the image's test, each second
     init: true, // node as PID 1 ignores SIGTERM: without it every stop waits 10 s
   },
@@ -161,6 +173,10 @@ export const composeFile = (input: ComposeInput) => {
     ...(runsStore(input.pkg) || hasStore(input.pkg, 'git') ? { store: {} } : {}),
     ...(owner && { db: {} }),
   };
-  const secrets = input.secretFiles ? { secrets: secretsOf(input.secretFiles) } : {};
+  const files = {
+    ...input.secretFiles,
+    ...(input.actor && { [ACTOR_SECRET]: input.actor.keyFile }),
+  };
+  const secrets = Object.keys(files).length ? { secrets: secretsOf(files) } : {};
   return { name: input.project, services, volumes, ...secrets };
 };

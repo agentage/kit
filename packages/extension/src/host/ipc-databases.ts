@@ -1,3 +1,4 @@
+import { currentActor } from '../auth/caller-scope.js';
 import { readManifest } from '../manifest/read-manifest.js';
 import { type Env } from '../runtime/build-info.js';
 import { databaseModes } from '../shared/declared.js';
@@ -67,6 +68,16 @@ const callerOf = (channel: ParentChannel, waiting: Map<number, Waiting>, waitMs:
 
 type Call = ReturnType<typeof callerOf>;
 
+// In runAs each call passes the checks of the scope first, as in the cloud (the daemon adds the user).
+const checked =
+  (call: Call): Call =>
+  (name, op, body) => {
+    const actor = currentActor();
+    if (!actor) return call(name, op, body);
+    const need = op === 'run' || op === 'batch' ? 'write' : 'read';
+    return actor.token(need).then(() => call(name, op, body));
+  };
+
 const facade = (call: Call, name: string, mode: DatabaseMode): Database => ({
   mode,
   admin: noAdmin(name),
@@ -100,7 +111,7 @@ export const parentDatabases = (
         message: gone().message,
       });
   });
-  const call = callerOf(channel, waiting, waitMs);
+  const call = checked(callerOf(channel, waiting, waitMs));
   return (name) =>
     facade(call, name, Object.hasOwn(modes, name) ? (modes[name] ?? 'read') : 'read');
 };
@@ -117,6 +128,11 @@ export const childDatabases = (
     // The daemon names own git databases only: a handle of that folder is own, and nothing else.
     const folder = Object.hasOwn(git, name) && modes[name] === 'own' ? git[name] : undefined;
     if (!folder) return sql(name);
+    if (currentActor())
+      throw new SharedError(
+        'NOT_ALLOWED',
+        `database ${name}: a git database is not served in runAs`
+      );
     return localGitDatabase(folder, name);
   };
 };

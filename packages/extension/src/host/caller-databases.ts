@@ -1,5 +1,6 @@
 // ctx.db() of a container on a local stack (`agentage extension up --docker`, the local app host): the files of each
-// user under <dir>/<sub>/<id>/ (and the one <dir>/_global file of a system extension), the user read from the verified token of the request at each call. No data service.
+// user under <dir>/<sub>/<id>/ (and the one <dir>/_global file of a system extension), the user read from the verified token of the request at each call,
+// or in ctx.runAs the runAs user after a token for the verb of the call. No data service.
 import { currentActor, currentCaller } from '../auth/caller-scope.js';
 import { daemonOpenInput } from '../database/daemon-open.js';
 import { noAdmin } from '../database/database-path.js';

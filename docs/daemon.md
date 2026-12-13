@@ -291,6 +291,8 @@ folder under the same user. `extension remove --purge` deletes `data/{id}/` and 
 `ctx.runAs(sub, ...)` (a worker with the manifest grant) acts on the daemon for the signed-in user
 only, with no token, since the daemon adds that user to each call: any other `sub`, or no signed-in
 user, is `FORBIDDEN`, and `ctx.grantFor` answers granted (the manifest scopes) for that user only.
+The other rules of the cloud hold: a verb outside `system.scopes` is `FORBIDDEN`, a git database
+and a call after `fn` ended are `NOT_ALLOWED`.
 
 `ctx.db()` on the daemon and in the cloud (proof: `packages/data/src/client-contract-local.test.ts`):
 

@@ -21,10 +21,8 @@ export const localActor =
       grant: async (sub) =>
         user && sub === user ? { granted: true, scopes } : { granted: false, scopes: [] },
     },
-    tokens: {
-      token: () =>
-        Promise.reject(new SharedError('UNAVAILABLE', 'runAs: a machine mints no token')),
-    },
+    // No token: the call still passes the checks of the scope (verb in system.scopes, fn not ended).
+    tokens: { token: async () => '' },
   });
 
 // A child of the daemon (IPC, no data env): the local user; any other host: auth with the actor key.

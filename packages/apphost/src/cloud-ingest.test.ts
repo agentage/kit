@@ -61,7 +61,7 @@ describe('serviceIngest: a service token on a named POST path skips the exchange
     ['another route of the row', '/api/logs/stats', 'POST', SERVICE, 403, 1],
     ['another method', '/api/logs/events', 'GET', SERVICE, 403, 1],
     ['a user token', '/api/logs/events', 'POST', USER, 200, 1],
-    ['a replayed exchange token', '/api/logs/events', 'POST', xtOf('logs', 1), 401, 0],
+    ['an exchange token of another id', '/api/logs/events', 'POST', xtOf('other', 1), 401, 0],
     ['an xt_ token with a service subject', '/api/logs/events', 'POST', XT_SERVICE, 401, 0],
   ])('%s still gets the exchange', async (_name, path, method, token, status, asked) => {
     const { logs, auth, call } = await start(['/events']);

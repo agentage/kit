@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.30.4, the manifest takes the optional key `agentage.app.shell` (`["extensions"]`), and `@agentage/extension/app` has `useAppPreferences` and `useAppShell().extensions`. Both are optional: an app without them is as before.
+
 Since 0.30.3, a part refuses an actor token on its routes.
 
 Since 0.30.2, `AGENTAGE_PARTS` (for example `worker`) makes the one image run only the named server parts, so the worker can run as its own service. An own worker (`parts.worker.own`) gets `git` and a `/work` folder in its image. Nothing changes without them.

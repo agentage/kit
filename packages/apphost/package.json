@@ -1,6 +1,6 @@
 {
   "name": "@agentage/apphost",
-  "version": "0.14.3",
+  "version": "0.14.4",
   "description": "The agentage app host program: runs extensions through a runner and serves the combined discovery, the session and the shell",
   "type": "module",
   "license": "MIT",
@@ -39,7 +39,7 @@
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {
-    "@agentage/shell-dashboard": "0.7.2",
+    "@agentage/shell-dashboard": "0.7.3",
     "@agentage/shell-docs": "0.4.2",
     "express": "^5.1.0",
     "helmet": "^8.1.0",
@@ -47,10 +47,10 @@
     "zod": "^4.2.0"
   },
   "peerDependencies": {
-    "@agentage/extension": "~0.30.3"
+    "@agentage/extension": "~0.30.4"
   },
   "devDependencies": {
-    "@agentage/extension": "~0.30.3"
+    "@agentage/extension": "~0.30.4"
   },
   "keywords": [
     "agentage",

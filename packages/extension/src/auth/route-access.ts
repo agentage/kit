@@ -1,6 +1,7 @@
 import { accessOfSecurity, strongest, type Access } from './token-check.js';
 
-type Operations = Record<string, { security?: unknown } | undefined>;
+type Operation = { security?: unknown; 'x-agentage-admin'?: unknown };
+type Operations = Record<string, Operation | undefined>;
 
 const PARAM = /^\{.+\}$/;
 
@@ -20,16 +21,30 @@ export const methodsOf = (method: string): string[] => {
   return lower === 'head' ? ['head', 'get'] : [lower];
 };
 
-// The strongest access any matching operation declares: Express may run another path's handler.
-export const routeAccess = (
-  doc: Record<string, unknown> | null | undefined,
-  method: string,
-  path: string
-): Access => {
+type Doc = Record<string, unknown> | null | undefined;
+
+const operationsAt = (doc: Doc, method: string, path: string): Operation[] => {
   const paths = (doc?.['paths'] ?? {}) as Record<string, Operations>;
-  const operations = Object.keys(paths)
+  return Object.keys(paths)
     .filter((template) => sameShape(template, path))
     .flatMap((template) => methodsOf(method).flatMap((m) => paths[template]?.[m] ?? []));
+};
+
+const accessOf = (doc: Doc, op: Operation): Access =>
+  accessOfSecurity(op.security ?? doc?.['security']);
+
+// The strongest access any matching operation declares: Express may run another path's handler.
+export const routeAccess = (doc: Doc, method: string, path: string): Access => {
+  const operations = operationsAt(doc, method, path);
   if (operations.length === 0) return 'read';
-  return strongest(operations.map((op) => accessOfSecurity(op.security ?? doc?.['security'])));
+  return strongest(operations.map((op) => accessOf(doc, op)));
+};
+
+// Plain admin may pass only when every matching operation is admin and none is admin: own.
+export const routeWide = (doc: Doc, method: string, path: string): boolean => {
+  const operations = operationsAt(doc, method, path);
+  return (
+    operations.length > 0 &&
+    operations.every((op) => accessOf(doc, op) === 'admin' && op['x-agentage-admin'] !== 'own')
+  );
 };

@@ -1,6 +1,6 @@
 import { type z } from 'zod';
 import { CALLER_PATH } from '../auth/caller.schema.js';
-import { badScope, type Access, type Caller } from '../auth/token-check.js';
+import { badAdmin, badScope, type Access, type Caller } from '../auth/token-check.js';
 import { type PartContext } from '../context/context.js';
 import { type Reply } from '../envelope/envelope.js';
 import { type DownloadAnswer } from './download.js';
@@ -24,6 +24,8 @@ export interface RouteSpec<
   summary: string;
   // What the route needs: {id}:{scope}, or public; read when left out.
   scope?: S;
+  // On an admin route: only {id}:admin passes, never the plain admin scope (x-agentage-admin: own).
+  admin?: 'own';
   // get and delete read it from the query, post, put and patch from the JSON body.
   input?: I;
   output?: O;
@@ -137,7 +139,9 @@ const problemOf = (routes: RouteEntry[], { method, path, spec }: RouteEntry) => 
   if (routes.some((r) => r.method === method && r.path === path)) return 'is registered twice';
   if (!spec.summary) return 'needs a summary: it documents the route';
   if (spec.bare && spec.produces) return 'bare answers JSON, produces a download: pick one';
-  return (spec.produces !== undefined && producesProblem(spec)) || badScope(spec.scope);
+  return (
+    (spec.produces !== undefined && producesProblem(spec)) || badScope(spec.scope) || badAdmin(spec)
+  );
 };
 
 export const createRouteRegistry = () => {

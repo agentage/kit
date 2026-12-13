@@ -2,12 +2,14 @@ import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jos
 import { z } from 'zod';
 import { fail, isFailure } from '../envelope/envelope.js';
 import {
+  asWide,
   rank,
   retryOnce,
   scopeOf,
   VERBS,
   withJti,
   type Access,
+  type Caller,
   type TokenCheck,
 } from './token-check.js';
 
@@ -26,7 +28,14 @@ const ClaimsSchema = z.object({
   aud: z.string(),
   scope: z.string(),
   jti: z.string().optional(),
+  via: z.string().optional(),
+  iat: z.number().optional(),
+  exp: z.number(),
+  azp: z.string().optional(),
 });
+type Claims = z.infer<typeof ClaimsSchema>;
+
+const EXCHANGE_SECONDS = 300;
 
 const unavailable = (message: string) => fail('UNAVAILABLE', message, { retryAfter: 5 });
 
@@ -83,18 +92,35 @@ export const grants = (scope: string, id: string, access: Access): boolean => {
   return VERBS.some((verb) => rank(verb) >= rank(access) && held.has(`${id}:${verb}`));
 };
 
+// Plain admin counts only on a short exchange token minted from a session, never a long-lived one.
+export const grantsWide = (claims: Claims, access: Access, wide = false): boolean =>
+  wide &&
+  access === 'admin' &&
+  claims.scope.split(' ').includes('admin') &&
+  claims.jti?.startsWith('xt_') === true &&
+  claims.via === 'session' &&
+  claims.iat !== undefined &&
+  claims.exp - claims.iat <= EXCHANGE_SECONDS;
+
+const callerFrom = ({ sub, scope, jti, azp }: Claims, wide: boolean): Caller => {
+  const caller = withJti({ sub, scopes: scope.split(' '), ...(wide && azp && { azp }) }, jti);
+  return wide ? asWide(caller) : caller;
+};
+
 export const createTokenCheck =
   (deps: TokenCheckDeps): TokenCheck =>
-  async (authorization, access, at) => {
+  async (authorization, access, at, wide) => {
     // optional: no bearer is anonymous, but a bearer sent is checked like read, never ignored.
     if (access === 'public' || (access === 'optional' && !authorization)) return null;
     if (!authorization) throw invalid(deps.origin, 'Missing token', at);
-    const { sub, scope, jti } = await claimsOf(authorization, deps, at);
+    const claims = await claimsOf(authorization, deps, at);
+    const { jti } = claims;
     if (jti !== undefined && !deps.revoked.loaded()) throw unavailable('Revoked list unavailable');
     if (jti !== undefined && deps.revoked.has(jti)) throw invalid(deps.origin, 'Token revoked', at);
-    if (!grants(scope, deps.id, access)) throw forbidden(scopeOf(deps.id, access));
+    const own = grants(claims.scope, deps.id, access);
+    if (!own && !grantsWide(claims, access, wide)) throw forbidden(scopeOf(deps.id, access));
     // A stale list may miss a revoke: a change waits for a fresh one, a read does not.
     if (jti !== undefined && rank(access) >= rank('write') && !deps.revoked.fresh())
       throw unavailable('Revoked list stale');
-    return withJti({ sub, scopes: scope.split(' ') }, jti);
+    return callerFrom(claims, !own);
   };

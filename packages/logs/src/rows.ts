@@ -18,12 +18,20 @@ export interface HttpRow {
   errorType?: string;
   // The MCP clientInfo.name an initialize sent (Q14).
   clientInfo?: string;
+  admin?: WideAdmin;
+}
+
+// A call let in by the plain admin scope: the extension it was minted for and the token id.
+export interface WideAdmin {
+  azp?: string;
+  jti?: string;
 }
 
 export interface McpRow {
   tool: string;
   ms: number;
   error?: unknown;
+  admin?: WideAdmin;
 }
 
 export interface JobRow {
@@ -38,6 +46,15 @@ const HEALTH = /^\/(health|healthz|livez|readyz)$/;
 const typeOf = (err: unknown): string => (err instanceof Error ? err.name : 'Error');
 
 const failed = (err: unknown): Fields => (err === undefined ? {} : { 'error.type': typeOf(err) });
+
+const wideFields = (admin?: WideAdmin): Fields =>
+  admin
+    ? {
+        'agentage.admin': 'wide',
+        ...(admin.azp ? { 'agentage.azp': admin.azp } : {}),
+        ...(admin.jti ? { 'agentage.jti': admin.jti } : {}),
+      }
+    : {};
 
 const httpLevel = (status: number, ms: number): Level =>
   status >= 500 ? 'error' : status >= 400 || ms > 1000 ? 'warn' : 'info';
@@ -55,6 +72,7 @@ export const httpRow = (o: HttpRow): Row | null => {
     ...(o.reason ? { 'agentage.auth.reason': o.reason } : {}),
     ...(o.status >= 500 ? { 'error.type': o.errorType ?? String(o.status) } : {}),
     ...(o.clientInfo ? { 'agentage.client_info': o.clientInfo } : {}),
+    ...wideFields(o.admin),
   };
   const msg = `${o.method} ${route} ${o.status}`;
   return { kind: 'http', level: httpLevel(o.status, o.ms), msg, fields };
@@ -69,6 +87,7 @@ export const mcpRow = (o: McpRow): Row => ({
     'gen_ai.tool.name': o.tool,
     'agentage.duration_ms': o.ms,
     ...failed(o.error),
+    ...wideFields(o.admin),
   },
 });
 

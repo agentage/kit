@@ -80,6 +80,20 @@ describe('surface, the api part', () => {
     expect(await surfaceOf(files)).toEqual([]);
   });
 
+  it("passes an admin: 'own' route, and names a contract that drops it", async () => {
+    const { route, routes } = createRouteRegistry();
+    route('get', '/wipe', { summary: 'Wipe', scope: 'admin', admin: 'own' }, () => 1);
+    const manifest = { ...API_MANIFEST, agentage: { id: 'probe', parts: { api: true } } };
+    const doc = generatedOpenapi(manifest, routes);
+    const code = `export const create = (ctx) =>
+  ctx.route('get', '/wipe', { summary: 'Wipe', scope: 'admin', admin: 'own' }, () => 1);
+`;
+    expect(await surfaceOf({ 'dist/api/index.js': code, 'openapi.json': json(doc) })).toEqual([]);
+    const plain = code.replace(", admin: 'own'", '');
+    const found = await surfaceOf({ 'dist/api/index.js': plain, 'openapi.json': json(doc) });
+    expect(found.join()).toContain('GET /api/probe/wipe');
+  });
+
   it('passes when openapi.json documents exactly the routes, each with its access', async () => {
     expect(await surfaceOf({ 'dist/api/index.js': API, 'openapi.json': json(OPENAPI) })).toEqual(
       []

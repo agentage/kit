@@ -13,9 +13,17 @@ export const badScope = (scope: unknown, allowed: readonly Access[] = ACCESS): s
     ? null
     : `scope ${String(scope)}: one of ${allowed.join(', ')}`;
 
+// admin: 'own' keeps an admin route or tool closed to the plain admin scope; elsewhere it means nothing.
+export const badAdmin = ({ scope, admin }: { scope?: unknown; admin?: unknown }): string | null =>
+  admin === undefined || (admin === 'own' && scope === 'admin')
+    ? null
+    : "admin: 'own' only, and only with scope admin";
+
 export interface Caller {
   sub: string;
   scopes: readonly string[];
+  // The extension a plain admin exchange token was minted for.
+  azp?: string;
 }
 
 // The token id beside a caller, never on it: the log's session when the client sends no agsid.
@@ -30,12 +38,29 @@ export const withJti = (caller: Caller, jti: string | undefined): Caller => {
   return caller;
 };
 
+const wideCallers = new WeakSet<Caller>();
+
+export const asWide = (caller: Caller): Caller => {
+  wideCallers.add(caller);
+  return caller;
+};
+
+// A caller let in by the plain admin scope (an exchange token), not by {id}:admin.
+export const isWide = (caller: Caller | null | undefined): boolean =>
+  caller ? wideCallers.has(caller) : false;
+
+// The log fields of a plain admin call: the token id and azp, never the token.
+export const wideFieldsOf = (caller: Caller | null | undefined) =>
+  caller && isWide(caller) ? { admin: { azp: caller.azp, jti: tokenIdOf(caller) } } : {};
+
 // A caller, or a thrown UNAUTHORIZED, FORBIDDEN or UNAVAILABLE (verify-token.ts).
 // at: the path of a resource with its own metadata document (an mcp endpoint), named in a 401.
+// wide: every operation the request reaches is admin and none is own, so plain admin may pass.
 export type TokenCheck = (
   authorization: string | undefined,
   access: Access,
-  at?: string
+  at?: string,
+  wide?: boolean
 ) => Promise<Caller | null>;
 
 const callers = new WeakMap<object, Caller | null>();

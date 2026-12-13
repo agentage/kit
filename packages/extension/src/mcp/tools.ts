@@ -1,5 +1,5 @@
 import { type z } from 'zod';
-import { ACCESS, badScope, type Access, type Caller } from '../auth/token-check.js';
+import { ACCESS, badAdmin, badScope, type Access, type Caller } from '../auth/token-check.js';
 import { type PartContext } from '../context/context.js';
 
 type ObjectSchema = z.ZodObject;
@@ -21,6 +21,8 @@ export interface ToolSpec<I extends ObjectSchema, O extends ObjectSchema> {
   annotations?: ToolAnnotations;
   // What tools/call needs: {id}:{scope}, or public; read when left out (optional is routes only).
   scope?: Exclude<Access, 'optional'>;
+  // On an admin tool: only {id}:admin passes, never the plain admin scope.
+  admin?: 'own';
 }
 
 export interface TextContent {
@@ -102,7 +104,7 @@ const registrarOn =
     if (tools.some((entry) => entry.name === name))
       throw new Error(`tool ${name} is registered twice`);
     if (!spec.description) throw new Error(`tool ${name} needs a description: it routes the model`);
-    const bad = badScope(spec.scope, TOOL_ACCESS);
+    const bad = badScope(spec.scope, TOOL_ACCESS) ?? badAdmin(spec);
     if (bad) throw new Error(`tool ${name} ${bad}`);
     tools.push({ name, spec, handler: handler as ToolEntry['handler'] });
   };

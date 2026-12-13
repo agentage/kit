@@ -49,6 +49,15 @@ const put = { summary: 'Set my theme', scope: 'write', input: Theme, output: The
 route('put', '/theme', put, (req) => (themes.set(who(req), req.input), req.input));
 ```
 
+### The plain admin scope
+
+A signed-in admin on the cloud app host `admin.agentage.io` gets a 5-minute exchange token with the scope `admin` (no `<id>:` prefix). The token check lets this scope through only on a short session token: `jti` starts with `xt_`, `via` is `session` and the lifetime is 300 seconds or less. No long-lived token can hold it.
+
+- It opens every `admin` route and MCP tool of every extension. It never opens `read`, `write` or `optional` (a bearer there is checked like read, so it gets 403), and on `public` it is anonymous. Per-user data stays closed.
+- `req.caller.scopes` stays `['admin']`, and `req.caller.azp` names the extension the token was minted for. The kit request row adds `agentage.admin: wide`, `agentage.azp` and `agentage.jti`.
+- To keep a route or tool closed to it, set `admin: 'own'` beside `scope: 'admin'`. Then only `<id>:admin` passes. The contract writes it as `x-agentage-admin: own`.
+- Review rule: a new admin route that must stay closed to the admin app sets `admin: 'own'`.
+
 ## 4. The app part
 
 `src/app/index.tsx` default-exports one React component. Call the own api with `useAppHost().api<T>(path, init?: RequestInit)` from `@agentage/extension/app`. The path is under `/api/<id>`. It returns the envelope `data`, or throws an error with `code` and `status`. Raw `fetch` in `src/app` is a lint error. `useAppHost().fetch(path, init?)` calls the same api and returns the `Response`, for a body that is not the envelope. Send a JSON body with its content type (a `GET` needs no `init`). This screen saves a setting with the `PUT` route above:

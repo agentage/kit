@@ -120,6 +120,7 @@ describe('public surface', () => {
       'CORE_URL_ENV',
       'DEFAULT_TIMEOUT_MS',
       'MAX_PAGES',
+      'coreAsCaller',
       'coreUrlOf',
       'createCoreClient',
     ]);

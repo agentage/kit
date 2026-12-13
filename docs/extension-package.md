@@ -75,6 +75,16 @@ The rules for a caller:
 - Pass `timeoutMs` for the work: about 10 s for an install or a list in a terminal; a worker
   sets its own. The default suits a page or a start that must not wait.
 
+### Call the core host as the caller
+
+`coreAsCaller(req, { url, env, fetch, timeoutMs })` calls an api route of the core host with the
+caller's own token. An extension of the admin host uses it to reach an `admin` route of a core extension.
+
+- `req` is the route request: only its `authorization` header goes on. No cookie and no other header is sent.
+- The origin is `url`, else `AGENTAGE_CORE_URL` of `env`, never a value of the request. With none, the call throws.
+- The path must start with `/api/<id>`. A full URL, `..` or any other path throws before a request.
+- It returns the `Response` (default deadline 10 s) and never follows a redirect.
+
 `agentage extension check [dir] --json` prints the conformance report (exit 1 when `conforms` is
 false); `file` and `line` are there only when a problem has them. `warnings` is there only when a
 rule warned: an `engines.agentage` of an older kit minor from the floor `0.12` up conforms with a

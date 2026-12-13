@@ -282,6 +282,9 @@ if (granted)
   first call after the held token ends (5 minutes at most). Auth down is `UNAVAILABLE`, never "no grant".
 - The token never reaches `fn`: no `ctx.auth`, no header, no log. A `git` database and `admin()` are
   `NOT_ALLOWED` inside `runAs` in this version. A `global` database works as outside.
+- An actor token (claim `via: "actor"`) is valid only at the data service. The token check of an
+  api or mcp part refuses it on every route that reads a token with 403 `ACTOR_TOKEN_REFUSED`, even
+  with the right id and scope. A public route ignores every bearer, so it ignores this one too.
 - A call after `fn` has ended (a timer left behind) is `NOT_ALLOWED`.
 - `createTestContext()` runs `fn` and grants every user.
 

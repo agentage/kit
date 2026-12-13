@@ -49,6 +49,11 @@ const forbidden = (scope: string) =>
     headers: { 'WWW-Authenticate': `Bearer error="insufficient_scope", scope="${scope}"` },
   });
 
+// An actor token (runAs of a worker) is for the data service only, never a part route.
+export const ACTOR_REFUSED = 'ACTOR_TOKEN_REFUSED';
+const actorRefused = () =>
+  fail('FORBIDDEN', 'An actor token is valid only at the data service', { code: ACTOR_REFUSED });
+
 const outage = (err: unknown) => !(err instanceof errors.JWKSNoMatchingKey);
 
 // A key set that cannot be read is an outage, never a 401; a kid it lacks is a bad token.
@@ -115,6 +120,7 @@ export const createTokenCheck =
     if (access === 'public' || (access === 'optional' && !authorization)) return null;
     if (!authorization) throw invalid(deps.origin, 'Missing token', at);
     const claims = await claimsOf(authorization, deps, at);
+    if (claims.via === 'actor') throw actorRefused();
     const { jti } = claims;
     if (jti !== undefined && !deps.revoked.loaded()) throw unavailable('Revoked list unavailable');
     if (jti !== undefined && deps.revoked.has(jti)) throw invalid(deps.origin, 'Token revoked', at);

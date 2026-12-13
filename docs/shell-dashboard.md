@@ -109,7 +109,7 @@ sends the same session and discovery data a real host sends.
 - Signed in on a cloud host, the shell sends one `GET /api/platform/preferences?limit=200` (no app header, 4 s time-out). Until it settles (at most 4 s) the left panel is pending and the open app waits, so no row shows and then goes. A local or hybrid host sends nothing: the daemon has no preferences route.
 - Any failure (404 with no remote row, 401, 5xx, a time-out, a body that is not the list) shows every row, with no error and no second read. Nothing is written before a read succeeded.
 - The shell document `shell` holds `{ "enabled": { "<id>": false } }`. Such a row leaves the nav, the command list and the `/` redirect. Its URL shows "<Title> is off for you. Turn it on again in <manager title>.", not the app. No entry is on. The row of `marketplace` with `agentage.app.shell: ["extensions"]` is never hidden, and only that app gets `useAppShell().extensions`. With no such row installed the choices hide nothing, because this shell would have no way back.
-- Each app gets its own document through `useAppPreferences()` (`src/host/preference-ports.ts`).
+- Each app gets its own document through `useAppPreferences()` (`packages/shell-core/src/host/preference-ports.ts`).
 
 ## Side pane, right panel, bottom
 

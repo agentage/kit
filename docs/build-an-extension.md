@@ -172,11 +172,11 @@ A page that has no navigation row is declared in `agentage.app.pages`: a list of
 
 Three more fields of `agentage.app` put an extension in the shell's own places:
 
-| Field      | Type                       | What the shell does                                                                                                                                                                               |
-| ---------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pinned`   | `boolean`, default `false` | Lists the row in the first group of the left panel, above Apps, with no heading, by `order`, then title. For an extension a host installs with the shell (an inbox).                              |
-| `settings` | `{ title?, path }`         | One entry under "Extensions" in the settings dialog (`title`, else the app title). Choosing it closes the dialog and opens `/{id}/{path}`; the page is the app's own.                             |
-| `shell`    | `["extensions"]`           | Only for the id `marketplace` of an `@agentage/` package: asks for the user's extension switches (the shell api comes with the shell change). An app host or cli of an older kit refuses the key. |
+| Field      | Type                       | What the shell does                                                                                                                                                         |
+| ---------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pinned`   | `boolean`, default `false` | Lists the row in the first group of the left panel, above Apps, with no heading, by `order`, then title. For an extension a host installs with the shell (an inbox).        |
+| `settings` | `{ title?, path }`         | One entry under "Extensions" in the settings dialog (`title`, else the app title). Choosing it closes the dialog and opens `/{id}/{path}`; the page is the app's own.       |
+| `shell`    | `["extensions"]`           | Only for the id `marketplace` of an `@agentage/` package: gives the app the user's extension switches; see Preferences. An app host or cli of an older kit refuses the key. |
 
 ```json
 "agentage": { "app": { "title": "Inbox", "icon": "bell", "pinned": true } }
@@ -232,6 +232,30 @@ export const Where = () => {
   );
 };
 ```
+
+### Preferences
+
+The shell reads the preferences of the signed-in user once, when the page starts: one `GET /api/platform/preferences` (the extension `platform` on core, reached through the host). An app reads and writes only the document of its own extension id.
+
+```tsx
+import { useAppPreferences } from '@agentage/extension/app';
+
+export const ViewToggle = () => {
+  const { data, ready, save } = useAppPreferences<{ view: 'list' | 'grid' }>();
+  const next = data.view === 'grid' ? 'list' : 'grid';
+  return (
+    <button disabled={!ready} onClick={() => void save({ view: next })}>
+      {data.view ?? 'list'}
+    </button>
+  );
+};
+```
+
+- `data`: the document, `{}` when none is stored. `save(object)` sets those top-level keys; `save(fn)` gets the stored document and returns the whole new one. A save is one `PUT` with `If-Match`; when another tab or device wrote first (412), the shell runs the change again on the stored document and sends once more, then the promise rejects.
+- `ready` is `false` while the shell has no preferences: a host with no preferences route (the local daemon today), a failed read (404, 401, 5xx, 4 s time-out), or an older shell. Then `data` is `{}`, `save` rejects, and nothing is written. Keep a default for each key.
+- A document is at most 64 KiB as JSON; a user has at most 100 documents. A preference is the same on every host and machine of the user.
+- "Off for me": the shell document `shell` is `{ "enabled": { "<id>": false } }`. The shell hides that id's nav row; its URL shows "<Title> is off for you" in place of the app. It hides only: the extension stays installed and its api answers as before. Only the app of the id `marketplace` with `agentage.app.shell: ["extensions"]` gets `useAppShell().extensions` (`get(id)`, `set(id, true | false | null)`, `ready()`, `subscribe`), and its row is never hidden. On a host with no such app the choices hide nothing.
+- An app that imports `useAppPreferences` needs a shell of this kit or newer: an older shell has no such export, and the app does not load.
 
 ## 5. Share types
 

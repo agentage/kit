@@ -40,7 +40,9 @@ const shippedFrom =
 const containerPaths = async (dir: string, pkg: ExtensionPackage): Promise<string[]> => {
   const paths = ['package.json', 'dist'];
   if (await exists(join(dir, OPENAPI_FILE))) paths.push(OPENAPI_FILE);
-  if (migratesStore(pkg) && (await exists(join(dir, 'migrations')))) paths.push('migrations');
+  // A store, or a database of the data service: the migrate job posts the sets from the image.
+  const migrates = migratesStore(pkg) || Object.keys(pkg.agentage.databases ?? {}).length > 0;
+  if (migrates && (await exists(join(dir, 'migrations')))) paths.push('migrations');
   return paths;
 };
 

@@ -137,12 +137,19 @@ export {
 } from '../store/owned-store.js';
 export { SHARED_SETTINGS_ENV } from '../shared/child-shared.js';
 export {
+  EGRESS_MAX,
+  isEgressHost,
+  WORK_SIZE_MB,
+  type WorkerAsk,
+} from '../manifest/worker-ask.schema.js';
+export {
   databaseModes,
   databaseTypeOf,
   isForceDatabase,
   isGlobalDatabase,
   isSystemExtension,
   systemGrantOf,
+  workerAskOf,
   qualifiedSecretNames,
 } from '../shared/declared.js';
 export {

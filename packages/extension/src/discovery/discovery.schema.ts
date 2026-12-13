@@ -15,6 +15,7 @@ import {
 } from '../manifest/primitives.schema.js';
 import { DatabasesSchema, UsesSchema } from '../manifest/share.schema.js';
 import { SystemGrantSchema } from '../manifest/manifest.schema.js';
+import { EGRESS_MAX, isEgressHost, WORK_SIZE_MB } from '../manifest/worker-ask.schema.js';
 import { APP_ROW_RULE, appRowFits, AppRowSchema, ServesSchema } from './served.schema.js';
 
 // registry host[:port]/owner/{id}-{part}@sha256: deployed by digest, a version's images never change.
@@ -159,6 +160,17 @@ export const TOOLS_RULE = { message: 'every tool is {id}_{name}', path: ['tools'
 const scoped = (name: string) =>
   `secret ${name}: one or more parts, none repeated, and never also in secrets`;
 
+// The worker's own-service ask (estate reads it beside the host grant); never served.
+const BoundarySchema = z.strictObject({
+  worker: z.strictObject({
+    own: z.literal(true),
+    work: z
+      .strictObject({ sizeMb: z.int().min(WORK_SIZE_MB.min).max(WORK_SIZE_MB.max) })
+      .optional(),
+    egress: z.array(z.string().refine(isEgressHost)).max(EGRESS_MAX),
+  }),
+});
+
 // The build record: written by `build --push` into the package and the release asset; no host.
 // Secret names and scoped parts are for the estate's mounts only; discovery leaves them out.
 export const ExtensionRecordSchema = z
@@ -168,6 +180,7 @@ export const ExtensionRecordSchema = z
     databases: DatabasesSchema.optional(),
     uses: UsesSchema.optional(),
     system: z.union([z.literal(true), SystemGrantSchema]).optional(),
+    boundary: BoundarySchema.optional(),
     secretParts: z.record(SecretNameSchema, z.array(SecretPartSchema)).optional(),
   })
   .refine(oneImageForm, FORM_RULE)

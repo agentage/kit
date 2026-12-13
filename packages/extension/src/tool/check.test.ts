@@ -85,6 +85,20 @@ describe('manifest', () => {
     ]);
   });
 
+  it('a worker ask without own: true is an error with its path', async () => {
+    const parts = { ...SPEC_MANIFEST.agentage.parts, worker: { egress: ['github.com'] } };
+    const bad = { ...SPEC_MANIFEST, agentage: { ...SPEC_MANIFEST.agentage, parts } };
+    const report = await check(await tempPackage({ 'package.json': json(bad) }), only('manifest'));
+    expect(report.conforms).toBe(false);
+    expect(report.problems).toEqual([
+      {
+        rule: 'manifest',
+        problem:
+          'agentage.parts.worker.egress: worker egress needs own: true (the worker as its own service)',
+      },
+    ]);
+  });
+
   it('a package.json that is not JSON is a manifest problem, not a crash', async () => {
     const report = await check(await tempPackage({ 'package.json': '{ "name": ' }));
     expect(report.conforms).toBe(false);

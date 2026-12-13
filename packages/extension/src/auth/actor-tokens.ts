@@ -18,7 +18,9 @@ export const actorTokens = (
   now: () => number = Date.now
 ): ActorTokens => {
   const held = new Map<string, Entry>();
-  const fresh = (m: Minted | undefined) => m !== undefined && m.expiresAt - now() > RENEW_MS;
+  // A short token (auth may give less) is renewed at half its life, so it is still used.
+  const fresh = (m: Minted | undefined) =>
+    m !== undefined && m.expiresAt - now() > Math.min(RENEW_MS, m.lifeMs / 2);
   // An ended token is no use to anyone: it goes before each new mint.
   const prune = () => {
     for (const [key, e] of held) if (e.minted && e.minted.expiresAt <= now()) held.delete(key);

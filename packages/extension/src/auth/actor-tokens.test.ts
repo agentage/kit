@@ -86,6 +86,70 @@ describe('the actor client', () => {
   });
 });
 
+describe('the actor client, edge answers', () => {
+  const answering =
+    (res: () => Response | Promise<Response>): typeof fetch =>
+    async () =>
+      res();
+  const with_ = (f: typeof fetch) =>
+    actorClient({ issuer: 'http://auth.test', ext: 'notes', key: KEY, fetch: f, now });
+
+  it('a bad user or run makes no call', async () => {
+    expect(await codeOf(client().mint('', 'write', 'r'))).toBe('INVALID');
+    expect(await codeOf(client().mint('u-a', 'write', 'a/b'))).toBe('INVALID');
+    expect(await codeOf(client().mint('u\u0000b', 'write', 'r'))).toBe('INVALID');
+    expect(await codeOf(client().grant('../u'))).toBe('INVALID');
+    expect(auth.calls).toEqual([]);
+  });
+
+  it('a timeout is UNAVAILABLE and not tried again', async () => {
+    let calls = 0;
+    const slow: typeof fetch = (_u, init) => {
+      calls++;
+      return new Promise((_ok, no) =>
+        init?.signal?.addEventListener('abort', () => no(init.signal?.reason))
+      );
+    };
+    const c = actorClient({ issuer: 'http://a', ext: 'notes', key: KEY, fetch: slow, waitMs: 20 });
+    expect(await codeOf(c.mint('u-a', 'read', 'r'))).toBe('UNAVAILABLE');
+    expect(calls).toBe(1);
+  });
+
+  it('a 429 with no or a date Retry-After waits 60 s', async () => {
+    for (const headers of [{}, { 'retry-after': 'Wed, 21 Oct 2026 07:28:00 GMT' }]) {
+      const f = answering(() => Response.json({}, { status: 429, headers }));
+      const err = await with_(f)
+        .mint('u-a', 'read', 'r')
+        .catch((e: unknown) => e);
+      expect(err).toMatchObject({ code: 'RATE_LIMITED', retryAfterS: 60 });
+    }
+  });
+
+  it('odd bodies are typed errors: null, no aga_ token, bad scopes, a grant refusal', async () => {
+    const json = (body: unknown, status: number) =>
+      answering(() => Response.json(body, { status }));
+    expect(await codeOf(with_(json(null, 500)).mint('u-a', 'read', 'r'))).toBe('UNAVAILABLE');
+    const plain = { success: true, data: { token: 'x.y.z' } };
+    expect(await codeOf(with_(json(plain, 201)).mint('u-a', 'read', 'r'))).toBe('UNAVAILABLE');
+    expect(await codeOf(with_(json({ data: { scopes: [1] } }, 200)).grant('u-a'))).toBe(
+      'UNAVAILABLE'
+    );
+    expect(await codeOf(with_(json({ data: {} }, 200)).grant('u-a'))).toBe('UNAVAILABLE');
+    const forbidden = { error: { code: 'FORBIDDEN' } };
+    expect(await codeOf(with_(json(forbidden, 403)).grant('u-a'))).toBe('FORBIDDEN');
+    expect(await codeOf(with_(json({}, 503)).grant('u-a'))).toBe('UNAVAILABLE');
+  });
+
+  it('no message holds the token', async () => {
+    const token = fakeToken({ iat: 1, exp: 9999 });
+    const f = answering(() => Response.json({ data: { token } }, { status: 201 }));
+    const err = (await with_(f)
+      .mint('u-a', 'read', 'r')
+      .catch((e: unknown) => e)) as Error;
+    expect(err.message).not.toContain(token.slice(4, 20));
+  });
+});
+
 describe('the held actor tokens', () => {
   it('holds one token per user, access and run; renews at 120 s or less left', async () => {
     const tokens = actorTokens(client(), now);
@@ -133,5 +197,28 @@ describe('the held actor tokens', () => {
     expect(await codeOf(tokens.token('u-a', 'write', 'r'))).toBe('CONSENT_NEEDED');
     auth.grants.set('u-a', ['notes:write']);
     expect(await tokens.token('u-a', 'write', 'r')).toBeTruthy();
+  });
+
+  it('a token shorter than the margin is used until half its life', async () => {
+    const short = fakeAuth('notes', (sub, scope) => {
+      const iat = Math.floor(Date.now() / 1000);
+      return fakeToken({ sub, scope, iat, exp: iat + 60 });
+    });
+    short.grants.set('u-a', ['notes:write']);
+    const c = actorClient({ issuer: 'http://a', ext: 'notes', key: KEY, fetch: short.fetch, now });
+    const tokens = actorTokens(c, now);
+    await tokens.token('u-a', 'write', 'r');
+    clock += 29_000;
+    await tokens.token('u-a', 'write', 'r');
+    expect(short.calls).toHaveLength(1);
+    clock += 1_000;
+    await tokens.token('u-a', 'write', 'r');
+    expect(short.calls).toHaveLength(2);
+  });
+
+  it('a write token still in flight does not serve a read', async () => {
+    const tokens = actorTokens(client(), now);
+    await Promise.all([tokens.token('u-a', 'write', 'r'), tokens.token('u-a', 'read', 'r')]);
+    expect(auth.calls.map((c) => c.body['access'])).toEqual(['write', 'read']);
   });
 });

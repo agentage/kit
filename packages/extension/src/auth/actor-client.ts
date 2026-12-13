@@ -11,6 +11,7 @@ export interface Grant {
 export interface Minted {
   token: string;
   expiresAt: number;
+  lifeMs: number;
 }
 
 export const ACTOR_KEY_HEADER = 'x-agentage-actor-key';
@@ -96,9 +97,19 @@ export const actorClient = (i: ActorClientInput): ActorClient => {
       }
     }
   };
-  const read = async (res: Response) => (await res.json().catch(() => ({}))) as Envelope;
+  const read = async (res: Response): Promise<Envelope> => {
+    const body: unknown = await res.json().catch(() => ({}));
+    return typeof body === 'object' && body !== null ? (body as Envelope) : {};
+  };
+  const checked = (user: string, run?: string) => {
+    if (!ACTOR_USER.test(user))
+      throw fault('INVALID', 'the user id does not follow the rule of auth');
+    if (run !== undefined && !ACTOR_RUN.test(run))
+      throw fault('INVALID', 'the run id does not follow the rule of auth');
+  };
   return {
     mint: async (user, access, run) => {
+      checked(user, run);
       const startedAt = now();
       const res = await post('actor-token', { extension: i.ext, user, access, run });
       const body = await read(res);
@@ -107,9 +118,10 @@ export const actorClient = (i: ActorClientInput): ActorClient => {
       const life =
         typeof token === 'string' && token.startsWith('aga_') ? lifeOf(token) : undefined;
       if (typeof token !== 'string' || !life) throw fault('UNAVAILABLE', 'auth sent no token');
-      return { token, expiresAt: startedAt + life * 1000 };
+      return { token, expiresAt: startedAt + life * 1000, lifeMs: life * 1000 };
     },
     grant: async (user) => {
+      checked(user);
       const res = await post('actor-grant', { extension: i.ext, user });
       const body = await read(res);
       if (res.status === 403 && body.error?.code === 'consent_needed')

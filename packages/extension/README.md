@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.30.5, the one container image carries `migrations/` for a package that declares a database (not only for a store that migrates), so the migrate job of a package with databases and no store has its sets to post.
+
 Since 0.30.4, the manifest takes the optional key `agentage.app.shell` (`["extensions"]`), and `@agentage/extension/app` has `useAppPreferences` and `useAppShell().extensions`. Both are optional: an app without them is as before.
 
 Since 0.30.3, a part refuses an actor token on its routes.

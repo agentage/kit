@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.30.3, a part refuses an actor token on its routes.
+
 Since 0.30.2, `AGENTAGE_PARTS` (for example `worker`) makes the one image run only the named server parts, so the worker can run as its own service. An own worker (`parts.worker.own`) gets `git` and a `/work` folder in its image. Nothing changes without them.
 
 Since 0.30.1, a plain `admin` scope on a session exchange token passes the route rules of an extension, and `coreAsCaller` in `@agentage/extension/core` calls the core as the caller. The worker part may ask for its own service, and `ctx.work` with `workPath` gives it a work folder. All of it is optional: nothing changes for an extension that does not use it.

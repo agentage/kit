@@ -37,6 +37,8 @@ Since 0.12.3 the carried shells are `@agentage/shell-dashboard` 0.7.2 and `@agen
 
 Since 0.12.4 the cloud `installation.json` takes an optional `access` key (`docs/apphost.md`, "Access by role"): a host for the `admin` role only. Another role gets a redirect to `else` on a page and the 403 envelope on any other route. The start is refused when `access` is set with no sign-in service.
 
+Since 0.14.3 the apphost carries `@agentage/extension` ~0.30.3, and the router passes an exchange token only for an id in `accepts`.
+
 Since 0.14.2 the apphost carries `@agentage/extension` ~0.30.2. A cloud `installation.json` takes the optional keys `remotes` (the router forwards `/api/{id}/*` of these ids to `AGENTAGE_CORE_URL` with an exchange token of the id) and `accepts` (only for these ids the router passes an exchange token of the id as sent; no key: every such token is a 401). An actor token is never passed (`docs/apphost.md`, "Remote api rows" and "Accepted exchange tokens").
 
 Since 0.14.1 a cloud `installation.json` row takes an optional `"admin": true` flag: the host asks the exchange for a wide token with the plain `admin` scope, and the router passes a plain admin `xt_` bearer through. It needs `@agentage/extension` ~0.30.1; a row without the flag behaves as before.

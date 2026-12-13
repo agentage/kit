@@ -19,7 +19,25 @@ const shellDoc = (enabled: Record<string, boolean>) => ({
 
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1280, height: 800 } });
-test.beforeEach(async ({ page }) => void (await lab(page, 'cloud')));
+// The lab rows with the manager of the switches (the marketplace) in place of throws.
+test.beforeEach(async ({ page }) => {
+  await lab(page, 'cloud');
+  await page.route('**/.well-known/agentage-host.json', async (route) => {
+    const doc = (await (await route.fetch()).json()) as {
+      extensions: { id: string; app?: object }[];
+    };
+    doc.extensions = doc.extensions.map((x) =>
+      x.id === 'throws'
+        ? {
+            ...x,
+            id: 'marketplace',
+            app: { ...x.app, title: 'Marketplace', shell: ['extensions'] },
+          }
+        : x
+    );
+    await route.fulfill({ json: doc });
+  });
+});
 test.afterEach(async ({ page }) => void (await lab(page, 'in')));
 
 test('a row the user switched off is not in the nav; its URL shows the off state', async ({
@@ -32,9 +50,12 @@ test('a row the user switched off is not in the nav; its URL shows the off state
   );
   await page.goto('/');
   await expect(page).toHaveURL(/\/probe$/);
-  await expect(nav(page)).toHaveText(['Probe', 'Throws']);
+  await expect(nav(page)).toHaveText(['Probe', 'Marketplace']);
   await page.goto('/fixture');
   await expect(page.locator('[data-page="switched-off"]')).toContainText('Fixture is off for you');
+  await expect(page.locator('[data-page="switched-off"]')).toContainText(
+    'Turn it on again in Marketplace.'
+  );
   await expect(page.locator('[data-app="fixture"]')).toHaveCount(0);
   await page.screenshot({ path: 'shots/preferences-off.png' });
   expect(reads).toBe(2);
@@ -45,7 +66,7 @@ test('no preferences route (404): every row shows, no error card', async ({ page
     route.fulfill({ status: 404, json: { success: false, error: { code: 'NOT_FOUND' } } })
   );
   await page.goto('/fixture');
-  await expect(nav(page)).toHaveText(['Probe', 'Fixture', 'Throws']);
+  await expect(nav(page)).toHaveText(['Probe', 'Fixture', 'Marketplace']);
   await expect(page.locator('[data-app="fixture"]')).toBeVisible();
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 });

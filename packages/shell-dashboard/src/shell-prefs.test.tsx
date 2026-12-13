@@ -29,12 +29,22 @@ const listOf = (enabled: Record<string, boolean>) =>
     ],
   });
 
+// The lab rows with the manager of the switches in place of throws.
+const MANAGED: Discovery = {
+  ...DOC,
+  extensions: DOC.extensions.map((x) =>
+    x.id === 'throws'
+      ? { ...x, id: 'marketplace', app: { ...x.app!, title: 'Marketplace', shell: ['extensions'] } }
+      : x
+  ),
+};
+
 // The shell on `path` of a host of `kind`; `prefs` answers the one preferences read.
 const start = async (
   path: string,
   prefs: () => Response | Promise<Response>,
   kind = 'cloud',
-  doc: Discovery = DOC
+  doc: Discovery = MANAGED
 ) => {
   const host = fakeHost(structuredClone(doc), { user: { id: 'u1' }, host: { kind } });
   host.modules.set('/app/probe/app-1.js', Probe);
@@ -72,7 +82,7 @@ describe('the nav hides what the user switched off', () => {
   it('hides the row, and a direct URL shows the switched-off state, not the app', async () => {
     const read = vi.fn(() => listOf({ fixture: false, probe: true }));
     await start('/fixture', read);
-    expect(navTitles()).toEqual(['Probe', 'Throws']);
+    expect(navTitles()).toEqual(['Probe', 'Marketplace']);
     expect(main().querySelector('[data-page="switched-off"]')?.textContent).toContain(
       'Fixture is off for you'
     );
@@ -84,7 +94,7 @@ describe('the nav hides what the user switched off', () => {
     await start('/', () => listOf({ probe: false }));
     expect(location.pathname).toBe('/fixture');
     expect(main().textContent).toContain('Fixture');
-    expect(navTitles()).toEqual(['Fixture', 'Throws']);
+    expect(navTitles()).toEqual(['Fixture', 'Marketplace']);
   });
 
   it('never hides the app that manages the switches, and names it on the off page', async () => {
@@ -102,6 +112,12 @@ describe('the nav hides what the user switched off', () => {
     expect(navTitles()).toEqual(['Probe', 'Marketplace']);
     expect(main().textContent).toContain('Turn it on again in Marketplace.');
   });
+
+  it('with no manager installed the choices hide nothing (no way back in this shell)', async () => {
+    await start('/fixture', () => listOf({ fixture: false }), 'cloud', DOC);
+    expect(navTitles()).toEqual(['Probe', 'Fixture', 'Throws']);
+    expect(main().querySelector('[data-app="fixture"]')).not.toBeNull();
+  });
 });
 
 describe('preferences unavailable: everything visible, no error surface', () => {
@@ -113,7 +129,7 @@ describe('preferences unavailable: everything visible, no error surface', () => 
   ])('%s', async (_name, answer) => {
     const read = vi.fn(answer);
     await start('/fixture', read);
-    expect(navTitles()).toEqual(['Probe', 'Fixture', 'Throws']);
+    expect(navTitles()).toEqual(['Probe', 'Fixture', 'Marketplace']);
     expect(main().querySelector('[data-app="fixture"]')).not.toBeNull();
     expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(read).toHaveBeenCalledOnce();
@@ -123,17 +139,20 @@ describe('preferences unavailable: everything visible, no error surface', () => 
     const read = vi.fn(() => listOf({ fixture: false }));
     await start('/probe', read, 'local');
     expect(read).not.toHaveBeenCalled();
-    expect(navTitles()).toEqual(['Probe', 'Fixture', 'Throws']);
+    expect(navTitles()).toEqual(['Probe', 'Fixture', 'Marketplace']);
   });
 
   it('holds the nav and the app until the read settles, then shows them', async () => {
     let answer: (r: Response) => void = () => undefined;
     await start('/', () => new Promise<Response>((ok) => (answer = ok)));
     expect(navTitles()).toEqual([]);
+    // The panel is pending (its middle hidden by css), so no "No extensions installed" flash.
+    expect(document.querySelector('#nav')?.hasAttribute('data-pending')).toBe(true);
     expect(location.pathname).toBe('/');
     await act(async () => answer(listOf({ probe: false })));
     await flush();
     expect(location.pathname).toBe('/fixture');
-    expect(navTitles()).toEqual(['Fixture', 'Throws']);
+    expect(navTitles()).toEqual(['Fixture', 'Marketplace']);
+    expect(document.querySelector('#nav')?.hasAttribute('data-pending')).toBe(false);
   });
 });

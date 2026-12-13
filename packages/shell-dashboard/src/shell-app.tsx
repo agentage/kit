@@ -58,9 +58,11 @@ export const ShellApp = ({
   // The rows the user did not switch off; until the one read settles, no row and no app shows.
   const prefs = usePreferencesSnapshot(useShellPreferences(deps, signed));
   const held = prefs.status === 'pending';
-  const shown = visibleRows(rows, enabledMapOf(prefs.docs.get(SHELL_DOCUMENT)?.data));
-  const off = !!row && !shown.includes(row);
   const manager = rows.find(managesSwitches)?.app.title;
+  // With no manager installed there is no way back in this shell: the choices then hide nothing.
+  const choices = manager ? enabledMapOf(prefs.docs.get(SHELL_DOCUMENT)?.data) : {};
+  const shown = visibleRows(rows, choices);
+  const off = !!row && !shown.includes(row);
 
   const first = shown[0];
   const access = signed.state;
@@ -113,7 +115,7 @@ export const ShellApp = ({
   return (
     <Toasts notices={notices}>
       <Frame
-        access={access}
+        access={access === 'in' && held ? 'pending' : access}
         bare={access === 'out' || welcome}
         shellPage={
           access === 'out' ? 'sign in' : access === 'in' && welcome ? 'welcome' : undefined

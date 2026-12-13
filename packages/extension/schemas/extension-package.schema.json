@@ -641,6 +641,19 @@
             }
           ],
           "description": "true: global data only. { scopes, parts }: a grant for the parts with no user request (a worker); default false"
+        },
+        "hostData": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z_][a-z0-9_]{0,62}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 200
+          },
+          "description": "store tables that name a user but hold host data, with the reason; agentage extension check then does not warn (data-store-user)"
         }
       },
       "required": [

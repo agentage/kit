@@ -3,6 +3,7 @@ import { json, SPEC_MANIFEST, tempPackage } from '../../test-support/packages.js
 import { check } from '../check.js';
 import { problemLines } from '../format.js';
 import { data, sqlFindings } from './data.js';
+import { userColumns } from './data-user.js';
 
 const pg = (sql: string) =>
   sqlFindings('m.sql', sql, 'postgres').map((f) => f.problem.split(':')[0]);
@@ -100,15 +101,80 @@ describe('data rule', () => {
     ]);
   });
 
-  it('warns, never fails, on a global database that others may write', async () => {
+  it('refuses a global database that others may write', async () => {
     const agentage = {
       ...SPEC_MANIFEST.agentage,
       databases: { stats: { global: true, share: 'write' } },
     };
     const report = await run({}, agentage);
-    expect(report.conforms).toBe(true);
-    expect(report.warnings?.[0]?.problem).toMatch(/^data-global-write: .*data that all users see/);
+    expect(report.conforms).toBe(false);
+    expect(report.problems[0]?.problem).toMatch(/^data-global-write: .*only its owner extension/);
     const mine = { databases: { stats: { global: true, share: 'read' }, own: { share: 'write' } } };
-    expect((await run({}, { ...SPEC_MANIFEST.agentage, ...mine })).warnings).toBeUndefined();
+    expect((await run({}, { ...SPEC_MANIFEST.agentage, ...mine })).conforms).toBe(true);
   });
+
+  it('warns on a store column that names a user, unless the table is host data', async () => {
+    const files = {
+      'migrations/001-a.sql': 'create table machines (id text primary key, user_id text);',
+      'migrations/002-b.sql':
+        'create table audit (sub text);\nalter table t add column owner text;',
+      'migrations/postgres/notes/001-a.sql': 'create table notes (owner text);',
+    };
+    const report = await run(files);
+    expect(report.conforms).toBe(true);
+    expect(report.warnings?.map((w) => `${w.file}:${w.line} ${w.problem.split(',')[0]}`)).toEqual([
+      'migrations/001-a.sql:1 data-store-user: table machines has the column user_id',
+      'migrations/002-b.sql:1 data-store-user: table audit has the column sub',
+      'migrations/002-b.sql:2 data-store-user: table t has the column owner',
+    ]);
+    const hostData = {
+      audit: 'the audit row names the caller',
+      t: 'host rows of the installations',
+      gone: 'a table that moved to a database of users',
+    };
+    const allowed = await run(files, { ...SPEC_MANIFEST.agentage, hostData });
+    expect(allowed.warnings?.map((w) => w.file)).toEqual(['migrations/001-a.sql', 'package.json']);
+    expect(allowed.warnings?.[1]?.problem).toContain('hostData names table gone');
+  });
+
+  it('warns on a user column in a global database, not in a database of users', async () => {
+    const agentage = { ...SPEC_MANIFEST.agentage, databases: { map: { global: true }, mine: {} } };
+    const report = await run(
+      {
+        'migrations/sqlite/map/001-a.sql': 'create table entries (id int, email text);',
+        'migrations/sqlite/mine/001-a.sql': 'create table rows (user_id text);',
+      },
+      agentage
+    );
+    expect(report.warnings?.map((w) => w.problem.split(':')[0])).toEqual(['data-global-user']);
+  });
+});
+
+describe('user columns', () => {
+  it.each([
+    [
+      'create table if not exists public.t (\n  id int,\n  "Owner" text,\n  primary key (id)\n)',
+      't owner 3',
+    ],
+    ["CREATE UNLOGGED TABLE t (sub text, constraint c check (sub <> ''))", 't sub 1'],
+    [
+      'alter table only s.t add column if not exists account_id text, add email text',
+      't account_id 1|t email 1',
+    ],
+    ['alter table t rename column a to user', 't user 1'],
+    ['alter table t rename a to owner_sub', 't owner_sub 1'],
+    ['create global temporary table x (owner text)', 'x owner 1'],
+  ])('%s', (sql, want) => {
+    const got = userColumns(sql).map((c) => `${c.table} ${c.column} ${c.line}`);
+    expect(got.join('|')).toBe(want);
+  });
+
+  it.each([
+    'create table t (id int, user_name text, owner_kind text)',
+    'alter table t add constraint owner check (true)',
+    "insert into t (user_id) values ('x')",
+    'create index on t (user_id)',
+    'alter table t rename to email',
+    'alter table t rename constraint c to owner',
+  ])('none in: %s', (sql) => expect(userColumns(sql)).toEqual([]));
 });

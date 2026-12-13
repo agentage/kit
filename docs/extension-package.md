@@ -109,7 +109,8 @@ Sharing is declared in the manifest only, with no grants in the installation fil
   default), `"postgres"` or `"git"`, or an object with both keys. The object is
   `{ "local": "sqlite", "cloud": "postgres" }`: one engine for each host kind. `global: true` marks
   data with no user, one database for all users; the default, `false`, means the data belongs to
-  users. `force: true` on a `git` database lets the cloud data service admit a push that is not a
+  users. A global database takes `share: "read"` only: `agentage extension check` refuses
+  `"write"` (`data-global-write`). `force: true` on a `git` database lets the cloud data service admit a push that is not a
   fast-forward, for `refs/heads/main` of the repo of the database only (the replace of a state snapshot). The manifest check refuses the key on any other database. The functions
   `databaseTypeOf(entry, host)`, `isGlobalDatabase(entry)` and `isForceDatabase(entry)` read these keys.
   The cli, a test and the daemon open `sqlite`, `postgres` and `git`.
@@ -134,6 +135,11 @@ Sharing is declared in the manifest only, with no grants in the installation fil
   `["worker"]` and names parts the manifest has; `api` and `mcp` answer a user, so they are refused.
   A granted part works for a user with `ctx.runAs` (below). `isSystemExtension(agentage)`
   is true for both forms; `systemGrantOf(agentage)` returns the object form.
+
+- `hostData` is optional: store tables that name a user but hold host data (an audit row, a log),
+  each with the reason (10 to 200 characters), for example
+  `"hostData": { "events": "the log row names the caller; no user content" }`. Only the check
+  rule `data-store-user` reads it. User data never goes to the store: it goes to a database of users.
 
 `build --push` copies `databases`, `uses` and `system` (`true` or the object form) into the release record
 (`agentage-extension.json`, `agentage-container.json`), so the estate can read what an extension

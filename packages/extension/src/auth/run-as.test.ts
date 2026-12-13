@@ -1,7 +1,7 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContext } from '../context/context.js';
 import { createTestContext } from '../context/test-context.js';
 import { dataDatabases } from '../host/data-databases.js';
@@ -52,6 +52,7 @@ const codeOf = (work: Promise<unknown>) =>
   );
 const run = { run: 'nightly' };
 
+afterEach(() => vi.unstubAllGlobals());
 beforeEach(() => {
   auth = fakeAuth('probe');
   auth.grants.set('u-a', ['probe:read', 'probe:write']);
@@ -181,7 +182,6 @@ describe('ctx.grantFor and the actor key', () => {
       return Response.json({ success: true, data: { granted: true, scopes: ['probe:read'] } });
     });
     await actor.client.grant('u-a');
-    vi.unstubAllGlobals();
     expect(seen).toEqual(['https://auth.test/account/actor-grant']);
     const noIssuer = actorFromEnv({ AGENTAGE_ACTOR_KEY_FILE: file }, 'probe', '');
     expect(await codeOf(noIssuer())).toBe('UNAVAILABLE');

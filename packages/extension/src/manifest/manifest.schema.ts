@@ -143,6 +143,13 @@ const SystemSchema = z
     'true: global data only. { scopes, parts }: a grant for the parts with no user request (a worker); default false'
   );
 
+// Tables of the store that name a user but hold host data (an audit row, a log), each with the reason.
+const HostDataSchema = z
+  .record(z.string().regex(/^[a-z_][a-z0-9_]{0,62}$/), z.string().min(10).max(200))
+  .describe(
+    'store tables that name a user but hold host data, with the reason; agentage extension check then does not warn (data-store-user)'
+  );
+
 const AgentageBaseSchema = z.strictObject({
   id: ExtensionIdSchema,
   parts: PartsSchema,
@@ -155,6 +162,7 @@ const AgentageBaseSchema = z.strictObject({
   databases: DatabasesSchema.optional(),
   uses: UsesSchema.optional(),
   system: SystemSchema.optional(),
+  hostData: HostDataSchema.optional(),
 });
 
 const AgentageSchema = AgentageBaseSchema.superRefine(crossFieldRules);

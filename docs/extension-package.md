@@ -135,6 +135,11 @@ Sharing is declared in the manifest only, with no grants in the installation fil
   A granted part works for a user with `ctx.runAs` (below). `isSystemExtension(agentage)`
   is true for both forms; `systemGrantOf(agentage)` returns the object form.
 
+- `hostData` is optional: store tables that name a user but hold host data (an audit row, a log),
+  each with the reason (10 to 200 characters), for example
+  `"hostData": { "events": "the log row names the caller; no user content" }`. Only the check
+  rule `data-store-user` reads it. User data never goes to the store: it goes to a database of users.
+
 `build --push` copies `databases`, `uses` and `system` (`true` or the object form) into the release record
 (`agentage-extension.json`, `agentage-container.json`), so the estate can read what an extension
 shares and uses. A record without these keys is still valid. Discovery does not serve them. `icon` and `color` (see `docs/parts.md`) go into the record and into discovery when declared.

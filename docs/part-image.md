@@ -91,7 +91,7 @@ is for a few dev users, never for a real host.
 In the cloud `ctx.db('<name>')` serves an own database of cloud type `sqlite`, `postgres` or `git`;
 a `global` one (unless it is sqlite and the extension has `system`) and a used `<owner>.<name>` throw `UNDECLARED` for now. Each SQL call is one `POST
 /v1/db/<name>/sql` with the service key and the bearer of the current request, so each user gets
-their own file or rows. A plain handle takes no user id: the user is the one of the token in scope.
+their own file or rows (a global database of an extension with `system` sends the key and no bearer). A plain handle takes no user id: the user is the one of the token in scope.
 Only `admin()` names one other user: see [the admin door](extension-package.md).
 A `postgres` handle has the same four methods; its values follow the type rule of
 [data-service.md](data-service.md) (an `int8` over 2^53 is a `bigint`, `bytea` is a `Uint8Array`,

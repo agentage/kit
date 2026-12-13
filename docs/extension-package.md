@@ -206,9 +206,9 @@ SQLite's own message and never holds a parameter value.
 | `TIMEOUT`        | the daemon or the data service did not answer in time                                            |
 | `TOO_LARGE`      | a call or a reply over the caps                                                                  |
 | `QUOTA`          | the database or the user folder is over its size                                                 |
-| `NO_CALLER`      | cloud and a local stack: a call with no user request in scope                                    |
+| `NO_CALLER`      | cloud and a local stack: a call with no user request in scope, on a database of users            |
 | `UNAUTHORIZED`   | cloud only: the data service refused the service key or the user token                           |
-| `FORBIDDEN`      | cloud only: the token has the wrong extension or verb                                            |
+| `FORBIDDEN`      | cloud only: the token has the wrong extension or verb, or admin() on a global database           |
 | `LOCAL_ADMIN`    | `admin()` on a host with no data service: the cli, a test, a child of the daemon                 |
 
 `ctx.db(name).admin(reason, { user })` is the same database through the admin door of the data service.

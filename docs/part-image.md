@@ -133,8 +133,9 @@ and `AGENTAGE_DATA_MIGRATE_KEY_FILE` set, the migrate job posts the files of `mi
 each own postgres database. The service runs each file at once, as the owner role, and puts the owned-table
 rule on each new table. A file that fails rolls back its transaction, the files before it stay applied, and
 the job stops there. The postgres databases go before the SQLite ones: a refusal there leaves nothing stored.
-The per-part api image of `build` carries `migrations/` only for a package whose store migrates. So a package
-with only cloud databases has no file to post from that image. The one container image carries `migrations/`
+The per-part api image of `build` carries `migrations/` for a package whose store migrates. The api, mcp and
+worker part images also carry it for a package that declares a database: under `up` the part opens its local
+database and runs the files (before this fix a package with databases and no store had no file there). The one container image carries `migrations/`
 for a package whose store migrates or that declares a database (before this fix only the first, so a package
 with databases and no store had no file to post).
 

@@ -72,6 +72,27 @@ describe('stage per part', () => {
     expect(await tree(join(root, 'app'))).not.toContain('dist/store/migrate.js');
   });
 
+  it('a package with databases and no store: api and mcp carry migrations, no shim', async () => {
+    const pkg = validateManifest({
+      ...SPEC_MANIFEST,
+      agentage: {
+        id: 'probe',
+        parts: { api: true, mcp: true },
+        databases: { pg: { type: 'postgres' } },
+      },
+    });
+    const dir = await fullPackage({
+      'package.json': json(pkg),
+      'migrations/postgres/pg/001-notes.sql': 'create table notes (id int);',
+    });
+    for (const part of ['api', 'mcp'] as const)
+      expect(await appPaths(dir, pkg, part)).toContain('migrations');
+    const root = await stageContext(dir, pkg, 'api', dir);
+    const files = await tree(join(root, 'app'));
+    expect(files).toContain('migrations/postgres/pg/001-notes.sql');
+    expect(files).not.toContain('dist/store/migrate.js');
+  });
+
   it('ui needs dist/ui/widgets.json from the widget bundler', async () => {
     const dir = await fullPackage({ 'dist/ui/probe.js': 'export {};' });
     await expect(stageContext(dir, FULL, 'ui', dir)).rejects.toThrow(

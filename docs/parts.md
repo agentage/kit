@@ -222,6 +222,20 @@ const same = workPath(user, 'cache', `r${repoId}`); // anywhere, reads the env a
 - `ctx.work` in any part but the worker is `FORBIDDEN` on use. `workPath` reads only the env.
 - `createTestContext({ extension: { part: 'worker' }, workDir })` gives a test folder.
 
+## Egress proxy for a child process
+
+An own worker (`parts.worker.own: true`) runs on a closed network. Its only way out is the egress proxy that the estate sets in `HTTPS_PROXY`. Node `fetch` uses it already when `NODE_USE_ENV_PROXY=1` is set. Part code must not read `process.env`, but a child process (git, a model runtime) gets an env that the part builds by hand. For this, use `ctx.egress.env()`.
+
+- It returns `{ HTTPS_PROXY, https_proxy }` when the process has a proxy, and `{}` when it has none, so a local run works.
+- It returns `{}` on every part that is not the worker of an own service.
+- The kit reads the env once, when it builds the ctx. The value can hold credentials: the kit never logs it, and the part must not log it.
+- There is no list of the granted hosts in the ctx: the estate enforces the grant, and the process does not see it.
+- In a test, pass `createTestContext({ egressProxy: 'http://fake:3128' })`. Without it `env()` returns `{}`.
+
+```ts
+spawn('git', ['clone', url, dir], { env: { ...gitEnv, ...ctx.egress.env() } });
+```
+
 ## Logs and spans
 
 - `ctx.span(name, fn)` runs `fn` and writes one `span` row on the current agcid. The value and

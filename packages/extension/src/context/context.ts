@@ -1,5 +1,6 @@
 import { requestScope, sigtermOnce } from '../agcid/current.js';
 import { runAsOf, type ActorSource, type RunAs } from '../auth/run-as.js';
+import { egressFor, proxyFromEnv, type Egress } from './egress.js';
 import { WORK_DIR_ENV, workOf, type Work } from '../work/work.js';
 import { dataDirFor } from './data-dir.js';
 import { callerOf, type Caller } from '../auth/token-check.js';
@@ -54,6 +55,8 @@ export interface PartContext extends Shared, RunAs {
   readonly work: Work;
   // A package with a git database: its writable folder on this node (docs/parts.md "Data folder").
   readonly dataDir?: string;
+  // The egress proxy for a child process env; {} unless this is an own worker with a proxy.
+  readonly egress: Egress;
 }
 
 const CHECK_NAME = /^[a-z][a-z0-9-]*$/;
@@ -113,6 +116,8 @@ export interface ContextInput {
   workDir?: string;
   // The host's data folder (AGENTAGE_DATA_DIR): ctx.dataDir when dataDirFor allows it.
   dataDir?: string;
+  // The egress proxy URL; HTTPS_PROXY (then https_proxy) read once when left out.
+  egressProxy?: string;
 }
 
 export const createContext = (input: ContextInput): PartContext => {
@@ -155,5 +160,6 @@ export const createContext = (input: ContextInput): PartContext => {
     health: healthRegistrar(input.checks ?? {}),
     work: workOf(part, input.workDir ?? process.env[WORK_DIR_ENV]),
     ...(dataDir && { dataDir }),
+    egress: egressFor(pkg.agentage, part, input.egressProxy ?? proxyFromEnv(process.env)),
   });
 };

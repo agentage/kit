@@ -37,6 +37,22 @@ const saved = await api<{ msg: string }>('/notes/1', {
 });
 ```
 
+## GitHub App helper
+
+`createGithubApp({ appId, privateKey, fetch?, baseUrl?, now? })` lets a part act as a GitHub App. The caller passes the values: the helper reads no `process.env`. It uses the global `fetch`, so the proxy of a worker applies.
+
+- `appJwt()` returns an RS256 JWT. It is issued 60 seconds in the past and lives 9 minutes.
+- `installationToken(id)` returns an installation token. The helper keeps it in memory until 60 seconds before `expires_at`. Each installation has at most one mint request in flight. A 401 answer drops the cached token.
+- `request(id | 'app', method, path, { body?, query?, headers? })` sends a JSON request with the right `authorization`, `accept` and `x-github-api-version` headers. `'app'` uses the JWT.
+- An answer that is not 2xx throws `GithubApiError` with `status` and `githubMessage`. A token or a key is never in an error.
+
+```ts
+const app = createGithubApp({ appId, privateKey });
+const pulls = await app.request<Pull[]>(installationId, 'GET', '/repos/o/r/pulls', {
+  query: { state: 'open' },
+});
+```
+
 ## The core client
 
 `createCoreClient({ url, timeoutMs, token })` calls the core: `market.latest(id)`, `market.list()`,

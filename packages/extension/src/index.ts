@@ -1,4 +1,11 @@
 export {
+  createGithubApp,
+  GithubApiError,
+  type GithubApp,
+  type GithubAppOptions,
+  type GithubRequestOptions,
+} from './github/app.js';
+export {
   type ApiContext,
   type ParamsOf,
   type RouteHandler,

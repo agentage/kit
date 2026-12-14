@@ -42,6 +42,8 @@ export interface FrameProps {
   // The installed apps and versions, listed in the account popover.
   apps?: { id: string; version: string }[];
   extras?: ShellExtras;
+  // The cloud host's title right of the logo (from the host document); none on the daemon.
+  hostTitle?: string | null;
   // The session's host kind, shown by the desktop host select; null while unknown.
   hostKind?: HostKind | null;
   // The platform and the live layout of this page.
@@ -98,6 +100,7 @@ export const Frame = (p: FrameProps) => {
           account={p.account}
           version={p.version}
           apps={p.apps ?? []}
+          host={p.hostTitle}
           onMenu={state.toggleNav}
           onPalette={() => state.setPalette(true)}
         />
@@ -110,6 +113,7 @@ export const Frame = (p: FrameProps) => {
           onNavigate={p.onNavigate}
           onSettings={(s) => setSettings(s ?? FIRST_SECTION)}
           platform={p.view.platform}
+          host={p.hostTitle}
         />
         <div className="center panel">
           <CenterHeader

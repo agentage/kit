@@ -227,6 +227,24 @@ describe('composeFile', () => {
     }
   });
 
+  it('with a git database and no store shares the /data volume as a git store does', () => {
+    const pkg = validateManifest({
+      ...API_MANIFEST,
+      agentage: {
+        id: 'probe',
+        parts: { api: true, mcp: true },
+        databases: { vaults: { type: 'git' } },
+      },
+    });
+    const file = composeFile({ pkg, tags: { api: 'a', mcp: 'm' }, ...FILES });
+    const services = file.services as Record<string, Service>;
+    expect(file.volumes).toMatchObject({ store: {} });
+    for (const part of ['api', 'mcp']) {
+      expect(services[part]?.['volumes']).toContain('store:/data');
+      expect(services[part]?.['environment']).toMatchObject({ AGENTAGE_RUN_DIR: '/tmp' });
+    }
+  });
+
   it('passes AGENTAGE_CORE_URL to every part when the tool has it, and sets none otherwise', () => {
     const was = process.env['AGENTAGE_CORE_URL'];
     try {

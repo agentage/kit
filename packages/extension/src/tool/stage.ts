@@ -2,7 +2,7 @@ import { access, cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, normalize, sep } from 'node:path';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
-import { entryOf, hasStore, migratesStore } from '../manifest/parts.js';
+import { entryOf, migratesStore, usesGitFolder } from '../manifest/parts.js';
 import { type ImagePartKind } from '../manifest/primitives.schema.js';
 import { OPENAPI_FILE } from '../discovery/openapi.js';
 import { workerAskOf } from '../shared/declared.js';
@@ -108,7 +108,7 @@ export const stageContext = async (
     join(root, 'Dockerfile'),
     serverPartRecipe(
       part,
-      part !== 'ui' && hasStore(pkg, 'git'),
+      part !== 'ui' && usesGitFolder(pkg),
       part === 'worker' && workerAskOf(pkg.agentage) !== undefined
     )
   );

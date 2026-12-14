@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { OPENAPI_FILE } from '../discovery/openapi.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
-import { hasStore, imageParts, migratesStore } from '../manifest/parts.js';
+import { hasStore, imageParts, migratesStore, usesGitFolder } from '../manifest/parts.js';
 import { workerAskOf } from '../shared/declared.js';
 import { containerRecipe } from './container-recipe.js';
 import { kitPgliteVersion } from './kit-version.js';
@@ -62,7 +62,7 @@ export const stageContainer = async (
   const pglite = hasStore(pkg, 'postgres') ? await pgliteVersion(dir) : undefined;
   const stores = {
     pglite,
-    git: hasStore(pkg, 'git'),
+    git: usesGitFolder(pkg),
     worker: workerAskOf(pkg.agentage) !== undefined,
   };
   await writeFile(join(root, 'Dockerfile'), containerRecipe(stores));

@@ -14,7 +14,7 @@ when it runs the image. The audience (`AGENTAGE_AUDIENCE`) is the host a token i
 | `AGENTAGE_ORIGIN`                                         | the deployment's origin; pages and ui take it from the request without it                                                            |
 | `AGENTAGE_SETTINGS`                                       | JSON of setting values over the manifest defaults                                                                                    |
 | `AGENTAGE_STORE_URL` / `_FILE`                            | the store, opened as in the host ([Estate stores](#estate-stores-in-the-host)); postgres also takes the URL or libpq `PG*` variables |
-| `AGENTAGE_DATA_DIR`, `AGENTAGE_RUN_DIR`                   | a git store: its repos (`/data/store` in the image, with `git`) and the folder of its store lock                                     |
+| `AGENTAGE_DATA_DIR`, `AGENTAGE_RUN_DIR`                   | a git store or a git database: its folder (`/data/store` in the image, with `git`; `ctx.dataDir`) and the folder of its store lock   |
 | `AGENTAGE_ISSUER`, `AGENTAGE_AUDIENCE`, `AGENTAGE_ORIGIN` | required for api and mcp. Without them the part does not start. It also does not start when its host is not in the audience.         |
 | `AGENTAGE_ISSUER`, `AGENTAGE_AUDIENCE` on pages           | CSP script-src, connect-src add these hosts; helmet's style-src keeps 'unsafe-inline'                                                |
 | `AGENTAGE_LOCAL_DB_DIR`, `AGENTAGE_LOCAL_DB_POSTGRES=on`  | `up --docker`: `ctx.db()` from each user's folders there; `on` in the one part that serves postgres                                  |
@@ -142,8 +142,9 @@ with databases and no store had no file to post).
 A setting value that is exactly `{core}` becomes `AGENTAGE_CORE_URL`; a value that starts with `{core}/` becomes that address plus the rest of the path (a trailing slash of the address is dropped). Nothing else is a placeholder. It is resolved once, where `AGENTAGE_SETTINGS` is read, before the value is checked against its declared type. With `AGENTAGE_CORE_URL` unset or empty the start stops with `setting <key>: {core} needs AGENTAGE_CORE_URL, which is not set`. Only declared settings are resolved. `{core}` needs the app host to know its core address (`AGENTAGE_CORE_URL`, passed on to a child of the daemon and to the parts of `up` when the tool has it); the installation rows of cloud app hosts are the intended use. The installation key `core` is optional and not read.
 
 The one container (`build --container`) sets `AGENTAGE_HOST_BIND=all`, `PORT=8080` and
-`AGENTAGE_DRAIN_MS=8000`. With a postgres or git store it also sets `AGENTAGE_DATA_DIR=/data/store` on
-the volume `/data`; a git store also installs `git` and `git-daemon`. An own worker
+`AGENTAGE_DRAIN_MS=8000`. With a postgres or git store, or a git database, it also sets
+`AGENTAGE_DATA_DIR=/data/store` on the volume `/data`; a git store or a git database also installs
+`git` and `git-daemon` (`ctx.dataDir`, [parts.md](parts.md#data-folder)). An own worker
 (`parts.worker.own`) installs `git` and makes `/work`, owned by `node`. So an estate can run
 `{id}-worker` from the same image with `AGENTAGE_PARTS=worker` and its work folder at `/work`
 (`AGENTAGE_WORK_DIR=/work`). The per-part worker image (`dist/runtime/main.js worker`) gets the same lines.

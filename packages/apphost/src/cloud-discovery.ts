@@ -14,6 +14,8 @@ import { type StateOf } from './upstream-runner.js';
 
 export const READ_MS = 3_000;
 export const EVERY_MS = 5_000;
+// Reads in a row with no answer before a row that answered is down: one slow read is not an outage.
+export const MISSES = 2;
 
 export type Combined = ReturnType<typeof combineHost>;
 
@@ -50,6 +52,8 @@ interface Seen {
   combined?: Combined;
   // The refusal lines last logged: a line is logged when the set changes, not on every read.
   said: string;
+  // Per upstream: the last document read and the reads in a row with no answer since.
+  kept: Map<string, { document: unknown; misses: number }>;
 }
 
 // As a browser asks through the edge (own name, https): the document then names the public host.
@@ -99,10 +103,29 @@ const sayRefused = (o: DiscoveryOptions, seen: Seen, next: Combined) => {
   seen.said = said;
 };
 
-// One read of every row; a row with no answer now is down until a read gets its document again.
+// No answer keeps the last document until MISSES reads in a row had none; then the row is down.
+const keptOf = (o: DiscoveryOptions, seen: Seen, upstream: string, document: unknown) => {
+  const kept = seen.kept.get(upstream);
+  if (document !== undefined) seen.kept.set(upstream, { document, misses: 0 });
+  if (document !== undefined || !kept) return document;
+  kept.misses += 1;
+  if (kept.misses < MISSES) {
+    o.log.warn('document read missed, last document kept', { upstream, misses: kept.misses });
+    return kept.document;
+  }
+  seen.kept.delete(upstream);
+  return undefined;
+};
+
+// One read of every row; a row with no answer for MISSES reads is down until a read gets its document.
 const readOf = (o: DiscoveryOptions, seen: Seen) => async () => {
   const [rows, ms, headers] = [rowsOf(o.entries), o.readMs ?? READ_MS, headersOf(o.own)];
-  const docs = await Promise.all(rows.map((row) => readDocument(row.upstream, ms, headers)));
+  const read = (upstream: string) => readDocument(upstream, ms, headers);
+  const docs = await Promise.all(
+    rows.map(async (row) => keptOf(o, seen, row.upstream, await read(row.upstream)))
+  );
+  const now = new Set(rows.map((row) => row.upstream));
+  for (const upstream of seen.kept.keys()) if (!now.has(upstream)) seen.kept.delete(upstream);
   seen.answers = rows.map((row, i) => ({ ...row, document: docs[i] }));
   // Any answer, even a refused one, means the container is up: a refused row is down.
   rows.forEach((row, i) => docs[i] !== undefined && seen.named.add(row.expectedId));
@@ -125,7 +148,7 @@ const singleFlight = (read: () => Promise<void>, log: Log) => {
 // THE ONE SOURCE OF STATE of a cloud host: combineHost of each upstream row's discovery document.
 // The host document, the routes and the runs' state() read it; no upstream /health is ever read.
 export const createCloudDiscovery = (o: DiscoveryOptions): CloudDiscovery => {
-  const seen: Seen = { answers: [], named: new Set(), said: '' };
+  const seen: Seen = { answers: [], named: new Set(), said: '', kept: new Map() };
   // A throw here (an installation the host schema refuses) refuses the start.
   seen.combined = combineOf(o, seen);
   const current = () => seen.combined as Combined;

@@ -162,6 +162,7 @@ describe('/{id}/.well-known/* and the mcp metadata path', () => {
     const { fixture, call } = await start();
     fixture.doc = undefined;
     await host!.refresh();
+    await host!.refresh();
     const res = await call('/fixture/.well-known/agentage-extension.json');
     expect([res.status, res.headers['retry-after']]).toEqual([503, '5']);
   });

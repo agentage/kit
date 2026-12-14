@@ -196,8 +196,8 @@ describe('one slow or failed read is not an outage (F1)', () => {
   };
 
   it('a read slower than the read time keeps running; the next good read changes nothing', async () => {
-    const { up, d, log, onChange } = await discovery(100);
-    up.custom = (_req, res) => (setTimeout(() => res.end(JSON.stringify(up.doc)), 300), true);
+    const { up, d, log, onChange } = await discovery(500);
+    up.custom = (_req, res) => (setTimeout(() => res.end(JSON.stringify(up.doc)), 1_500), true);
     await d.refresh();
     expect([d.stateOf('echo'), d.servedBy('echo')]).toEqual(['running', [up.address]]);
     up.custom = undefined;

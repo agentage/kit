@@ -124,6 +124,8 @@ const readOf = (o: DiscoveryOptions, seen: Seen) => async () => {
   const docs = await Promise.all(
     rows.map(async (row) => keptOf(o, seen, row.upstream, await read(row.upstream)))
   );
+  const now = new Set(rows.map((row) => row.upstream));
+  for (const upstream of seen.kept.keys()) if (!now.has(upstream)) seen.kept.delete(upstream);
   seen.answers = rows.map((row, i) => ({ ...row, document: docs[i] }));
   // Any answer, even a refused one, means the container is up: a refused row is down.
   rows.forEach((row, i) => docs[i] !== undefined && seen.named.add(row.expectedId));

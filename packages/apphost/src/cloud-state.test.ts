@@ -232,6 +232,30 @@ describe('one slow or failed read is not an outage (F1)', () => {
     expect(states).toEqual(['running', 'running', 'running', 'running']);
   });
 
+  it('an upstream that leaves the rows drops its kept document', async () => {
+    const up = await upstream(docOf('echo'));
+    const at = { address: up.address };
+    const lane = { child: { addresses: () => [at.address] } } as unknown as Lane;
+    const entries: Entries = new Map([
+      ['echo', { id: 'echo', install: { id: 'echo' }, state: 'running', version: '1.0.0', lane }],
+    ]);
+    const installation = { host: 'site', extensions: [{ id: 'echo', version: '1.0.0' }] };
+    const d = createCloudDiscovery({
+      installation,
+      entries,
+      own: OWN,
+      log: quietLog(),
+      onChange: vi.fn(),
+    });
+    await d.refresh();
+    at.address = 'http://127.0.0.1:1';
+    await d.refresh();
+    at.address = up.address;
+    up.doc = undefined;
+    await d.refresh();
+    expect(d.stateOf('echo')).toBe('down');
+  });
+
   it('a row that never answered keeps no document: starting, never running', async () => {
     const up = await upstream(undefined);
     const installation = { host: 'site', extensions: [{ id: 'echo', version: '1.0.0' }] };

@@ -191,7 +191,7 @@ const rootRouteHandler =
 // JSON for every route; the exact bytes for a raw route (the signature covers them).
 const bodyParser = (options: ApiAppOptions): RequestHandler => {
   const json = express.json({ limit: BODY_LIMIT });
-  const raw = express.raw({ type: () => true, limit: BODY_LIMIT });
+  const raw = express.raw({ type: () => true, limit: BODY_LIMIT, inflate: false });
   return (req, res, next) => {
     const methods = methodsOf(req.method);
     const hit = options.routes?.find(

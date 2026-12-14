@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { startTestServer, type TestServer } from '../testing/test-server.js';
@@ -63,6 +64,17 @@ describe('raw route', () => {
     expect((await bodyOf(ok)).data).toEqual({ a: 1, raw: 0 });
     const bad = await send('/api/test/plain', '{"a":"x"}', json);
     expect(bad.status).toBe(400);
+  });
+});
+
+describe('raw route encoding', () => {
+  it('refuses a compressed body: the signature covers the wire bytes', async () => {
+    const res = await send('/api/test/hook', gzipSync('Hello, World!'), {
+      'content-encoding': 'gzip',
+      'x-sig': signature,
+    });
+    expect(res.status).toBe(400);
+    expect((await bodyOf(res)).error.code).toBe('VALIDATION_ERROR');
   });
 });
 

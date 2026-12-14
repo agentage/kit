@@ -1,6 +1,6 @@
 {
   "host": "core",
-  "program": { "version": "0.14.5" },
+  "program": { "version": "0.14.6" },
   "extensions": [
     {
       "id": "market",

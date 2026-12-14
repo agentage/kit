@@ -52,9 +52,13 @@ export const copyDeps = async (dir: string, root: string, pkg: ExtensionPackage)
   for (const path of localTarballs(pkg)) await copyInto(join(dir, path), join(root, 'deps', path));
 };
 
-// The api image runs the migrate job, so it alone carries the migrations; seeds never ship.
-const migrates = (pkg: ExtensionPackage, part: ImagePartKind): boolean =>
+// The api image runs the store migrate job; a part that opens a local database (up) runs its migrations.
+const DB_PARTS: readonly ImagePartKind[] = ['api', 'mcp', 'worker'];
+const storeJob = (pkg: ExtensionPackage, part: ImagePartKind): boolean =>
   part === 'api' && migratesStore(pkg);
+const migrates = (pkg: ExtensionPackage, part: ImagePartKind): boolean =>
+  storeJob(pkg, part) ||
+  (DB_PARTS.includes(part) && Object.keys(pkg.agentage.databases ?? {}).length > 0);
 
 // What a part image carries: its own dist/{part}, the shared dist/lib, and for api the migrations.
 export const appPaths = async (dir: string, pkg: ExtensionPackage, part: ImagePartKind) => {
@@ -68,7 +72,7 @@ export const appPaths = async (dir: string, pkg: ExtensionPackage, part: ImagePa
 const copyApp = async (dir: string, root: string, pkg: ExtensionPackage, part: ImagePartKind) => {
   for (const path of await appPaths(dir, pkg, part))
     await copyInto(join(dir, path), join(root, 'app', path));
-  if (migrates(pkg, part)) {
+  if (storeJob(pkg, part)) {
     await mkdir(join(root, 'app', 'dist', 'store'), { recursive: true });
     await writeFile(join(root, 'app', 'dist', 'store', 'migrate.js'), MIGRATE_SHIM);
   }

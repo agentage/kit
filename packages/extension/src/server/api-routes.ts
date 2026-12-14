@@ -14,7 +14,7 @@ import { type ApiHandler } from './part.types.js';
 import { sendDownload } from './send-download.js';
 
 const inputOf = ({ method, spec }: RouteEntry, query: unknown, body: unknown) => {
-  if (!spec.input) return {};
+  if (!spec.input || spec.raw) return {};
   if (inQuery(method)) return parse(spec.input, query, 'Invalid query');
   return parse(spec.input, body ?? {}, 'Invalid body');
 };
@@ -71,6 +71,7 @@ const handlerOf =
         params,
         caller,
         ifMatch,
+        rawBody: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
         ip: req.ip ?? '',
         header: (name) => req.get(name),
       });

@@ -13,6 +13,8 @@ const bodyParserFailure = (err: unknown): Failure | null => {
   const type = (err as { type?: unknown } | null)?.type;
   if (type === 'entity.too.large') return fail('PAYLOAD_TOO_LARGE', 'Body too large');
   if (type === 'entity.parse.failed') return fail('VALIDATION_ERROR', 'Invalid JSON body');
+  if (type === 'encoding.unsupported')
+    return fail('VALIDATION_ERROR', 'Unsupported content encoding');
   return null;
 };
 

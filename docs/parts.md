@@ -40,6 +40,14 @@ export function create(ctx: McpContext) {
 ctx.route('get', '/export', { summary: 'Export', produces: 'application/zip' }, () =>
   download(zipStream, { filename: 'memories.zip' })
 );
+// raw: true skips the body parser: req.rawBody is the exact bytes (1 MB at most, else 413; a gzip or deflate body is refused with 400, as the signature covers the wire bytes). post, put, patch; no input.
+// verifySignature checks a GitHub style header (HMAC SHA-256, hex, constant time) and returns false on any bad value.
+ctx.route('post', '/webhook', { summary: 'Webhook', scope: 'public', raw: true }, (req) => {
+  const signature = req.header('x-hub-signature-256');
+  if (!verifySignature({ secret, rawBody: req.rawBody, signature }))
+    throw fail('UNAUTHORIZED', 'Bad signature');
+  return { event: JSON.parse(req.rawBody.toString('utf8')) };
+});
 // /caller is the kit's route (the caller's sub and own scopes, docs/part-image.md): ctx.route refuses it
 // bare: true answers the body with no envelope (errors keep it); with etag a GET answers 304
 ctx.route('get', '/sync', { summary: 'Sync', bare: true, etag: true, output }, () =>

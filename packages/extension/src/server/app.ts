@@ -63,7 +63,7 @@ export interface ApiAppOptions extends PartAppBase {
   openapi?: Record<string, unknown> | null;
   wellKnown?: WellKnownEntry[];
   // Registered ctx.route routes: a request none of them matches is 404 before any token check.
-  routes?: { method: string; path: string }[];
+  routes?: { method: string; path: string; spec?: { raw?: true } }[];
   // ctx.rootRoute routes: exact paths at / answered as their media type, GET and HEAD only.
   rootRoutes?: RootRouteEntry[];
   // ctx.files: git smart-HTTP at /files/{id}/*.
@@ -188,6 +188,19 @@ const rootRouteHandler =
     return sendDownload(res, answer, entry.spec.produces);
   };
 
+// JSON for every route; the exact bytes for a raw route (the signature covers them).
+const bodyParser = (options: ApiAppOptions): RequestHandler => {
+  const json = express.json({ limit: BODY_LIMIT });
+  const raw = express.raw({ type: () => true, limit: BODY_LIMIT, inflate: false });
+  return (req, res, next) => {
+    const methods = methodsOf(req.method);
+    const hit = options.routes?.find(
+      (r) => methods.includes(r.method) && sameShape(r.path, req.path)
+    );
+    return (hit?.spec?.raw ? raw : json)(req, res, next);
+  };
+};
+
 // The api routes on an app: the part's own (createApiApp) or the host's one app of all parts.
 export const mountApiRoutes = (app: Express, options: ApiAppOptions): void => {
   const { id } = options.pkg.agentage;
@@ -201,8 +214,7 @@ export const mountApiRoutes = (app: Express, options: ApiAppOptions): void => {
   if (openapi) app.get(`${prefix}/openapi.json`, openapiHandler(openapi));
   // Only where tokens are checked: a host with no check has no caller to name.
   if (options.tokenCheck) app.get(`${prefix}${CALLER_PATH}`, callerHandler(id, options.tokenCheck));
-  const json = express.json({ limit: BODY_LIMIT });
-  app.use(prefix, routeGuard(options), json, callerScopeMiddleware, options.router);
+  app.use(prefix, routeGuard(options), bodyParser(options), callerScopeMiddleware, options.router);
 };
 
 export const createApiApp = (options: ApiAppOptions): Express =>

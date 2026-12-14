@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.30.7, a package that declares a git database (with no store, or a git store) gets the `git` binary and the writable `/data` volume in its images and in `up --docker`, and `ctx.dataDir` gives the folder (`docs/parts.md`, "Data folder"). `ctx.store.gitRoot` is as before.
+
 Since 0.30.6, the api, mcp and worker part images of `build` and `up` also carry `migrations/` for a package that declares a database, so `up --docker` runs the migrations of its local databases with no store.
 
 Since 0.30.5, the one container image carries `migrations/` for a package that declares a database (not only for a store that migrates), so the migrate job of a package with databases and no store has its sets to post.

@@ -11,6 +11,7 @@ docker-deploy, security, backend); this file only adds what the tree does not sa
 - Migrations, seeds, store timeouts: `docs/parts.md` "Store" (proof: `src/store/migrations.ts`, `src/store/store.ts`).
 - Job runs, command output, exit codes: `docs/parts.md` "Workers and commands" (proof: `src/worker/`, `src/command/`).
 - Work folder of the worker (`ctx.work`, `workPath`, `AGENTAGE_WORK_DIR`): `docs/parts.md` "Work folder" (proof: `src/work/`).
+- Data folder of a package with a git database (`ctx.dataDir`, `AGENTAGE_DATA_DIR`): `docs/parts.md` "Data folder" (proof: `src/context/data-dir.ts`).
 - Spans, log rows, agcid, `ctx.exit`, `ctx.health`: `docs/parts.md` "Logs and spans".
 - Test helpers: `docs/parts.md` "Tests" (proof: `src/context/test-context.ts`, `src/testing/`).
 - Build steps, seven rules, image recipe, `up`, `down`, `token`, timeouts: `docs/tool.md` (proof: `src/tool/`).

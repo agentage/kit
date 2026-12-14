@@ -1,5 +1,5 @@
 import { type ExtensionPackage } from '../../manifest/manifest.schema.js';
-import { hasStore, imageParts, mountedIn } from '../../manifest/parts.js';
+import { hasStore, imageParts, mountedIn, usesGitFolder } from '../../manifest/parts.js';
 import { type ImagePartKind } from '../../manifest/primitives.schema.js';
 import { DATA_VOLUME } from '../container-recipe.js';
 import { ACTOR_SECRET, type ActorFiles, issuerActor, partActor } from './actor-files.js';
@@ -46,9 +46,11 @@ export const clickhouseUrl = (id: string): string =>
 export const runsStore = (pkg: ExtensionPackage) =>
   hasStore(pkg, 'postgres') || hasStore(pkg, 'clickhouse');
 const servesStore = (pkg: ExtensionPackage, part: ImagePartKind) => runsStore(pkg) && part !== 'ui';
-// A git store: the parts share its folder on one volume; each keeps its own lock in /tmp (no lock across containers: docs/tool.md).
+// The git folder (a git store, or ctx.dataDir of a git database): the parts share it on one volume;
+// each keeps its own lock in /tmp (no lock across containers: docs/tool.md).
+const sharesGitFolder = (pkg: ExtensionPackage) => usesGitFolder(pkg) && !runsStore(pkg);
 const gitPart = (pkg: ExtensionPackage, part: ImagePartKind | 'migrate') =>
-  hasStore(pkg, 'git') && part !== 'ui' && part !== 'migrate';
+  sharesGitFolder(pkg) && part !== 'ui' && part !== 'migrate';
 
 // Only the ui under `up` names the dev issuer: its CSP then lets the harness ask it for a token.
 const partEnv = (pkg: ExtensionPackage, part: ImagePartKind | 'migrate') => ({
@@ -173,7 +175,7 @@ export const composeFile = (input: ComposeInput) => {
   const owner = dbOwnerService(input.pkg, parts, input.tags);
   if (owner) services[DB_OWNER] = owner;
   const volumes = {
-    ...(runsStore(input.pkg) || hasStore(input.pkg, 'git') ? { store: {} } : {}),
+    ...(runsStore(input.pkg) || sharesGitFolder(input.pkg) ? { store: {} } : {}),
     ...(owner && { db: {} }),
   };
   const files = {

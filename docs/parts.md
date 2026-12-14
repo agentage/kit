@@ -173,6 +173,16 @@ it; the credential is an `http.<remote>.extraHeader` in the env, so it never sho
 or git error text. Never log the env. `ctx.store.query` refuses. `/health` checks that the root is
 writable (`checks.store`, `checks["store:git"]`).
 
+### Data folder
+
+A package with a git database (`databases` with type `git`, local or cloud) and no postgres or
+clickhouse store gets `ctx.dataDir`. It is the host's folder of the extension: `data/{id}` on the
+daemon and `/data/store` in an image, where `git` is installed. With a git store it is the same
+folder as `ctx.store.gitRoot`. The folder is on this node only: in the cloud it is a cache that a
+redeploy can empty, so keep the durable copy in `ctx.db()`. On the daemon it lives until the
+extension is removed. Run `git` yourself, as for a git store. Without such a database, or with no
+host folder, `ctx.dataDir` is undefined. `createTestContext({ dataDir })` sets it in a test.
+
 ## Workers and commands
 
 - Each worker run is saved in the table `agentage_job_runs`. A row holds the job, start, end,

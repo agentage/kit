@@ -83,6 +83,8 @@ export interface TestContextOptions extends TestMembersOptions {
   platform?: PlatformInfo;
   // The worker part's ctx.work folder; process.env.AGENTAGE_WORK_DIR when left out.
   workDir?: string;
+  // ctx.dataDir as is: a test gives its own temp folder.
+  dataDir?: string;
 }
 
 const testStore = (option: TestContextOptions['store'], log: Log): TestStore | undefined => {
@@ -161,6 +163,7 @@ const serverContext = (options: TestContextOptions): TestContext => {
     exit: () => void exits.push(Date.now()),
     ...testRunAs,
     work: workOf(extension.part, options.workDir ?? process.env[WORK_DIR_ENV]),
+    ...(options.dataDir && { dataDir: options.dataDir }),
     checks,
     health: healthRegistrar(checks),
     close: async () => {

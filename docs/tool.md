@@ -91,7 +91,8 @@ change.
 1. Build the same images and write `.agentage/record.json` from the local digests.
 2. Render one compose file. It holds postgres 18 (migrate job first, `seeds/` mounted) and a dev
    token issuer on `localhost:4281`. It also holds a Traefik gateway on `localhost:4280` and one
-   container per part. A git store is the volume `store` at `/data`, shared by every part but ui;
+   container per part. A git store, or the data folder of a git database (`ctx.dataDir`), is the
+   volume `store` at `/data`, shared by every part but ui;
    the gateway sends `/files/{id}/` (git smart HTTP) to the api part. As on the app host, `/mcp/{id}`,
    `/connector/{id}` and their `/.well-known/oauth-protected-resource/...` documents go to the mcp part;
    bare `/mcp` and `/connector` stay for the e2e docker and next targets.
@@ -101,7 +102,7 @@ change.
    (SQLite, PGlite, git); in `ctx.runAs` a SQL call first gets a token for its verb from the dev issuer and opens the folder of the `runAs` user (a git database is `NOT_ALLOWED` there); no user is `NO_CALLER` (a global sqlite database of an extension with `system` is the one `_global` file and needs no caller); a shared name, or a global one with no such grant, is `UNDECLARED`, as in the
    cloud. PGlite is one process on one folder, so the first of api, mcp, worker serves postgres
    (`AGENTAGE_LOCAL_DB_POSTGRES=on`); the others get `UNAVAILABLE`. A postgres database needs PGlite in
-   the image (today: a package with a postgres store); a git database needs git (a git store).
+   the image (today: a package with a postgres store); a git database gets git in the image.
    A worker that asks for `work` (`parts.worker.work.sizeMb`) gets a tmpfs of that size at `/work`
    (owned by `node`, empty at each start) and `AGENTAGE_WORK_DIR=/work`, the worker service only.
    `up` does not run an egress proxy: the network of the worker stays open.

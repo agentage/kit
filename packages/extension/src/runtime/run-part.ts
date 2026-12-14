@@ -99,6 +99,7 @@ const contextFor = (
     secrets: start.secrets,
     shared: start.shared,
     platform: platformOf(start.env),
+    dataDir: hostEnvOf(start.env).dataDir,
     actor: actorFromEnv(start.env, start.pkg.agentage.id, platformOf(start.env).issuer),
     checks,
   });

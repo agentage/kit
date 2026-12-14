@@ -86,6 +86,16 @@ export const storeOf = (pkg: ExtensionPackage): StoreKind | undefined =>
 
 export const hasStore = (pkg: ExtensionPackage, kind: StoreKind): boolean => storeOf(pkg) === kind;
 
+// A git database on any host kind (type 'git', or local or cloud 'git').
+export const declaresGitDatabase = (pkg: ExtensionPackage): boolean =>
+  Object.values(pkg.agentage.databases ?? {}).some(({ type }) =>
+    typeof type === 'object' ? type.local === 'git' || type.cloud === 'git' : type === 'git'
+  );
+
+// A git store or a git database: the git binary and a writable folder on the /data volume.
+export const usesGitFolder = (pkg: ExtensionPackage): boolean =>
+  hasStore(pkg, 'git') || declaresGitDatabase(pkg);
+
 // The migrate rule: the api image carries migrations/ and a migrate job only for such a kind.
 export const migratesStore = (pkg: ExtensionPackage): boolean => {
   const kind = storeOf(pkg);

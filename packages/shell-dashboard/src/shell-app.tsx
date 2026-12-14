@@ -30,6 +30,7 @@ import { pageItems } from './route/page-items.js';
 import { appRows, navRowsOf } from './route/nav-rows.js';
 import { NoExtensions, NotFound, Removed, SwitchedOff } from './route/pages.js';
 import { SignInScreen } from './frame/sign-in-screen.js';
+import { hostTitleOf } from './frame/host-title.js';
 
 // The shell: discovery and session from the daemon, the route, the open app with its context.
 export const ShellApp = ({
@@ -146,6 +147,7 @@ export const ShellApp = ({
         setTab={setTab}
         extras={extras}
         hostKind={signed.kind}
+        hostTitle={hostTitleOf(discovery)}
         view={view}
         regionRef={regions.ref}
         slots={regions}

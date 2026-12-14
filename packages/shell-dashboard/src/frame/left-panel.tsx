@@ -7,6 +7,7 @@ import { AppRow, useAppsOpen } from './app-rows.js';
 import type { NavRow } from './frame.types.js';
 import { GroupHead, Tip, type Go } from './left-rows.js';
 import { HostSelect } from './host-select.js';
+import { HostTitle } from './host-title.js';
 import { focusSoon } from './focus.js';
 import { Logo } from './logo.js';
 import { NAV_SPLIT, Splitter } from './splitter.js';
@@ -25,6 +26,8 @@ interface Props {
   onSettings: (section?: string) => void;
   // The host select right of the logo shows on the desktop platform only.
   platform: Platform;
+  // The cloud host's title, right of the logo; none on the daemon.
+  host?: string | null;
 }
 
 const Action = ({
@@ -48,7 +51,16 @@ const Action = ({
 );
 
 // The left card: the header (host, history), Search, pinned rows, apps with their items, the app's nav, the foot.
-export const LeftPanel = ({ access, rows, regionRef, account, state, platform, ...on }: Props) => {
+export const LeftPanel = ({
+  access,
+  rows,
+  regionRef,
+  account,
+  state,
+  platform,
+  host,
+  ...on
+}: Props) => {
   const out = access === 'out';
   const [appsOpen, setAppsOpen] = useState(true);
   const items = useAppsOpen();
@@ -83,6 +95,7 @@ export const LeftPanel = ({ access, rows, regionRef, account, state, platform, .
           <span className="brand" title="agentage">
             <Logo />
           </span>
+          <HostTitle title={host} />
           {platform === 'desktop' && <HostSelect />}
         </div>
         <div className="ngrp" data-shell-area="history">

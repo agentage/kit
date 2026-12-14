@@ -1,3 +1,5 @@
+import { HostTitle } from './host-title.js';
+
 // The amber A-arrow brand mark of shell-samples/index.html.
 export const Logo = () => (
   <svg className="logo" viewBox="48 48 416 416" aria-hidden="true">
@@ -11,9 +13,10 @@ export const Logo = () => (
   </svg>
 );
 
-export const Brand = () => (
+export const Brand = ({ host }: { host?: string | null }) => (
   <span className="brand">
     <Logo />
     agentage
+    <HostTitle title={host} />
   </span>
 );

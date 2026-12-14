@@ -10,10 +10,11 @@ interface Props {
   apps: { id: string; version: string }[];
   onMenu: () => void;
   onPalette: () => void;
+  host?: string | null;
 }
 
 // Shown below 760 px instead of the docked nav; the nav opens as a drawer.
-export const MobileHeader = ({ account, version, apps, ...on }: Props) => (
+export const MobileHeader = ({ account, version, apps, host, ...on }: Props) => (
   <header
     className="mh"
     data-region="mobile-header"
@@ -27,7 +28,7 @@ export const MobileHeader = ({ account, version, apps, ...on }: Props) => (
       tooltip={false}
       onClick={on.onMenu}
     />
-    <Brand />
+    <Brand host={host} />
     <AccountMenu
       account={account}
       version={version}

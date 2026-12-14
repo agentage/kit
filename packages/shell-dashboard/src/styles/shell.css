@@ -27,6 +27,10 @@
   a.row {
     text-decoration: none;
   }
+  /* The host title truncates before it pushes the nav buttons or the account menu. */
+  .brand {
+    min-width: 0;
+  }
   a.acct {
     color: inherit;
     text-decoration: none;

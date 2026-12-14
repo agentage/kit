@@ -50,6 +50,9 @@ view at the top right.
 
 ## Nav and empty main
 
+- Host title: on a cloud host, a quiet badge right of the logo names the host. It is `host` of the
+  host document with a capital first letter ("Admin", "Platform"), also in the phone top bar. The
+  daemon (`kind: local`) shows none. The space beside the logo is free, so it shifts nothing.
 - No built-in nav row: the `search` box holds Search only. The `pinned` box (shown only when one
   exists) holds the rows of the extensions with `agentage.app.pinned: true`, with no heading, by
   `order`, then title; a host uses it for its preinstalled extensions (an inbox, automations, the

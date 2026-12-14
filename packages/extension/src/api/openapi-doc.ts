@@ -119,6 +119,9 @@ const operation = (id: string, entry: RouteEntry): Json => {
     security: securityOf(id, scope),
     ...(entry.spec.admin && { 'x-agentage-admin': entry.spec.admin }),
     ...(params.length > 0 && { parameters: params }),
+    ...(entry.spec.raw && {
+      requestBody: { required: true, content: { 'application/octet-stream': { schema: BINARY } } },
+    }),
     ...(input &&
       !inQuery(entry.method) && {
         requestBody: { required: true, content: json(bare(input, 'input')) },

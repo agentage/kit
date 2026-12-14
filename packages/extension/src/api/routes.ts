@@ -41,6 +41,8 @@ export interface RouteSpec<
   bare?: true;
   // The media type of a non-JSON answer (application/zip): the handler returns download(...).
   produces?: string;
+  // The body is not parsed: the handler reads the exact bytes in rawBody (a signed webhook); 1 MB at most.
+  raw?: true;
 }
 
 // The {name} segments of a path, each a string.
@@ -63,6 +65,8 @@ export interface RouteRequest<
   params: [Q] extends [never] ? ParamsOf<P> : Q;
   caller: S extends 'public' | 'optional' ? Caller | null : Caller;
   ifMatch?: string;
+  // The exact body bytes of a raw route; empty on any other route.
+  rawBody: Buffer;
   // A request header, case-insensitive.
   header: (name: string) => string | undefined;
 }
@@ -138,6 +142,8 @@ const problemOf = (routes: RouteEntry[], { method, path, spec }: RouteEntry) => 
     return 'is the kit route of the caller: pick another path';
   if (routes.some((r) => r.method === method && r.path === path)) return 'is registered twice';
   if (!spec.summary) return 'needs a summary: it documents the route';
+  if (spec.raw && (spec.input || ['get', 'delete'].includes(method)))
+    return 'raw reads its body in the handler: post, put or patch, and no input';
   if (spec.bare && spec.produces) return 'bare answers JSON, produces a download: pick one';
   return (
     (spec.produces !== undefined && producesProblem(spec)) || badScope(spec.scope) || badAdmin(spec)

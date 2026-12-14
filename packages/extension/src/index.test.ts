@@ -36,6 +36,7 @@ describe('public surface', () => {
       'startTestServer',
       'tokenIdOf',
       'toolResult',
+      'verifySignature',
       'versionPage',
       'workPath',
     ]);

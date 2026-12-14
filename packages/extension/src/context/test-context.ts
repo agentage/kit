@@ -31,6 +31,7 @@ import {
 import { packageExtension } from './package-extension.js';
 import { testMembers, type TestMembersOptions } from './test-members.js';
 import { recordingLog, type LogEntry } from './recording-log.js';
+import { egressOf } from './egress.js';
 import { WORK_DIR_ENV, workOf } from '../work/work.js';
 import {
   commandContext,
@@ -85,6 +86,8 @@ export interface TestContextOptions extends TestMembersOptions {
   workDir?: string;
   // ctx.dataDir as is: a test gives its own temp folder.
   dataDir?: string;
+  // A fake egress proxy URL for ctx.egress.env(); none when left out (the real env is not read).
+  egressProxy?: string;
 }
 
 const testStore = (option: TestContextOptions['store'], log: Log): TestStore | undefined => {
@@ -164,6 +167,7 @@ const serverContext = (options: TestContextOptions): TestContext => {
     ...testRunAs,
     work: workOf(extension.part, options.workDir ?? process.env[WORK_DIR_ENV]),
     ...(options.dataDir && { dataDir: options.dataDir }),
+    egress: egressOf(options.egressProxy),
     checks,
     health: healthRegistrar(checks),
     close: async () => {

@@ -38,6 +38,7 @@ export {
   type ServerPartKind,
   type SettingValue,
 } from './context/context.js';
+export { type Egress } from './context/egress.js';
 export { type Secrets } from './context/secrets.js';
 export {
   type Databases,

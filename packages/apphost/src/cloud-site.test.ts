@@ -95,6 +95,7 @@ describe('the site of a pages host (D81, D82)', () => {
     const { pages, call } = await start();
     pages.doc = undefined;
     await host!.refresh();
+    await host!.refresh();
     expect((await call('/')).status).toBe(404);
     expect(pages.seen).toEqual([]);
   });

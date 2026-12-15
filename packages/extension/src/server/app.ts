@@ -63,7 +63,7 @@ export interface ApiAppOptions extends PartAppBase {
   openapi?: Record<string, unknown> | null;
   wellKnown?: WellKnownEntry[];
   // Registered ctx.route routes: a request none of them matches is 404 before any token check.
-  routes?: { method: string; path: string; spec?: { raw?: true } }[];
+  routes?: { method: string; path: string; spec: { raw?: true } }[];
   // ctx.rootRoute routes: exact paths at / answered as their media type, GET and HEAD only.
   rootRoutes?: RootRouteEntry[];
   // ctx.files: git smart-HTTP at /files/{id}/*.
@@ -197,7 +197,7 @@ const bodyParser = (options: ApiAppOptions): RequestHandler => {
     const hit = options.routes?.find(
       (r) => methods.includes(r.method) && sameShape(r.path, req.path)
     );
-    return (hit?.spec?.raw ? raw : json)(req, res, next);
+    return (hit?.spec.raw ? raw : json)(req, res, next);
   };
 };
 

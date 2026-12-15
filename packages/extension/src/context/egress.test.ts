@@ -32,6 +32,8 @@ describe('ctx.egress', () => {
   it('gives {} with no proxy', () => {
     const ctx = createContext({ ...base(ownManifest, 'worker'), egressProxy: '' });
     expect(ctx.egress.env()).toEqual({});
+    const blank = createContext({ ...base(ownManifest, 'worker'), egressProxy: '   ' });
+    expect(blank.egress.env()).toEqual({});
   });
 
   it('gives {} on a worker that is not own and on another part', () => {
@@ -50,6 +52,7 @@ describe('ctx.egress', () => {
   it('reads HTTPS_PROXY, then https_proxy, once at build', () => {
     expect(proxyFromEnv({ HTTPS_PROXY: 'a', https_proxy: 'b' })).toBe('a');
     expect(proxyFromEnv({ https_proxy: 'b' })).toBe('b');
+    expect(proxyFromEnv({ HTTPS_PROXY: '', https_proxy: 'b' })).toBe('b');
     expect(proxyFromEnv({})).toBeUndefined();
     const prior = process.env['HTTPS_PROXY'];
     process.env['HTTPS_PROXY'] = 'http://p:1';
@@ -60,12 +63,26 @@ describe('ctx.egress', () => {
     expect(ctx.egress.env()['HTTPS_PROXY']).toBe('http://p:1');
   });
 
-  it('is settable in createTestContext', async () => {
-    const t = createTestContext({ egressProxy: 'http://fake:1', store: false });
-    expect(t.egress.env()).toEqual({ HTTPS_PROXY: 'http://fake:1', https_proxy: 'http://fake:1' });
-    const none = createTestContext({ store: false });
+  it('follows the own worker rule in createTestContext', async () => {
+    const fake = 'http://fake:1';
+    const env = { HTTPS_PROXY: fake, https_proxy: fake };
+    const open = { egressProxy: fake, store: false, manifest: ownManifest };
+    const own = createTestContext({ ...open, extension: { id: 'probe', part: 'worker' } });
+    const api = createTestContext({ ...open, extension: { id: 'probe', part: 'api' } });
+    const plain = createTestContext({
+      ...open,
+      manifest: plainManifest,
+      extension: { id: 'probe', part: 'worker' },
+    });
+    const none = createTestContext({
+      egressProxy: fake,
+      store: false,
+      extension: { part: 'worker' },
+    });
+    expect(own.egress.env()).toEqual(env);
+    expect(api.egress.env()).toEqual({});
+    expect(plain.egress.env()).toEqual({});
     expect(none.egress.env()).toEqual({});
-    await t.close();
-    await none.close();
+    await Promise.all([own.close(), api.close(), plain.close(), none.close()]);
   });
 });

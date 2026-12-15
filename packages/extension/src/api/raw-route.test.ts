@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { startTestServer, type TestServer } from '../testing/test-server.js';
 import { generatedOpenapi } from './openapi-doc.js';
 import { createRouteRegistry, type ApiContext } from './routes.js';
+import { type ApiAppOptions } from '../server/app.js';
 import { verifySignature } from './signature.js';
 
 const secret = "It's a Secret to Everybody";
@@ -93,5 +94,12 @@ describe('raw route contract', () => {
     const input = z.object({});
     expect(() => route('post', '/a', { summary: 'A', raw: true, input }, () => 1)).toThrow(/raw/);
     expect(() => route('get', '/b', { summary: 'B', raw: true }, () => 1)).toThrow(/raw/);
+  });
+
+  it('lists a route only with its spec, so a raw route is never parsed as JSON', () => {
+    const ok: ApiAppOptions['routes'] = [{ method: 'post', path: '/hook', spec: { raw: true } }];
+    // @ts-expect-error a route entry with no spec is refused by the type
+    const bad: ApiAppOptions['routes'] = [{ method: 'post', path: '/hook' }];
+    expect([ok, bad]).toHaveLength(2);
   });
 });

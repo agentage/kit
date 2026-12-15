@@ -82,7 +82,7 @@ describe('a scoped ctx.route handler runs only for a request the guard checked',
   const app = async (check?: TokenCheck, listed = '/secret') => {
     const ctx = { ...createTestContext(), auth: { caller: callerOf } };
     const mounted = await mountApi(ctx, (api) => create({ ...ctx, ...api }));
-    const routes = [{ method: 'get', path: listed }];
+    const routes = [{ method: 'get', path: listed, spec: {} }];
     const base = { pkg: PKG, build: BUILD, log: recordedLog().log, router: mounted.router };
     return (server = await serveApp(createApiApp({ ...base, routes, tokenCheck: check })));
   };

@@ -20,7 +20,7 @@ describe('http row on a refusal', () => {
       throw authorization ? fail('FORBIDDEN', 'needs write') : fail('UNAUTHORIZED', 'No token');
     };
     const router = Router().get('/machines/:id', (_req, res) => void res.json({}));
-    const routes = [{ method: 'get', path: '/machines/{id}' }];
+    const routes = [{ method: 'get', path: '/machines/{id}', spec: {} }];
     const options = { pkg: API_MANIFEST, build: BUILD, log: recorded.log, router, routes };
     served = await serveApp(createApiApp({ ...options, tokenCheck }));
     await fetch(`${served.url}/api/probe/machines/42`);

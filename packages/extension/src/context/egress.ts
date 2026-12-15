@@ -15,7 +15,7 @@ export const egressOf = (proxy: string | undefined): Egress => {
   });
 };
 
-// Read once at ctx build, and only for the worker part of an extension that asks for own: true.
+// The proxy is given only to the worker part of an extension that asks for own: true; any other part gets {}.
 export const egressFor = (agentage: Agentage, part: string, proxy: string | undefined): Egress =>
   egressOf(part === 'worker' && workerAskOf(agentage) ? proxy : undefined);
 

@@ -230,7 +230,7 @@ An own worker (`parts.worker.own: true`) runs on a closed network. Its only way 
 - It returns `{}` on every part that is not the worker of an own service.
 - The kit reads the env once, when it builds the ctx. The value can hold credentials: the kit never logs it, and the part must not log it.
 - There is no list of the granted hosts in the ctx: the estate enforces the grant, and the process does not see it.
-- In a test, pass `createTestContext({ egressProxy: 'http://fake:3128' })`. Without it `env()` returns `{}`.
+- In a test, pass `createTestContext({ egressProxy: 'http://fake:3128', extension: { part: 'worker' }, manifest })`, where the manifest has `parts.worker.own: true` (or `./package.json` of the same id has it). The test context follows the same rule as a real host: for any other part, or without the own worker, `env()` returns `{}`.
 
 ```ts
 spawn('git', ['clone', url, dir], { env: { ...gitEnv, ...ctx.egress.env() } });

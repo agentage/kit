@@ -38,5 +38,5 @@ export const testMembers = (
     secrets,
     values: options.shared,
   };
-  return { members: sharedMembers({ ...input, databases: dbs.provider }), dbs };
+  return { members: sharedMembers({ ...input, databases: dbs.provider }), dbs, agentage };
 };

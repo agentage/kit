@@ -31,7 +31,7 @@ import {
 import { packageExtension } from './package-extension.js';
 import { testMembers, type TestMembersOptions } from './test-members.js';
 import { recordingLog, type LogEntry } from './recording-log.js';
-import { egressOf } from './egress.js';
+import { egressFor, egressOf } from './egress.js';
 import { WORK_DIR_ENV, workOf } from '../work/work.js';
 import {
   commandContext,
@@ -86,7 +86,8 @@ export interface TestContextOptions extends TestMembersOptions {
   workDir?: string;
   // ctx.dataDir as is: a test gives its own temp folder.
   dataDir?: string;
-  // A fake egress proxy URL for ctx.egress.env(); none when left out (the real env is not read).
+  // A fake egress proxy URL for ctx.egress.env(), given as on a real host: only with extension.part 'worker'
+  // and a manifest (the option or ./package.json of the same id) with parts.worker.own: true; {} otherwise.
   egressProxy?: string;
 }
 
@@ -151,7 +152,7 @@ const serverContext = (options: TestContextOptions): TestContext => {
   const caller = { sub: 'usr_test', scopes: [`${extension.id}:read`] };
   const exits: number[] = [];
   const checks: Record<string, HealthCheck> = {};
-  const { members, dbs } = testMembers(options, extension.id, extension.part);
+  const { members, dbs, agentage } = testMembers(options, extension.id, extension.part);
   return {
     extension,
     auth: { caller: () => caller },
@@ -167,7 +168,9 @@ const serverContext = (options: TestContextOptions): TestContext => {
     ...testRunAs,
     work: workOf(extension.part, options.workDir ?? process.env[WORK_DIR_ENV]),
     ...(options.dataDir && { dataDir: options.dataDir }),
-    egress: egressOf(options.egressProxy),
+    egress: agentage
+      ? egressFor(agentage, extension.part, options.egressProxy)
+      : egressOf(undefined),
     checks,
     health: healthRegistrar(checks),
     close: async () => {

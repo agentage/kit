@@ -21,6 +21,11 @@ describe('the app part (S1.2.2 row 1)', () => {
     expect(issuesOf(withApp({ api: true, app: true }, { title: 'Probe' }))).toEqual([]);
   });
 
+  it('takes an order after the default 1000, so an app can sit last', () => {
+    expect(issuesOf(withApp({ app: true }, { title: 'Market', order: 9000 }))).toEqual([]);
+    expect(issuesOf(withApp({ app: true }, { title: 'Market', order: 10001 }))).not.toEqual([]);
+  });
+
   it('refuses one without the other, and a part that is not a boolean', () => {
     expect(issuesOf(withApp({ api: true, app: true }))).toEqual([
       'agentage.parts.app: the app part and agentage.app come together',

@@ -118,7 +118,7 @@ export const AppSettingsSchema = z.strictObject({
 export const AppMetaSchema = z.strictObject({
   title: z.string().min(1).max(40),
   icon: IconNameSchema.optional(),
-  order: z.int().min(0).max(1000).optional(),
+  order: z.int().min(0).max(10000).optional(),
   // Flat items, or groups of items; at most 40 entries, and 100 items in a group (a catalog: 10 groups, 90 pages).
   nav: z
     .array(z.union([AppNavItemSchema, AppNavGroupSchema]))

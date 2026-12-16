@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { DEMO_PREINSTALLED } from '../demo/demo-data.js';
 import { appRows, navRowsOf } from './nav-rows.js';
@@ -83,5 +84,21 @@ describe('navRowsOf', () => {
     expect(
       navRowsOf(appRows(doc), { id: 'other', page: 'api', pages: [] })[0]?.items?.[2]?.current
     ).toBe(false);
+  });
+});
+
+describe('navRowsOf icon', () => {
+  const doc = {
+    host: 'x',
+    extensions: [
+      { id: 'a', version: '1.0.0', color: 'blue', app: { title: 'A', icon: 'store', entry: 'x' } },
+      { id: 'b', version: '1.0.0', app: { title: 'B', entry: 'x' } },
+    ],
+  };
+
+  it('gives the app row icon the extension colour at the medium size', () => {
+    const icons = navRowsOf(appRows(doc), here).map((r) => (r.icon as ReactElement).props);
+    expect(icons[0]).toMatchObject({ name: 'store', color: 'blue', size: 'md' });
+    expect(icons[1]).toMatchObject({ color: undefined, size: 'md' });
   });
 });

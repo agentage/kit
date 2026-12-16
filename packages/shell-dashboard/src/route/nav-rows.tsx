@@ -67,7 +67,7 @@ export const navRowsOf = (
     title: x.app.title,
     href: `/${x.id}`,
     current: x.id === here.id,
-    icon: <AppIcon name={x.app.icon} />,
+    icon: <AppIcon name={x.app.icon} color={x.color} size="md" />,
     items: itemsOf(x, here),
     ...(x.app.pinned && { pinned: true }),
     ...(x.app.settings && { settings: settingsOf(x) }),

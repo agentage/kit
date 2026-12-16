@@ -37,6 +37,8 @@ Since 0.12.3 the carried shells are `@agentage/shell-dashboard` 0.7.2 and `@agen
 
 Since 0.12.4 the cloud `installation.json` takes an optional `access` key (`docs/apphost.md`, "Access by role"): a host for the `admin` role only. Another role gets a redirect to `else` on a page and the 403 envelope on any other route. The start is refused when `access` is set with no sign-in service.
 
+Since 0.14.7 `/shell/session` of a cloud cookie session names the user's own auth role as `user.role`, and the apphost carries `@agentage/shell-dashboard` 0.7.5: an admin on the `platform` or `admin` host switches between the two beside the logo.
+
 Since 0.14.6 the apphost carries `@agentage/shell-dashboard` 0.7.4: a cloud host shows its name right of the logo.
 
 Since 0.14.5 one slow or failed discovery read of a part no longer marks it down: the router keeps the last document for one missed read, and a second miss in a row marks the part down as before (`docs/apphost.md`).

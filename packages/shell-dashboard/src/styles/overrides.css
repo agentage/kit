@@ -265,3 +265,29 @@ svg.stroke-2 {
 :is([data-slot='icon-button'], .ib):focus-visible {
   box-shadow: none;
 }
+
+/* The app row icon in the extension colour (manifest `color`); pink is rose and slate is neutral in the theme palette. */
+.i[data-color='amber'] {
+  color: var(--color-amber-400);
+}
+.i[data-color='blue'] {
+  color: var(--color-blue-400);
+}
+.i[data-color='green'] {
+  color: var(--color-green-400);
+}
+.i[data-color='violet'] {
+  color: var(--color-violet-400);
+}
+.i[data-color='red'] {
+  color: var(--color-red-400);
+}
+.i[data-color='cyan'] {
+  color: var(--color-cyan-400);
+}
+.i[data-color='pink'] {
+  color: var(--color-rose-400);
+}
+.i[data-color='slate'] {
+  color: var(--color-neutral-400);
+}

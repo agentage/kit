@@ -13,6 +13,7 @@
   --row-stack: 1px;
   --icon: 16px;
   --icon-sm: 14px;
+  --icon-md: 18px;
   --stroke: 1.75px;
   /* text */
   --text-row: 13.5px;
@@ -86,6 +87,11 @@ textarea,
   width: var(--icon);
   height: var(--icon);
   stroke-width: var(--stroke);
+}
+/* the app row icon */
+.i.md {
+  width: var(--icon-md);
+  height: var(--icon-md);
 }
 /* the one small icon: chevrons and close x */
 .i.sm,

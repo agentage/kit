@@ -73,13 +73,25 @@ const COMMON: Record<string, LucideIcon> = {
 };
 
 // A nav row icon by its lucide name (`agentage.app.icon`); a name outside the set shows `box`.
+// `color` is the manifest colour of the extension (styled in overrides.css); `size="md"` is the app row size.
 export const AppIcon = ({
   name = 'box',
   fallback = 'box',
+  color,
+  size,
 }: {
   name?: string;
   fallback?: string;
+  color?: string;
+  size?: 'md';
 }) => {
   const Icon = COMMON[name] ?? COMMON[fallback] ?? Box;
-  return <Icon className="i" aria-hidden="true" data-icon={name} />;
+  return (
+    <Icon
+      className={size === 'md' ? 'i md' : 'i'}
+      aria-hidden="true"
+      data-icon={name}
+      data-color={color}
+    />
+  );
 };

@@ -49,6 +49,8 @@ export interface SessionUser {
   id: string;
   email?: string;
   name?: string;
+  // The user's own auth role on a cloud host (apphost 0.15+); an older host and the daemon send none.
+  role?: string;
 }
 
 // GET /shell/session: the user the daemon's children run as, never a token.

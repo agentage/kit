@@ -2,6 +2,7 @@ import { IconButton } from '@agentage/components/icon-button';
 import { Menu } from 'lucide-react';
 import { AccountMenu } from './account-menu.js';
 import type { Account } from './frame.types.js';
+import type { HostName } from './host-title.js';
 import { Brand } from './logo.js';
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
   apps: { id: string; version: string }[];
   onMenu: () => void;
   onPalette: () => void;
-  host?: string | null;
+  host?: HostName | null;
 }
 
 // Shown below 760 px instead of the docked nav; the nav opens as a drawer.

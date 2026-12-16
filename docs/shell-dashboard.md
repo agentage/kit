@@ -53,6 +53,12 @@ view at the top right.
 - Host title: on a cloud host, a quiet badge right of the logo names the host. It is `host` of the
   host document with a capital first letter ("Admin", "Platform"), also in the phone top bar. The
   daemon (`kind: local`) shows none. The space beside the logo is free, so it shifts nothing.
+- Host switch: when `/shell/session` names `user.role: "admin"` on the cloud host `platform` or
+  `admin`, the title is a select "Switch view" with Platform and Admin, the open host selected.
+  The other option goes to the root of the sibling host: this page's host name with its first label
+  swapped (`platform.<domain>` and `admin.<domain>`), same protocol and port. On those two hosts the
+  badge keeps its box hidden until the session is read, so it does not change later. The two host
+  names are a constant in `src/frame/host-switch.ts`: no host document names its siblings yet.
 - No built-in nav row: the `search` box holds Search only. The `pinned` box (shown only when one
   exists) holds the rows of the extensions with `agentage.app.pinned: true`, with no heading, by
   `order`, then title; a host uses it for its preinstalled extensions (an inbox, automations, the

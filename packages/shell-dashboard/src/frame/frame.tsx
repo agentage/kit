@@ -15,6 +15,7 @@ import { useFrameState } from './use-frame-state.js';
 import { useNarrow } from './use-narrow.js';
 import { focusSoon } from './focus.js';
 import { initHost } from './host-state.js';
+import type { HostName } from './host-title.js';
 import { useLeadWatch } from './use-lead-watch.js';
 import { FIRST_SECTION } from '../settings/settings-sections.js';
 import { useRightPanel } from './use-right-panel.js';
@@ -43,7 +44,7 @@ export interface FrameProps {
   apps?: { id: string; version: string }[];
   extras?: ShellExtras;
   // The cloud host's title right of the logo (from the host document); none on the daemon.
-  hostTitle?: string | null;
+  hostTitle?: HostName | null;
   // The session's host kind, shown by the desktop host select; null while unknown.
   hostKind?: HostKind | null;
   // The platform and the live layout of this page.

@@ -7,7 +7,7 @@ import { AppRow, useAppsOpen } from './app-rows.js';
 import type { NavRow } from './frame.types.js';
 import { GroupHead, Tip, type Go } from './left-rows.js';
 import { HostSelect } from './host-select.js';
-import { HostTitle } from './host-title.js';
+import { HostTitle, type HostName } from './host-title.js';
 import { focusSoon } from './focus.js';
 import { Logo } from './logo.js';
 import { NAV_SPLIT, Splitter } from './splitter.js';
@@ -27,7 +27,7 @@ interface Props {
   // The host select right of the logo shows on the desktop platform only.
   platform: Platform;
   // The cloud host's title, right of the logo; none on the daemon.
-  host?: string | null;
+  host?: HostName | null;
 }
 
 const Action = ({
@@ -95,7 +95,7 @@ export const LeftPanel = ({
           <span className="brand" title="agentage">
             <Logo />
           </span>
-          <HostTitle title={host} />
+          <HostTitle name={host} />
           {platform === 'desktop' && <HostSelect />}
         </div>
         <div className="ngrp" data-shell-area="history">

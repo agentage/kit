@@ -110,13 +110,13 @@ describe('an access key: only the role gets the host', () => {
     expect(answer.status).not.toBe(302);
   });
 
-  it('the role: as today, and the session names no role', async () => {
+  it('the role: as today, and the session names the role of the user', async () => {
     const { host: s, echo } = await start(ACCESS, 'admin');
     expect(await statusOf(s, '/', HTML)).toBe(200);
     const session = JSON.parse((await s.call('/shell/session', { headers: PAGE })).body);
     expect(Object.keys(session).sort()).toEqual(['host', 'signIn', 'signOut', 'user']);
     expect(session).toMatchObject({ user: USER, signOut: '/shell/sign-out' });
-    expect(session.user).toEqual(USER);
+    expect(session.user).toEqual({ ...USER, role: 'admin' });
     expect(await statusOf(s, '/api/echo/x')).toBe(200);
     expect(echo.seen).toHaveLength(1);
   });

@@ -7,6 +7,8 @@ export type HostKind = 'local' | 'cloud';
 export interface SessionUser {
   id: string;
   email?: string;
+  // The auth role of a cloud cookie session; the daemon and a bearer send none.
+  role?: string;
 }
 
 // GET /shell/session on every host kind: four keys, always; a link the host has not is null.

@@ -109,10 +109,12 @@ const answerOf =
   (identity: IdentityRead, { issuer, signIn, signOut }: Links) =>
   async (req: CloudRequest): Promise<Session> => {
     const credential = credentialOf(req);
-    const user = credential && (await identity(credential, addressOf(req)));
+    const seen = credential && (await identity.seen(credential, addressOf(req)));
+    // The role is the user's own (a cookie session only): the shell shows the admin switch by it.
+    const user = seen ? { ...seen.user, ...(seen.role && { role: seen.role }) } : null;
     const source: SignInSource = {
       kind: 'cloud',
-      user: () => user ?? null,
+      user: () => user,
       signIn,
       // Only a cookie session can sign out here; the desktop signs out on its own.
       signOut: signOut && issuer && credential && 'cookie' in credential ? CLOUD_SIGN_OUT : null,

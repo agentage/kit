@@ -53,6 +53,26 @@ describe('the cloud session answer (J.4.4 row 2, four keys of J.4.3 row 5)', () 
     expect(reads[0]!.headers.get('origin')).toBeNull();
   });
 
+  it('signed in with a role: the user names it, the rest of the answer is as before', async () => {
+    const auth = fakeAuth();
+    auth.user = { ...USER, role: 'admin' };
+    const { session } = await start(auth);
+    const want = { host: { kind: 'cloud' }, signIn: null, signOut: '/shell/sign-out' };
+    expect(await session({ cookie: SESSION })).toEqual([
+      200,
+      { ...want, user: { ...USER, role: 'admin' } },
+    ]);
+    expect(identityReadsOf(auth)).toHaveLength(1);
+  });
+
+  it('a bearer carries no role: the user has none', async () => {
+    const auth = fakeAuth();
+    auth.user = { ...USER, role: 'admin' };
+    const { session } = await start(auth);
+    const [status, body] = await session({ authorization: 'Bearer oauth-opaque' });
+    expect([status, body.user]).toEqual([200, { id: USER.id }]);
+  });
+
   it('signed out (auth 200 with null): user null and the sign-in link back to this host', async () => {
     const auth = fakeAuth();
     auth.user = null;

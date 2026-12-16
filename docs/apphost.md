@@ -43,14 +43,15 @@ The optional key `access` keeps a host for one auth role. Example: `"access": { 
 - The host reads the role from the auth session of the cookie. It uses the cached identity read of `/shell/session`, so a request costs no extra auth call.
 - A role change shows within the cache time of a signed-in read (up to 270 s).
 - A bearer never carries a role here. On a host with `access`, a PAT, a desktop bearer or git Basic gets the 403 envelope.
+- On every cloud host, `/shell/session` of a cookie session names the user's own auth role as `user.role` (no key when the user has none, and never for a bearer). The dashboard shell shows the Platform and Admin switch by it. It is not an authorization input of the browser: `access` stays the gate.
 
-| Visitor                            | Page (GET or HEAD, Accept names `text/html`) | `/shell/session`                    | Any other route (api, mcp, `/shell/events`, app files) |
-| ---------------------------------- | -------------------------------------------- | ----------------------------------- | ------------------------------------------------------ |
-| Signed out                         | as today: the shell page and its sign-in     | as today: `user: null` and `signIn` | as today                                               |
-| Signed in, another role or no role | 302 to `else`                                | 403 `FORBIDDEN`                     | 403 `FORBIDDEN`                                        |
-| Signed in, the role                | as today                                     | as today (no `role` key)            | as today                                               |
-| Bearer or Basic                    | 403 `FORBIDDEN`                              | 403 `FORBIDDEN`                     | 403 `FORBIDDEN`                                        |
-| Auth cannot answer                 | 503 `UNAVAILABLE`                            | 503 `UNAVAILABLE`                   | 503 `UNAVAILABLE`                                      |
+| Visitor                            | Page (GET or HEAD, Accept names `text/html`) | `/shell/session`                     | Any other route (api, mcp, `/shell/events`, app files) |
+| ---------------------------------- | -------------------------------------------- | ------------------------------------ | ------------------------------------------------------ |
+| Signed out                         | as today: the shell page and its sign-in     | as today: `user: null` and `signIn`  | as today                                               |
+| Signed in, another role or no role | 302 to `else`                                | 403 `FORBIDDEN`                      | 403 `FORBIDDEN`                                        |
+| Signed in, the role                | as today                                     | as today, `user.role` names the role | as today                                               |
+| Bearer or Basic                    | 403 `FORBIDDEN`                              | 403 `FORBIDDEN`                      | 403 `FORBIDDEN`                                        |
+| Auth cannot answer                 | 503 `UNAVAILABLE`                            | 503 `UNAVAILABLE`                    | 503 `UNAVAILABLE`                                      |
 
 `/health`, the host and router documents, the record routes, the auth metadata mirror and `POST /shell/sign-out` stay open to all. A 403 or 302 of the gate has `Cache-Control: no-store`. The shell reads a 403 session as no session, so it never shows a signed-in frame. A host with no `access` key answers as before.
 

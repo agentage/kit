@@ -93,6 +93,8 @@ export interface Pipe {
   // Unset: no answer timeout (the cloud host, as the stub router; git and the connector stream long).
   answerMs?: number;
   answerHeaders(up: IncomingMessage): IncomingHttpHeaders;
+  // Takes the answer over (true), for example to code it; else it streams as sent.
+  respond?(up: IncomingMessage, headers: IncomingHttpHeaders): boolean;
   // An error before the answer headers; late: answerMs passed first.
   failed(late: boolean): void;
 }
@@ -110,7 +112,9 @@ export const pipeTo = (req: Request, res: Response, o: Pipe): ClientRequest => {
       : setTimeout(() => ((late = true), up.destroy()), o.answerMs);
   up.on('response', (answer) => {
     clearTimeout(timer);
-    res.writeHead(answer.statusCode ?? 502, o.answerHeaders(answer));
+    const headers = o.answerHeaders(answer);
+    if (o.respond?.(answer, headers)) return;
+    res.writeHead(answer.statusCode ?? 502, headers);
     // An upstream gone in the middle of its body: the answer is cut, not left open.
     answer.once('close', () => void (answer.complete || res.destroy()));
     answer.pipe(res);

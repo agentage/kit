@@ -5,6 +5,7 @@ import { fail, isKnownPage } from '@agentage/extension/internal';
 import { appRowOf, hasApp } from './app-files.js';
 import { type CliUser } from './cli-user-watch.js';
 import { type Entries } from './entries.js';
+import { type ShellCoded } from './shell-coded.js';
 import { type ShellEvents } from './shell-events.js';
 import { cliUserSource, sessionOf } from './session.js';
 import { LOCAL_SIGN_IN, signInPage } from './sign-in-page.js';
@@ -46,7 +47,7 @@ const namesFile = (path: string): boolean => /\.[^/.]+$/.test(path);
 export const htmlFirst = (req: Request): boolean => req.accepts(['html', 'json']) === 'html';
 
 const page =
-  (shell: Shell, { isApp, wantsPage, isPage }: PageRule): RequestHandler =>
+  (shell: Shell, { isApp, wantsPage, isPage }: PageRule, coded?: ShellCoded): RequestHandler =>
   async (req, res, next) => {
     const id = req.path.split('/')[1] ?? '';
     const read = req.method === 'GET' || req.method === 'HEAD';
@@ -56,6 +57,8 @@ const page =
     if (asks === 'known' && (!known || namesFile(req.path))) return next();
     const here = known && (!isPage || (await isPage(req.path)));
     res.status(here ? 200 : 404).set('Cache-Control', 'no-cache');
+    // The page holds no user data: a coded form is safe to send.
+    if (coded && (await coded(req, res, 'index.html'))) return;
     // The daemon names this path: a dot folder above it (~/.agentage) is allowed.
     res.sendFile(
       join(shell.dir, 'dist', 'index.html'),
@@ -92,10 +95,23 @@ export const shellRoutes = (app: Express, { shell, entries, events, user }: Shel
 };
 
 // /shell/* (the files of dist/) and the page at / and /{id}: the same on the daemon and a cloud host.
-export const shellFiles = (app: Express, shell: Shell, rule: PageRule): void => {
+// With `coded` (a cloud host) a client that takes br or gzip gets the coded form of a text file.
+export const shellFiles = (
+  app: Express,
+  shell: Shell,
+  rule: PageRule,
+  coded?: ShellCoded
+): void => {
   const files = express.static(join(shell.dir, 'dist'), { index: false, dotfiles: 'deny' });
-  app.use('/shell', files, notAFile);
-  app.use(page(shell, rule));
+  const codedFile: RequestHandler = async (req, res, next) => {
+    if (req.method !== 'GET') return next();
+    res.set('Cache-Control', 'public, max-age=0');
+    if (await coded?.(req, res, req.path)) return;
+    res.removeHeader('Cache-Control');
+    next();
+  };
+  app.use('/shell', ...(coded ? [codedFile] : []), files, notAFile);
+  app.use(page(shell, rule, coded));
 };
 
 export interface ShellDeps {

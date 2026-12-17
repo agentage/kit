@@ -116,6 +116,15 @@ A cloud host codes static text for a client whose `Accept-Encoding` takes `br` o
 - An app file goes upstream with `Accept-Encoding: identity`, and a coded name in `If-None-Match` goes as the plain name, so the upstream still answers 304.
 - Each coded form is made once (brotli quality 9, gzip level 9) and kept by path and `ETag`, at most 32 MB for each host, least recently used out first.
 
+## Server-Timing
+
+A cloud host adds `Server-Timing` to each answer of a part or of core that it forwards: `exchange;dur=12.3;desc=hit` and `upstream;dur=40.1`.
+
+- `exchange` is the wait for the token of the part. `hit` means the token came from the store of the router; `miss` means auth was asked for at least one level.
+- `upstream` is the wait from the forward until the answer headers of the part, or of core for a remote row.
+- A request with no credential has no `exchange` mark. A refusal, a 502 and a 503 of the router have no header.
+- The values are durations and `hit` or `miss` only: no id, host, token or error text. The value of an upstream comes first.
+
 ## Security headers
 
 The cloud router and the daemon send the same set, from `helmet` with the values of the edge, so a header the edge also sets never has two values. The values:

@@ -63,7 +63,10 @@ export interface Exchange {
     address?: string
   ): Promise<ExchangeAnswer | null>;
   // The same, but a refusal says which: null signed out (401), false refused (403 or 400).
-  outcome(...call: [...Parameters<Exchange>, input?: string]): Promise<Outcome>;
+  // `missed` is called when a level is not in the store and auth is asked (Server-Timing).
+  outcome(
+    ...call: [...Parameters<Exchange>, input?: string, missed?: () => void]
+  ): Promise<Outcome>;
   // Every id and access of one credential, also in flight: a signed-out cookie keeps no token.
   forget(credential: Credential): void;
 }
@@ -172,9 +175,10 @@ const levelsOf =
 export const createExchange = (options: ExchangeOptions): Exchange => {
   const allow = options.allow ?? (() => true);
   const cache = cacheOf(options);
-  const outcome: Exchange['outcome'] = (credential, id, access, address = '', input) => {
+  const outcome: Exchange['outcome'] = (credential, id, access, address = '', input, missed) => {
     let paid: boolean | undefined;
     const pay = (hash: string): Settle => {
+      missed?.();
       if (!(paid ??= allow(address))) throw fail('RATE_LIMITED', 'too many sign-in checks');
       const wait = cache.budget?.wait(address, hash);
       if (wait)

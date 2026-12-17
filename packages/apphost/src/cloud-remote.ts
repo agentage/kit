@@ -8,6 +8,7 @@ import { type CloudEnv } from './cloud-env.js';
 import { type CloudInstallation } from './cloud-installation.js';
 import { badGateway, pathLeaves } from './cloud-proxy.js';
 import { type CloudSession } from './cloud-session.js';
+import { clock, mark, withTiming } from './server-timing.js';
 
 // The remote api rows of a host: ids that run on core, and core's origin.
 export interface Remote {
@@ -96,6 +97,7 @@ export const remoteApi =
     const target = new URL(req.originalUrl, remote.core);
     if (target.origin !== remote.core) throw pathLeaves();
     const signal = AbortSignal.timeout(FORWARD_MS);
+    const since = clock();
     const init = { method: req.method, headers, redirect: 'manual', signal } as const;
     const answer = await fetcher(target, { ...init, ...(body && { body }) }).catch(() => {
       throw unreachable();
@@ -105,7 +107,8 @@ export const remoteApi =
       void answer.body?.cancel();
       throw badGateway(id);
     }
-    res.writeHead(answer.status, answeredOf(answer.headers));
+    mark(req, 'upstream', since);
+    res.writeHead(answer.status, withTiming(req, answeredOf(answer.headers)));
     if (!answer.body) return void res.end();
     const stream = Readable.fromWeb(answer.body as ReadableStream<Uint8Array>);
     stream.on('error', () => res.destroy()).pipe(res);

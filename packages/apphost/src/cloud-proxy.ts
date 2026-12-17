@@ -5,6 +5,7 @@ import { fail } from '@agentage/extension/internal';
 import { codedAnswer } from './answer-coded.js';
 import { withoutCredentials } from './cloud-credentials.js';
 import { endToEnd, pipeTo } from './proxy.js';
+import { clock, mark, withTiming } from './server-timing.js';
 import { type CodedCache, codingOf, plainTags, withVary } from './static-compress.js';
 
 // e2e reads 502 for an upstream that does not answer on a cloud host (not the daemon's 503).
@@ -79,12 +80,14 @@ export const forwardTo = (req: Request, res: Response, next: NextFunction, to: C
   const path = `${target.pathname}${target.search}`;
   // The key has no query: a client cannot make the host code one file again and again.
   const { sent, respond } = codedPipe(req, res, to, target.pathname);
+  const since = clock();
   pipeTo(req, res, {
     address: to.upstream,
     path,
     headers: withAgcid({ ...upstreamHeaders(to.headers), ...sent }, res),
     answerHeaders: (answer) => {
-      const headers = answerHeaders(answer, to.answer);
+      mark(req, 'upstream', since);
+      const headers = withTiming(req, answerHeaders(answer, to.answer));
       return to.coded ? { ...headers, vary: withVary(headers['vary']) } : headers;
     },
     ...(respond && { respond }),

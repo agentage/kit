@@ -6,6 +6,7 @@ import { addressOf, type CloudRequest, type Credential } from './cloud-credentia
 import { foreignPage, tokenCookie } from './cloud-credentials.js';
 import { claimsOf, type ServiceIngest, serviceTokenOf } from './cloud-ingest.js';
 import { exchangeTokenOf } from './cloud-pass.js';
+import { clock, mark } from './server-timing.js';
 
 // AGENTAGE_EXCHANGE_ALL=1: every credential on a part path becomes a 5 min token of that one id (a service ingest, a plain admin xt_, an xt_ of an accepted id pass).
 export type SwapPart = 'api' | 'mcp' | 'connector' | 'files';
@@ -136,8 +137,12 @@ export const createSwap =
     if (!presented) return rest;
     const { credential, kind } = presented;
     const levels = levelsOf(kind, target.part, wide.has(target.id));
-    const call = exchange.outcome(credential, target.id, levels, addressOf(req), kind);
+    const since = clock();
+    let miss = false;
+    const missed = () => void (miss = true);
+    const call = exchange.outcome(credential, target.id, levels, addressOf(req), kind, missed);
     const outcome = await call.catch((err: unknown) => Promise.reject(limitedTo(err)));
+    mark(req, 'exchange', since, miss);
     if (!outcome) throw refusal(outcome, own, target);
     return { ...rest, authorization: `Bearer ${outcome.token}` };
   };

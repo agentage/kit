@@ -17,7 +17,9 @@ import { hostHeaders } from './security-headers.js';
 import { streamRoutes } from './cloud-streams.js';
 import { CLOUD_SIGN_OUT, type CloudSession } from './cloud-session.js';
 import { HOST_DOC, ROUTER_DOC } from './route-of.js';
+import { shellCoded } from './shell-coded.js';
 import { type ShellEvents } from './shell-events.js';
+import { createCodedCache } from './static-compress.js';
 import { type Shell, shellFiles } from './shell-routes.js';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -77,8 +79,13 @@ export const cloudApp = (parts: CloudParts): Express => {
   shellRoutes(app, parts);
   app.use(streamRoutes(parts.discovery, parts.session.swap));
   if (parts.remote) app.use(remoteApi(parts.remote, parts.session, parts.fetcher));
-  app.use(partRoutes(parts.discovery, parts.session));
-  if (parts.shell) shellFiles(app, parts.shell, cloudPageRule(parts.discovery));
+  // One store of coded static text (the shell files, the app parts' files) for the host.
+  const coded = createCodedCache();
+  app.use(partRoutes(parts.discovery, parts.session, coded));
+  if (parts.shell) {
+    const files = shellCoded(parts.shell.dir, coded);
+    shellFiles(app, parts.shell, cloudPageRule(parts.discovery), files);
+  }
   app.use(notFound);
   app.use(errorHandler(parts.log));
   return app;

@@ -105,6 +105,17 @@ A row of a host with `access.role` `admin` may carry `"admin": true`. For that r
 - Answers of auth: a token that is not `aga_` and three JWT parts is a 503 and nothing goes on. Every call to auth refuses a redirect and answers 503. This holds with the flag off too.
 - Log: one info line `router exchange` per token auth makes, with `input` (`cookie`, `session-jwt`, `bearer`, `pat`, `basic`), `extension` and the token's `jti`; never a credential or token value.
 
+## Coded static text
+
+A cloud host codes static text for a client whose `Accept-Encoding` takes `br` or `gzip` (`br` first). The local daemon does not.
+
+- Coded: the files of the shell (`/shell/*`), the shell page, and the files of an app part (`/app/{id}/*`). Only JavaScript, CSS, HTML, JSON, plain text, Markdown and SVG of 1 KB to 8 MB.
+- Never coded: api and mcp answers, `/shell/session`, `/shell/events`, the site of a pages row and the files of the primary. They can carry user data or stream.
+- A coded answer has its own `ETag` (the plain one with `-br` or `-gzip` added), its own `Content-Length`, `Vary: Accept-Encoding` and no `Accept-Ranges`. A plain answer of the same paths also has the `Vary`.
+- A request with `Range` gets the plain form. HEAD gets the headers of GET. An upstream answer that is coded already, or has `Cache-Control: no-transform`, goes on as sent.
+- An app file goes upstream with `Accept-Encoding: identity`, and a coded name in `If-None-Match` goes as the plain name, so the upstream still answers 304.
+- Each coded form is made once (brotli quality 9, gzip level 9) and kept by path and `ETag`, at most 32 MB for each host, least recently used out first.
+
 ## Security headers
 
 The cloud router and the daemon send the same set, from `helmet` with the values of the edge, so a header the edge also sets never has two values. The values:

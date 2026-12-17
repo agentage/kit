@@ -5,6 +5,7 @@ import { type CloudDiscovery, type Combined } from './cloud-discovery.js';
 import { forwardTo } from './cloud-proxy.js';
 import { type CloudSession } from './cloud-session.js';
 import { bareHeaders } from './cloud-swap.js';
+import { type CodedCache } from './static-compress.js';
 import {
   isFileOf,
   type Route,
@@ -88,7 +89,7 @@ const primaryFile = async (
 // Only a public route of a running entry is served, then a file of the primary, then the site of
 // a pages host; else 404.
 export const partRoutes =
-  (discovery: CloudDiscovery, session: CloudSession): RequestHandler =>
+  (discovery: CloudDiscovery, session: CloudSession, coded?: CodedCache): RequestHandler =>
   async (req, res, next) => {
     const combined = discovery.current();
     const hit = routeOf(combined.routes, req.path);
@@ -101,5 +102,12 @@ export const partRoutes =
     res.locals['route'] = templateOf(route, under);
     if (route.part === 'app' && req.method !== 'GET') return next();
     const headers = await headersOf(session, req, route);
-    forwardTo(req, res, next, { id: route.id, prefix: under, upstream: route.upstream, headers });
+    const app = route.part === 'app' && coded && { coded };
+    forwardTo(req, res, next, {
+      id: route.id,
+      prefix: under,
+      upstream: route.upstream,
+      headers,
+      ...app,
+    });
   };

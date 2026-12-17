@@ -2,8 +2,10 @@ import { type IncomingHttpHeaders, type IncomingMessage } from 'node:http';
 import { type NextFunction, type Request, type Response } from 'express';
 import { AGCID_HEADER } from '@agentage/extension/contracts';
 import { fail } from '@agentage/extension/internal';
+import { codedAnswer } from './answer-coded.js';
 import { withoutCredentials } from './cloud-credentials.js';
 import { endToEnd, pipeTo } from './proxy.js';
+import { type CodedCache, codingOf, plainTags, withVary } from './static-compress.js';
 
 // e2e reads 502 for an upstream that does not answer on a cloud host (not the daemon's 503).
 export const badGateway = (id: string) =>
@@ -46,7 +48,18 @@ export interface CloudForward {
   path?: string;
   // Answer headers set over the upstream's (lower case names).
   answer?: Record<string, string>;
+  // Static text of an app part: coded for a client that takes br or gzip.
+  coded?: CodedCache;
 }
+
+// The upstream sends its plain form and reads its own ETag; the answer varies by Accept-Encoding.
+const codedPipe = (req: Request, res: Response, to: CloudForward, pathname: string) => {
+  const coding = to.coded && codingOf(req);
+  if (!to.coded || !coding) return {};
+  const tags = req.headers['if-none-match'];
+  const sent = { 'accept-encoding': 'identity', ...(tags && { 'if-none-match': plainTags(tags) }) };
+  return { sent, respond: codedAnswer(res, to.coded, coding, `${to.id} ${pathname}`) };
+};
 
 // The router's agcid (kept or minted) goes upstream, so the upstream row joins the router row.
 const withAgcid = (headers: IncomingHttpHeaders, res: Response): IncomingHttpHeaders => {
@@ -63,11 +76,18 @@ export const forwardTo = (req: Request, res: Response, next: NextFunction, to: C
   const origin = new URL(to.upstream);
   const target = new URL(to.path ?? req.originalUrl, origin);
   if (leaves(target, origin, to.prefix)) return next(pathLeaves());
+  const path = `${target.pathname}${target.search}`;
+  // The key has no query: a client cannot make the host code one file again and again.
+  const { sent, respond } = codedPipe(req, res, to, target.pathname);
   pipeTo(req, res, {
     address: to.upstream,
-    path: `${target.pathname}${target.search}`,
-    headers: withAgcid(upstreamHeaders(to.headers), res),
-    answerHeaders: (answer) => answerHeaders(answer, to.answer),
+    path,
+    headers: withAgcid({ ...upstreamHeaders(to.headers), ...sent }, res),
+    answerHeaders: (answer) => {
+      const headers = answerHeaders(answer, to.answer);
+      return to.coded ? { ...headers, vary: withVary(headers['vary']) } : headers;
+    },
+    ...(respond && { respond }),
     failed: () => next(badGateway(to.id)),
   });
 };

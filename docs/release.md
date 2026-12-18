@@ -31,7 +31,8 @@ and a `ci-required` job that needs the called CI. Pin the call to a commit of th
 releases, so no hand pin is needed.
 
 The CI takes two optional inputs, `runner` (jobs with no Docker) and `docker-runner` (the `verify` and
-`local` jobs). Both default to `ubuntu-latest`.
+`local` jobs). Both default to `ubuntu-latest`. `docker-runner` must be a fresh host for each job:
+the jobs start fixed container names and ports (ClickHouse on 8123) and leave them behind.
 
 ## Release order, kit to template
 

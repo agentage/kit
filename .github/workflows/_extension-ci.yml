@@ -26,6 +26,16 @@ on:
         description: 'true: test:e2e and Chromium run only where the extension has them; false: both are required'
         type: boolean
         default: false
+      runner:
+        description: 'Runner of the jobs that need no Docker'
+        type: string
+        required: false
+        default: ubuntu-latest
+      docker-runner:
+        description: 'Runner of the jobs that use Docker (verify, local)'
+        type: string
+        required: false
+        default: ubuntu-latest
     secrets:
       PAT_TOKEN:
         description: 'Reads the private agentage/e2e repo; empty on Dependabot and fork runs'
@@ -40,7 +50,7 @@ permissions:
 jobs:
   changes:
     name: Changed extensions
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.pick.outputs.matrix }}
@@ -88,7 +98,7 @@ jobs:
     name: ${{ matrix.id }} verify and check
     needs: changes
     if: needs.changes.outputs.any == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.docker-runner }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -136,7 +146,7 @@ jobs:
     name: ${{ matrix.id }} up and the e2e gate on local
     needs: changes
     if: needs.changes.outputs.any-estate == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.docker-runner }}
     # The gate on docker stays under 10 minutes (about 3 on 2026-11-06); slower is a regression.
     timeout-minutes: 10
     strategy:
@@ -277,7 +287,7 @@ jobs:
 
   scripts:
     name: Workflow scripts
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -293,7 +303,7 @@ jobs:
     name: All jobs passed
     needs: [changes, verify, local, scripts]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 5
     steps:
       - name: Every job passed or had nothing to test

@@ -30,6 +30,9 @@ and a `ci-required` job that needs the called CI. Pin the call to a commit of th
 `# v` comment. The release uses the `@agentage/cli` of the lockfiles of the extensions that it
 releases, so no hand pin is needed.
 
+The CI takes two optional inputs, `runner` (jobs with no Docker) and `docker-runner` (the `verify` and
+`local` jobs). Both default to `ubuntu-latest`.
+
 ## Release order, kit to template
 
 A kit change reaches new extensions in this order. Do the steps one at a time. When a merge or a

@@ -11,3 +11,4 @@ waive:
     reason: 'the image smoke runs npm install ./.kit/kit.tgz in a throwaway probe clone, so the image carries the packed kit; this repo installs with npm ci'
   - id: cicd-runs-on
     reason: 'the reusable extension CI takes its runner from the inputs runner and docker-runner, ubuntu-latest by default (owner 2026-12-17)'
+    paths: ['.github/workflows/_extension-ci.yml']

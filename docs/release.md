@@ -31,8 +31,10 @@ and a `ci-required` job that needs the called CI. Pin the call to a commit of th
 releases, so no hand pin is needed.
 
 The CI takes two optional inputs, `runner` (jobs with no Docker) and `docker-runner` (the `verify` and
-`local` jobs). Both default to `ubuntu-latest`. `docker-runner` must be a fresh host for each job:
-the jobs start fixed container names and ports (ClickHouse on 8123) and leave them behind.
+`local` jobs). Each is one runner label, `ubuntu-latest` by default. A runner needs `git` and `jq`;
+`docker-runner` also needs Docker with compose, `gh` and the Chromium OS libraries, and must be a fresh
+host for each job: the jobs start fixed container names and ports (ClickHouse on 8123) and leave them
+behind. Do not run pull requests from forks on a self-hosted runner: the jobs run code of the pull request.
 
 ## Release order, kit to template
 

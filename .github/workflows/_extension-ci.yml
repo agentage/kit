@@ -27,12 +27,12 @@ on:
         type: boolean
         default: false
       runner:
-        description: 'Runner of the jobs that need no Docker'
+        description: 'One runner label for the jobs that need no Docker'
         type: string
         required: false
         default: ubuntu-latest
       docker-runner:
-        description: 'Runner of the jobs that use Docker (verify, local)'
+        description: 'One runner label for the jobs that use Docker (verify, local)'
         type: string
         required: false
         default: ubuntu-latest

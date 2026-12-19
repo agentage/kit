@@ -1,6 +1,7 @@
 import { createStateStore, type ViewSource } from '@agentage/app';
 import {
   AppPage,
+  applyOrder,
   createAppBars,
   createNotices,
   createPorts,
@@ -31,6 +32,9 @@ import { appRows, navRowsOf } from './route/nav-rows.js';
 import { NoExtensions, NotFound, Removed, SwitchedOff } from './route/pages.js';
 import { SignInScreen } from './frame/sign-in-screen.js';
 import { hostNameOf } from './frame/host-title.js';
+import { useAppOrder } from './route/use-app-order.js';
+
+const ORDER_NOT_SAVED = { text: 'The app order was not saved', kind: 'error' } as const;
 
 // The shell: discovery and session from the daemon, the route, the open app with its context.
 export const ShellApp = ({
@@ -65,7 +69,11 @@ export const ShellApp = ({
   const manager = rows.find(managesSwitches)?.app.title;
   // With no manager installed there is no way back in this shell: the choices then hide nothing.
   const choices = manager ? enabledMapOf(prefs.docs.get(SHELL_DOCUMENT)?.data) : {};
-  const shown = visibleRows(rows, choices);
+  const [unsaved] = useState(() => () => notices.push('shell', ORDER_NOT_SAVED));
+  const order = useAppOrder(prefStore, prefs, discovery?.host ?? location.host, unsaved);
+  // The user's order applies to the apps group only, and the first row is the first after it.
+  const visible = visibleRows(rows, choices);
+  const shown = applyOrder(visible, order.ids);
   const off = !!row && !shown.includes(row);
 
   const first = shown[0];

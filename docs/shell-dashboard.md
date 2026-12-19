@@ -120,6 +120,12 @@ sends the same session and discovery data a real host sends.
 - The shell document `shell` holds `{ "enabled": { "<id>": false } }`. Such a row leaves the nav, the command list and the `/` redirect. Its URL shows "<Title> is off for you. Turn it on again in <manager title>.", not the app. No entry is on. The row of `marketplace` with `agentage.app.shell: ["extensions"]` is never hidden, and only that app gets `useAppShell().extensions`. With no such row installed the choices hide nothing, because this shell would have no way back.
 - Each app gets its own document through `useAppPreferences()` (`packages/shell-core/src/host/preference-ports.ts`).
 
+## App order
+
+- The user's order of the "Apps" group; pinned rows keep their places.
+- On a cloud host the order is in the shell document, per host: `{ "order": { "<host>": ["<id>", ...] } }`, written with the other keys kept and not tied to the switches manager. On a local or hybrid host, and while the preferences are not read, it is in localStorage `ag.apps.order`.
+- Stored ids come first, then the other apps in the default sort; unknown ids are ignored, and an empty list is the default sort. `/`, the nav and the command list follow this order (`packages/shell-core/src/host/app-order.ts`).
+
 ## Side pane, right panel, bottom
 
 `side` sits left of `main`, under the center header: 260 px, 200 to 420, splitter "Resize side

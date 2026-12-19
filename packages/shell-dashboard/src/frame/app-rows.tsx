@@ -1,10 +1,11 @@
 import { DropdownMenu, DropdownMenuItem } from '@agentage/components/dropdown-menu';
 import { IconButton } from '@agentage/components/icon-button';
-import { ChevronRight, Ellipsis, Link } from 'lucide-react';
-import { useState, type KeyboardEvent } from 'react';
+import { ChevronRight, Ellipsis, GripVertical, Link } from 'lucide-react';
+import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { readStore, writeStore } from '../lib/storage.js';
 import type { NavRow } from './frame.types.js';
 import type { Go } from './left-rows.js';
+import { GroupItem, ItemRow } from './item-rows.js';
 
 const I = { className: 'i', 'aria-hidden': true } as const;
 const KEY = 'ag.apps.open';
@@ -67,10 +68,38 @@ interface Props {
   onOpen: (on: boolean) => void;
   // The group rows keep their own state under `app/group`; absent, a group is open.
   groups?: ReturnType<typeof useAppsOpen>;
+  // The reorder props of useDragReorder; absent, the row has no grip (pinned rows).
+  drag?: DragProps;
 }
 
+export interface DragProps {
+  'data-drag-id': string;
+  'data-dragging'?: boolean;
+  onPointerDown: (e: PointerEvent<HTMLElement>) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
+}
+
+// Only Alt with Up or Down moves a row: Alt with Left or Right stays Back and Forward.
+const upDown = (drag: DragProps) => ({
+  ...drag,
+  onKeyDown: (e: KeyboardEvent<HTMLElement>) =>
+    (e.key === 'ArrowUp' || e.key === 'ArrowDown') && drag.onKeyDown(e),
+});
+
+const Grip = ({ title }: { title: string }) => (
+  <button
+    type="button"
+    className="grip"
+    aria-label={`Move ${title}`}
+    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+    data-card-activator
+  >
+    <GripVertical {...I} />
+  </button>
+);
+
 // One app row and the items it declares; ArrowRight and ArrowLeft open and close them, as a tree.
-export const AppRow = ({ row, go, open, onOpen, groups }: Props) => {
+export const AppRow = ({ row, go, open, onOpen, groups, drag }: Props) => {
   const items = row.items ?? [];
   const leaves = items.flatMap((i) => i.group ?? [i]);
   const onKey = (e: KeyboardEvent) => {
@@ -80,7 +109,13 @@ export const AppRow = ({ row, go, open, onOpen, groups }: Props) => {
   };
   return (
     <>
-      <div className="lrow" data-state={row.state} data-items={items.length ? '' : undefined}>
+      <div
+        className="lrow"
+        data-state={row.state}
+        data-items={items.length ? '' : undefined}
+        {...(drag && upDown(drag))}
+      >
+        {drag && <Grip title={row.title} />}
         <a
           className="row"
           href={row.href}
@@ -89,6 +124,8 @@ export const AppRow = ({ row, go, open, onOpen, groups }: Props) => {
           aria-expanded={items.length ? open : undefined}
           onClick={(e) => go(e, row.href)}
           onKeyDown={onKey}
+          draggable={drag ? false : undefined}
+          data-card-activator={drag ? '' : undefined}
         >
           {row.icon}
           <span className="lbl">{row.title}</span>
@@ -132,63 +169,3 @@ export const AppRow = ({ row, go, open, onOpen, groups }: Props) => {
     </>
   );
 };
-
-type Item = NonNullable<NavRow['items']>[number];
-
-// A group of the manifest nav: a row with a chevron and its pages one level in (depth 2).
-const GroupItem = ({
-  app,
-  index,
-  item,
-  go,
-  state,
-}: {
-  app: string;
-  index: number;
-  item: Item;
-  go: Go;
-  state?: ReturnType<typeof useAppsOpen>;
-}) => {
-  const key = { id: `${app}/${index}`, current: item.group?.some((i) => i.current) };
-  const [local, setLocal] = useState(true);
-  const open = state ? state.isOpen(key) : local;
-  const set = (on: boolean) => (state ? state.set(key, on) : setLocal(on));
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    e.preventDefault();
-    set(e.key === 'ArrowRight');
-  };
-  return (
-    <>
-      <div className="lrow">
-        <button
-          className="row"
-          data-depth="1"
-          aria-expanded={open}
-          onClick={() => set(!open)}
-          onKeyDown={onKey}
-        >
-          <span className="lbl">{item.title}</span>
-          <ChevronRight className="i chev" aria-hidden="true" />
-        </button>
-      </div>
-      {open && item.group?.map((it) => <ItemRow key={it.href} item={it} go={go} depth={2} />)}
-    </>
-  );
-};
-
-const ItemRow = ({ item, go, depth = 1 }: { item: Item; go: Go; depth?: number }) => (
-  <div className="lrow">
-    <a
-      className="row"
-      href={item.href}
-      title={item.title}
-      data-depth={depth}
-      aria-current={item.current ? 'page' : undefined}
-      onClick={(e) => go(e, item.href)}
-    >
-      {item.icon}
-      <span className="lbl">{item.title}</span>
-    </a>
-  </div>
-);

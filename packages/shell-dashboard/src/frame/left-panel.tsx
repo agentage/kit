@@ -1,11 +1,12 @@
 import { Kbd } from '@agentage/components/kbd';
 import { ArrowLeft, ArrowRight, PanelLeft, Search, Server, Settings } from 'lucide-react';
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { type MouseEvent, type ReactNode } from 'react';
 import { AccountPopover, type AccountPopoverProps } from './account-popover.js';
 import type { Platform, RegionName } from '@agentage/app';
-import { AppRow, useAppsOpen } from './app-rows.js';
-import type { NavRow } from './frame.types.js';
-import { GroupHead, Tip, type Go } from './left-rows.js';
+import { AppGroup } from './app-group.js';
+import { AppRow, useAppsOpen, type DragProps } from './app-rows.js';
+import type { AppOrder, NavRow } from './frame.types.js';
+import { Tip, type Go } from './left-rows.js';
 import { HostSelect } from './host-select.js';
 import { HostTitle, type HostName } from './host-title.js';
 import { focusSoon } from './focus.js';
@@ -19,6 +20,7 @@ interface Props {
   // `out` keeps the host, history, Search and the foot; `pending` hides the middle until the session is read.
   access?: 'pending' | 'in' | 'out';
   rows: NavRow[];
+  order?: AppOrder;
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
   account: AccountPopoverProps;
   state: FrameState;
@@ -54,6 +56,7 @@ const Action = ({
 export const LeftPanel = ({
   access,
   rows,
+  order,
   regionRef,
   account,
   state,
@@ -62,7 +65,6 @@ export const LeftPanel = ({
   ...on
 }: Props) => {
   const out = access === 'out';
-  const [appsOpen, setAppsOpen] = useState(true);
   const items = useAppsOpen();
   const go: Go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
@@ -73,10 +75,11 @@ export const LeftPanel = ({
   };
   const pinned = rows.filter((r) => r.pinned);
   const apps = rows.filter((r) => !r.pinned);
-  const appRow = (r: NavRow) => (
+  const appRow = (r: NavRow, drag?: DragProps) => (
     <AppRow
       key={r.id}
       row={r}
+      drag={drag}
       go={go}
       open={items.isOpen(r)}
       onOpen={(v) => items.set(r, v)}
@@ -120,16 +123,10 @@ export const LeftPanel = ({
         </div>
         {!out && pinned.length > 0 && (
           <div className="lgroup" data-shell-area="pinned" role="group" aria-label="Pinned">
-            {pinned.map(appRow)}
+            {pinned.map((r) => appRow(r))}
           </div>
         )}
-        {!out && (
-          <div className="lgroup" data-shell-area="apps" role="group" aria-label="Apps">
-            <GroupHead title="Apps" open={appsOpen} onToggle={() => setAppsOpen(!appsOpen)} />
-            {appsOpen && !apps.length && <p className="gempty">No extensions installed</p>}
-            {appsOpen && apps.map(appRow)}
-          </div>
-        )}
+        {!out && <AppGroup rows={apps} order={order} appRow={appRow} />}
         <div className="lgroup lapp" data-region="nav" ref={regionRef('nav')} />
       </div>
       <div className="foot" data-shell-area="account">

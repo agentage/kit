@@ -6,7 +6,7 @@ import { BottomPanel, useBottomOpen } from './bottom-panel.js';
 import { CenterHeader } from './center-header.js';
 import { frameCommands } from './commands.js';
 import { FrameDialogs, KEYS, PALETTE, settingsOf, useFramePopups } from './dialogs.js';
-import type { Account, NavRow, PageItem, ShellExtras } from './frame.types.js';
+import type { Account, AppOrder, NavRow, PageItem, ShellExtras } from './frame.types.js';
 import { LeftPanel } from './left-panel.js';
 import { MobileHeader } from './mobile-header.js';
 import { RightPanel } from './right-panel.js';
@@ -28,6 +28,7 @@ export interface FrameProps {
   // The name of a page the shell fills itself: the main box is then a shell area, not an app region.
   shellPage?: string;
   rows: NavRow[];
+  order?: AppOrder;
   account: Account;
   version: string;
   // The title in the center header (the open app's title).
@@ -107,6 +108,7 @@ export const Frame = (p: FrameProps) => {
         />
         <LeftPanel
           rows={p.rows}
+          order={p.order}
           regionRef={p.regionRef}
           account={{ account: p.account, version: p.version }}
           access={p.access}

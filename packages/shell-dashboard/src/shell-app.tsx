@@ -74,6 +74,7 @@ export const ShellApp = ({
   // The user's order applies to the apps group only, and the first row is the first after it.
   const visible = visibleRows(rows, choices);
   const shown = applyOrder(visible, order.ids);
+  const reordered = shown.some((r, i) => r !== visible[i]);
   const off = !!row && !shown.includes(row);
 
   const first = shown[0];
@@ -138,6 +139,7 @@ export const ShellApp = ({
             ? navRowsOf(shown, { id: route.id, page: route.page, pages: own.pages }, extras?.states)
             : []
         }
+        order={{ reordered, set: order.set }}
         account={{
           label,
           initials: initials(label),

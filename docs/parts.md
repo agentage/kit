@@ -265,6 +265,7 @@ spawn('git', ['clone', url, dir], { env: { ...gitEnv, ...ctx.egress.env() } });
   request: `public` and `optional` routes answer, the others answer 401.
 - Each `startTestServer` call builds its own part instance: it runs `create` again, so one test
   does not share state with the next. Call `close()` in `afterEach`.
+- The throwaway database folder (`agentage-db-*` in the OS temp folder) is removed when the context's `close()` runs; a process exit hook removes the ones a test never closed.
 - `mcpSnapshot(url, '2025-11-25' | '2026-07-28')` from `@agentage/extension/tool` writes the
   committed `{id}.mcpc.json`.
 - The wire schemas a client reads are in `@agentage/extension/contracts`.

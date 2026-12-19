@@ -78,6 +78,14 @@ export {
   SHELL_DOCUMENT,
   visibleRows,
 } from './host/enabled-rule.js';
+export {
+  applyOrder,
+  movedIds,
+  ORDER_KEY,
+  orderMapOf,
+  orderOf,
+  withOrder,
+} from './host/app-order.js';
 export { usePreferencesSnapshot, useShellPreferences } from './host/use-shell-preferences.js';
 export {
   extensionSwitchesOf,

@@ -122,7 +122,7 @@ sends the same session and discovery data a real host sends.
 
 ## App order
 
-- The user's order of the "Apps" group; pinned rows keep their places.
+- The user changes the order of the "Apps" group: drag a row (or its grip, which shows on hover or focus), or press Alt+ArrowUp or Alt+ArrowDown on a row. A polite status line tells the new place. "Reset order" in the group head shows only when the order is not the default. Pinned rows keep their places.
 - On a cloud host the order is in the shell document, per host: `{ "order": { "<host>": ["<id>", ...] } }`, written with the other keys kept and not tied to the switches manager. On a local or hybrid host, and while the preferences are not read, it is in localStorage `ag.apps.order`.
 - Stored ids come first, then the other apps in the default sort; unknown ids are ignored, and an empty list is the default sort. `/`, the nav and the command list follow this order (`packages/shell-core/src/host/app-order.ts`).
 

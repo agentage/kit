@@ -68,3 +68,9 @@ export interface ShellExtras {
   // The right panel tab to open on a first load with no `?tab=` (a URL value, as `details`).
   tab?: string;
 }
+
+// The user's order of the apps group: `reordered` when it is not the default; set([]) resets it.
+export interface AppOrder {
+  reordered: boolean;
+  set: (ids: string[]) => void;
+}

@@ -52,15 +52,18 @@ export const GroupHead = ({
   title,
   open,
   onToggle,
+  children,
 }: {
   title: string;
   open: boolean;
   onToggle: () => void;
+  children?: ReactNode;
 }) => (
   <div className="ghead">
     <button className="gtitle" aria-expanded={open} onClick={onToggle}>
       {title}
       <ChevronRight className="i chev" aria-hidden="true" />
     </button>
+    {children}
   </div>
 );

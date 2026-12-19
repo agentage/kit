@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { commandContext } from './test-command-context.js';
 import { testDatabases } from './test-databases.js';
 import { makeTempFolder, removeLeftoverTempFolders } from './test-temp-folders.js';
 
@@ -18,6 +19,14 @@ describe('test temp folders', () => {
     expect(existsSync(root)).toBe(true);
     await test.close();
     expect(existsSync(root)).toBe(false);
+  });
+
+  it('removes the working folder of a command context on close', async () => {
+    const ctx = commandContext({ args: {} });
+    const dir = ctx.dir;
+    expect(existsSync(dir)).toBe(true);
+    await ctx.close();
+    expect(existsSync(dir)).toBe(false);
   });
 
   it('removes an unclosed folder in the exit hook function', () => {

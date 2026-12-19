@@ -7,7 +7,13 @@ let hooked = false;
 
 // Sync on purpose: a process exit hook cannot await. Only folders this process made are removed.
 export const removeLeftoverTempFolders = (): void => {
-  for (const dir of made) rmSync(dir, { recursive: true, force: true });
+  for (const dir of made) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // The exit hook cannot report or retry; the folder stays for the OS temp clean-up.
+    }
+  }
   made.clear();
 };
 

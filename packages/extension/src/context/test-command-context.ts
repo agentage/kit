@@ -1,6 +1,3 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { type ArgValue } from '../command/args.js';
 import { type Caller } from '../auth/token-check.js';
 import { type CliClient, type CliContext } from '../command/command.types.js';
@@ -9,6 +6,7 @@ import { createSpan, type SpanRecord } from '../log/span.js';
 import { packageExtension } from './package-extension.js';
 import { testMembers, type TestMembersOptions } from './test-members.js';
 import { recordingLog, type LogEntry } from './recording-log.js';
+import { makeTempFolder, removeTempFolder } from './test-temp-folders.js';
 
 export type ClientCall =
   | { kind: 'api'; method: string; path: string; input?: unknown }
@@ -50,9 +48,14 @@ const recordingClient = (calls: ClientCall[], answers: Partial<CliClient> = {}):
 });
 
 // A throwaway owner-only folder, made on first read like the real one.
-const lazyDir = (): (() => string) => {
+const lazyDir = () => {
   let dir: string | undefined;
-  return () => (dir ??= mkdtempSync(join(tmpdir(), 'agentage-cli-')));
+  return {
+    get: () => (dir ??= makeTempFolder('agentage-cli-')),
+    remove: () => {
+      if (dir) removeTempFolder(dir);
+    },
+  };
 };
 
 const recorded = (options: TestCommandOptions) => {
@@ -78,14 +81,17 @@ export const commandContext = (options: TestCommandOptions): TestCommandContext 
   const { members, dbs } = testMembers(options, extension.id, 'cli');
   return {
     ...members,
-    close: dbs.close,
+    close: async () => {
+      await dbs.close();
+      dir.remove();
+    },
     ...{ extension, args: { ...options.args }, out, output, logs, spans, calls },
     log,
     span: createSpan(log, spans),
     user: options.user === undefined ? fixedUser : options.user,
     client: recordingClient(calls, options.client),
     get dir() {
-      return dir();
+      return dir.get();
     },
     get exitCode() {
       return out.exitCode;

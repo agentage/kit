@@ -19,7 +19,7 @@ export interface TestCommandContext extends CliContext {
   readonly spans: SpanRecord[];
   // Every ctx.client call in order; the answers come from options.client.
   readonly calls: ClientCall[];
-  // Closes the databases ctx.db() opened.
+  // Closes the databases ctx.db() opened and removes the temp folders of the context.
   close(): Promise<void>;
 }
 

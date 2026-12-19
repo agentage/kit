@@ -1,6 +1,7 @@
 import { lazyDatabase, type LocalDatabases } from '../database/local-databases.js';
 import { gitFolderOf } from '../database/git-database.js';
 import { openDatabase } from '../database/open-database.js';
+import { type PgliteHandle } from '../database/pglite-database.js';
 import { type DatabaseHandle } from '../database/sqlite-database.js';
 import { parseQualifiedKey } from '../manifest/qualified-key.js';
 import { databaseModes, databaseTypeOf, type Agentage } from '../shared/declared.js';
@@ -72,8 +73,12 @@ export const testDatabases = (
     return found;
   };
   const close = async () => {
-    for (const one of await Promise.allSettled(opened))
-      if (one.status === 'fulfilled') one.value.close();
+    const handles = (await Promise.allSettled(opened)).flatMap((one) =>
+      one.status === 'fulfilled' ? [one.value] : []
+    );
+    for (const handle of handles) handle.close();
+    // A PGlite handle only starts its end: the folder goes once `closed` did.
+    for (const handle of handles) if ('closed' in handle) await (handle as PgliteHandle).closed;
     temp.remove();
   };
   return { provider, close };

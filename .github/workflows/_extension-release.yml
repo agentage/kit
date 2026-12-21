@@ -13,6 +13,11 @@ on:
         description: 'true: ask npm before any tag whether this workflow is the publisher of each public package'
         type: boolean
         default: false
+      runner:
+        description: 'One runner label for the job (it needs Docker); a repo with a public package keeps a GitHub-hosted one, npm OIDC needs it'
+        type: string
+        required: false
+        default: ubuntu-latest
 
 permissions:
   contents: write
@@ -22,7 +27,7 @@ permissions:
 jobs:
   release:
     name: Images, records, packages of the changed extensions
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -66,8 +71,11 @@ jobs:
             (cd "$d" && npm ci --ignore-scripts && npm run verify)
             .github/scripts/app-sheet-colours.sh "${d%/}"
           done
+      # A prefix of its own: a self-hosted runner may not write the global one.
       - if: steps.hold.outputs.any == 'true'
-        run: npm install -g npm@11 # OIDC needs npm >= 11.5.1
+        run: |
+          npm install -g --prefix "$RUNNER_TEMP/npm11" npm@11 # OIDC needs npm >= 11.5.1
+          echo "$RUNNER_TEMP/npm11/bin" >> "$GITHUB_PATH"
       - if: steps.hold.outputs.any == 'true'
         env:
           GHCR_TOKEN: ${{ github.token }}

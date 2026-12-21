@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.30.9 `check` accepts `@agentage/components` `^0.28` in an app part, and the test databases of `createTestContext` remove their temp folders on close and on exit.
+
 Since 0.30.8 the manifest key `agentage.app.order` takes 0 to 10000 (it was 0 to 1000; the default stays 1000), so an app can sit after the apps with the default order (`docs/parts.md`).
 
 Since 0.30.7, a package that declares a git database (with no store, or a git store) gets the `git` binary and the writable `/data` volume in its images and in `up --docker`, and `ctx.dataDir` gives the folder (`docs/parts.md`, "Data folder"). `ctx.store.gitRoot` is as before. `createGithubApp` lets a part act as a GitHub App (`docs/extension-package.md`, "GitHub App helper"). A route takes `raw: true` to get `req.rawBody`, with `verifySignature` for a signed webhook, and `ctx.egress.env()` gives the proxy env for a child process (`docs/parts.md`).

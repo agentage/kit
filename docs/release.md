@@ -30,8 +30,8 @@ and a `ci-required` job that needs the called CI. Pin the call to a commit of th
 `# v` comment. The release uses the `@agentage/cli` of the lockfiles of the extensions that it
 releases, so no hand pin is needed.
 
-The release takes one optional input, `runner` (its one job, which needs Docker), `ubuntu-latest` by
-default. A repo with a public package keeps it GitHub-hosted: npm trusted publishing does not work on a
+The release takes the optional inputs `publisher-check` and `runner` (its one job, which needs Docker;
+`ubuntu-latest` by default). A repo with a public package keeps it GitHub-hosted: npm trusted publishing does not work on a
 self-hosted runner.
 
 The CI takes two optional inputs, `runner` (jobs with no Docker) and `docker-runner` (the `verify` and

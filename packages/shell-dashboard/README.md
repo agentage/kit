@@ -28,6 +28,8 @@ Since 0.7.0 the shell has three panels (tabs, account popover, settings), the ap
 
 Since 0.7.1 a row of the navigation drawer on a phone takes a tap, and the account name fits in its popover.
 
+Since 0.7.8 the app menu has four more icons: `list-checks`, `funnel`, `git-pull-request` and `badge-check`.
+
 Since 0.7.7 the user can reorder the apps in the left panel (drag, or Alt+Arrow on a focused row); the shell stores the order and applies it on the next visit.
 
 Since 0.7.6 the icon of an app row shows in the colour of its extension (manifest `color`) at 18 px.

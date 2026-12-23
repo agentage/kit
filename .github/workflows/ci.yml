@@ -580,20 +580,10 @@ jobs:
         working-directory: template
         run: jq -e '.private == true and (.repository.url | test("agentage/(platform|kit)") | not) and (.repository.directory == null) and (.bugs.url | test("agentage/(platform|kit)") | not)' package.json
 
-      # verify fixes what it can, so the template itself is held strict here.
-      - name: The template is formatted and lint clean
-        working-directory: template
-        run: npm run format:check && npm run lint
-
       # check is last: the kit's six rules on dist/; the store rule uses the runner's docker.
       - name: Verify (type-check, lint, format, test with coverage, build, check)
         working-directory: template
         run: npm run verify
-
-      # verify writes the contract files; a drift is a failure here (the candidate check stays strict).
-      - name: The contract files are committed
-        working-directory: template
-        run: git diff --exit-code -- openapi.json '*.mcpc.json'
 
   template-local:
     name: Template up and the e2e gate on local

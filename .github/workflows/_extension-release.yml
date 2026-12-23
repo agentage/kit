@@ -63,13 +63,42 @@ jobs:
           echo "any=$([ "${#keep[@]}" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "folders=${keep[*]}" >> "$GITHUB_OUTPUT"
 
-      - name: Install and verify each extension (its own lockfile)
+      # The cli is the one in the lockfiles of the kept folders; with several versions the highest runs.
+      - name: Install each extension (its own lockfile) and pick the release cli
+        id: cli
         if: steps.hold.outputs.any == 'true'
+        env:
+          FOLDERS: ${{ steps.hold.outputs.folders }}
         run: |
           set -euo pipefail
-          for d in extensions/*/; do
-            (cd "$d" && npm ci --ignore-scripts && npm run verify)
-            .github/scripts/app-sheet-colours.sh "${d%/}"
+          best=''; top=''
+          for d in $FOLDERS; do
+            (cd "$d" && npm ci --ignore-scripts)
+            v=$(jq -r .version "$d/node_modules/@agentage/cli/package.json")
+            echo "$d: @agentage/cli $v"
+            if [ -z "$top" ] || [ "$(printf '%s\n%s\n' "$top" "$v" | sort -V | tail -1)" = "$v" ]; then top=$v; best=$d; fi
+          done
+          echo "release cli: $top from $best" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "bin=$best/node_modules/.bin/agentage" >> "$GITHUB_OUTPUT"
+
+      # The list is the release's own plan (--dry-run); a plan that fails verifies every folder.
+      - name: Verify the extensions that this run releases
+        if: steps.hold.outputs.any == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLI: ${{ steps.cli.outputs.bin }}
+          FOLDERS: ${{ steps.hold.outputs.folders }}
+        run: |
+          set -euo pipefail
+          if ! { plan=$("$CLI" extension release --changed --dry-run --json) && dirs=$(jq -er '[.data.changed[].rel] | join(" ")' <<<"$plan"); }; then
+            echo "::warning::the release plan cannot be read: every extension is verified"
+            dirs=$FOLDERS
+          fi
+          if [ -z "$dirs" ]; then echo "No extension changed: nothing to verify." | tee -a "$GITHUB_STEP_SUMMARY"; fi
+          for d in $dirs; do
+            echo "verify: $d" | tee -a "$GITHUB_STEP_SUMMARY"
+            (cd "$d" && npm run verify)
+            .github/scripts/app-sheet-colours.sh "$d"
           done
       - if: steps.hold.outputs.any == 'true'
         run: | # OIDC needs npm >= 11.5.1; a user prefix needs no sudo
@@ -83,19 +112,9 @@ jobs:
       - name: npm takes this workflow as the publisher of each public package
         if: steps.hold.outputs.any == 'true' && inputs.publisher-check
         run: .github/scripts/npm-publisher-check.sh extensions/*/
-      # The cli is the one in the lockfiles of the kept folders; with several versions the highest runs.
       - name: Release the changed extensions with the cli of the lockfiles
         if: steps.hold.outputs.any == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          FOLDERS: ${{ steps.hold.outputs.folders }}
-        run: |
-          set -euo pipefail
-          best=''; top=''
-          for d in $FOLDERS; do
-            v=$(jq -r .version "$d/node_modules/@agentage/cli/package.json")
-            echo "$d: @agentage/cli $v"
-            if [ -z "$top" ] || [ "$(printf '%s\n%s\n' "$top" "$v" | sort -V | tail -1)" = "$v" ]; then top=$v; best=$d; fi
-          done
-          echo "release cli: $top from $best" | tee -a "$GITHUB_STEP_SUMMARY"
-          "$best/node_modules/.bin/agentage" extension release --changed
+          CLI: ${{ steps.cli.outputs.bin }}
+        run: '"$CLI" extension release --changed'

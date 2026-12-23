@@ -45,4 +45,10 @@ describe.skipIf(!hasJq)('the extension CI matrix row', () => {
   it('an empty uses list does not count', () => {
     expect(row({ uses: { owner: [] } })).toMatchObject({ localOnly: false });
   });
+
+  it('no store is an empty string, the value that picks the plain runner for verify', () => {
+    expect(row({}).store).toBe('');
+    expect(row({ parts: { store: 'postgres' } }).store).toBe('postgres');
+    expect(workflow).toContain("matrix.store == '' && inputs.runner || inputs.docker-runner");
+  });
 });

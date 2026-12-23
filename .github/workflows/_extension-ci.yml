@@ -27,12 +27,12 @@ on:
         type: boolean
         default: false
       runner:
-        description: 'One runner label for the jobs that need no Docker'
+        description: 'One runner label for the jobs that need no Docker (also verify of an extension with no store)'
         type: string
         required: false
         default: ubuntu-latest
       docker-runner:
-        description: 'One runner label for the jobs that use Docker (verify, local)'
+        description: 'One runner label for the jobs that use Docker (verify with a store, local)'
         type: string
         required: false
         default: ubuntu-latest
@@ -98,7 +98,8 @@ jobs:
     name: ${{ matrix.id }} verify and check
     needs: changes
     if: needs.changes.outputs.any == 'true'
-    runs-on: ${{ inputs.docker-runner }}
+    # No store, no Docker: only the store rule and the store tests use it.
+    runs-on: ${{ matrix.store == '' && inputs.runner || inputs.docker-runner }}
     timeout-minutes: 15
     strategy:
       fail-fast: false

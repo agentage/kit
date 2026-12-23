@@ -22,7 +22,7 @@ interface HealthOptions {
   now?: () => Date;
   // The test clock, shown only when it is not 1.
   clockRate?: number;
-  // Writes a health.changed event on a transition, never on every probe.
+  // Takes health.changed on a transition and health.checks on a fixed step, never a row for each probe.
   log?: Log;
 }
 
@@ -98,6 +98,29 @@ const changed = (
   log?.event('health.changed', fields, `health.changed ${from} to ${to}`);
 };
 
+// At most 289 events a day from one process, whatever the probe interval.
+export const CHECKS_EVENT_MS = 5 * 60_000;
+
+// An array, not a map: redaction masks by key name, and a check may be named signing-key.
+const checksFields = ({ status, parts, checks }: HealthBody['data']) => ({
+  'agentage.health.status': status,
+  'agentage.health.checks': Object.entries(checks)
+    .map(([name, state]) => `${name}=${state}`)
+    .sort(),
+  ...(parts ? { 'agentage.health.parts': parts } : {}),
+});
+
+// Sends on the first probe, then on the first probe of each step; a monotonic clock, so no jump counts.
+const checksEvents = (log: Log | undefined) => {
+  let sentAt: number | undefined;
+  return (data: HealthBody['data']): void => {
+    const now = performance.now();
+    if (sentAt !== undefined && now - sentAt < CHECKS_EVENT_MS) return;
+    sentAt = now;
+    log?.event('health.checks', checksFields(data), `health.checks ${data.status}`);
+  };
+};
+
 // Answers only on loopback: the container HEALTHCHECK and an operator on the node, never the gateway.
 export const createHealthHandler = (options: HealthOptions): RequestHandler => {
   const resolved: ResolvedHealth = {
@@ -107,6 +130,7 @@ export const createHealthHandler = (options: HealthOptions): RequestHandler => {
   };
   let last: HealthStatus | undefined;
   let lastChecks: Checks = {};
+  const sendChecks = checksEvents(options.log);
   return async (req, res) => {
     if (!isLoopback(req.socket.localAddress)) throw fail('NOT_FOUND', 'Not found');
     const body = await healthBody(resolved);
@@ -115,5 +139,6 @@ export const createHealthHandler = (options: HealthOptions): RequestHandler => {
     [last, lastChecks] = [to, checks];
     res.setHeader('Cache-Control', 'no-store');
     res.status(body.data.status === 'unavailable' ? 503 : 200).json(body);
+    sendChecks(body.data);
   };
 };

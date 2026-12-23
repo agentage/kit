@@ -46,6 +46,11 @@ describe('AGENTAGE_PARTS', () => {
     expect(h.parts).toEqual(['worker']);
     const health = (await (await server.fetch('/health')).json()) as { data: object };
     expect(health.data).toMatchObject({ parts: ['worker'], checks: { 'job:tick': 'ok' } });
+    const written = vi.mocked(process.stderr.write).mock.calls.map(([line]) => String(line));
+    const events = written.filter((line) => line.includes('"health.checks"'));
+    expect(events.map((line) => JSON.parse(line) as object)).toMatchObject([
+      { fields: { 'agentage.health.parts': ['worker'] } },
+    ]);
     for (const path of ['/api/all/ticks', '/mcp/all', '/app/all/'])
       expect((await server.fetch(path, { method: 'POST' })).status, path).toBe(404);
     await server.close();

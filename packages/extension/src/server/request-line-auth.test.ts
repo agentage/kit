@@ -57,7 +57,8 @@ describe('http row on a refusal', () => {
     await probe();
     status = 'ok';
     await probe();
-    expect(recorded.lines).toMatchObject([
+    const rows = recorded.lines.filter((line) => line['event.name'] === 'health.changed');
+    expect(rows).toMatchObject([
       {
         'event.name': 'health.changed',
         'agentage.health.to': 'degraded',

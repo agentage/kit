@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.30.11 `/health` writes the event `health.checks` on its first probe, then at most once in 5 minutes: the name and the state of each check, with no error text (`docs/parts.md`, "Logs and spans"). You change no code for it.
+
 Since 0.30.10 `check` accepts any `@agentage/components` 0.x from 0.21 (`>=0.21.0 <1.0.0`) in an app part.
 
 Since 0.30.9 `check` accepts `@agentage/components` `^0.28` in an app part, and the test databases of `createTestContext` remove their temp folders on close and on exit.

@@ -35,10 +35,11 @@ jobs:
       - name: Verify (type-check, lint, format, test with coverage, build, check)
         run: npm run verify
 
-      - name: What verify changed is committed
+      # verify only checks; a file that a build step leaves behind would stop the release.
+      - name: Verify leaves the tree clean
         run: |
           git add -N .
-          git diff --exit-code || { echo '::error::commit what verify changed'; exit 1; }
+          git diff --exit-code || { echo '::error::verify left a change: run npm run fix, then commit or ignore the files'; exit 1; }
 
   local:
     # The name stays: a required check of the ruleset.

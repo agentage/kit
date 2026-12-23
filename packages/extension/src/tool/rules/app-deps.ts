@@ -4,7 +4,7 @@ import { type Finding } from '../check.js';
 
 const LIB = '@agentage/components';
 const OLD = '@agentage/design-system';
-const NEEDED = '^0.21 || ^0.22 || ^0.23 || ^0.24 || ^0.25 || ^0.26 || ^0.27 || ^0.28';
+const NEEDED = '>=0.21.0 <1.0.0';
 
 type Declared = Partial<Record<'dependencies' | 'devDependencies' | 'peerDependencies', object>>;
 
@@ -17,7 +17,7 @@ const specsOf = (pkg: ExtensionPackage, name: string): string[] => {
 
 const finding = (problem: string): Finding[] => [{ file: 'package.json', problem }];
 
-// The kit's app code imports the components (resizable-split, 0.21+), so the app part must declare them.
+// The app build takes its tokens from the components (0.21+); any later 0.x minor is accepted.
 export const componentsProblems = (pkg: ExtensionPackage): Finding[] => {
   const old = specsOf(pkg, OLD).length > 0;
   const specs = specsOf(pkg, LIB);

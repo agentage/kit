@@ -12,6 +12,7 @@ import {
 
 let host: Started | undefined;
 afterEach(async () => {
+  vi.restoreAllMocks();
   await host?.stop();
   host = undefined;
   closeUpstreams();
@@ -92,6 +93,8 @@ describe('the kit request line on the cloud app', () => {
   const SECRET = { cookie: 'better-auth.session_token=s1.sig', authorization: 'Bearer aga_x.jwt' };
 
   it('one line per request: method, route of the row id, status, ms; never a cookie or Authorization', async () => {
+    // The host document is a sampled route: 0 takes every read into the sample.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     const { host, lines, texts, routes } = await startWith(docOf('echo'));
     await host.call('/.well-known/agentage-host.json', { headers: SECRET });
     await host.call('/api/echo/x?id=42', { headers: SECRET });

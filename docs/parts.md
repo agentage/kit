@@ -241,6 +241,9 @@ spawn('git', ['clone', url, dir], { env: { ...gitEnv, ...ctx.egress.env() } });
 - `ctx.span(name, fn)` runs `fn` and writes one `span` row on the current agcid. The value and
   any throw pass through. It is on server parts and the cli.
 - Every request is one `http` row, every `tools/call` one `mcp` row, every job run one `job` row.
+- Machine routes (`/.well-known/*` and `/api/{id}/openapi.json`) are sampled: 1 of 1000 reads leaves a row.
+  A status of 400 or more, or a time over 1 s, always leaves a row.
+  A sampled row has `agentage.sample_rate` (0.001): divide a count by it. Other rows have no such field.
 - The agcid (the request id) comes from the `agcid` header or `traceparent`. Without either, the
   kit mints one.
 - `ctx.exit()` runs the normal SIGTERM shutdown once the current answer is sent. Part code never

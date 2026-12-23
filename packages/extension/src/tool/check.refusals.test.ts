@@ -93,41 +93,36 @@ describe('the app part needs the components', () => {
       )
     ).problems.map((p) => p.problem);
   const SWITCH =
-    '@agentage/design-system is replaced: switch the app part to @agentage/components ^0.21 || ^0.22 || ^0.23 || ^0.24 || ^0.25 || ^0.26 || ^0.27 || ^0.28';
+    '@agentage/design-system is replaced: switch the app part to @agentage/components >=0.21.0 <1.0.0';
 
   it('refuses an app part that declares neither', async () => {
     expect(await run(deps())).toEqual([
-      'the app part needs @agentage/components ^0.21 || ^0.22 || ^0.23 || ^0.24 || ^0.25 || ^0.26 || ^0.27 || ^0.28: declare it in dependencies, devDependencies or peerDependencies',
+      'the app part needs @agentage/components >=0.21.0 <1.0.0: declare it in dependencies, devDependencies or peerDependencies',
     ]);
   });
 
-  it('refuses a range below 0.21 or above 0.28 and accepts 0.21 to 0.28', async () => {
-    expect(await run(deps('^0.20.1'))).toEqual([
-      '@agentage/components ^0.20.1, the app part needs ^0.21 || ^0.22 || ^0.23 || ^0.24 || ^0.25 || ^0.26 || ^0.27 || ^0.28',
-    ]);
-    expect(await run(deps('^0.21.0'))).toEqual([]);
-    expect(await run(deps('0.21.0'))).toEqual([]);
-    expect(await run(deps('^0.22.0'))).toEqual([]);
-    expect(await run(deps('0.22.0'))).toEqual([]);
-    expect(
-      await run(deps('^0.21 || ^0.22 || ^0.23 || ^0.24 || ^0.25 || ^0.26 || ^0.27 || ^0.28'))
-    ).toEqual([]);
-    expect(await run(deps('^0.23.0'))).toEqual([]);
-    expect(await run(deps('0.23.0'))).toEqual([]);
-    expect(await run(deps('^0.24.0'))).toEqual([]);
-    expect(await run(deps('0.24.0'))).toEqual([]);
-    expect(await run(deps('^0.25.0'))).toEqual([]);
-    expect(await run(deps('0.25.0'))).toEqual([]);
-    expect(await run(deps('^0.26.0'))).toEqual([]);
-    expect(await run(deps('0.26.0'))).toEqual([]);
-    expect(await run(deps('^0.27.0'))).toEqual([]);
-    expect(await run(deps('0.27.0'))).toEqual([]);
-    expect(await run(deps('^0.28.0'))).toEqual([]);
-    expect(await run(deps('0.28.0'))).toEqual([]);
-    expect(await run(deps('^0.29.0'))).toEqual([
-      '@agentage/components ^0.29.0, the app part needs ^0.21 || ^0.22 || ^0.23 || ^0.24 || ^0.25 || ^0.26 || ^0.27 || ^0.28',
-    ]);
+  const refused = (spec: string) =>
+    `@agentage/components ${spec}, the app part needs >=0.21.0 <1.0.0`;
+
+  it.each([
+    '^0.21.0',
+    '0.21.0',
+    '^0.27.0',
+    '0.27.0',
+    '^0.29.0',
+    '0.40.2',
+    '^0.21 || ^0.22',
+    '>=0.21.0 <1.0.0',
+  ])('accepts %s', async (spec) => {
+    expect(await run(deps(spec))).toEqual([]);
   });
+
+  it.each(['^0.20.1', '^1.0.0', '>=0.21.0', '^0.20 || ^0.28', '*', 'latest'])(
+    'refuses %s',
+    async (spec) => {
+      expect(await run(deps(spec))).toEqual([refused(spec)]);
+    }
+  );
 
   it('tells an app part on the old library alone to switch', async () => {
     expect(await run(deps(undefined, '^0.20.1'))).toEqual([SWITCH]);
@@ -146,8 +141,6 @@ describe('the app part needs the components', () => {
     expect(report.warnings?.map((w) => w.problem)).toEqual([
       '@agentage/design-system is replaced by @agentage/components: remove it',
     ]);
-    expect(await run(deps('^0.20.0', '0.20.1'))).toEqual([
-      '@agentage/components ^0.20.0, the app part needs ^0.21 || ^0.22 || ^0.23 || ^0.24 || ^0.25 || ^0.26 || ^0.27 || ^0.28',
-    ]);
+    expect(await run(deps('^0.20.0', '0.20.1'))).toEqual([refused('^0.20.0')]);
   });
 });

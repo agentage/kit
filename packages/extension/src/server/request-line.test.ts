@@ -79,13 +79,14 @@ describe('request line', () => {
     ]);
   });
 
-  it('stays silent for /health', async () => {
+  it('writes no request line for /health, only its checks event', async () => {
     const { get, lines, requests } = await start();
     expect((await get('/health')).status).toBe(200);
     // A later request's line comes after any line /health would write.
     await get('/api/probe/items/1');
     await vi.waitFor(() => expect(requests()).toHaveLength(1), WAIT);
-    expect(lines.map((line) => line['http.route'])).toEqual(['/api/probe/items/:id']);
+    const written = lines.map((line) => line['event.name'] ?? line['http.route']);
+    expect(written).toEqual(['health.checks', '/api/probe/items/:id']);
   });
 
   it('an absurd agcid, x-client, agsid or traceparent never reaches a line unbounded', async () => {

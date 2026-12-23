@@ -246,6 +246,10 @@ spawn('git', ['clone', url, dir], { env: { ...gitEnv, ...ctx.egress.env() } });
 - `ctx.exit()` runs the normal SIGTERM shutdown once the current answer is sent. Part code never
   touches `process`.
 - `ctx.health(name, check)` adds a check to `/health`.
+- `/health` writes the event `health.checks` on its first probe, then at most once in 5 minutes. It
+  carries `agentage.health.status` (the worst state), `agentage.health.checks` (sorted strings
+  `name=state`) and, from a host process, `agentage.health.parts`. A state is `ok`, `degraded` or
+  `unavailable`. The event never carries an error text or an address. You write no code for it.
 
 ## Tests
 

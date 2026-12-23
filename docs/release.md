@@ -28,11 +28,12 @@ A repo of extensions calls `.github/workflows/_extension-ci.yml` and `_extension
 this repo instead of keeping its own copy. The caller keeps `on:`, `concurrency:`, `permissions:`
 and a `ci-required` job that needs the called CI. Pin the call to a commit of this repo with a
 `# v` comment. The release uses the `@agentage/cli` of the lockfiles of the extensions that it
-releases, so no hand pin is needed. The release input `runner` (default `ubuntu-latest`) sets the
+releases, so no hand pin is needed. It runs `verify` only in the folders that
+`release --changed --dry-run` lists (all of them when that plan fails). The release input `runner` (default `ubuntu-latest`) sets the
 runner label; it must have Docker. A private package skips npm, so only a public one needs a hosted runner.
 
-The CI takes two optional inputs, `runner` (jobs with no Docker) and `docker-runner` (the `verify` and
-`local` jobs). Each is one runner label, `ubuntu-latest` by default. A runner needs `git` and `jq`;
+The CI takes two optional inputs, `runner` (jobs with no Docker, with the `verify` of an extension
+with no store) and `docker-runner` (the `local` jobs and the `verify` of an extension with a store). Each is one runner label, `ubuntu-latest` by default. A runner needs `git` and `jq`;
 `docker-runner` also needs Docker with compose, `gh` and the Chromium OS libraries, and must be a fresh
 host for each job: the jobs start fixed container names and ports (ClickHouse on 8123) and leave them
 behind. Do not run pull requests from forks on a self-hosted runner: the jobs run code of the pull request.

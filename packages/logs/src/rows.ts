@@ -19,6 +19,8 @@ export interface HttpRow {
   // The MCP clientInfo.name an initialize sent (Q14).
   clientInfo?: string;
   admin?: WideAdmin;
+  // Set on a sampled row only: a reader divides its counts by it.
+  sampleRate?: number;
 }
 
 // A call let in by the plain admin scope: the extension it was minted for and the token id.
@@ -56,8 +58,11 @@ const wideFields = (admin?: WideAdmin): Fields =>
       }
     : {};
 
+// An http row slower than this is a warn row, and it is never sampled away.
+export const SLOW_MS = 1000;
+
 const httpLevel = (status: number, ms: number): Level =>
-  status >= 500 ? 'error' : status >= 400 || ms > 1000 ? 'warn' : 'info';
+  status >= 500 ? 'error' : status >= 400 || ms > SLOW_MS ? 'warn' : 'info';
 
 // Health probes leave no row (logs-events Q2).
 export const httpRow = (o: HttpRow): Row | null => {
@@ -72,6 +77,7 @@ export const httpRow = (o: HttpRow): Row | null => {
     ...(o.reason ? { 'agentage.auth.reason': o.reason } : {}),
     ...(o.status >= 500 ? { 'error.type': o.errorType ?? String(o.status) } : {}),
     ...(o.clientInfo ? { 'agentage.client_info': o.clientInfo } : {}),
+    ...(o.sampleRate ? { 'agentage.sample_rate': o.sampleRate } : {}),
     ...wideFields(o.admin),
   };
   const msg = `${o.method} ${route} ${o.status}`;

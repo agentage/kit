@@ -13,7 +13,7 @@ export {
 export { parseLine, type LineSource } from './parse-line.js';
 export { uuidv7 } from './uuidv7.js';
 export { createLogger, type Logger, type LoggerOptions, type RowContext } from './logger.js';
-export { type HttpRow, type JobRow, type McpRow, type Row } from './rows.js';
+export { SLOW_MS, type HttpRow, type JobRow, type McpRow, type Row } from './rows.js';
 export {
   createEventsClient,
   type EventsClientOptions,

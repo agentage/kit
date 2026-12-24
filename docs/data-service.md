@@ -1,6 +1,88 @@
-# Data service: postgres values and logins
+# The data service
 
-`POST /v1/db/:name/sql` serves a database whose cloud type in `data.json` is `postgres` as the app login of its service, bound to the `sub` of the user token (spec section 8). A read token opens `BEGIN READ ONLY`. A service with two postgres databases, a `global` one or a used `<owner>.<name>` one is `UNDECLARED`. Parameters are positional (`$1`).
+The data service holds the databases of the users of one app host. An extension never calls it by hand: `ctx.db()` of the kit is its client. It serves `sqlite`, `postgres` and `git` databases over HTTP inside the network of the host, and it is not reachable from the internet.
+
+The file `data.json` lists the services that may call it, and the databases of each one. A database that is not in the file is `UNDECLARED`.
+
+## Routes
+
+| Route                    | Key     | Token                                                 | Does                                                           |
+| ------------------------ | ------- | ----------------------------------------------------- | -------------------------------------------------------------- |
+| `GET /health`            | none    | none                                                  | the state of the service, with its version                     |
+| `POST /v1/db/:name/sql`  | service | read for `all` and `get`, write for `run` and `batch` | one SQL call on a `sqlite` or `postgres` database              |
+| `POST /v1/migrate/:name` | migrate | none                                                  | takes the migration files of a `sqlite` or `postgres` database |
+| `/v1/git/...`            | service | read for a fetch, write for a push                    | git over HTTP: see [Git](#git)                                 |
+
+### Headers
+
+| Header                    | Holds                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `x-agentage-service`      | the key of the calling service. The service key and the migrate key are two different keys.       |
+| `authorization`           | `Bearer aga_<exchange token>` of the user, with a life of 5 minutes or less. See [Doors](#doors). |
+| `x-agentage-admin-reason` | the admin door: why, 1 to 200 printable characters                                                |
+| `x-agentage-admin-user`   | the admin door: the id of the one other user                                                      |
+| `agcid`                   | the request id for the logs. The service makes one when it is absent.                             |
+
+### The SQL call
+
+```json
+{ "op": "all", "sql": "SELECT id, text FROM notes WHERE id > ?", "params": [10] }
+```
+
+| Key      | Type                           | Meaning                                                                                                                    |
+| -------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `op`     | `all`, `get`, `run` or `batch` | required. All rows, the first row, a change, or many changes in one transaction.                                           |
+| `sql`    | string                         | one statement, for every `op` but `batch`                                                                                  |
+| `params` | list, or object by name        | the values, 999 at most. `sqlite` takes `?` with a list or `:name` with an object; `postgres` takes `$1` with a list only. |
+| `steps`  | list of `{ sql, params }`      | the statements of a `batch`, 10,000 at most                                                                                |
+
+The answer is `{ "success": true, "data": ... }`:
+
+| `op`    | `data` on `sqlite`             | `data` on `postgres`         |
+| ------- | ------------------------------ | ---------------------------- |
+| `all`   | the list of rows               | the list of rows             |
+| `get`   | the first row, or `null`       | the first row, or `null`     |
+| `run`   | `{ changes, lastInsertRowid }` | `{ changes }`                |
+| `batch` | `null`                         | `{ results: [{ changes }] }` |
+
+A request body has 8 MiB at most. A reply has 10,000 rows and 16 MiB at most. One value has 16 MiB at most. [Values](#values) shows how a value looks in JSON.
+
+On `postgres` a call runs as the app login of its service, bound to the `sub` of the user token. A read token opens `BEGIN READ ONLY`. A service with two postgres databases, a `global` one or a used `<owner>.<name>` one is `UNDECLARED`.
+
+### The migrate call
+
+```json
+{ "files": [{ "name": "001-notes.sql", "sql": "CREATE TABLE notes (id INTEGER PRIMARY KEY)" }] }
+```
+
+- The body is the whole set of files of the database, in ascending order of their names. A name is `NNN-name.sql`.
+- It has 500 files at most, 1 MiB for a file and 8 MiB in all. The files of a `sqlite` set have 4 MiB together at most.
+- `sqlite`: the service runs the set on an empty file, then stores it. Each database of a user runs the new files at its next open. The answer is `{ stored, unchanged, version }`: two lists of names and the count of files.
+- `postgres`: the service runs the new files at once, one transaction each. The answer is `{ applied, version }`: a list of names and the name of the last file, or `null`.
+- A stored file is final. The same name with other content is a refusal.
+
+### Errors
+
+An error is `{ "success": false, "error": { "code", "message" } }`. A 429 and a 503 carry `Retry-After`.
+
+| Status | `code`                                                    | Cause                                                                                                                   |
+| ------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`                                        | the body is not a SQL call, a step or a migration set                                                                   |
+| 400    | `BAD_SQL`                                                 | a syntax error, no such table, a constraint, or names as parameters on `postgres`                                       |
+| 400    | `NO_TRANSACTION`                                          | `BEGIN`, `COMMIT` and the like: `batch` is the one transaction                                                          |
+| 400    | `BAD_NAME`                                                | the name of the database, a repo or a migration file                                                                    |
+| 400    | `BAD_MIGRATION`                                           | a `sqlite` file that fails on an empty database                                                                         |
+| 401    | `UNAUTHORIZED`, `TOKEN_ENDED`                             | no key, a wrong key, no token or a bad token; a token that ended                                                        |
+| 403    | `FORBIDDEN`                                               | the token is for another extension or a lower verb; a bad door header                                                   |
+| 403    | `NOT_ALLOWED`, `READ_ONLY`                                | a statement that the service refuses; a change with a read token                                                        |
+| 404    | `UNDECLARED`                                              | `data.json` has no such database for the service, or the service does not serve it                                      |
+| 404    | `NO_REPO`                                                 | a fetch before the first push                                                                                           |
+| 409    | `MIGRATION_CHANGED` on `sqlite`, `CONFLICT` on `postgres` | a stored migration file with other content, or a new file that sorts before a stored one                                |
+| 411    | `VALIDATION_ERROR`                                        | a body with no `Content-Length`                                                                                         |
+| 413    | `TOO_LARGE`                                               | a body, a value, a list of parameters or a reply over its limit                                                         |
+| 413    | `QUOTA`                                                   | the database is over its size                                                                                           |
+| 429    | `BUSY`                                                    | 32 calls of the service are open, 2 migrate calls (1 on `postgres`), the body budget is full, or the database is locked |
+| 503    | `UNAVAILABLE`                                             | the service cannot answer now, or a call took too long                                                                  |
 
 ## Settings
 
@@ -29,7 +111,9 @@ The image sets `NODE_ENV`, `PORT`, `VERSION`, `COMMIT_SHA` and `BUILD_TIME`. The
 | `AGENTAGE_DATA_BODY_TIMEOUT_MS`   | `30000`                  | the time a request body may take to arrive, up to 600000             |
 | `AGENTAGE_DATA_MAX_CONNECTIONS`   | `512`                    | the connections at once, up to 100000                                |
 
-A key file holds 32 to 256 hex digits. A missing key, a short key or a repeated key stops the start. The memory rule of the SQLite processes is `processes * limit + 192 <= 1024` MB. The default limit is `min(208, floor((1024 - 128 - 64) / processes))` MB. `AGENTAGE_DATA_TEST_NO_CAP=1` turns the limit off for a test: do not set it in an image of the estate. The settings of the logins are in Logins, and the limits of git are in Git.
+A key file holds 32 to 256 hex digits. A missing key, a short key or a repeated key stops the start. The memory rule of the SQLite processes is `processes * limit + 192 <= 1024` MB. The default limit is `min(208, floor((1024 - 128 - 64) / processes))` MB.
+
+`AGENTAGE_DATA_TEST_NO_CAP=1` turns the limit off for a test: do not set it in an image of the estate. The settings of the logins are in Logins, and the limits of git are in Git.
 
 ## Values
 
@@ -55,7 +139,9 @@ A sqlite integer follows the `int8` row: a number inside the safe integer range,
 | `AGENTAGE_DATA_SECRETS_DIR` | `/run/secrets` | `owner/<service>`: the owner URL of the service's database; `app/<service>`: the app login password; `guard`: the `agentage_guard` password; `admin/<service>`: the password of the admin login |
 | `AGENTAGE_DATA_PG_MIGRATE`  | `on`           | `on` turns on `POST /v1/migrate/:name` for postgres databases; `off` refuses it                                                                                                                 |
 
-The app URL is the owner URL with the login `<owner>__a`; the control URL is the owner URL with `agentage_guard`. Both are read at the first call of a service, again every 5 minutes (5 seconds after a missing file), and again after a rejected password. A missing file is `UNAVAILABLE` for that service only. Five user calls of one database run at a time; the sixth is `BUSY`. Two admin calls run beside them. `/health` is `degraded` while a control connection is lost, and after a failed guard install or catalog check.
+The app URL is the owner URL with the login `<owner>__a`; the control URL is the owner URL with `agentage_guard`. Both are read at the first call of a service, again every 5 minutes (5 seconds after a missing file), and again after a rejected password. A missing file is `UNAVAILABLE` for that service only.
+
+Five user calls of one database run at a time; the sixth is `BUSY`. Two admin calls run beside them. `/health` is `degraded` while a control connection is lost, and after a failed guard install or catalog check.
 
 The catalog check also refuses a login that is not a plain role. Such a login is superuser, bypasses RLS, can create roles or databases, replicates, or is a member of another role. A grant on a sequence to a login must be `USAGE` only.
 
@@ -72,17 +158,29 @@ A database whose cloud type in `data.json` is `git` is a folder of bare repos fo
 | `GET /v1/git/:name`                                             | read          | the named repos of the caller that hold a ref              |
 | `DELETE /v1/git/:name/:repo`                                    | write         | the named repo goes, with its folder; `204`                |
 
-The four git routes above serve `repo.git`, in the folder of the database. Each of the four git routes has a second form for a named repo of the same database: `/v1/git/:name/:repo/repo.git/...`. That repo is at `<dataDir>/<user>/<ext>/git/<name>/<repo>/repo.git`. One named repo is one set of data of the user, as one vault. A repo name is a plain folder name: a letter or digit first, then letters, digits, `_` or `-`, 64 at most. Any other name is `BAD_NAME`, and no record is written.
+The four git routes above serve `repo.git`, in the folder of the database. Each of the four git routes has a second form for a named repo of the same database: `/v1/git/:name/:repo/repo.git/...`. That repo is at `<dataDir>/<user>/<ext>/git/<name>/<repo>/repo.git`. One named repo is one set of data of the user, as one vault.
 
-`GET /v1/git/<name>` answers `{ success: true, data: [names] }`: the named repos of the caller that hold a ref, sorted. It reads the folders of the repos and starts no git. A repo that a refused push left empty has no ref, so the list does not name it. `DELETE /v1/git/<name>/<repo>` removes one named repo with its folder and answers `204`, also when the repo is not there. A drop is `BUSY` while a push of that database runs. The repo of the database itself is never listed, and it cannot be dropped there: `delete-user` removes a user.
+A repo name is a plain folder name: a letter or digit first, then letters, digits, `_` or `-`, 64 at most. Any other name is `BAD_NAME`, and no record is written.
+
+`GET /v1/git/<name>` answers `{ success: true, data: [names] }`: the named repos of the caller that hold a ref, sorted. It reads the folders of the repos and starts no git. A repo that a refused push left empty has no ref, so the list does not name it.
+
+`DELETE /v1/git/<name>/<repo>` removes one named repo with its folder and answers `204`, also when the repo is not there. A drop is `BUSY` while a push of that database runs. The repo of the database itself is never listed, and it cannot be dropped there: `delete-user` removes a user.
 
 The service key and the user token are the same two headers as on the SQL route. The admin door (Doors) takes both services, the list and the drop. Only smart HTTP is served: any other path or `service` is refused. Protocol v2 is used for a fetch only when the `Git-Protocol` header is exactly `version=2`.
 
-Each request starts one `git upload-pack --stateless-rpc` or `git receive-pack --stateless-rpc` with a fixed argument list, no shell input, an environment built from nothing (no system or user config, an empty `HOME`), and a kernel data limit (`ulimit -d`). The service writes the repo config; every setting is also given on each start, so no hook runs, no alternates are used, objects are checked (`fsckObjects`), a push that is not a fast-forward is refused, and a fetch gets only objects that a ref reaches.
+Each request starts one `git upload-pack --stateless-rpc` or `git receive-pack --stateless-rpc` with a fixed argument list and no shell input. The environment is built from nothing: no system or user config, and an empty `HOME`. Each process has a kernel data limit (`ulimit -d`).
 
-A database with `force: true` in `data.json` admits a push that is not a fast-forward, only to `refs/heads/main` of the repo of the database, as the one command of the push. Any other ref and any named repo keep the refusal. The service writes one audit record for each such update that it accepts: the user, the database, the repo, the ref and the two commit ids. A client that passes a lease, `--force-with-lease=<ref>:<value>`, stops before the push when the head moved. The service cannot tell a push with `-f` from a lease, because git sends the current head as the old value with both. So the lease is a rule of the client, not of the service.
+The service writes the repo config, and it gives every setting again on each start. So no hook runs and no alternates are used. Objects are checked (`fsckObjects`), and a push that is not a fast-forward is refused. A fetch gets only objects that a ref reaches.
 
-Such a database collects what a replaced state leaves behind. Before each push, the service packs the objects that a ref reaches into one new pack. It removes the other objects when they are older than ten minutes. The new pack gets the time of the sweep. So a replaced state keeps its objects for ten minutes, twice the time of one git process. A fetch that started before the replacement still finds them. When the room is under the push limit, the service removes all the other objects, so that the push fits.
+A database with `force: true` in `data.json` admits a push that is not a fast-forward. It must be the one command of the push, to `refs/heads/main` of the repo of the database. Any other ref and any named repo keep the refusal.
+
+The service writes one audit record for each such update that it accepts: the user, the database, the repo, the ref and the two commit ids. A client that passes a lease, `--force-with-lease=<ref>:<value>`, stops before the push when the head moved.
+
+The service cannot tell a push with `-f` from a lease, because git sends the current head as the old value with both. So the lease is a rule of the client, not of the service.
+
+Such a database collects what a replaced state leaves behind. Before each push, the service packs the objects that a ref reaches into one new pack. It removes the other objects when they are older than ten minutes. The new pack gets the time of the sweep.
+
+So a replaced state keeps its objects for ten minutes, twice the time of one git process. A fetch that started before the replacement still finds them. When the room is under the push limit, the service removes all the other objects, so that the push fits.
 
 | Limit                     | Value                                                                                       | Setting                        |
 | ------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------ |
@@ -101,7 +199,9 @@ A full process cap, or a second push to a database while one runs (also into ano
 
 User data belongs to the user. A call opens it through one of three doors; only the admin door crosses from one user to another, and each crossing leaves a record. The admin door is open for `sqlite`, `postgres` and `git`. The system door is open for a global `sqlite` database of a service with the system grant only. A call with no token is 401 on any other database.
 
-On `postgres` an admin call runs as the admin login of the service. That login passes both policies, so the call reaches every row of the extension's tables. The record names the user of the header. The service does not check that user against the rows that the SQL touches. So the SQL of the extension must name the user. The door is on only where the estate mounts `admin/<service>`: without it, the call is `UNAVAILABLE`.
+On `postgres` an admin call runs as the admin login of the service. That login passes both policies, so the call reaches every row of the extension's tables. The record names the user of the header. The service does not check that user against the rows that the SQL touches. So the SQL of the extension must name the user.
+
+The door is on only where the estate mounts `admin/<service>`: without it, the call is `UNAVAILABLE`.
 
 On `git` an admin call serves the repo of the named user, to fetch and to push. Each HTTP request of git writes its own record, before the service opens the repo. The `op` is the git service and the `route` is the request line, so a clone or a push leaves two records or more. A refused record leaves the folder of the user untouched.
 
@@ -111,68 +211,22 @@ On `git` an admin call serves the repo of the named user, to fetch and to push. 
 | system | service key, `system: true` for the service in `data.json`, and no `authorization` header                                                                                         | `<dataDir>/_global/<ext>/sqlite/<name>/db.sqlite` of a `global` database only; any other call with no token is 401 |
 | admin  | service key, an `xt_` token with scope `<ext>:admin` (only auth mints it), `x-agentage-admin-reason` (1 to 200 printable characters), `x-agentage-admin-user` (one other user id) | `<dataDir>/<user>/<ext>/...` of the named user, after the audit record                                             |
 
-`x-agentage-for-user` is always 403: a call with no user token never names a user. A service with no system grant and no token gets 401, as before. The admin user header follows the `sub` rule (`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`), so `_global`, `..`, a path, an empty value, two values and the caller's own id are 403. The migrate route also takes a `global` sqlite database, so global data has a schema.
+`x-agentage-for-user` is always 403: a call with no user token never names a user. A service with no system grant and no token gets 401, as before. The admin user header follows the `sub` rule (`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`), so `_global`, `..`, a path, an empty value, two values and the caller's own id are 403.
+
+The migrate route also takes a `global` sqlite database, so global data has a schema.
 
 ### Audit record
 
-Before the data service opens any folder or file of the target user, it writes one row to the table `audit` of the postgres database `agentage_audit` (one for the estate, spec section 7). If the write fails, the call is 503 with a message that starts `NO_AUDIT` and nothing is opened (fail closed). The row holds `at`, `apphost`, `extension`, `database`, `type`, `admin_sub`, `jti`, `reason`, `target_user`, `op`, `route` and `agcid`; never SQL text, parameters or rows. One more record, `op` `force`, is written after a forced update of `refs/heads/main` in the default repo of a git database with force on (a push that is not a fast-forward): it is not fail closed (a failed write is logged and the push stays), the user door leaves `admin_sub` and `jti` empty, the admin door fills them, and `route` is `repo.git <ref> <old id> <new id>`. One log line `data.admin` carries the same fields without the reason.
+Before the data service opens any folder or file of the target user, it writes one audit row. The row goes to the table `audit` of the postgres database `agentage_audit`, one for the estate. If the write fails, the call is 503 with a message that starts `NO_AUDIT` and nothing is opened (fail closed).
 
-The writer URL (login `agentage_audit_writer`) is the file `audit` in `AGENTAGE_DATA_SECRETS_DIR`, read at each write. The estate makes the table (`AUDIT_TABLE_SQL` in `src/audit.ts`) and grants the writer `INSERT` only. No extension login and no route of the data service names that database, so an extension cannot read, change or remove a row through SQL, migrate or git.
+The row holds `at`, `apphost`, `extension`, `database`, `type`, `admin_sub`, `jti`, `reason`, `target_user`, `op`, `route` and `agcid`; never SQL text, parameters or rows.
+
+One more record, `op` `force`, is written after a forced update of a git database (`force: true`, above). It is not fail closed: a failed write is logged and the push stays. The user door leaves `admin_sub` and `jti` empty, and the admin door fills them. The `route` is `repo.git <ref> <old id> <new id>`.
+
+One log line `data.admin` carries the same fields without the reason.
+
+The writer URL (login `agentage_audit_writer`) is the file `audit` in `AGENTAGE_DATA_SECRETS_DIR`, read at each write. The estate makes the table (`AUDIT_TABLE_SQL` in `src/audit.ts`) and grants the writer `INSERT` only. No extension login and no route of the data service names that database. So an extension cannot read, change or remove a row.
 
 ## Operator commands
 
-Commands in the image, run by the estate operator on the stores node as `docker exec <container> ops <command>` (the entry is `packages/data/dist/ops.js`). They are not HTTP routes, so no extension can reach them. Each one reads `AGENTAGE_DATA_DIR` (default `/data`); archives go to stdout, messages to stderr. The copy is made in a temp folder under `TMPDIR` first, then streamed by `tar`.
-
-| Command                                                                  | Does                                                                                                                                                                      |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `export-user <user>`                                                     | a tar of `<user>/` across all extensions and types; git repos as bare repos; the postgres rows as JSON lines                                                              |
-| `snapshot`                                                               | the backup tar of every user, `_global` and `_migrations`: `<top>/<ext>/sqlite/<name>/db.sqlite`, `<top>/<ext>/git/<name>.bundle`, `<top>/<ext>/git/<name>/<repo>.bundle` |
-| `delete-user <user> --yes [--files-only] [--from <old repo> --ext <id>]` | the service closes the handles of the user, then the command removes the rows on postgres and `<data>/<user>/`; prints each with its count                                |
-| `delete-migration <ext> <name> <file> (--yes \| --dry-run)`              | removes the last stored migration file of one SQLite database, so the extension can post a corrected set                                                                  |
-
-- `snapshot` has the member layout that `scripts/backup-data-node.sh` of the estate checks (no dot part, no link). A repo with no ref has no bundle. A named repo of a git database is a bundle too, one folder deeper: `<top>/<ext>/git/<name>/<repo>.bundle`. A file or a folder that is gone when the walk lists it is left out, and the snapshot ends with exit 0. A name that goes while its part is copied can still end the snapshot with exit 1.
-- A git repo is exported as a bare repo: `git clone --mirror --no-local`, by `export-user` and by `snapshot`. `delete-user` prints each path with its bytes, then the total.
-- `<user>` has the rule of the token `sub`: `_global`, `_migrations`, `..`, a `/` or an empty name is refused. A symbolic link in place of the user folder is refused. A link or special file inside is skipped (export, snapshot) or removed as a link (delete), never followed. Dot names (`.deleted`, temp folders) are not copied.
-- The service stores the migrations of an extension in `<data>/_migrations/<ext>/<name>/`. A store that runs makes a staging folder `.stage-<uuid>` beside it. The start of the service removes each staging folder that is there: only a crash leaves one. A folder that cannot go stays, and the start names it in a warning.
-- `delete-migration` removes the last stored file of one SQLite database of one extension. A stored migration file is final: the migrate route answers 409 to the same name with other content. A stored file that fails in every database of the users makes each open of that database fail. The extension cannot replace the file, so the operator removes it, and the extension posts a corrected set.
-- Only the last stored file goes: `PRAGMA user_version` counts the files that ran and names none of them.
-- The command reads `user_version` of each holder: the global database, and the database of each user that has one. When a database ran the file, the command refuses and removes nothing. Post a new migration instead.
-- With the service running, the command closes the handles of each user that holds the database, over the ops socket. It releases each user at the end, also after a refusal. A parked user gets 503 for its calls from its own close to the end of the whole run. The first holder waits for the close of all the others. The text of the 503 is the same as for `delete-user`. The service knows the close and not the command that sent it, so its text names an operator command.
-- The service must be stopped when the global database of that name exists: the command refuses while it answers on its port.
-- `--dry-run` prints `user_version` of each holder and the line of what would go. Its verdict is the one of the real run. It removes nothing and parks nobody. Its read leaves `db.sqlite-shm` and an empty `db.sqlite-wal` beside each database, as the read of the real run does.
-- While a post of migrations is in flight, a `.stage-<uuid>` folder sits in the folder of the extension. The command refuses while one is there. A staging folder that a crash left stays until the next start of the service, and the command refuses until then. The dry run makes the same checks as the real run.
-- A holder that the first listing missed refuses the removal: nothing was parked or read of it. Run the command again. A stray entry beside the stored files is refused: the service refuses the whole folder while it is there.
-- A SQLite file is copied with the SQLite online backup, so a file that the service writes meanwhile gives a clean copy. A repo with alternates is refused, as in the service.
-- The rows of the user on postgres: each table of `public` is under the owned-table rule, so its column `owner` holds the user id. The commands reach the rows only in the container of the service. There they run as the admin login of each service (`admin/<service>`), the login of the admin door. Elsewhere each command says on stderr that the rows are not covered, and `delete-user` needs `--files-only`. When `data.json` names no postgres database, the commands say nothing of postgres.
-- `delete-user` removes the rows first, a child of a key before its parent. Each table is one statement of 10 s at most: when one fails, the files stay and the command exits 1. The tables that went stay removed. It prints one line by table with rows, as the table ends: a stop on a later table keeps the lines of the tables before. Each statement reads the whole table, because no index on `owner` comes with the rule of the kit. An index on `owner` in the migration of the extension is what helps a big table. With `--files-only` the rows stay, and the command says so. A user with rows and no folder gets `no files of <user>` after the lines of the rows. The rows are gone only when the removal of the folder itself fails after the rows went: fix the folder and run the command again. A link in place of the user folder is refused at the walk, before the close: the rows stay.
-- `export-user` writes the rows as JSON lines, one file by table: `<user>/<ext>/postgres/<database>/<table>.jsonl`. Each line is one row, a column by column, as postgres prints it. An ordinary table is read by itself: the rows of a child of an old-style `INHERITS` parent are in the file of that child. The folder `<user>/<ext>/postgres/<database>` and each file are written from new. The rows are read in pages of 100 at most: a page starts at one row and doubles while it stays under 4 MiB of text. The 4 MiB count bytes, as the reply cap does. A page over the reply cap of a call (16 MiB) is read again in two, down to one row. After a cut, the size of a page grows again: each page that passes adds one row. A page starts after the last row of the page before. The cursor keeps a row that a user writes meanwhile from shifting the others. The export is not one snapshot. A row updated after its page can be read again. A row written behind the cursor is left out. Each page reads the whole table. A page past the 10 s statement limit of a call ends the export with a time-out, for every user of that extension. A table whose name is not a file name stops the export before a folder goes. A place is written into a new folder beside its old export. The new folder takes its name when each table of the place is written. So a stop leaves the export that was there, and the folder of work goes. A stop still ends the export: `export-user` exits 1 with no archive, and the files are not exported either.
-- `delete-user` runs under `docker exec` while the service runs. The command walks the folder first: the walk only reads, and it can be long. Then it asks the service on the ops socket to close the handles of the user. From that moment the service refuses each call of that user with `UNAVAILABLE` (503). The close also waits for each postgres call and each git call of the user that passed the guard before the close. It waits inside the same 40 s. When a call is still running at the end of that time, the command fails and removes nothing, and the user is released. The command removes the rows and then the folder. After a success the user stays refused for the rest of the 10 minutes: an exchange token that was minted before the delete lives 5 minutes, and it must not write a new row. After a failure the command releases the user, so a retry and the user both work at once. Nothing goes before that close, so a refusal leaves the user as it was: the files and the rows. The walk runs while the service still serves the user. When the first walk found no folder, the command walks once more right after the close. A folder that a call in flight made then is removed with the rest. A file or a folder that goes during the walk counts 0 and is left out. A folder that goes between the walk and the removal prints no line of files. The service keeps the user in its memory only, for 10 minutes from its close. The user is free again when the command dies or fails. A removal that takes longer, or a restart of the service during the removal, ends the refusal before the end. So run the command when no deploy of the service runs. Remove a folder that takes longer than 10 minutes by hand. The service serves the user again once the refusal is over: a row or a file written then stays. The command removes the data and not the account: the user can write new data with a new token after the 10 minutes. After a success you need not run the command again. Run it again only when it exited with an error. The numbers of the report are those of the last walk.
-- The ops socket: the running service listens on `AGENTAGE_DATA_OPS_SOCKET` (default `/tmp/agentage-data-ops.sock`, a file of mode `0600` in the container). One line goes in and one line comes out, by connection. `close <user>` answers `closed <user>` when the handles of the user are closed. It answers `error <reason>` when a handle stays. From a `close` on, the service refuses each call of that user with `UNAVAILABLE` (503), until `release <user>`, which answers `released <user>`, or 10 minutes. So a caller sends `release <user>` after each answer but `closed`, and an operator can free a user by hand with that line. A line over 128 characters with no newline cuts the connection, with no answer.
-- With no socket the port check decides, as before: the command removes the folder at once when the port refuses the connection. It refuses when the port answers, or is not proven stopped, and nothing is on the socket. An image before the ops socket needs the old way. Scale the service to 0, then run the image once with the same bind: `docker run --rm --entrypoint ops -v /var/lib/agentage/data/<host>:/data <image> delete-user <user> --yes --files-only`. The port check cannot see a service in another container: stopping the service is the duty of the operator.
-- `split-git --from <bare repo> --ext <id> --dry-run` reads one shared bare repo of an extension and writes a report to stdout as JSON. It writes nothing else. The exit is 1 when a name is refused. It is 1 when a target is over the limits of the kit, or when the old repo does not fit one read.
-- The old repo comes from a bind: `docker exec <container> ops split-git --from /old/<repo> --ext <id> --dry-run`. It must be a bare repo outside the data folder. The check follows real paths, so a link into the data folder does not pass. The old repo can belong to another user: the command marks it as safe for git. Its files must be readable by the user of the image. The id of the extension follows the rule of the kit: lowercase letters, digits and `-`, a letter first, at most 32 characters, and not a name the platform owns.
-- Its refs have three forms. `refs/vaults/<u>/<v>/heads/*` and `refs/vaults/<u>/<v>/conflicts/*` go to the named repo `<v>` of the git database `vaults` of the user `<u>`. `refs/users/<u>/state` goes to `refs/heads/main` of the repo of the git database `state`.
-- The report counts the users, the vaults and the refs by kind. It gives one line by user. It names the first 50 refs that are left out, under `leftOutRefs`. The count of all of them stays under `leftOut`. A ref is left out when it has none of the three forms.
-- A named repo over 1000 refs, or a user over 1000 named repos, is over the limits of the kit. The report lists each one under `over`, one line by target and one by user. The count is on the old repo only. What a repo on the data folder holds is not counted.
-- A ref is refused when its user is not a user id of the data folder. It is refused when its vault is not a repo name of the kit. It is refused when its name is not a ref name of the kit, or over 200 characters. The report names each refused ref with its reason.
-- The list of refs is read in one command of at most 256 MiB of lines. A repo over that ends with a refusal, and nothing is written.
-- `--copy` puts each ref of the report into the repo of its user. It makes each repo as the service makes one. Then it fetches the refs and their objects from the old repo over the file protocol.
-- `--copy` writes nothing with a refused name, and nothing with a target over a limit of the kit. The dry run is the report of what the operator settles first.
-- `--copy` replaces the value of a ref of a repo of the plan. It removes a ref that the old repo no longer has. The guard below keeps a copy after the cut from putting an old ref in the place of one that the extension wrote.
-- A second read of the old repo ends the copy. The report counts the repos that the copy wrote and the differences. The exit is 0 with 0 differences. The exit is 1 when the old repo changed during the copy: run it again. A ref with a refused name that comes during the copy counts as a difference, and so does a target over a limit. The report lists at most 50 lines under `different` and 50 under `stale`. The count under `differences` covers all of them.
-- A repo that is as the old repo has it now gets no git call. So a second copy takes the delta only.
-- Each repo of the plan holds the value of its refs after the copy in `split-git.json`. An export and a snapshot hold refs and objects only, so a repo that comes back from a snapshot has no ledger. The copy writes the ledger again only when that repo is as the old repo has it now. A ref of that repo with a value older than the old repo is refused, as a value of another hand is. Before the cut such a repo holds a copy only. Remove its folder by hand, and the copy makes the repo and writes the refs again.
-- A ref moves or goes only when the last copy wrote its value, for the writes made before the run. A repo that no copy made is refused the same way. A repo that lacks a ref which the ledger names and the old repo still has is refused too. Run the copy while no extension writes to the repos of the split: before the cut, or with the data service of that host stopped. Each repo is read again right before its write. A ref that appeared there in the meantime refuses the run.
-- A link on the way to a repo of the split is refused, and the repo itself is not a link. The copy checks this for each repo that it writes or cleans, and the back-sync for each repo of the split. The way to the repo `state` of a user is `<user>/<ext>/git/state`, then `repo.git`. The way to a named repo is `<user>/<ext>/git/vaults`, then its folder `<name>`, then `repo.git`. So the copy never writes through a link into the folder of another user or outside the data folder. The path of the old repo (`--from`) is not checked for links: only its real path must be outside the data folder.
-- Both commands list the repos of the split first, and the listing refuses more. It refuses each link that has the name of a user or of a repo. The places are four: the data folder, `<user>/<ext>`, `<user>/<ext>/git` and `<user>/<ext>/git/vaults`. A link with another name there changes nothing. So no repo of the split is left out of the way back without a word.
-- A repo of the split that the old repo no longer feeds loses its refs, and a named repo its folder. Each one that loses a ref or its folder is named on stderr with its count of refs, and counted under `removed`. A named repo without a ledger keeps its folder, and the copy is refused. A repo that keeps its folder gets an empty ledger when its ledger still names a ref, so its refs can come back from the old repo. A copy refused because no repo of the plan is on the data folder comes before the first write, so such a ledger stays. The guard refuses when the old repo holds that ref again. Remove `split-git.json` in that repo by hand when the cut is not done.
-- A copy is refused while repos with a ledger are there and no repo of the plan is on the data folder. So an empty old repo, or that of another host, removes nothing. An old repo of another host that names a user of this host is not seen as wrong. Run the copy with the old repo of this host.
-- `--back-sync` is the way back of the cut. It reads the repos of the split and pushes their refs into the old repo, so the old image serves the extension again. The repos of the split are only read, and the old repo is written.
-- The mapping is the reverse of the copy. `refs/heads/main` of the state repo of user `<u>` goes to `refs/users/<u>/state`. `refs/heads/<name>` and `refs/conflicts/<rest>` of the named repo `<v>` of user `<u>` go to `refs/vaults/<u>/<v>/heads/<name>` and `refs/vaults/<u>/<v>/conflicts/<rest>`. A ref of a new repo with no place in the old layout, such as a tag, is left out. The report counts all of them under `leftOut` and names the first 50 under `leftOutRefs`.
-- The rule of one move has three cases. The old repo holds the value of the new ref, and the move is `same`: nothing is pushed. The old repo holds no such ref, and the ref is pushed. The old repo holds the value that the last copy wrote, and the ref is pushed with force: the new repo moved on after the cut. Any other move is refused: the cut is not done, or another hand wrote there.
-- The ledger `split-git.json` of a repo says what the last copy wrote. A repo without a ledger, one that comes back from a snapshot, is refused when the old repo holds another value.
-- The back-sync never removes a ref in the old repo. An old ref whose new ref no repo of the split holds is kept. The report counts each one under `kept` and names the first 50 under `keptRefs`. Old refs with a refused name or user are not reported here. The dry run of the copy reports them.
-- The back-sync reads each repo of the split once. A write that lands after that read is not in the old repo. Set the memory service to 0 replicas before the back-sync, and keep the data service up: the estate script runs the command in the running data container. Only the service key of memory and the admin door reach the git databases of `memory`, so with memory at 0 replicas no user write lands. Start the old image after the back-sync.
-- One refused move stops the command before the first push, and nothing is pushed. The report names each refused move, in the dry run and in the real run. A line on stderr gives the first one. `--dry-run` alone is the dry run of the copy.
-- The pushes go in the order of the repos of the split, one `git push` by repo that has a move to push. Each move goes with a lease on the value that the command read in the old repo. A write in the old repo after that read refuses the push. A push that git refuses stops the command with the exit 1, and the pushes that went stay. The report counts them under `pushed`. Run the command again: a second run pushes what is left only. The bind of the old repo must allow writes. The old repo belongs to another user, so the back-sync has to run as root. The push marks the exact real path of the old repo as a safe directory for `receive-pack`, and no other path. The files that it makes in the old repo belong to root then: give the old repo its owner back after the run.
-- `delete-user <user> --yes --from <old repo> --ext <id>` also removes the user from the old shared repo of the split, so a rollback cannot bring the user back. The two options come together, and the old repo must be outside the data folder (same check as `split-git`). The command deletes each old ref that the copy maps to that user (`refs/vaults/<user>/<vault>/heads|conflicts/...` and `refs/users/<user>/state`, the same pattern as the copy), also a vault that exists in the old repo only. No other ref is touched. Then it expires the reflogs and runs `git gc --prune=now` on the old repo, so the objects that only the user reached are gone. This is safe because the old repo is only a rollback copy and no service writes to it: run it with memory at 0 replicas or after the cut. It marks only the exact real path of the old repo as safe, and it needs the same uid as the back-sync (the old repo belongs to another user, and the files that git writes belong to root: give the old repo its owner back). A second run removes 0 refs and prunes again. The command prints `removed <n> refs of <user> from the old repo` and one JSON audit line `delete-user-old-repo` on stderr. With no `--from` the command removes the data of the user only, as before. When the old repo is not there, it says so and exits 0. The back-sync after a delete does not bring the user back, because the repos of the user are gone. The back-sync still never removes a ref: an old ref that no repo of the split holds, for example a dropped vault, stays under `kept`. Run `delete-user` with `--from` for each user that is deleted after the cut, before a rollback.
+`docker exec <container> ops <command>` exports, copies and deletes the data of users. [data-operator.md](data-operator.md) lists the commands.

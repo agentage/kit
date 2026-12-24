@@ -24,7 +24,7 @@ flowchart LR
   host -->|remote rows| core
   parts -->|ctx.db| data
   worker -->|ctx.db as a user| data
-  worker -->|runAs token| auth
+  worker -->|runAs token, cloud only| auth
 ```
 
 - The **router** of a cloud host reads [installation.json](installation.md) and forwards each path to a container of an extension. It changes the credential of the user into a short token for that one extension.
@@ -33,7 +33,7 @@ flowchart LR
 - An **extension** has [parts](parts.md). A part reads [ctx](ctx.md), never the environment.
 - The **data service** holds the databases of the users of one cloud host. Only the extensions of that host call it. See [data-service.md](data-service.md).
 - The **core host** is the one cloud host of an estate that other hosts ask for shared apis. A **remote row** of [installation.json](installation.md#keys) names such an api: the router forwards `/api/<id>/*` to the core host.
-- The **sign-in service** signs the user tokens. It is not in this repo. For `ctx.runAs`, a worker sends its actor key to this service and gets a token of the user (`actor-client.ts` in `packages/extension/src/auth`).
+- The **sign-in service** signs the user tokens. It is not in this repo. In the cloud, a worker that calls `ctx.runAs` sends its actor key to this service and gets a token of the user (`actor-client.ts` in `packages/extension/src/auth`). On a machine it asks for no token: the daemon adds the signed-in user to each database call (`run-as-local.ts`).
 - The **cli** (`agentage`, in [agentage/cli](https://github.com/agentage/cli)) bundles the daemon and the build tool. It creates, checks, runs and releases an extension.
 
 ## The packages

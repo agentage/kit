@@ -384,7 +384,7 @@
           }
         },
         "pages": {
-          "description": "Pages with no nav row: `/theming`, or `/components/*` for all below. An entry starts with `/`, has segments of `A-Z a-z 0-9 . _ ~ -`, and `*` only as the last segment. With the key, any path outside the root, `nav` and this list is a 404.",
+          "description": "Pages with no nav row: `/theming`, or `/components/*` for all below. An entry starts with `/`, has segments of `A-Z a-z 0-9 . _ ~ -` (never `.` or `..`), and `*` only as the last segment. With the key, any path outside the root, `nav` and this list is a 404.",
           "maxItems": 200,
           "type": "array",
           "items": {

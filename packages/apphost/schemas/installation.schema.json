@@ -1,0 +1,265 @@
+{
+  "$id": "https://agentage.io/schemas/installation.schema.json",
+  "title": "installation.json of a cloud app host",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "host": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "The name of the host, equal to its folder."
+    },
+    "core": {
+      "description": "Reserved: the program reads the core from `AGENTAGE_CORE_URL`.",
+      "type": "string",
+      "pattern": "^https:\\/\\/[a-z0-9.-]+$"
+    },
+    "program": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$",
+          "description": "The version of the running program, else the start is refused."
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "The app host program."
+    },
+    "shell": {
+      "description": "The shell at `/`. Without it the host has no shell.",
+      "type": "object",
+      "properties": {
+        "package": {
+          "type": "string",
+          "maxLength": 214,
+          "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*\\/)?[a-z0-9][a-z0-9._~-]*$",
+          "description": "A shell package that the program carries."
+        },
+        "version": {
+          "not": {}
+        },
+        "title": {
+          "description": "Reserved: the program accepts and ignores it.",
+          "type": "string",
+          "maxLength": 64
+        },
+        "home": {
+          "description": "Reserved: the program accepts and ignores it.",
+          "type": "string",
+          "pattern": "^\\/"
+        }
+      },
+      "required": [
+        "package"
+      ],
+      "additionalProperties": false
+    },
+    "primary": {
+      "description": "The row whose app is at `/` and whose api part answers the files at `/`. Needs `shell`.",
+      "type": "string",
+      "maxLength": 48,
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 48,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "The extension id. Each id is listed once."
+          },
+          "version": {
+            "description": "The exact release that runs.",
+            "type": "string"
+          },
+          "source": {
+            "not": {}
+          },
+          "enabled": {
+            "not": {}
+          },
+          "store": {
+            "description": "The store that the deploy gives the extension.",
+            "type": "string",
+            "enum": [
+              "postgres",
+              "git",
+              "clickhouse",
+              "sqlite"
+            ]
+          },
+          "track": {
+            "description": "For the release tooling: move `version` to each new release. The program ignores it.",
+            "type": "string",
+            "const": "latest"
+          },
+          "settings": {
+            "description": "Values for `agentage.settings` of the manifest. The deploy hands them to the part.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "expose": {
+            "description": "The parts that the router serves. A part not named is off.",
+            "type": "object",
+            "properties": {
+              "mcp": {
+                "description": "`public`: the router serves `/mcp/<id>`.",
+                "type": "string",
+                "enum": [
+                  "public",
+                  "internal"
+                ]
+              },
+              "api": {
+                "description": "`public`: the router serves `/api/<id>/*`.",
+                "type": "string",
+                "enum": [
+                  "public",
+                  "internal"
+                ]
+              },
+              "app": {
+                "description": "The app is in the shell, and its files are at `/app/<id>/*`.",
+                "type": "string",
+                "const": "public"
+              },
+              "pages": {
+                "description": "The pages part answers at `/`. One row of a host at most.",
+                "type": "string",
+                "const": "public"
+              }
+            },
+            "additionalProperties": false
+          },
+          "serviceIngest": {
+            "description": "Api paths below `/api/<id>` that take a service token as sent, with no exchange.",
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^\\/[a-z0-9/_-]*$"
+            }
+          },
+          "admin": {
+            "description": "A cookie session gets the plain admin token for this row. Needs `access.role`.",
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "description": "The extensions of the host, one row each."
+    },
+    "remotes": {
+      "description": "Ids whose `/api/<id>/*` the core host answers.",
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 48,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "The id. It is no row of this host."
+          },
+          "origin": {
+            "type": "string",
+            "const": "{core}",
+            "description": "The core host, as `AGENTAGE_CORE_URL` names it."
+          }
+        },
+        "required": [
+          "id",
+          "origin"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "accepts": {
+      "description": "Rows whose api takes an exchange token that another host forwards.",
+      "maxItems": 16,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 48,
+        "pattern": "^[a-z][a-z0-9-]*$"
+      }
+    },
+    "imports": {
+      "description": "Reserved, for widgets of other hosts: the program accepts and ignores it.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "The host that serves the widgets."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "The extension on that host."
+          },
+          "widgets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "description": "The names of the widgets."
+          }
+        },
+        "required": [
+          "from",
+          "id",
+          "widgets"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "access": {
+      "description": "Keeps the host for one auth role.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "const": "admin",
+          "description": "The auth role that gets the host."
+        },
+        "else": {
+          "type": "string",
+          "format": "uri",
+          "description": "The https page for any other signed-in user."
+        }
+      },
+      "required": [
+        "role",
+        "else"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "host",
+    "program",
+    "extensions"
+  ],
+  "additionalProperties": false
+}

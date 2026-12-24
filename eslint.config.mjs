@@ -21,6 +21,7 @@ export default [
       '**/coverage/**',
       '**/node_modules/**',
       'packages/extension/schemas/**',
+      'packages/apphost/schemas/**',
       'packages/widget/src/ds/styles.generated.ts',
       'packages/shell-dashboard/dist-e2e/**',
       'packages/shell-dashboard/.vendor/**',

@@ -27,10 +27,12 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "schemas",
     "!dist/**/*.test.*",
     "!dist/test-support"
   ],

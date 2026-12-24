@@ -26,7 +26,13 @@ The host serves `dist/*` at `/shell/*` (one mapping, `shellFileOf` in `scripts/b
 
 ### Content Security Policy
 
-`dist/index.html` carries its policy in a `<meta http-equiv="Content-Security-Policy">` tag, so every host that serves the page applies it: scripts, styles, fonts, images and connections come from the page origin only (`data:` for images and fonts), with no `unsafe-inline` and no `unsafe-eval`. The build (`scripts/csp.mjs`) adds the sha256 of each inline script, so an edit to an inline script cannot make the hash stale. An app entry, an app stylesheet or a `fetch` on another origin, or an injected `<style>` element, is refused: the browser console shows a "Content Security Policy" error and the page gets a `securitypolicyviolation` event. Set styles through `style` props (React) instead. A meta policy cannot set `frame-ancestors`; the edge sends `X-Frame-Options: DENY`.
+`dist/index.html` carries its policy in a `<meta http-equiv="Content-Security-Policy">` tag, so every host that serves the page applies it: scripts, styles, fonts, images and connections come from the page origin only (`data:` for images and fonts), with no `unsafe-inline` and no `unsafe-eval`.
+
+The build (`scripts/csp.mjs`) adds the sha256 of each inline script, so an edit to an inline script cannot make the hash stale.
+
+An app entry, an app stylesheet or a `fetch` on another origin, or an injected `<style>` element, is refused: the browser console shows a "Content Security Policy" error and the page gets a `securitypolicyviolation` event. Set styles through `style` props (React) instead.
+
+A meta policy cannot set `frame-ancestors`; the edge sends `X-Frame-Options: DENY`.
 
 ## Regions
 
@@ -117,7 +123,9 @@ sends the same session and discovery data a real host sends.
 
 - Signed in on a cloud host, the shell sends one `GET /api/platform/preferences?limit=200` (no app header, 4 s time-out). Until it settles (at most 4 s) the left panel is pending and the open app waits, so no row shows and then goes. A local or hybrid host sends nothing: the daemon has no preferences route.
 - Any failure (404 with no remote row, 401, 5xx, a time-out, a body that is not the list) shows every row, with no error and no second read. Nothing is written before a read succeeded.
-- The shell document `shell` holds `{ "enabled": { "<id>": false } }`. Such a row leaves the nav, the command list and the `/` redirect. Its URL shows "<Title> is off for you. Turn it on again in <manager title>.", not the app. No entry is on. The row of `marketplace` with `agentage.app.shell: ["extensions"]` is never hidden, and only that app gets `useAppShell().extensions`. With no such row installed the choices hide nothing, because this shell would have no way back.
+- The shell document `shell` holds `{ "enabled": { "<id>": false } }`. Such a row leaves the nav, the command list and the `/` redirect. Its URL shows "<Title> is off for you. Turn it on again in <manager title>.", not the app.
+  - An id with no entry is on. The row of `marketplace` with `agentage.app.shell: ["extensions"]` is never hidden, and only that app gets `useAppShell().extensions`.
+  - With no such row installed the choices hide nothing, because this shell would have no way back.
 - Each app gets its own document through `useAppPreferences()` (`packages/shell-core/src/host/preference-ports.ts`).
 
 ## App order

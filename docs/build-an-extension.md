@@ -60,7 +60,9 @@ A signed-in admin on the cloud app host `admin.agentage.io` gets a 5-minute exch
 
 ## 4. The app part
 
-`src/app/index.tsx` default-exports one React component. Call the own api with `useAppHost().api<T>(path, init?: RequestInit)` from `@agentage/extension/app`. The path is under `/api/<id>`. It returns the envelope `data`, or throws an error with `code` and `status`. Raw `fetch` in `src/app` is a lint error. `useAppHost().fetch(path, init?)` calls the same api and returns the `Response`, for a body that is not the envelope. Send a JSON body with its content type (a `GET` needs no `init`). This screen saves a setting with the `PUT` route above:
+`src/app/index.tsx` default-exports one React component. Call the own api with `useAppHost().api<T>(path, init?: RequestInit)` from `@agentage/extension/app`. The path is under `/api/<id>`. It returns the envelope `data`, or throws an error with `code` and `status`. Raw `fetch` in `src/app` is a lint error.
+
+`useAppHost().fetch(path, init?)` calls the same api and returns the `Response`, for a body that is not the envelope. Send a JSON body with its content type (a `GET` needs no `init`). This screen saves a setting with the `PUT` route above:
 
 ```tsx
 import { useAppHost } from '@agentage/extension/app';
@@ -166,7 +168,8 @@ A page that has no navigation row is declared in `agentage.app.pages`, so `/them
 "agentage": { "app": { "title": "Docs", "nav": [ ... ], "pages": ["/theming", "/components/*"] } }
 ```
 
-- With the key (an empty list too), the known pages are the app root, each `path` in `nav` (flat items and group items) and each entry of `pages`; any other path is not a page: the router of an app host answers it with status 404 and the same shell page, which shows "Not found", and the docs shell shows the same page on a client move. `isKnownPage` of `@agentage/extension/host` gives the answer. Api routes, static files and the files of the app (`/llms.txt`, `.md` mirrors, `robots.txt`, `sitemap.xml`) are not page paths.
+- With the key (an empty list too), the known pages are the app root, each `path` in `nav` (flat items and group items) and each entry of `pages`; any other path is not a page: the router of an app host answers it with status 404 and the same shell page, which shows "Not found", and the docs shell shows the same page on a client move.
+  - `isKnownPage` of `@agentage/extension/host` gives the answer. Api routes, static files and the files of the app (`/llms.txt`, `.md` mirrors, `robots.txt`, `sitemap.xml`) are not page paths.
 - With no key, every path is a page (free routes, for an app that shows its own paths) and the status is as before.
 - A trailing slash and the query of a request do not change the answer.
 
@@ -248,7 +251,10 @@ export const ViewToggle = () => {
 - `data`: the document, `{}` when none is stored. `save(object)` sets those top-level keys; `save(fn)` gets the stored document and returns the whole new one. A save is one `PUT` with `If-Match`; when another tab or device wrote first (412), the shell runs the change again on the stored document and sends once more, then the promise rejects.
 - `ready` is `false` while the shell has no preferences: a host with no preferences route (the local daemon today), a failed read (404, 401, 5xx, 4 s time-out), or an older shell. Then `data` is `{}`, `save` rejects, and nothing is written. Keep a default for each key.
 - A document is at most 64 KiB as JSON; a user has at most 100 documents. A preference is the same on every host and machine of the user.
-- "Off for me": the shell document `shell` is `{ "enabled": { "<id>": false } }`. The shell hides that id's nav row; its URL shows "<Title> is off for you" in place of the app. It hides only: the extension stays installed and its api answers as before. Only the app of the id `marketplace` with `agentage.app.shell: ["extensions"]` gets `useAppShell().extensions` (`get(id)`, `set(id, true | false | null)`, `ready()`, `subscribe`), and its row is never hidden. On a host with no such app the choices hide nothing.
+- "Off for me": the shell document `shell` is `{ "enabled": { "<id>": false } }`. The shell hides that id's nav row; its URL shows "<Title> is off for you" in place of the app.
+  - It hides only: the extension stays installed and its api answers as before.
+  - Only the app of the id `marketplace` with `agentage.app.shell: ["extensions"]` gets `useAppShell().extensions` (`get(id)`, `set(id, true | false | null)`, `ready()`, `subscribe`), and its row is never hidden.
+  - On a host with no such app the choices hide nothing.
 - An app that imports `useAppPreferences` needs a shell of this kit or newer: an older shell has no such export, and the app does not load.
 
 ## 5. Share types
@@ -257,11 +263,19 @@ A part imports only its own folder and `src/lib/`. Put the code that parts share
 
 ## 6. Tests
 
-Tests sit beside the code in `src/<part>/`. The config files are the kit's presets (`@agentage/extension/config/eslint`, `vitest`, `prettier` and the tsconfig bases). The vitest floor is 70% for each of statements, branches, functions and lines. Branches fail first: every `?.`, `??`, `||` and `if` adds a branch that a test must reach. Do not write a fallback that no test reaches, return early while data loads, and test one failure path of each handler and of the screen.
+Tests sit beside the code in `src/<part>/`. The config files are the kit's presets (`@agentage/extension/config/eslint`, `vitest`, `prettier` and the tsconfig bases). The vitest floor is 70% for each of statements, branches, functions and lines.
+
+Branches fail first: every `?.`, `??`, `||` and `if` adds a branch that a test must reach. Do not write a fallback that no test reaches, return early while data loads, and test one failure path of each handler and of the screen.
 
 - `vitest.config.ts` sets no `globals`: a new test file needs `import { describe, expect, it } from 'vitest'`.
-- `startTestServer({ create })` runs the api part in the real kit app with no token check. The caller is `usr_test` with the one scope `<id>:read`; the id comes from `package.json`. Pass `scopes` to run the real token check: the caller is `usr_test` with `<id>:<verb>` for each verb (`read`, `write`, `admin`). A missing scope is 403: `scopes: ['read']` on a `write` route gives 403. `caller: null` is anonymous: on a route with `read`, `write` or `admin` scope it answers 401 `UNAUTHORIZED`. `caller` and `scopes` together throw. To test the anonymous fallback (`req.caller?.sub ?? 'local'`), use a route with scope `public` or `optional`. A caller binds to one server: to test another caller, start another server. Each call runs `create` again, so tests share no state. Call `close()` after. `startTestMcp({ create })` does the same for the mcp part.
-- The app part: import `cleanup`, `click`, `mount`, `pick` and `type` from `@agentage/extension/app/test-host`, call `afterEach(cleanup)`, and start the file with `// @vitest-environment jsdom` (see `src/app-part.test.tsx`). A recorded call has `id`, `path`, `method`, `headers` and `body` (parsed JSON). The `path` is relative to the api: `/prefs`, not `/api/<id>/prefs`. `reply` is a function of the call; the value it returns is wrapped in the `{ success, data }` envelope unless it is a `Response`. To test a refused call, make `reply` throw an `Error`: the screen shows its message.
+- `startTestServer({ create })` runs the api part in the real kit app with no token check. The caller is `usr_test` with the one scope `<id>:read`; the id comes from `package.json`.
+  - Pass `scopes` to run the real token check: the caller is `usr_test` with `<id>:<verb>` for each verb (`read`, `write`, `admin`). A missing scope is 403: `scopes: ['read']` on a `write` route gives 403.
+  - `caller: null` is anonymous: on a route with `read`, `write` or `admin` scope it answers 401 `UNAUTHORIZED`. `caller` and `scopes` together throw.
+  - To test the anonymous fallback (`req.caller?.sub ?? 'local'`), use a route with scope `public` or `optional`. A caller binds to one server: to test another caller, start another server.
+  - Each call runs `create` again, so tests share no state. Call `close()` after. `startTestMcp({ create })` does the same for the mcp part.
+- The app part: import `cleanup`, `click`, `mount`, `pick` and `type` from `@agentage/extension/app/test-host`, call `afterEach(cleanup)`, and start the file with `// @vitest-environment jsdom` (see `src/app-part.test.tsx`).
+  - A recorded call has `id`, `path`, `method`, `headers` and `body` (parsed JSON). The `path` is relative to the api: `/prefs`, not `/api/<id>/prefs`.
+  - `reply` is a function of the call; the value it returns is wrapped in the `{ success, data }` envelope unless it is a `Response`. To test a refused call, make `reply` throw an `Error`: the screen shows its message.
 
 ```tsx
 import { type TestVerb, createTestContext, startTestServer } from '@agentage/extension';

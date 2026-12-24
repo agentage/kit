@@ -78,7 +78,9 @@ export function create({ out, args }: CliContext) {
 export const create = (ctx: PagesContext): PagesSite => ({ '/': versionPage(ctx) });
 ```
 
-`tokenIdOf(caller)` returns the token id (jti) of a verified bearer caller, in a tool handler and in a route handler alike, and `undefined` for a caller with none (null, a token with no jti, a test caller). It never returns the token, and the id cannot be set from outside the kit. For an exchange token that auth made from a personal token (`jti` `xt_`, `via` `pat`, the signed claim `pat`), it is the id of the personal token, and a revoke of that token refuses the exchange token too.
+`tokenIdOf(caller)` returns the token id (jti) of a verified bearer caller, in a tool handler and in a route handler alike, and `undefined` for a caller with none (null, a token with no jti, a test caller). It never returns the token, and the id cannot be set from outside the kit.
+
+For an exchange token that auth made from a personal token (`jti` `xt_`, `via` `pat`, the signed claim `pat`), it is the id of the personal token, and a revoke of that token refuses the exchange token too.
 
 A root route answers an exact path at `/` of the container, GET and HEAD only, with the body as it is:
 

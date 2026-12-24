@@ -5,6 +5,9 @@ import { ExposeSchema, PackageNameSchema, VersionSchema } from '@agentage/extens
 const NAME = /^[a-z][a-z0-9-]*$/;
 const MACHINE_ONLY = 'is for a machine only, not a cloud app host';
 
+// The JSON schema of a pipe shows its input only, so the pattern of the version is given by hand.
+const VERSION_PATTERN = z.toJSONSchema(VersionSchema).pattern;
+
 const required = (message: string) => (i: { input: unknown }) =>
   i.input === undefined ? message : undefined;
 const machineOnly = z.never({ error: MACHINE_ONLY }).optional();
@@ -14,7 +17,7 @@ const RowSchema = z.strictObject({
   version: z
     .string({ error: required('is required in a cloud app host') })
     .pipe(VersionSchema)
-    .describe('The exact release that runs.'),
+    .meta({ description: 'The exact release that runs.', pattern: VERSION_PATTERN }),
   source: machineOnly,
   enabled: machineOnly,
   store: z
@@ -78,7 +81,7 @@ const AccessSchema = z.strictObject({
   role: z.literal('admin').describe('The auth role that gets the host.'),
   else: z
     .url({ protocol: /^https$/, error: 'is an absolute https URL' })
-    .describe('The https page for any other signed-in user.'),
+    .meta({ description: 'The https page for any other signed-in user.', pattern: '^https://' }),
 });
 
 const ImportSchema = z.strictObject({

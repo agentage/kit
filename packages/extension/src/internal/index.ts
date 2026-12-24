@@ -189,3 +189,4 @@ export { DatabasesSchema, UsesSchema } from '../manifest/share.schema.js';
 export { startOn, startTestServer, type TestServer } from '../testing/test-server.js';
 export { KIT_VERSION } from '../tool/kit-version.js';
 export { CLOCK_RATE_ENV, parseClockRate } from '../worker/clock.js';
+export { jsonSchemaOf, schemaText } from '../schemas/json-schemas.js';

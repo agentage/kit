@@ -1,0 +1,95 @@
+# Changes of `@agentage/extension`
+
+What a user of the package sees, by version. The [releases](https://github.com/agentage/kit/releases) list every commit.
+
+## 0.30.13
+
+- An exchange token that auth made from a personal token keeps the id of that token (the signed claim `pat`). `tokenIdOf` returns it, and a revoke of the personal token refuses the exchange token too (`docs/parts.md`).
+
+## 0.30.12
+
+- The request log samples machine routes (`/.well-known/*` and `/api/{id}/openapi.json`): 1 of 1000 good, fast reads leaves a row, with `agentage.sample_rate`. Errors and slow reads always leave a row (`docs/parts.md`, "Logs and spans").
+
+## 0.30.11
+
+- `/health` writes the event `health.checks` on its first probe, then at most once in 5 minutes: the name and the state of each check, with no error text (`docs/parts.md`, "Logs and spans"). You change no code for it.
+
+## 0.30.10
+
+- `check` accepts any `@agentage/components` 0.x from 0.21 (`>=0.21.0 <1.0.0`) in an app part.
+
+## 0.30.9
+
+- `check` accepts `@agentage/components` `^0.28` in an app part, and the test databases of `createTestContext` remove their temp folders on close and on exit.
+
+## 0.30.8
+
+- The manifest key `agentage.app.order` takes 0 to 10000 (it was 0 to 1000; the default stays 1000), so an app can sit after the apps with the default order (`docs/parts.md`).
+
+## 0.30.7
+
+- A package that declares a git database (with no store, or a git store) gets the `git` binary and the writable `/data` volume in its images and in `up --docker`, and `ctx.dataDir` gives the folder (`docs/parts.md`, "Data folder"). `ctx.store.gitRoot` is as before.
+  - `createGithubApp` lets a part act as a GitHub App (`docs/extension-package.md`, "GitHub App helper"). A route takes `raw: true` to get `req.rawBody`, with `verifySignature` for a signed webhook, and `ctx.egress.env()` gives the proxy env for a child process (`docs/parts.md`).
+
+## 0.30.6
+
+- The api, mcp and worker part images of `build` and `up` also carry `migrations/` for a package that declares a database, so `up --docker` runs the migrations of its local databases with no store.
+
+## 0.30.5
+
+- The one container image carries `migrations/` for a package that declares a database (not only for a store that migrates), so the migrate job of a package with databases and no store has its sets to post.
+
+## 0.30.4
+
+- The manifest takes the optional key `agentage.app.shell` (`["extensions"]`), and `@agentage/extension/app` has `useAppPreferences` and `useAppShell().extensions`. Both are optional: an app without them is as before.
+
+## 0.30.3
+
+- A part refuses an actor token on its routes.
+
+## 0.30.2
+
+- `AGENTAGE_PARTS` (for example `worker`) makes the one image run only the named server parts, so the worker can run as its own service. An own worker (`parts.worker.own`) gets `git` and a `/work` folder in its image. Nothing changes without them.
+
+## 0.30.1
+
+- A plain `admin` scope on a session exchange token passes the route rules of an extension, and `coreAsCaller` in `@agentage/extension/core` calls the core as the caller. The worker part may ask for its own service, and `ctx.work` with `workPath` gives it a work folder.
+  - All of it is optional: nothing changes for an extension that does not use it.
+
+## 0.30.0
+
+- A part named in `system.parts` runs work for a user who granted the extension: `ctx.runAs(sub, { run }, fn)` and `ctx.grantFor(sub)` (`docs/extension-package.md`). In the cloud each SQL call carries a short actor token of auth, from the key in `AGENTAGE_ACTOR_KEY_FILE`; on the daemon it acts for the signed-in user only;
+  - `up --docker` gives a dev key and a grants file. `agentage extension check` warns about a user column in the shared store (`data-store-user`, allow per table with `agentage.hostData`) and refuses a global database with `share: write`.
+
+## 0.29.0
+
+- The manifest takes `agentage.icon` and `agentage.color`: the look of an extension, which goes into the release record, the discovery document and the row of the host document (`docs/parts.md`). A record without them is still valid.
+
+## 0.28.2
+
+- `agentage extension up --docker` serves `ctx.db()` per caller from a per-user volume: with `AGENTAGE_LOCAL_DB_DIR` beside an http dev issuer, each token `sub` gets its own SQLite, PGlite and git folders. `down --keep-data` keeps that volume too. See `docs/tool.md`.
+
+## 0.28.1
+
+- `agentage.app.pages` declares pages that have no `nav` row (paths with a leading `/`, a final `/*` allows all below); `isKnownPage` of `@agentage/extension/host` tells whether a path is a page of an app row. See `docs/build-an-extension.md`.
+
+## 0.28.0
+
+- The per-user data API is complete: the manifest key `databases` declares the databases of an extension, and `ctx.db()` opens them as SQLite, Postgres or git handles, in a local app host and through the data service (`docs/data-service.md`).
+  - A git database can declare `force: true`: the data service then admits a push that is not a fast-forward to `refs/heads/main` only, and audits each use. `admin(reason, { user })` reaches the data of one user, `agentage.app.nav` takes groups, and `migrate` posts the files of a Postgres database.
+
+## 0.27.0
+
+- The host document carries the top-level `primary`, and an api part can declare root routes: `ctx.rootRoute(path, { summary, produces }, render)` answers an exact path at `/` of the container with GET and HEAD, the body as it is.
+
+## 0.26.2
+
+- `migrate` stores the files of `migrations/sqlite/<name>/` of each own SQLite database in the data service, when the job gets `AGENTAGE_DATA_URL` and `AGENTAGE_DATA_MIGRATE_KEY_FILE` (`docs/part-image.md`, the migrate job). Its JSON line gains `sqlite`, the names of those databases.
+
+## 0.26.1
+
+- `check` accepts `@agentage/components` `^0.25` and `^0.26` in an app part, and the exact peer is 0.26.0.
+
+## 0.26.0
+
+- `ctx.db()` is a client of the data service in the cloud (SQLite, postgres and git types), and the local `ctx.db()` follows the same rules. Extensions name the kit `^0.26`.

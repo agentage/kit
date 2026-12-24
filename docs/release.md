@@ -72,8 +72,8 @@ run fails, stop and find the cause: never start a later step on a failed one.
 A version bump also changes every place that names it. Before the push, grep both repos for the old
 version strings.
 
-- `package.json` and `package-lock.json` (by script, see step 2), and the line "Since X.Y.Z" in the
-  package `README.md`.
+- `package.json` and `package-lock.json` (by script, see step 2), and a section for the new version
+  at the top of the package `CHANGELOG.md`.
 - The `@agentage/extension` peer and dev ranges of `packages/apphost/package.json`, and its exact pins
   of `@agentage/shell-dashboard` and `@agentage/shell-docs`.
 - The five fixtures `packages/apphost/fixtures/check/*/installation.json` (`program.version`): the

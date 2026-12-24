@@ -39,18 +39,19 @@ export function Echo() {
 export const widgets = { echo: Echo };
 ```
 
-A widget calls a tool of its own id in the form `{id}_{name}`. Since 0.7.0 the old two-underscore
-form is refused, like a tool of another id, with `FOREIGN_TOOL`.
+A widget calls a tool of its own id in the form `{id}_{name}`. The host refuses any other name
+with `FOREIGN_TOOL`.
 
 ```bash
 npx agentage-widget bundle   # writes dist/ui/{id}.js, widgets.json and the harness page
 ```
 
-Since 0.5.0, `Button` and `Card` take their look from `@agentage/components` (^0.22 since 0.7.1, ^0.27 since 0.7.2), not from
-`@agentage/design-system`.
-
 - Themes, the imports, the bundle output, the harness page and the rules:
   [docs/widget.md](https://github.com/agentage/kit/blob/master/docs/widget.md).
 - The whole kit: the [kit README](https://github.com/agentage/kit#readme).
+
+## Changes
+
+[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/widget/CHANGELOG.md) lists what each version changed.
 
 License: MIT

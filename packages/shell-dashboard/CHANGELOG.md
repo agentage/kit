@@ -1,0 +1,43 @@
+# Changes of `@agentage/shell-dashboard`
+
+What a user of the package sees, by version. The [releases](https://github.com/agentage/kit/releases) list every commit.
+
+## 0.7.8
+
+- The app menu has four more icons: `list-checks`, `funnel`, `git-pull-request` and `badge-check`.
+
+## 0.7.7
+
+- The user can reorder the apps in the left panel (drag, or Alt+Arrow on a focused row); the shell stores the order and applies it on the next visit.
+
+## 0.7.6
+
+- The icon of an app row shows in the colour of its extension (manifest `color`) at 18 px.
+
+## 0.7.5
+
+- An admin (`user.role` of `/shell/session`) on the cloud host `platform` or `admin` gets a "Switch view" select of the two in place of the host name; it opens the root of the other host. Everyone else sees the name as before.
+
+## 0.7.4
+
+- A cloud host shows its name right of the logo, in the nav head and the phone top bar: `host` of the host document with a capital first letter, such as "Admin" or "Platform". The daemon shows none.
+
+## 0.7.3
+
+- The shell reads `/api/platform/preferences` once and hides the apps that the user switched off. A host with no preferences api shows every app as before.
+
+## 0.7.2
+
+- The Hosts section of the settings and the Hosts button of the nav foot show in the desktop app only.
+
+## 0.7.1
+
+- A row of the navigation drawer on a phone takes a tap, and the account name fits in its popover.
+
+## 0.7.0
+
+- The shell has three panels (tabs, account popover, settings), the app API is smaller (`setMenu` replaces the menu region), and `agentage.app.nav` items take groups, a meta hint and a depth. This is a breaking change for an app that used the old nav and aside regions.
+
+## 0.5.0
+
+- The shell is built on `@agentage/components` (^0.22 since 0.6.2), not on `@agentage/design-system`. Since 0.6.3 the page has no sideways overflow while the aside is closed. Since 0.6.4 the shell takes its chrome from a shared core.

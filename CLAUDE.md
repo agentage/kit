@@ -20,6 +20,7 @@ docker-deploy, security, backend); this file only adds what the tree does not sa
 - Part image entry, port, `AGENTAGE_*` settings: `docs/part-image.md` (proof: `src/runtime/`, `src/auth/part-auth.ts`).
 - Host, daemon routes, limits, seal: `docs/part-image.md` "Host one extension" and `docs/daemon.md` (proof: `src/host/`, `packages/apphost/src/`).
 - Keys of the cloud `installation.json` and the rules across them: `docs/installation.md` (generated, proof: `packages/apphost/src/cloud-installation.ts`, `cloud-rules.ts`).
+- All `AGENTAGE_*` names: `docs/environment.md` (names generated; the meaning of a new one goes in `scripts/env-meanings.mjs`).
 - App host program: the router, request lines, security headers: `docs/apphost.md`.
 - Manifest, record, discovery, `/health` and envelope schemas: `packages/extension/schemas/*.json` (generated, never edit by hand).
 - Kit subpaths, the core client, check report JSON, secrets: `docs/extension-package.md`.
@@ -87,7 +88,7 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
 - `store/` the pg pool, migrations and seeds, the migrate entry `dist/store/migrate.js`, the
   in-process test store (PGlite, an optional peer)
 - `pages/`, `ui/` the static page helper and the ui file server; `command/` the cli part runner
-- `tool/` build, `check.ts` and `rules/` (the six conformance rules; `fixtures/` holds one
+- `tool/` build, `check.ts` and `rules/` (the seven conformance rules; `fixtures/` holds one
   base package and one overlay per rule, `npm run check:fixtures`), the per-part stage and recipe,
   the record extras, `up/` (compose, gateway,
   dev issuer, wait, down, token); exported as `@agentage/extension/tool`; it must not import the
@@ -99,7 +100,7 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
   folder), `main.ts` (the daemon child and the one container entry `dist/host/main.js`);
   exported as `@agentage/extension/host`. `internal/` the kit modules `@agentage/apphost` builds
   on (`@agentage/extension/internal`, not a public api)
-- `packages/apphost` `@agentage/apphost`, the app host program (J.4.3): `createDaemon`, the daemon
+- `packages/apphost` `@agentage/apphost`, the app host program: `createDaemon`, the daemon
   routes, the runner, one child per extension, `installation.json`; it imports the kit, never the reverse
 - `core-client/` `createCoreClient`, the one client of the core (market reads, logs send); it
   never throws, one deadline per call; exported as `@agentage/extension/core`

@@ -176,7 +176,7 @@ shows only while it is open.
 | `src/host/session-access.ts` | the session read once for the account area and every adapter: the user, the sign-in link back to this page, `signIn`, `signOut`, one session read for a burst of 401s                                                    |
 | `src/frame/view.ts`          | `platform` (`web`, `desktop`) and the live `layout` (`phone` below 760 px, `narrow` below 1100 px after the zoom); the dashboard sets the `desktop` class from it                                                        |
 
-The primary extension of a cloud host (D5) is a shell concern: a host with a shell names one
+The primary extension of a cloud host is a shell concern: a host with a shell names one
 primary extension. That extension overrides the default place of an app: its pages are at `/` and
 `/<page>`, and its api part answers the files at `/`. A host with no primary behaves as before.
 The dashboard shell reads no primary: `/` opens the first app as before, and the cloud host never

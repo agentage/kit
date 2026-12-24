@@ -24,7 +24,7 @@ node packages/extension/dist/tool/cli.js types [--check] [--owner <dir>]
 
 1. Validate the manifest and run the package's `npm run build`. With the app part, write
    `dist/app` (below).
-2. Run the six check rules (`tool/check.ts`, `tool/rules/`). Any problem stops the build before an
+2. Run the seven check rules (`tool/check.ts`, `tool/rules/`). Any problem stops the build before an
    image. A manifest problem stops the later rules.
 3. Build one image per part (pages, ui, api, mcp, worker), tagged
    `ghcr.io/agentage/{id}-{part}:{version}`.

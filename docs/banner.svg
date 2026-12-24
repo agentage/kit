@@ -43,7 +43,7 @@
   <text x="148" y="238" font-size="19" fill="#c9d1d9">the library every <tspan fill="#F59E0B" font-weight="700">agentage</tspan> extension</text>
   <text x="148" y="266" font-size="19" fill="#9aa4b2">is built on, and the app host program</text>
   <text x="148" y="306" font-size="13.5" font-family="JetBrains Mono, Consolas, monospace" fill="#8b949e">npx @agentage/cli extension create my-ext</text>
-  <text x="148" y="328" font-size="12.5" fill="#8b949e">five npm packages and the extension template, one repo</text>
+  <text x="148" y="328" font-size="12.5" fill="#8b949e">six npm packages and the extension template, one repo</text>
 
   <!-- card 1: your code -->
   <rect x="748" y="150" width="170" height="120" rx="13" fill="#11161f" stroke="#2a3140" stroke-width="1"/>

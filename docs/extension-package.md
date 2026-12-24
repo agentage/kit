@@ -111,7 +111,7 @@ warning; below the floor or above the running kit it is a problem:
   "id": "probe",
   "version": "0.4.0",
   "conforms": false,
-  "rules": ["manifest", "entries", "surface", "stack", "store", "sealing"],
+  "rules": ["manifest", "entries", "surface", "stack", "store", "sealing", "data"],
   "problems": [
     { "rule": "sealing", "file": "src/api/index.ts", "line": 7, "problem": "reads process.env" }
   ],

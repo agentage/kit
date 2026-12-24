@@ -26,43 +26,62 @@ import { WorkerPartSchema } from './worker-ask.schema.js';
 
 const CodePartSchema = z.union([
   z.boolean(),
-  z.strictObject({ entry: PackagePathSchema.optional() }),
+  z.strictObject({
+    entry: PackagePathSchema.optional().describe('Entry file, when not `./dist/<part>/index.js`.'),
+  }),
 ]);
 
-const StorePartSchema = z.union([StoreKindSchema, z.strictObject({ kind: StoreKindSchema })], {
-  error: `one of ${StoreKindSchema.options.join(', ')}`,
-});
+const StorePartSchema = z.union(
+  [StoreKindSchema, z.strictObject({ kind: StoreKindSchema.describe('The store kind.') })],
+  { error: `one of ${StoreKindSchema.options.join(', ')}` }
+);
 
 const ROUTED = ['pages', 'ui', 'app', 'api', 'mcp'] as const;
 
 const PartsSchema = z
   .strictObject({
-    pages: CodePartSchema.optional(),
-    ui: CodePartSchema.optional(),
-    app: z.boolean().optional(),
-    api: CodePartSchema.optional(),
-    mcp: CodePartSchema.optional(),
-    worker: z.union([z.boolean(), WorkerPartSchema]).optional(),
-    cli: CodePartSchema.optional(),
-    store: StorePartSchema.optional(),
+    pages: CodePartSchema.optional().describe('Static pages: a map of path to text or bytes.'),
+    ui: CodePartSchema.optional().describe('Widgets: custom elements on `@agentage/widget`.'),
+    app: z.boolean().optional().describe('A React page in the app shell. Needs `agentage.app`.'),
+    api: CodePartSchema.optional().describe('HTTP routes under `/api/<id>/`.'),
+    mcp: CodePartSchema.optional().describe('MCP tools, served as `<id>_<name>`.'),
+    worker: z
+      .union([z.boolean(), WorkerPartSchema])
+      .optional()
+      .describe('Jobs on a five-field cron.'),
+    cli: CodePartSchema.optional().describe('Terminal commands. Needs `agentage.commands`.'),
+    store: StorePartSchema.optional().describe('The store that `ctx.store` opens.'),
   })
   .refine((parts) => ROUTED.some((kind) => isOn(parts[kind])), {
     message: 'at least one routed part (pages, ui, app, api or mcp)',
   });
 
 const CommandSchema = z.strictObject({
-  name: CommandNameSchema,
-  summary: z.string().min(1).max(120),
+  name: CommandNameSchema.describe(
+    'The command: a lowercase letter, then lowercase letters, digits or `-`. Unique.'
+  ),
+  summary: z.string().min(1).max(120).describe('One line for the help text.'),
   args: z
     .array(
       z.strictObject({
-        name: CommandNameSchema,
-        type: ArgTypeSchema,
-        required: z.boolean().optional(),
-        description: z.string().min(1).max(200).optional(),
+        name: CommandNameSchema.describe(
+          'The argument: `ctx.args.<name>` and the option `--<name>`.'
+        ),
+        type: ArgTypeSchema.describe('The value is parsed to this type. A boolean is a flag only.'),
+        required: z.boolean().optional().meta({
+          description: '`false` allows a missing value. An absent boolean is always `false`.',
+          default: true,
+        }),
+        description: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe('Text for the help of the command.'),
       })
     )
-    .optional(),
+    .optional()
+    .describe('The arguments, in the order of their positions.'),
 });
 
 // An item under the app row in the shell's Apps list: a page of the app, relative to `/{id}/`.
@@ -94,15 +113,21 @@ export const AppPagePathSchema = z
   });
 
 export const AppNavItemSchema = z.strictObject({
-  title: z.string().min(1).max(40),
-  path: AppPathSchema,
-  icon: IconNameSchema.optional(),
+  title: z.string().min(1).max(40).describe('The text of the item or the group.'),
+  path: AppPathSchema.describe(
+    'The page, relative to `/<id>/`: segments of `A-Z a-z 0-9 . _ ~ -`, never `.` or `..`.'
+  ),
+  icon: IconNameSchema.optional().describe('A lucide icon name.'),
 });
 
 // A group of the docs shell navigation: a title row with its pages one level in (one level of groups).
 export const AppNavGroupSchema = z.strictObject({
-  title: z.string().min(1).max(40),
-  items: z.array(AppNavItemSchema).min(1).max(100),
+  title: z.string().min(1).max(40).describe('The text of the group.'),
+  items: z
+    .array(AppNavItemSchema)
+    .min(1)
+    .max(100)
+    .describe('Makes the entry a group (one level): it has `title` and `items` only.'),
 });
 
 export type AppNavItem = z.infer<typeof AppNavItemSchema>;
@@ -110,61 +135,99 @@ export type AppNavEntry = AppNavItem | z.infer<typeof AppNavGroupSchema>;
 
 // The app's own settings page, relative to `/{id}/`: an entry in the shell's settings dialog.
 export const AppSettingsSchema = z.strictObject({
-  title: z.string().min(1).max(40).optional(),
-  path: AppPathSchema,
+  title: z.string().min(1).max(40).optional().describe('The entry text, else the app title.'),
+  path: AppPathSchema.describe('The page, relative to `/<id>/`, with the rules of a nav path.'),
 });
 
 // The nav row of the app part; icon is a lucide icon name; nav lists items under the row.
 export const AppMetaSchema = z.strictObject({
-  title: z.string().min(1).max(40),
-  icon: IconNameSchema.optional(),
-  order: z.int().min(0).max(10000).optional(),
-  // Flat items, or groups of items; at most 40 entries, and 100 items in a group (a catalog: 10 groups, 90 pages).
+  title: z.string().min(1).max(40).describe('The text of the nav row.'),
+  icon: IconNameSchema.optional().describe('A lucide icon name, else `agentage.icon`.'),
+  order: z.int().min(0).max(10000).optional().meta({
+    description: 'Sorts the nav rows, then the title does. A high value puts the row last.',
+    default: 1000,
+  }),
   nav: z
     .array(z.union([AppNavItemSchema, AppNavGroupSchema]))
     .max(40)
-    .optional(),
-  // Pages with no nav row (paths like /theming, a final /* allows all below). When the key is there (an empty list too), a path outside the nav and this list is not a page.
-  pages: z.array(AppPagePathSchema).max(200).optional(),
-  // true: the shell lists the row in the first group, above Apps (a preinstalled extension).
-  pinned: z.boolean().optional(),
-  settings: AppSettingsSchema.optional(),
-  // The shell apis beyond the app's own: extensions = the user's switches (the marketplace).
-  shell: z.array(z.literal('extensions')).max(1).optional(),
+    .optional()
+    .describe('Entries under the nav row, shown before the app opens: items, or groups of items.'),
+  pages: z
+    .array(AppPagePathSchema)
+    .max(200)
+    .optional()
+    .describe(
+      'Pages with no nav row: `/theming`, or `/components/*` for all below. With the key, any path outside the root, `nav` and this list is a 404.'
+    ),
+  pinned: z.boolean().optional().meta({
+    description: 'Lists the row in the first group of the left panel, above Apps.',
+    default: false,
+  }),
+  settings: AppSettingsSchema.optional().describe(
+    "The app's own settings page: an entry under Extensions in the settings dialog."
+  ),
+  shell: z
+    .array(z.literal('extensions'))
+    .max(1)
+    .optional()
+    .describe(
+      "Gives the app the user's extension switches. Only for the id `marketplace` in an `@agentage/` package."
+    ),
 });
 
 const PART_NAMES = Object.keys(PartsSchema.shape) as [string, ...string[]];
 
 // The grant a part with no user request asks for: scopes on the own extension, and the parts that get it.
 export const SystemGrantSchema = z.strictObject({
-  scopes: z.array(z.string()).min(1, { error: 'at least one scope' }),
-  parts: z.array(z.enum(PART_NAMES)).min(1).default(['worker']),
+  scopes: z
+    .array(z.string())
+    .min(1, { error: 'at least one scope' })
+    .describe('`<id>:read` or `<id>:write` of the own id. Never `admin`, no repeat.'),
+  parts: z
+    .array(z.enum(PART_NAMES))
+    .min(1)
+    .default(['worker'])
+    .describe('The parts that get the grant. Only `worker` is accepted today.'),
 });
 
-const SystemSchema = z
-  .union([z.boolean(), SystemGrantSchema])
-  .describe(
-    'true: global data only. { scopes, parts }: a grant for the parts with no user request (a worker); default false'
-  );
+const SystemSchema = z.union([z.boolean(), SystemGrantSchema]).meta({
+  description:
+    'Work with no caller. `true`: global data only. The object asks for a grant, so a worker can call `ctx.runAs`.',
+  default: false,
+});
 
 // Tables of the store that name a user but hold host data (an audit row, a log), each with the reason.
 const HostDataSchema = z
   .record(z.string().regex(/^[a-z_][a-z0-9_]{0,62}$/), z.string().min(10).max(200))
   .describe(
-    'store tables that name a user but hold host data, with the reason; agentage extension check then does not warn (data-store-user)'
+    'Store tables that name a user but hold host data, each with the reason. The rule `data-store-user` then does not warn.'
   );
 
 const AgentageBaseSchema = z.strictObject({
-  id: ExtensionIdSchema,
-  parts: PartsSchema,
-  icon: IconNameSchema.optional(),
-  color: ColorSchema.optional(),
-  app: AppMetaSchema.optional(),
-  commands: z.array(CommandSchema).min(1).optional(),
-  settings: z.record(SettingKeySchema, SettingSchema).optional(),
-  secrets: z.array(SecretSchema).optional(),
-  databases: DatabasesSchema.optional(),
-  uses: UsesSchema.optional(),
+  id: ExtensionIdSchema.describe(
+    'The extension id: a lowercase letter, then lowercase letters, digits or `-`. Never a reserved name.'
+  ),
+  parts: PartsSchema.describe('The parts. At least one of `pages`, `ui`, `app`, `api`, `mcp`.'),
+  icon: IconNameSchema.optional().describe('A lucide icon name for the extension.'),
+  color: ColorSchema.optional().describe('The color of the extension icon.'),
+  app: AppMetaSchema.optional().describe('The nav row of the app part. Comes with `parts.app`.'),
+  commands: z
+    .array(CommandSchema)
+    .min(1)
+    .optional()
+    .describe('The terminal commands. Comes with `parts.cli`.'),
+  settings: z
+    .record(SettingKeySchema, SettingSchema)
+    .optional()
+    .describe('Config values by key, such as `echo.prefix`. `shared.<key>` is one value for all.'),
+  secrets: z
+    .array(SecretSchema)
+    .optional()
+    .describe('Names, never values. A plain name is mounted in every part but `ui`.'),
+  databases: DatabasesSchema.optional().describe(
+    'Own databases by name (lowercase letters, digits, `-`), opened with `ctx.db(name)`.'
+  ),
+  uses: UsesSchema.optional().describe('What the extension reads from other extensions.'),
   system: SystemSchema.optional(),
   hostData: HostDataSchema.optional(),
 });
@@ -173,10 +236,14 @@ const AgentageSchema = AgentageBaseSchema.superRefine(crossFieldRules);
 
 export const PackageSchema = z
   .looseObject({
-    name: PackageNameSchema,
-    version: VersionSchema,
-    engines: z.looseObject({ agentage: SemverRangeSchema }),
-    agentage: AgentageSchema,
+    name: PackageNameSchema.describe('The npm name. A first-party id needs `@agentage/`.'),
+    version: VersionSchema.describe('An exact semver version.'),
+    engines: z
+      .looseObject({
+        agentage: SemverRangeSchema.describe('The range of kit versions the extension runs on.'),
+      })
+      .describe('The npm `engines` block.'),
+    agentage: AgentageSchema.describe('The extension manifest.'),
   })
   .refine((pkg) => !isFirstParty(pkg.agentage.id) || pkg.name.startsWith('@agentage/'), {
     message: 'a first-party id is claimed only by an @agentage/ package',

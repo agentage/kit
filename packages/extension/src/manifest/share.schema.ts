@@ -13,11 +13,13 @@ const ReadShareSchema = z.literal('read');
 
 export const SettingSchema = z
   .strictObject({
-    type: ArgTypeSchema,
-    default: z.union([z.string(), z.number(), z.boolean()]),
-    enum: z.array(z.string()).min(1).optional(),
-    description: z.string().min(1).max(200).optional(),
-    share: ReadShareSchema.optional(),
+    type: ArgTypeSchema.describe('The type of the value.'),
+    default: z
+      .union([z.string(), z.number(), z.boolean()])
+      .describe('The value when the host sets none. It fits `type` and `enum`.'),
+    enum: z.array(z.string()).min(1).optional().describe('The only values allowed.'),
+    description: z.string().min(1).max(200).optional().describe('What the setting does.'),
+    share: ReadShareSchema.optional().describe('Other extensions may read the value (`uses`).'),
   })
   .refine((setting) => defaultFits(setting.type, setting.default), {
     message: 'default does not match type',
@@ -30,9 +32,15 @@ export const SettingSchema = z
 export const SecretSchema = z.union([
   ManifestSecretNameSchema,
   z.strictObject({
-    name: ManifestSecretNameSchema,
-    parts: z.array(SecretPartSchema).min(1).optional(),
-    share: ReadShareSchema.optional(),
+    name: ManifestSecretNameSchema.describe(
+      'The secret name, such as `api-token`, or `shared.<name>` for one value for all.'
+    ),
+    parts: z
+      .array(SecretPartSchema)
+      .min(1)
+      .optional()
+      .describe('Mounts the secret in these parts only, else in every part but `ui`.'),
+    share: ReadShareSchema.optional().describe('Other extensions may read the value (`uses`).'),
   }),
 ]);
 
@@ -41,15 +49,32 @@ export const DatabaseTypeSchema = z.enum(['sqlite', 'postgres', 'git']);
 // One engine for every host, or one for each host kind.
 const DatabaseTypesSchema = z.union([
   DatabaseTypeSchema,
-  z.strictObject({ local: DatabaseTypeSchema, cloud: DatabaseTypeSchema }),
+  z.strictObject({
+    local: DatabaseTypeSchema.describe('The engine on a machine.'),
+    cloud: DatabaseTypeSchema.describe('The engine on a cloud host.'),
+  }),
 ]);
 
 const DatabaseShape = z.strictObject({
-  share: z.enum(['read', 'write']).optional(),
-  type: DatabaseTypesSchema.optional(),
-  global: z.boolean().optional(),
-  // A git database whose state snapshot a push replaces: only refs/heads/main of its own repo, never a named repo.
-  force: z.boolean().optional(),
+  share: z
+    .enum(['read', 'write'])
+    .optional()
+    .describe(
+      'Other extensions may read, or read and write (`uses`). A global database: `read` only.'
+    ),
+  type: DatabaseTypesSchema.optional().meta({
+    description: 'One engine for every host, or one for each host kind.',
+    default: 'sqlite',
+  }),
+  global: z.boolean().optional().meta({
+    description: 'One database for all users. `false`: the data belongs to users.',
+    default: false,
+  }),
+  force: z.boolean().optional().meta({
+    description:
+      'A cloud `git` database only: a push may replace `refs/heads/main` of its own repo, never of a named repo.',
+    default: false,
+  }),
 });
 
 // The engine the entry names for the cloud host: the rule of databaseTypeOf, which reads this file.
@@ -88,9 +113,12 @@ const DatabaseUseSchema = z
   });
 
 export const UsesSchema = z.strictObject({
-  settings: z.array(QualifiedSettingSchema).optional(),
-  secrets: z.array(QualifiedSecretSchema).optional(),
-  databases: z.array(DatabaseUseSchema).optional(),
+  settings: z.array(QualifiedSettingSchema).optional().describe('`<owner>.<setting key>`.'),
+  secrets: z.array(QualifiedSecretSchema).optional().describe('`<owner>.<secret name>`.'),
+  databases: z
+    .array(DatabaseUseSchema)
+    .optional()
+    .describe('`<owner>.<database>`, with `:write` at the end to change data.'),
 });
 
 export type ArgType = z.infer<typeof ArgTypeSchema>;

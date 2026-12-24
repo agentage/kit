@@ -26,12 +26,28 @@ const EgressHostSchema = z.string().refine(isEgressHost, {
 // The worker part may ask for its own service; the host config grants it, the estate enforces it.
 export const WorkerPartSchema = z
   .strictObject({
-    entry: PackagePathSchema.optional(),
-    own: z.boolean().optional(),
+    entry: PackagePathSchema.optional().describe('Entry file, when not `./dist/worker/index.js`.'),
+    own: z.boolean().optional().meta({
+      description: 'Asks for the worker as its own service. The host config grants it.',
+      default: false,
+    }),
     work: z
-      .strictObject({ sizeMb: z.int().min(WORK_SIZE_MB.min).max(WORK_SIZE_MB.max) })
-      .optional(),
-    egress: z.array(EgressHostSchema).max(EGRESS_MAX).optional(),
+      .strictObject({
+        sizeMb: z
+          .int()
+          .min(WORK_SIZE_MB.min)
+          .max(WORK_SIZE_MB.max)
+          .describe('The size of the folder in MiB.'),
+      })
+      .optional()
+      .describe('Asks for a fixed-size work folder (`ctx.work`). Needs `own: true`.'),
+    egress: z
+      .array(EgressHostSchema)
+      .max(EGRESS_MAX)
+      .optional()
+      .describe(
+        'Host names the worker may reach through the egress proxy. Needs `own: true`. Lower case, two labels or more, unique; no scheme, path, port, `*` or IP address.'
+      ),
   })
   .superRefine((part, ctx) => {
     const issue = (message: string, path: string[]) =>

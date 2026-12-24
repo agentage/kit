@@ -122,6 +122,7 @@ jobs:
         run: npm ci
 
       # The store tests (src/**/*clickhouse.test.ts) skip without CLICKHOUSE_URL; CI runs them on a real store.
+      # Access management lets a test make a login with the rights of the estate and prove them.
       - name: ClickHouse for the store tests (the estate's store user, never default)
         if: matrix.store == 'clickhouse'
         env:
@@ -129,7 +130,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run -d --name store -p 8123:8123 -e "CLICKHOUSE_USER=$ID" -e "CLICKHOUSE_DB=$ID" \
-            -e CLICKHOUSE_PASSWORD=ci clickhouse/clickhouse-server:26.8
+            -e CLICKHOUSE_PASSWORD=ci -e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1 clickhouse/clickhouse-server:26.8
           for _ in $(seq 60); do docker exec store clickhouse-client --user "$ID" --password ci -q 'SELECT 1' && break; sleep 2; done
           echo "CLICKHOUSE_URL=http://$ID:ci@localhost:8123/$ID" >> "$GITHUB_ENV"
 

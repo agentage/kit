@@ -52,3 +52,9 @@ describe.skipIf(!hasJq)('the extension CI matrix row', () => {
     expect(workflow).toContain("matrix.store == '' && inputs.runner || inputs.docker-runner");
   });
 });
+
+describe('the ClickHouse of the store tests', () => {
+  it('lets the store user make a login with limited rights', () => {
+    expect(workflow).toContain('-e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1');
+  });
+});

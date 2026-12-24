@@ -2,6 +2,11 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.14
+
+- The cloud client of `ctx.db()` sends the request id in the `agcid` header. The log rows of the data service then carry the id of the part request.
+- The JSON schemas in `schemas/` describe every manifest key.
+
 ## 0.30.13
 
 - An exchange token that auth made from a personal token keeps the id of that token (the signed claim `pat`). `tokenIdOf` returns it, and a revoke of the personal token refuses the exchange token too (`docs/parts.md`).

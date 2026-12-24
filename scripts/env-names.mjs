@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 
-const TESTS = /\.test\.|test-support|harness/;
+const TESTS = /\.test\.|test-support/;
 const NAME = /\bAGENTAGE_[A-Z][A-Z0-9_]*[A-Z0-9]\b/g;
 
 const filesOf = (root, dir) =>

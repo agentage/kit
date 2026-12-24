@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { currentAgcid } from '../agcid/current.js';
+import { AGCID_HEADER } from '../agcid/header.js';
 import { currentActor, currentBearer } from '../auth/caller-scope.js';
 import { type DbOp } from '../database/broker-protocol.js';
 import { repoName } from '../database/database-path.js';
@@ -74,7 +75,7 @@ const headersOf = (key: string, bearer?: string): Record<string, string> => {
   return {
     [SERVICE_HEADER]: key,
     ...(bearer && { authorization: `Bearer ${bearer}` }),
-    ...(agcid && { 'x-agentage-agcid': agcid }),
+    ...(agcid && { [AGCID_HEADER]: agcid }),
   };
 };
 

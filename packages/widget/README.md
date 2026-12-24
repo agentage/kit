@@ -52,6 +52,6 @@ npx agentage-widget bundle   # writes dist/ui/{id}.js, widgets.json and the harn
 
 ## Changes
 
-[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/widget/CHANGELOG.md) lists what each version changed.
+[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/widget/CHANGELOG.md) has the notes by version.
 
 License: MIT

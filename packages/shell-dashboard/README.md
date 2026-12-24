@@ -30,6 +30,6 @@ An app reaches the shell through `@agentage/extension/app` (`useAppShell`, `Regi
 
 ## Changes
 
-[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/shell-dashboard/CHANGELOG.md) lists what each version changed.
+[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/shell-dashboard/CHANGELOG.md) has the notes by version.
 
 License: MIT

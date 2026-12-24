@@ -59,6 +59,6 @@ A `{core}` setting value resolves to the core address, and `extension up` passes
 
 ## Changes
 
-[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/extension/CHANGELOG.md) lists what each version changed.
+[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/extension/CHANGELOG.md) has the notes by version.
 
 License: MIT

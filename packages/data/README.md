@@ -4,4 +4,4 @@ The data service of one app host, as an image. The package is private: it is nev
 
 ## Changes
 
-[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/data/CHANGELOG.md) lists what each version changed.
+[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/data/CHANGELOG.md) has the notes by version.

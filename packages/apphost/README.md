@@ -33,6 +33,6 @@ npx agentage-apphost-cloud --check ./my-host
 
 ## Changes
 
-[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/apphost/CHANGELOG.md) lists what each version changed.
+[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/apphost/CHANGELOG.md) has the notes by version.
 
 License: MIT

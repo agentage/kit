@@ -46,6 +46,6 @@ app row.
 
 ## Changes
 
-[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/shell-docs/CHANGELOG.md) lists what each version changed.
+[CHANGELOG.md](https://github.com/agentage/kit/blob/master/packages/shell-docs/CHANGELOG.md) has the notes by version.
 
 License: MIT

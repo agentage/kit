@@ -1,6 +1,10 @@
 # Changes of `@agentage/widget`
 
-What a user of the package sees, by version. The [releases](https://github.com/agentage/kit/releases) list every commit.
+What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
+
+## 0.7.0
+
+- The old two-underscore form of a tool name is refused, like a tool of another id, with `FOREIGN_TOOL`.
 
 ## 0.5.0
 

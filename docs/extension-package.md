@@ -119,69 +119,42 @@ warning; below the floor or above the running kit it is a problem:
 }
 ```
 
-Secrets: `agentage.secrets` lists names, never values. A plain name is mounted in every part
-but ui; `{ "name": "github-app-key", "parts": ["worker"] }` only in the parts it names. Any
-other part starts without it, and a read of `ctx.secrets.githubAppKey` there throws. A test
-takes a part's view with `createTestContext({ extension: { part: 'worker' } })`.
-The object form may leave out `parts` (every part but ui mounts it).
+## Secrets, sharing and grants in the manifest
 
-Sharing is declared in the manifest only, with no grants in the installation file:
+[manifest.md](manifest.md#keys) lists the keys, their limits and their defaults. This section says what the kit does with them.
 
-- An owner marks a setting or a secret (object form) with `"share": "read"`.
-- A setting key or secret name that starts with `shared.` is one value for every extension that
-  declares it, such as `shared.userNickName`.
-- `databases` maps a name (`^[a-z][a-z0-9-]*$`) to an object with these optional keys: `share`
-  (`"read"` or `"write"`), `type`, `global` and `force`. `type` is the engine: `"sqlite"` (the
-  default), `"postgres"` or `"git"`, or an object with both keys. The object is
-  `{ "local": "sqlite", "cloud": "postgres" }`: one engine for each host kind. `global: true` marks
-  data with no user, one database for all users; the default, `false`, means the data belongs to
-  users. A global database takes `share: "read"` only: `agentage extension check` refuses
-  `"write"` (`data-global-write`). `force: true` on a `git` database lets the cloud data service admit a push that is not a
-  fast-forward, for `refs/heads/main` of the repo of the database only (the replace of a state snapshot). The manifest check refuses the key on any other database. The functions
-  `databaseTypeOf(entry, host)`, `isGlobalDatabase(entry)` and `isForceDatabase(entry)` read these keys.
-  The cli, a test and the daemon open `sqlite`, `postgres` and `git`.
+- **Secrets.** A part that a secret does not name starts without it, and a read of
+  `ctx.secrets.<name>` there throws. A test takes the view of one part with
+  `createTestContext({ extension: { part: 'worker' } })`.
+- **Sharing** is declared in the manifest only, with no grants in the installation file. An owner marks a
+  setting, a secret or a database with `share`, and a reader lists it in `uses`. A setting or a
+  secret named `shared.<name>` is one value for every extension that declares it.
+- **Databases.** `agentage extension check` refuses `share: "write"` on a global database
+  (`data-global-write`). `databaseTypeOf(entry, host)`, `isGlobalDatabase(entry)` and
+  `isForceDatabase(entry)` read the keys. The cli, a test and the daemon open `sqlite`, `postgres` and `git`.
+- **`system`.** With `true`, a worker or a webhook reads and writes `global` data only. A part with the
+  grant of the object form works for a user with `ctx.runAs` (below). `isSystemExtension(agentage)` is
+  true for both forms; `systemGrantOf(agentage)` returns the object form.
+- **The worker as its own service.** The manifest asks, the host config grants, and the estate
+  enforces. `workerAskOf(agentage)` returns the ask, normalized (`egress` is `[]` when absent), or
+  `undefined` without `own: true`. `build --push` writes it to the release record as
+  `boundary.worker`. Discovery does not serve it.
+- **`hostData`.** Only the check rule `data-store-user` reads it. User data never goes to the store: it
+  goes to a database of users.
 
 ```json
 "databases": {
   "notes": {},
   "catalog": { "global": true, "share": "read" },
   "events": { "type": { "local": "sqlite", "cloud": "postgres" } }
-}
+},
+"system": { "scopes": ["notes:read", "notes:write"], "parts": ["worker"] },
+"hostData": { "events": "the log row names the caller; no user content" }
 ```
-
-- `uses` lists what the extension reads from others: `settings` and `secrets` as `<owner>.<key>`,
-  `databases` as `<owner>.<name>` with an optional `:write`. The owner is an extension id. An
-  entry may not name the extension itself, repeat, or start with `shared.`.
-- `system` is optional in `agentage`, `false` by default. `true` says that the extension works for
-  its users with no caller present, for example in a worker or a webhook: it reads and writes its
-  `global` data only. The object form asks for a grant for the parts with no user request:
-  `"system": { "scopes": ["notes:read", "notes:write"], "parts": ["worker"] }`. Each scope is
-  `<extension id>:read` or `<extension id>:write`; in this version the id is the extension's own id,
-  `admin` is refused, there is at least one scope, and none repeats. `parts` defaults to
-  `["worker"]` and names parts the manifest has; `api` and `mcp` answer a user, so they are refused.
-  A granted part works for a user with `ctx.runAs` (below). `isSystemExtension(agentage)`
-  is true for both forms; `systemGrantOf(agentage)` returns the object form.
-
-- `parts.worker` also takes an object that asks for the worker as its own service:
-  `{ "own": true, "work": { "sizeMb": 512 }, "egress": ["github.com"] }`. The manifest asks, the
-  host config grants, and the estate enforces. `own: true` asks for an own service with its own
-  limits and secrets. `work.sizeMb` (64 to 8192) asks for a fixed-size work folder. `egress` lists
-  at most 16 unique host names the worker may reach through the egress proxy. A host name has no
-  scheme, path, port, `*` or IP address, and is lower case. It has two labels or more, and its
-  last label is not all digits (`localhost` and `example.123` are refused). `work` and `egress` need `own: true`:
-  `agentage extension check` refuses them without it. `entry` stays valid in the object.
-  `workerAskOf(agentage)` returns the ask, normalized (`egress` is `[]` when absent), or
-  `undefined` without `own: true`. `build --push` writes it to the release record as
-  `boundary.worker`. Discovery does not serve it.
-
-- `hostData` is optional: store tables that name a user but hold host data (an audit row, a log),
-  each with the reason (10 to 200 characters), for example
-  `"hostData": { "events": "the log row names the caller; no user content" }`. Only the check
-  rule `data-store-user` reads it. User data never goes to the store: it goes to a database of users.
 
 `build --push` copies `databases`, `uses`, `system` (`true` or the object form) and `boundary` into the release record
 (`agentage-extension.json`, `agentage-container.json`), so the estate can read what an extension
-shares and uses. A record without these keys is still valid. Discovery does not serve them. `icon` and `color` (see `docs/parts.md`) go into the record and into discovery when declared.
+shares and uses. A record without these keys is still valid. Discovery does not serve them. `icon` and `color` go into the record and into discovery when declared.
 
 In the manifest a key stays bare (`echo.prefix`). Everywhere else it is qualified as
 `<owner>.<key>`, split on the first dot (`parseQualifiedKey`, `qualify`). The ids `shared` and

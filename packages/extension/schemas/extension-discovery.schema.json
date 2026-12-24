@@ -309,7 +309,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 40,
-                    "description": "The text of the item or the group."
+                    "description": "The text of the entry."
                   },
                   "path": {
                     "type": "string",
@@ -350,7 +350,7 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 40,
-                          "description": "The text of the item or the group."
+                          "description": "The text of the entry."
                         },
                         "path": {
                           "type": "string",
@@ -371,7 +371,7 @@
                       ],
                       "additionalProperties": false
                     },
-                    "description": "Makes the entry a group (one level): it has `title` and `items` only."
+                    "description": "The pages of the group, one level in: a group holds no group, no `path` and no `icon`."
                   }
                 },
                 "required": [

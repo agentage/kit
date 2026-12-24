@@ -8,6 +8,7 @@ docker-deploy, security, backend); this file only adds what the tree does not sa
 ## Where facts live
 
 - `create(ctx)`, part kinds, pages map and redirects: `docs/parts.md` "Write the parts" (proof: `src/pages/`, `src/manifest/`).
+- Manifest keys, their limits and defaults, the args of `commands`: `docs/manifest.md` (generated, proof: `src/manifest/*.schema.ts`).
 - Migrations, seeds, store timeouts: `docs/parts.md` "Store" (proof: `src/store/migrations.ts`, `src/store/store.ts`).
 - Job runs, command output, exit codes: `docs/parts.md` "Workers and commands" (proof: `src/worker/`, `src/command/`).
 - Work folder of the worker (`ctx.work`, `workPath`, `AGENTAGE_WORK_DIR`): `docs/parts.md` "Work folder" (proof: `src/work/`).
@@ -47,6 +48,8 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
 
 - `npm run build && npm run schemas` - regenerate `packages/extension/schemas/*.json` from Zod; a
   test fails when the committed files drift
+- `npm run docs` - regenerate the tables between the `generated` markers in `docs/` from those schemas
+  (`scripts/docs-tables.mjs`); a test fails when a page drifts. Run it after `npm run schemas`.
 - The tool: `node packages/extension/dist/tool/cli.js build|app|up|down|token`; details `docs/tool.md`.
 - One package's type-check: `npx tsc -p packages/<p>/tsconfig.eslint.json --noEmit`
 - A version bump touches the package's `package.json`; widget also `src/host/version.ts`; extension

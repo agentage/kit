@@ -15,7 +15,7 @@ on:
         type: string
         default: ''
       secret-env-script:
-        description: 'Script that prints one value per declared secret (an `off` value); empty skips the step'
+        description: 'Unused: the step is in this workflow. Kept so a caller that passes it still starts'
         type: string
         default: ''
       read-token-ids:
@@ -219,10 +219,9 @@ jobs:
           npx playwright install chromium
 
       - name: Every declared secret is off
-        if: inputs.secret-env-script != ''
-        env:
-          SCRIPT: ${{ inputs.secret-env-script }}
-        run: '"$GITHUB_WORKSPACE/$SCRIPT" package.json | tee -a "$GITHUB_ENV"'
+        run: |
+          jq -r '.agentage.secrets // [] | .[] | (.name? // .) | "AGENTAGE_SECRET_\(ascii_upcase | gsub("-"; "_"))=off"' \
+            package.json | tee -a "$GITHUB_ENV"
 
       # The cli and its kit come from this extension's lockfile: a cli or kit patch needs a commit here.
       # READ_TOKEN is empty unless the id is in read-token-ids; fork and Dependabot runs fall back to the job token.

@@ -69,15 +69,17 @@
 
 The start refuses a file that breaks one of these rules. `agentage-apphost-cloud --check <folder>` refuses it too, with one line for each problem, such as `installation.json primary: <why>`.
 
-| Keys         | Rule                                                                                                                                                               |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `host`       | With `--check`, it equals the name of the folder.                                                                                                                  |
-| `extensions` | An id is listed once. The ids `router` and `host`, an id that ends in `-pages`, and the ids `shell` and `shell-*` are refused. One row at most has `expose.pages`. |
-| `shell`      | It names a package that the program carries. A host with a shell has no row with `expose.pages`.                                                                   |
-| `primary`    | It names a row with `expose.app`, and the host has a `shell`. It is no first path segment that the host keeps, such as `api`.                                      |
-| `remotes`    | An id is listed once and is no row, no `primary` and no reserved id.                                                                                               |
-| `accepts`    | An id is listed once and is a row.                                                                                                                                 |
-| `admin`      | The host has `access.role`.                                                                                                                                        |
+| Keys         | Rule                                                                                                                                                                                                                    |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `host`       | With `--check`, it equals the name of the folder.                                                                                                                                                                       |
+| `extensions` | An id is listed once. The ids `router` and `host`, an id that ends in `-pages`, and an id that names a shell (`shell`, `shell-*`, or the last part of `shell.package`) are refused. One row at most has `expose.pages`. |
+| `shell`      | It names a package that the program carries. A host with a shell has no row with `expose.pages`.                                                                                                                        |
+| `primary`    | It names a row with `expose.app`, and the host has a `shell`. It is no first path segment that the host keeps, such as `api`.                                                                                           |
+| `remotes`    | An id is listed once and is no row, no `primary` and no reserved id.                                                                                                                                                    |
+| `accepts`    | An id is listed once and is a row.                                                                                                                                                                                      |
+| `admin`      | The host has `access.role`.                                                                                                                                                                                             |
+
+The rules are in `cloud-rules.ts` of `packages/apphost/src`. The two `shell` rules are in `cloud-page.ts` (`servedShell`), which the start and `--check` both call.
 
 ## The file of a machine
 

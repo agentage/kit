@@ -1,0 +1,111 @@
+# Changes of `@agentage/apphost`
+
+What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
+
+## 0.14.12
+
+- The router samples its rows of `/.well-known/` reads, as the kit does since 0.30.12.
+
+## 0.14.11
+
+- The apphost carries `@agentage/shell-dashboard` 0.7.8: four more icons for the app menu.
+
+## 0.14.10
+
+- The apphost carries `@agentage/shell-dashboard` 0.7.7: the user can reorder the apps in the left panel.
+
+## 0.14.9
+
+- A cloud host codes static text (the shell files, the shell page and the app files) with br or gzip, and adds `Server-Timing` with the exchange and upstream waits to each answer it forwards ([docs/apphost.md](https://github.com/agentage/kit/blob/master/docs/apphost.md)).
+
+## 0.14.8
+
+- The apphost carries `@agentage/shell-dashboard` 0.7.6: the app row icons show in the extension colour.
+
+## 0.14.7
+
+- `/shell/session` of a cloud cookie session names the user's own auth role as `user.role`, and the apphost carries `@agentage/shell-dashboard` 0.7.5: an admin on the `platform` or `admin` host switches between the two beside the logo.
+
+## 0.14.6
+
+- The apphost carries `@agentage/shell-dashboard` 0.7.4: a cloud host shows its name right of the logo.
+
+## 0.14.5
+
+- One slow or failed discovery read of a part no longer marks it down: the router keeps the last document for one missed read, and a second miss in a row marks the part down as before (`docs/apphost.md`).
+
+## 0.14.4
+
+- The apphost carries `@agentage/extension` ~0.30.4 and `@agentage/shell-dashboard` 0.7.3: the shell hides the apps that the user switched off, and the manifest takes the optional key `agentage.app.shell`.
+
+## 0.14.3
+
+- The apphost carries `@agentage/extension` ~0.30.3, and the router passes an exchange token only for an id in `accepts`.
+
+## 0.14.2
+
+- The apphost carries `@agentage/extension` ~0.30.2.
+  - A cloud `installation.json` takes the optional keys `remotes` (the router forwards `/api/{id}/*` of these ids to `AGENTAGE_CORE_URL` with an exchange token of the id) and `accepts` (only for these ids the router passes an exchange token of the id as sent; no key: every such token is a 401).
+  - An actor token is never passed (`docs/apphost.md`, "Remote api rows" and "Accepted exchange tokens").
+
+## 0.14.1
+
+- A cloud `installation.json` row takes an optional `"admin": true` flag: the host asks the exchange for a wide token with the plain `admin` scope, and the router passes a plain admin `xt_` bearer through. It needs `@agentage/extension` ~0.30.1; a row without the flag behaves as before.
+
+## 0.14.0
+
+- The apphost carries `@agentage/extension` ~0.30.0 (`ctx.runAs` and the check rules on user data); nothing else changed.
+
+## 0.13.0
+
+- The host document row carries `icon` and `color` of an extension, also for one with no app part. It needs `@agentage/extension` ~0.29.0.
+
+## 0.12.4
+
+- The cloud `installation.json` takes an optional `access` key (`docs/apphost.md`, "Access by role"): a host for the `admin` role only. Another role gets a redirect to `else` on a page and the 403 envelope on any other route. The start is refused when `access` is set with no sign-in service.
+
+## 0.12.3
+
+- The carried shells are `@agentage/shell-dashboard` 0.7.2 and `@agentage/shell-docs` 0.4.2: the phone menu button of the docs shell is centred on the logo, and the Hosts choice shows in the desktop app only.
+
+## 0.12.2
+
+- The carried docs shell is `@agentage/shell-docs` 0.4.1, and a path outside `agentage.app.pages` of an app row gets the shell page with status 404 in the router and the single-container host (an app with no `pages` key is as before). It needs `@agentage/extension` ~0.28.1, for `isKnownPage`.
+
+## 0.12.1
+
+- The carried dashboard shell is `@agentage/shell-dashboard` 0.7.1: a row of the navigation drawer takes a tap on a phone.
+
+## 0.12.0
+
+- The daemon serves a local Postgres and a local git database for `ctx.db()`, the host reaches the data service of the cloud (`serviceIngest` in `installation.json`, `docs/apphost.md`), the logs ingest skips the exchange, and a page answers for any `Accept`, for HEAD and with a default 404.
+  - It carries `@agentage/shell-dashboard` 0.7.0 and `@agentage/shell-docs` 0.4.0, and it needs `@agentage/extension` ~0.28.0.
+
+## 0.11.2
+
+- The carried docs shell is `@agentage/shell-docs` 0.3.2: the drawer of the docs shell works again below 1024 px, where the utilities of the navbar component used to keep a full width column on the page and squeeze the article to width 0.
+
+## 0.11.1
+
+- The carried docs shell is `@agentage/shell-docs` 0.3.1: the route that it gives the app keeps its identity between renders, so the app of a primary host no longer restarts its effect on the shell and does not hit the maximum update depth at `/` and `/<page>`.
+
+## 0.11.0
+
+- A cloud host with a shell can also name one primary extension, `primary` in `installation.json`: the shell shows its app at `/` and `/<page>`, and its api part answers the files at `/` with the path kept, so the root routes of that api part (`ctx.rootRoute` in the kit) serve them.
+  - A host with no primary routes as before; the daemon reads no primary. [docs/apphost.md](https://github.com/agentage/kit/blob/master/docs/apphost.md) has the rules.
+
+## 0.10.0
+
+- A cloud host carries two shells, `@agentage/shell-dashboard` (default) and `@agentage/shell-docs`, and `shell.package` in `installation.json` selects one; any other name is refused with the carried names. The daemon serves the dashboard shell.
+
+## 0.9.0
+
+- The host has the router exchange behind `AGENTAGE_EXCHANGE_ALL` and the data service wiring, and `ctx.db()` follows the data service rules. It needs `@agentage/extension` ~0.26.0.
+
+## 0.8.5
+
+- The host holds shared values and a database broker, and it needs `@agentage/extension` ~0.25.7.
+
+## 0.8.4
+
+- The daemon child receives `AGENTAGE_CORE_URL` from the host environment.

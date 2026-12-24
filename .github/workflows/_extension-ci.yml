@@ -122,7 +122,7 @@ jobs:
         run: npm ci
 
       # The store tests (src/**/*clickhouse.test.ts) skip without CLICKHOUSE_URL; CI runs them on a real store.
-      # The image gives this flag to CLICKHOUSE_USER (entrypoint.sh): a test can then make a limited login.
+      # With no flag, CREATE USER by CLICKHOUSE_USER is refused (code 497); a test needs it for a limited login.
       - name: ClickHouse for the store tests (the estate's store user, never default)
         if: matrix.store == 'clickhouse'
         env:

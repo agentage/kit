@@ -55,6 +55,8 @@ describe.skipIf(!hasJq)('the extension CI matrix row', () => {
 
 describe('the ClickHouse of the store tests', () => {
   it('lets the store user make a login with limited rights', () => {
+    // Run on 26.8: entrypoint.sh writes this flag as access_management of CLICKHOUSE_USER, default 0.
+    expect(workflow).toContain('-e "CLICKHOUSE_USER=$ID"');
     expect(workflow).toContain('-e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1');
   });
 });

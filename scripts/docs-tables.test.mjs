@@ -10,6 +10,7 @@ const SCHEMA = {
     on: { anyOf: [{ type: 'boolean' }, { type: 'object', properties: { entry: {} } }] },
     list: { type: 'array', maxItems: 3, items: { type: 'object', properties: { n: {} } } },
     map: { type: 'object', additionalProperties: { type: 'object', properties: { v: {} } } },
+    gone: { not: {} },
     kind: { enum: ['a', 'b'], default: 'a', description: 'a | b' },
   },
 };
@@ -18,6 +19,11 @@ describe('the generated docs', () => {
   it('the committed pages equal what the schemas give (npm run docs)', async () => {
     for (const { page, committed, generated } of await generatedPages())
       expect(committed, page).toBe(generated);
+  });
+
+  it('every key of the tables has a meaning', async () => {
+    for (const { generated, page } of await generatedPages())
+      expect(generated, page).not.toMatch(/^\| `[^|]+\|[^|]*\|[^|]*\| +\|$/m);
   });
 
   it('a key path follows objects, unions, lists and maps', () => {

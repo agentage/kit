@@ -15,6 +15,11 @@ export const BLOCKS = [
     name: 'manifest-keys',
     text: schemaTable('packages/extension/schemas/extension-package.schema.json'),
   },
+  {
+    page: 'docs/installation.md',
+    name: 'installation-keys',
+    text: schemaTable('packages/apphost/schemas/installation.schema.json'),
+  },
 ];
 
 export const replaceBlock = (source, name, text) => {

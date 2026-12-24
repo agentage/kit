@@ -80,7 +80,7 @@ with a date version such as `2026.1122.1`.
 ## Links
 
 - [docs/build-an-extension.md](docs/build-an-extension.md), [docs/parts.md](docs/parts.md), [docs/manifest.md](docs/manifest.md),
-  [docs/ctx.md](docs/ctx.md), [docs/tool.md](docs/tool.md),
+  [docs/ctx.md](docs/ctx.md), [docs/installation.md](docs/installation.md), [docs/tool.md](docs/tool.md),
   [docs/part-image.md](docs/part-image.md), [docs/daemon.md](docs/daemon.md),
   [docs/release.md](docs/release.md).
 - [agentage/cli](https://github.com/agentage/cli): the `agentage` command (`@agentage/cli`).

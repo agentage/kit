@@ -7,7 +7,7 @@ It builds on the extension kit `@agentage/extension`, a peer dependency (`~<kit 
 
 ## The cloud entry
 
-The bin `agentage-apphost-cloud` runs a cloud app host. It reads `installation.json` and `upstreams.json` of the host. The cloud form of `installation.json` names the program on one line:
+The bin `agentage-apphost-cloud` runs a cloud app host. It reads `installation.json` and `upstreams.json` of the host. [installation.md](installation.md) lists every key of `installation.json` and the rules across keys. The file names the program on one line:
 
 ```json
 {
@@ -20,9 +20,7 @@ The bin `agentage-apphost-cloud` runs a cloud app host. It reads `installation.j
 
 - `program.version` must be the version of this program, or the start is refused.
 - `shell` names a package only: `@agentage/shell-dashboard` (the default, also for the local daemon) or `@agentage/shell-docs`. The program carries both, serves the shell version it carries and reports that version in the host document. A name the program does not carry is refused with the carried names. A host with a shell and an app row with `expose.app: "public"` serves the shell page at `/{id}/*` to a signed-out visitor.
-- `primary` names the primary extension of the host. A host with a shell names at most one: the shell shows its app at `/` and `/<page>`, and its api part answers the files at `/` with the path kept. A root route of that api part (`ctx.rootRoute`, [parts.md](parts.md)) serves them. The start and `--check` refuse a primary with no `shell` key, a primary that names no row of the host with a public app part, a primary beside a public pages row, and a primary whose id is a first segment the host keeps. A host with no primary routes as before, and the local daemon takes no `primary`.
-- `source` and `enabled` are for a machine only. A row needs a `version`.
-- The ids `router` and `host`, an id that ends in `-pages` and a shell package as a row are refused. Only one row serves pages.
+- `primary` names the primary extension of the host. A host with a shell names at most one: the shell shows its app at `/` and `/<page>`, and its api part answers the files at `/` with the path kept. A root route of that api part (`ctx.rootRoute`, [parts.md](parts.md)) serves them. A host with no primary routes as before, and the local daemon takes no `primary`.
 
 The router reads the discovery document of each row every 5 s, with a read time of 3 s. A row that answered before is down only after 2 reads in a row with no answer: one slow read keeps its last document. While a row is still running, an upstream that does not answer gets 502 `BAD_GATEWAY`.
 

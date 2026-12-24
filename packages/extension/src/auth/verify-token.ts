@@ -29,6 +29,7 @@ const ClaimsSchema = z.object({
   scope: z.string(),
   jti: z.string().optional(),
   via: z.string().optional(),
+  pat: z.string().optional(),
   iat: z.number().optional(),
   exp: z.number(),
   azp: z.string().optional(),
@@ -108,8 +109,16 @@ const allows = (claims: Claims, id: string, access: Access, wide = false) => {
   return { ok: own || (wide && access === 'admin' && holdsAdmin(claims)), own };
 };
 
-const callerFrom = ({ sub, scope, jti, azp }: Claims, wide: boolean): Caller => {
-  const caller = withJti({ sub, scopes: scope.split(' '), ...(wide && azp && { azp }) }, jti);
+// The personal token behind an exchange token, signed by auth: its revoke and its records are of that token.
+const sourceOf = ({ jti, via, pat }: Claims): string | undefined =>
+  jti?.startsWith('xt_') && via === 'pat' && pat?.startsWith('tok_') ? pat : undefined;
+
+const callerFrom = (claims: Claims, wide: boolean): Caller => {
+  const { sub, scope, jti, azp } = claims;
+  const caller = withJti(
+    { sub, scopes: scope.split(' '), ...(wide && azp && { azp }) },
+    sourceOf(claims) ?? jti
+  );
   return wide ? asWide(caller) : caller;
 };
 
@@ -123,7 +132,9 @@ export const createTokenCheck =
     if (claims.via === 'actor') throw actorRefused();
     const { jti } = claims;
     if (jti !== undefined && !deps.revoked.loaded()) throw unavailable('Revoked list unavailable');
-    if (jti !== undefined && deps.revoked.has(jti)) throw invalid(deps.origin, 'Token revoked', at);
+    const ids = [jti, sourceOf(claims)];
+    if (ids.some((id) => id !== undefined && deps.revoked.has(id)))
+      throw invalid(deps.origin, 'Token revoked', at);
     const { ok, own } = allows(claims, deps.id, access, wide);
     if (!ok) throw forbidden(scopeOf(deps.id, access));
     // A stale list may miss a revoke: a change waits for a fresh one, a read does not.

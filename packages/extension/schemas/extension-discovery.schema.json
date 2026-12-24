@@ -280,19 +280,24 @@
         "title": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 40
+          "maxLength": 40,
+          "description": "The text of the nav row."
         },
         "icon": {
+          "description": "A lucide icon name, else `agentage.icon`.",
           "type": "string",
           "maxLength": 64,
           "pattern": "^[a-z][a-z0-9-]*$"
         },
         "order": {
+          "description": "Sorts the nav rows, then the title does. A high value puts the row last.",
+          "default": 1000,
           "type": "integer",
           "minimum": 0,
           "maximum": 10000
         },
         "nav": {
+          "description": "Entries under the nav row, shown before the app opens: items, or groups of items.",
           "maxItems": 40,
           "type": "array",
           "items": {
@@ -303,14 +308,17 @@
                   "title": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40
+                    "maxLength": 40,
+                    "description": "The text of the item or the group."
                   },
                   "path": {
                     "type": "string",
                     "maxLength": 200,
-                    "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$"
+                    "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$",
+                    "description": "The page, relative to `/<id>/`: segments of `A-Z a-z 0-9 . _ ~ -`, never `.` or `..`."
                   },
                   "icon": {
+                    "description": "A lucide icon name.",
                     "type": "string",
                     "maxLength": 64,
                     "pattern": "^[a-z][a-z0-9-]*$"
@@ -328,7 +336,8 @@
                   "title": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40
+                    "maxLength": 40,
+                    "description": "The text of the group."
                   },
                   "items": {
                     "minItems": 1,
@@ -340,14 +349,17 @@
                         "title": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 40
+                          "maxLength": 40,
+                          "description": "The text of the item or the group."
                         },
                         "path": {
                           "type": "string",
                           "maxLength": 200,
-                          "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$"
+                          "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$",
+                          "description": "The page, relative to `/<id>/`: segments of `A-Z a-z 0-9 . _ ~ -`, never `.` or `..`."
                         },
                         "icon": {
+                          "description": "A lucide icon name.",
                           "type": "string",
                           "maxLength": 64,
                           "pattern": "^[a-z][a-z0-9-]*$"
@@ -358,7 +370,8 @@
                         "path"
                       ],
                       "additionalProperties": false
-                    }
+                    },
+                    "description": "Makes the entry a group (one level): it has `title` and `items` only."
                   }
                 },
                 "required": [
@@ -371,6 +384,7 @@
           }
         },
         "pages": {
+          "description": "Pages with no nav row: `/theming`, or `/components/*` for all below. With the key, any path outside the root, `nav` and this list is a 404.",
           "maxItems": 200,
           "type": "array",
           "items": {
@@ -379,12 +393,16 @@
           }
         },
         "pinned": {
+          "description": "Lists the row in the first group of the left panel, above Apps.",
+          "default": false,
           "type": "boolean"
         },
         "settings": {
+          "description": "The app's own settings page: an entry under Extensions in the settings dialog.",
           "type": "object",
           "properties": {
             "title": {
+              "description": "The entry text, else the app title.",
               "type": "string",
               "minLength": 1,
               "maxLength": 40
@@ -392,7 +410,8 @@
             "path": {
               "type": "string",
               "maxLength": 200,
-              "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$"
+              "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$",
+              "description": "The page, relative to `/<id>/`, with the rules of a nav path."
             }
           },
           "required": [
@@ -401,6 +420,7 @@
           "additionalProperties": false
         },
         "shell": {
+          "description": "Gives the app the user's extension switches. Only for the id `marketplace` in an `@agentage/` package.",
           "maxItems": 1,
           "type": "array",
           "items": {

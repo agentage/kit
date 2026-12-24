@@ -7,11 +7,13 @@
     "name": {
       "type": "string",
       "maxLength": 214,
-      "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*\\/)?[a-z0-9][a-z0-9._~-]*$"
+      "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*\\/)?[a-z0-9][a-z0-9._~-]*$",
+      "description": "The npm name. A first-party id needs `@agentage/`."
     },
     "version": {
       "type": "string",
-      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$",
+      "description": "An exact semver version."
     },
     "engines": {
       "type": "object",
@@ -19,13 +21,15 @@
         "agentage": {
           "type": "string",
           "maxLength": 64,
-          "pattern": "^[0-9xX*^~<>=| .-]+[0-9A-Za-z.-]*$"
+          "pattern": "^[0-9xX*^~<>=| .-]+[0-9A-Za-z.-]*$",
+          "description": "The range of kit versions the extension runs on."
         }
       },
       "required": [
         "agentage"
       ],
-      "additionalProperties": {}
+      "additionalProperties": {},
+      "description": "The npm `engines` block."
     },
     "agentage": {
       "type": "object",
@@ -33,12 +37,14 @@
         "id": {
           "type": "string",
           "maxLength": 32,
-          "pattern": "^(?!(?:auth|www|api|shared|config|sync|mail|mcp|ui|app|shell|host|health|git|setup|status|update|extension|add|remove|help|con|prn|aux|nul|com[0-9]|lpt[0-9])$)[a-z][a-z0-9-]*$"
+          "pattern": "^(?!(?:auth|www|api|shared|config|sync|mail|mcp|ui|app|shell|host|health|git|setup|status|update|extension|add|remove|help|con|prn|aux|nul|com[0-9]|lpt[0-9])$)[a-z][a-z0-9-]*$",
+          "description": "The extension id: a lowercase letter, then lowercase letters, digits or `-`. Never a reserved name."
         },
         "parts": {
           "type": "object",
           "properties": {
             "pages": {
+              "description": "Static pages: a map of path to text or bytes.",
               "anyOf": [
                 {
                   "type": "boolean"
@@ -47,6 +53,7 @@
                   "type": "object",
                   "properties": {
                     "entry": {
+                      "description": "Entry file, when not `./dist/<part>/index.js`.",
                       "type": "string",
                       "maxLength": 256,
                       "pattern": "^\\.\\/[A-Za-z0-9._/-]+$"
@@ -57,6 +64,7 @@
               ]
             },
             "ui": {
+              "description": "Widgets: custom elements on `@agentage/widget`.",
               "anyOf": [
                 {
                   "type": "boolean"
@@ -65,6 +73,7 @@
                   "type": "object",
                   "properties": {
                     "entry": {
+                      "description": "Entry file, when not `./dist/<part>/index.js`.",
                       "type": "string",
                       "maxLength": 256,
                       "pattern": "^\\.\\/[A-Za-z0-9._/-]+$"
@@ -75,9 +84,11 @@
               ]
             },
             "app": {
+              "description": "A React page in the app shell. Needs `agentage.app`.",
               "type": "boolean"
             },
             "api": {
+              "description": "HTTP routes under `/api/<id>/`.",
               "anyOf": [
                 {
                   "type": "boolean"
@@ -86,6 +97,7 @@
                   "type": "object",
                   "properties": {
                     "entry": {
+                      "description": "Entry file, when not `./dist/<part>/index.js`.",
                       "type": "string",
                       "maxLength": 256,
                       "pattern": "^\\.\\/[A-Za-z0-9._/-]+$"
@@ -96,6 +108,7 @@
               ]
             },
             "mcp": {
+              "description": "MCP tools, served as `<id>_<name>`.",
               "anyOf": [
                 {
                   "type": "boolean"
@@ -104,6 +117,7 @@
                   "type": "object",
                   "properties": {
                     "entry": {
+                      "description": "Entry file, when not `./dist/<part>/index.js`.",
                       "type": "string",
                       "maxLength": 256,
                       "pattern": "^\\.\\/[A-Za-z0-9._/-]+$"
@@ -114,6 +128,7 @@
               ]
             },
             "worker": {
+              "description": "Jobs on a five-field cron.",
               "anyOf": [
                 {
                   "type": "boolean"
@@ -122,20 +137,25 @@
                   "type": "object",
                   "properties": {
                     "entry": {
+                      "description": "Entry file, when not `./dist/worker/index.js`.",
                       "type": "string",
                       "maxLength": 256,
                       "pattern": "^\\.\\/[A-Za-z0-9._/-]+$"
                     },
                     "own": {
+                      "description": "Asks for the worker as its own service. The host config grants it.",
+                      "default": false,
                       "type": "boolean"
                     },
                     "work": {
+                      "description": "Asks for a fixed-size work folder (`ctx.work`). Needs `own: true`.",
                       "type": "object",
                       "properties": {
                         "sizeMb": {
                           "type": "integer",
                           "minimum": 64,
-                          "maximum": 8192
+                          "maximum": 8192,
+                          "description": "The size of the folder in MiB."
                         }
                       },
                       "required": [
@@ -144,6 +164,7 @@
                       "additionalProperties": false
                     },
                     "egress": {
+                      "description": "Host names the worker may reach through the egress proxy. Needs `own: true`. Lower case, two labels or more, unique; no scheme, path, port, `*` or IP address.",
                       "maxItems": 16,
                       "type": "array",
                       "items": {
@@ -156,6 +177,7 @@
               ]
             },
             "cli": {
+              "description": "Terminal commands. Needs `agentage.commands`.",
               "anyOf": [
                 {
                   "type": "boolean"
@@ -164,6 +186,7 @@
                   "type": "object",
                   "properties": {
                     "entry": {
+                      "description": "Entry file, when not `./dist/<part>/index.js`.",
                       "type": "string",
                       "maxLength": 256,
                       "pattern": "^\\.\\/[A-Za-z0-9._/-]+$"
@@ -174,6 +197,7 @@
               ]
             },
             "store": {
+              "description": "The store that `ctx.store` opens.",
               "anyOf": [
                 {
                   "type": "string",
@@ -194,7 +218,8 @@
                         "signoz",
                         "git",
                         "clickhouse"
-                      ]
+                      ],
+                      "description": "The store kind."
                     }
                   },
                   "required": [
@@ -205,14 +230,17 @@
               ]
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "The parts. At least one of `pages`, `ui`, `app`, `api`, `mcp`."
         },
         "icon": {
+          "description": "A lucide icon name for the extension.",
           "type": "string",
           "maxLength": 64,
           "pattern": "^[a-z][a-z0-9-]*$"
         },
         "color": {
+          "description": "The color of the extension icon.",
           "type": "string",
           "enum": [
             "amber",
@@ -226,24 +254,30 @@
           ]
         },
         "app": {
+          "description": "The nav row of the app part. Comes with `parts.app`.",
           "type": "object",
           "properties": {
             "title": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 40
+              "maxLength": 40,
+              "description": "The text of the nav row."
             },
             "icon": {
+              "description": "A lucide icon name, else `agentage.icon`.",
               "type": "string",
               "maxLength": 64,
               "pattern": "^[a-z][a-z0-9-]*$"
             },
             "order": {
+              "description": "Sorts the nav rows, then the title does. A high value puts the row last.",
+              "default": 1000,
               "type": "integer",
               "minimum": 0,
               "maximum": 10000
             },
             "nav": {
+              "description": "Entries under the nav row, shown before the app opens: items, or groups of items.",
               "maxItems": 40,
               "type": "array",
               "items": {
@@ -254,14 +288,17 @@
                       "title": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 40
+                        "maxLength": 40,
+                        "description": "The text of the item or the group."
                       },
                       "path": {
                         "type": "string",
                         "maxLength": 200,
-                        "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$"
+                        "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$",
+                        "description": "The page, relative to `/<id>/`: segments of `A-Z a-z 0-9 . _ ~ -`, never `.` or `..`."
                       },
                       "icon": {
+                        "description": "A lucide icon name.",
                         "type": "string",
                         "maxLength": 64,
                         "pattern": "^[a-z][a-z0-9-]*$"
@@ -279,7 +316,8 @@
                       "title": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 40
+                        "maxLength": 40,
+                        "description": "The text of the group."
                       },
                       "items": {
                         "minItems": 1,
@@ -291,14 +329,17 @@
                             "title": {
                               "type": "string",
                               "minLength": 1,
-                              "maxLength": 40
+                              "maxLength": 40,
+                              "description": "The text of the item or the group."
                             },
                             "path": {
                               "type": "string",
                               "maxLength": 200,
-                              "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$"
+                              "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$",
+                              "description": "The page, relative to `/<id>/`: segments of `A-Z a-z 0-9 . _ ~ -`, never `.` or `..`."
                             },
                             "icon": {
+                              "description": "A lucide icon name.",
                               "type": "string",
                               "maxLength": 64,
                               "pattern": "^[a-z][a-z0-9-]*$"
@@ -309,7 +350,8 @@
                             "path"
                           ],
                           "additionalProperties": false
-                        }
+                        },
+                        "description": "Makes the entry a group (one level): it has `title` and `items` only."
                       }
                     },
                     "required": [
@@ -322,6 +364,7 @@
               }
             },
             "pages": {
+              "description": "Pages with no nav row: `/theming`, or `/components/*` for all below. With the key, any path outside the root, `nav` and this list is a 404.",
               "maxItems": 200,
               "type": "array",
               "items": {
@@ -330,12 +373,16 @@
               }
             },
             "pinned": {
+              "description": "Lists the row in the first group of the left panel, above Apps.",
+              "default": false,
               "type": "boolean"
             },
             "settings": {
+              "description": "The app's own settings page: an entry under Extensions in the settings dialog.",
               "type": "object",
               "properties": {
                 "title": {
+                  "description": "The entry text, else the app title.",
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 40
@@ -343,7 +390,8 @@
                 "path": {
                   "type": "string",
                   "maxLength": 200,
-                  "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$"
+                  "pattern": "^(?:[A-Za-z0-9._~-]+(?:\\/[A-Za-z0-9._~-]+)*)?$",
+                  "description": "The page, relative to `/<id>/`, with the rules of a nav path."
                 }
               },
               "required": [
@@ -352,6 +400,7 @@
               "additionalProperties": false
             },
             "shell": {
+              "description": "Gives the app the user's extension switches. Only for the id `marketplace` in an `@agentage/` package.",
               "maxItems": 1,
               "type": "array",
               "items": {
@@ -366,6 +415,7 @@
           "additionalProperties": false
         },
         "commands": {
+          "description": "The terminal commands. Comes with `parts.cli`.",
           "minItems": 1,
           "type": "array",
           "items": {
@@ -374,14 +424,17 @@
               "name": {
                 "type": "string",
                 "maxLength": 32,
-                "pattern": "^[a-z][a-z0-9-]*$"
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "description": "The command: a lowercase letter, then lowercase letters, digits or `-`. Unique."
               },
               "summary": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 120
+                "maxLength": 120,
+                "description": "One line for the help text."
               },
               "args": {
+                "description": "The arguments, in the order of their positions.",
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -389,7 +442,8 @@
                     "name": {
                       "type": "string",
                       "maxLength": 32,
-                      "pattern": "^[a-z][a-z0-9-]*$"
+                      "pattern": "^[a-z][a-z0-9-]*$",
+                      "description": "The argument: `ctx.args.<name>` and the option `--<name>`."
                     },
                     "type": {
                       "type": "string",
@@ -398,12 +452,16 @@
                         "integer",
                         "number",
                         "boolean"
-                      ]
+                      ],
+                      "description": "The value is parsed to this type. A boolean is a flag only."
                     },
                     "required": {
+                      "description": "`false` allows a missing value. An absent boolean is always `false`.",
+                      "default": true,
                       "type": "boolean"
                     },
                     "description": {
+                      "description": "Text for the help of the command.",
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 200
@@ -425,6 +483,7 @@
           }
         },
         "settings": {
+          "description": "Config values by key, such as `echo.prefix`. `shared.<key>` is one value for all.",
           "type": "object",
           "propertyNames": {
             "type": "string",
@@ -441,9 +500,11 @@
                   "integer",
                   "number",
                   "boolean"
-                ]
+                ],
+                "description": "The type of the value."
               },
               "default": {
+                "description": "The value when the host sets none. It fits `type` and `enum`.",
                 "type": [
                   "string",
                   "number",
@@ -451,6 +512,7 @@
                 ]
               },
               "enum": {
+                "description": "The only values allowed.",
                 "minItems": 1,
                 "type": "array",
                 "items": {
@@ -458,11 +520,13 @@
                 }
               },
               "description": {
+                "description": "What the setting does.",
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200
               },
               "share": {
+                "description": "Other extensions may read the value (`uses`).",
                 "type": "string",
                 "const": "read"
               }
@@ -475,6 +539,7 @@
           }
         },
         "secrets": {
+          "description": "Names, never values. A plain name is mounted in every part but `ui`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -507,9 +572,11 @@
                         "maxLength": 55,
                         "pattern": "^shared\\.[a-z][a-z0-9-]*$"
                       }
-                    ]
+                    ],
+                    "description": "The secret name, such as `api-token`, or `shared.<name>` for one value for all."
                   },
                   "parts": {
+                    "description": "Mounts the secret in these parts only, else in every part but `ui`.",
                     "minItems": 1,
                     "type": "array",
                     "items": {
@@ -523,6 +590,7 @@
                     }
                   },
                   "share": {
+                    "description": "Other extensions may read the value (`uses`).",
                     "type": "string",
                     "const": "read"
                   }
@@ -536,6 +604,7 @@
           }
         },
         "databases": {
+          "description": "Own databases by name (lowercase letters, digits, `-`), opened with `ctx.db(name)`.",
           "type": "object",
           "propertyNames": {
             "type": "string",
@@ -546,6 +615,7 @@
             "type": "object",
             "properties": {
               "share": {
+                "description": "Other extensions may read, or read and write (`uses`). A global database: `read` only.",
                 "type": "string",
                 "enum": [
                   "read",
@@ -553,6 +623,8 @@
                 ]
               },
               "type": {
+                "description": "One engine for every host, or one for each host kind.",
+                "default": "sqlite",
                 "anyOf": [
                   {
                     "type": "string",
@@ -571,7 +643,8 @@
                           "sqlite",
                           "postgres",
                           "git"
-                        ]
+                        ],
+                        "description": "The engine on a machine."
                       },
                       "cloud": {
                         "type": "string",
@@ -579,7 +652,8 @@
                           "sqlite",
                           "postgres",
                           "git"
-                        ]
+                        ],
+                        "description": "The engine on a cloud host."
                       }
                     },
                     "required": [
@@ -591,9 +665,13 @@
                 ]
               },
               "global": {
+                "description": "One database for all users. `false`: the data belongs to users.",
+                "default": false,
                 "type": "boolean"
               },
               "force": {
+                "description": "A cloud `git` database only: a push may replace `refs/heads/main` of its own repo, never of a named repo.",
+                "default": false,
                 "type": "boolean"
               }
             },
@@ -601,9 +679,11 @@
           }
         },
         "uses": {
+          "description": "What the extension reads from other extensions.",
           "type": "object",
           "properties": {
             "settings": {
+              "description": "`<owner>.<setting key>`.",
               "type": "array",
               "items": {
                 "type": "string",
@@ -612,6 +692,7 @@
               }
             },
             "secrets": {
+              "description": "`<owner>.<secret name>`.",
               "type": "array",
               "items": {
                 "type": "string",
@@ -620,6 +701,7 @@
               }
             },
             "databases": {
+              "description": "`<owner>.<database>`, with `:write` at the end to change data.",
               "type": "array",
               "items": {
                 "type": "string",
@@ -643,12 +725,14 @@
                   "type": "array",
                   "items": {
                     "type": "string"
-                  }
+                  },
+                  "description": "`<id>:read` or `<id>:write` of the own id. Never `admin`, no repeat."
                 },
                 "parts": {
                   "default": [
                     "worker"
                   ],
+                  "description": "The parts that get the grant. Only `worker` is accepted today.",
                   "minItems": 1,
                   "type": "array",
                   "items": {
@@ -672,7 +756,8 @@
               "additionalProperties": false
             }
           ],
-          "description": "true: global data only. { scopes, parts }: a grant for the parts with no user request (a worker); default false"
+          "description": "Work with no caller. `true`: global data only. The object asks for a grant, so a worker can call `ctx.runAs`.",
+          "default": false
         },
         "hostData": {
           "type": "object",
@@ -685,14 +770,15 @@
             "minLength": 10,
             "maxLength": 200
           },
-          "description": "store tables that name a user but hold host data, with the reason; agentage extension check then does not warn (data-store-user)"
+          "description": "Store tables that name a user but hold host data, each with the reason. The rule `data-store-user` then does not warn."
         }
       },
       "required": [
         "id",
         "parts"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "The extension manifest."
     }
   },
   "required": [

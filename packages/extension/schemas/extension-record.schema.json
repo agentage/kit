@@ -229,6 +229,7 @@
         "type": "object",
         "properties": {
           "share": {
+            "description": "Other extensions may read, or read and write (`uses`). A global database: `read` only.",
             "type": "string",
             "enum": [
               "read",
@@ -236,6 +237,8 @@
             ]
           },
           "type": {
+            "description": "One engine for every host, or one for each host kind.",
+            "default": "sqlite",
             "anyOf": [
               {
                 "type": "string",
@@ -254,7 +257,8 @@
                       "sqlite",
                       "postgres",
                       "git"
-                    ]
+                    ],
+                    "description": "The engine on a machine."
                   },
                   "cloud": {
                     "type": "string",
@@ -262,7 +266,8 @@
                       "sqlite",
                       "postgres",
                       "git"
-                    ]
+                    ],
+                    "description": "The engine on a cloud host."
                   }
                 },
                 "required": [
@@ -274,9 +279,13 @@
             ]
           },
           "global": {
+            "description": "One database for all users. `false`: the data belongs to users.",
+            "default": false,
             "type": "boolean"
           },
           "force": {
+            "description": "A cloud `git` database only: a push may replace `refs/heads/main` of its own repo, never of a named repo.",
+            "default": false,
             "type": "boolean"
           }
         },
@@ -287,6 +296,7 @@
       "type": "object",
       "properties": {
         "settings": {
+          "description": "`<owner>.<setting key>`.",
           "type": "array",
           "items": {
             "type": "string",
@@ -295,6 +305,7 @@
           }
         },
         "secrets": {
+          "description": "`<owner>.<secret name>`.",
           "type": "array",
           "items": {
             "type": "string",
@@ -303,6 +314,7 @@
           }
         },
         "databases": {
+          "description": "`<owner>.<database>`, with `:write` at the end to change data.",
           "type": "array",
           "items": {
             "type": "string",
@@ -327,12 +339,14 @@
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "description": "`<id>:read` or `<id>:write` of the own id. Never `admin`, no repeat."
             },
             "parts": {
               "default": [
                 "worker"
               ],
+              "description": "The parts that get the grant. Only `worker` is accepted today.",
               "minItems": 1,
               "type": "array",
               "items": {

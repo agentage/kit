@@ -26,7 +26,7 @@ is its own `README.md`.
 
 ## What is in this repo
 
-![The five npm packages of the kit and the extension template](https://github.com/agentage/kit/raw/master/docs/packages.svg)
+![The six npm packages of the kit and the extension template](https://github.com/agentage/kit/raw/master/docs/packages.svg)
 
 | Path                       | npm package                 | What it is                                                     |
 | -------------------------- | --------------------------- | -------------------------------------------------------------- |
@@ -35,8 +35,9 @@ is its own `README.md`.
 | `packages/identity`        | `@agentage/identity`        | Sign-in and a one-hour part token for a browser page           |
 | `packages/apphost`         | `@agentage/apphost`         | The app host program: the local daemon and the cloud host      |
 | `packages/shell-dashboard` | `@agentage/shell-dashboard` | The dashboard shell that an app host serves at `/`             |
+| `packages/shell-docs`      | `@agentage/shell-docs`      | The docs shell that an app host serves at `/`                  |
 | `packages/app`, `logs`     | private                     | Built into `@agentage/extension` (`/app`, `/logs`)             |
-| `packages/shell-core`      | private                     | Shell source that `@agentage/shell-dashboard` bundles          |
+| `packages/shell-core`      | private                     | Shell source that the two shells bundle                        |
 | `packages/data`            | private                     | The data service of one app host: an image, never on npm       |
 | `template/`                | not on npm                  | The start of every new extension, copied by `extension create` |
 | `docs/`                    | -                           | The parts, the tool, the part image, the daemon, the release   |
@@ -82,6 +83,7 @@ with a date version such as `2026.1122.1`.
 - [docs/build-an-extension.md](docs/build-an-extension.md), [docs/parts.md](docs/parts.md), [docs/manifest.md](docs/manifest.md),
   [docs/ctx.md](docs/ctx.md), [docs/installation.md](docs/installation.md), [docs/tool.md](docs/tool.md),
   [docs/part-image.md](docs/part-image.md), [docs/daemon.md](docs/daemon.md),
+  [docs/data-service.md](docs/data-service.md), [docs/environment.md](docs/environment.md),
   [docs/release.md](docs/release.md).
 - [agentage/cli](https://github.com/agentage/cli): the `agentage` command (`@agentage/cli`).
 - [agentage/examples](https://github.com/agentage/examples): the probe and fixture extensions.

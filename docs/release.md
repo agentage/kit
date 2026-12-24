@@ -1,6 +1,6 @@
 # Release the kit
 
-How the five public packages and the app host program image are released. The short form is in
+How the six public packages and the app host program image are released. The short form is in
 the [README](../README.md#how-a-change-is-released).
 
 A `v<version>` tag on master, or a manual dispatch, runs `.github/workflows/release.yml`. The tag

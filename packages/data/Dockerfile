@@ -15,7 +15,7 @@ LABEL org.opencontainers.image.source=https://github.com/agentage/kit \
   org.opencontainers.image.revision=$COMMIT_SHA org.opencontainers.image.version=$VERSION
 # git serves the git type (upload-pack, receive-pack); with none, only that type is refused.
 RUN apk add --no-cache git
-# The operator commands, run as `docker exec <container> ops <command>` (docs/data-service.md).
+# The operator commands, run as `docker exec <container> ops <command>` (docs/data-operator.md).
 RUN printf '#!/bin/sh\nexec node /app/packages/data/dist/ops.js "$@"\n' >/usr/local/bin/ops && chmod 755 /usr/local/bin/ops
 WORKDIR /app
 COPY --from=build /src/package.json /src/package-lock.json ./

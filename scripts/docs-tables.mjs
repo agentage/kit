@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
+import { MEANINGS } from './env-meanings.mjs';
+import { envNames, envTable } from './env-names.mjs';
 import { keyTable } from './key-table.mjs';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,6 +21,11 @@ export const BLOCKS = [
     page: 'docs/installation.md',
     name: 'installation-keys',
     text: schemaTable('packages/apphost/schemas/installation.schema.json'),
+  },
+  {
+    page: 'docs/environment.md',
+    name: 'env-names',
+    text: () => envTable(envNames(ROOT), MEANINGS),
   },
 ];
 

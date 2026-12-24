@@ -29,16 +29,16 @@
   <text x="810" y="254" text-anchor="middle" font-size="12.5" fill="#9aa4b2">the daemon and the</text>
   <text x="810" y="274" text-anchor="middle" font-size="12.5" fill="#9aa4b2">cloud host program</text>
   <rect x="930" y="130" width="200" height="190" rx="13" fill="#11161f" stroke="#2a3140" stroke-width="1"/>
-  <text x="1030" y="185" text-anchor="middle" font-size="14" font-weight="700" letter-spacing="1.5" fill="#b48eff">SHELL</text>
-  <text x="1030" y="220" text-anchor="middle" font-size="11" font-family="JetBrains Mono, Consolas, monospace" fill="#c9d1d9">@agentage/shell-dashboard</text>
-  <text x="1030" y="254" text-anchor="middle" font-size="12.5" fill="#9aa4b2">the dashboard frame</text>
-  <text x="1030" y="274" text-anchor="middle" font-size="12.5" fill="#9aa4b2">an app host serves</text>
+  <text x="1030" y="185" text-anchor="middle" font-size="14" font-weight="700" letter-spacing="1.5" fill="#b48eff">SHELLS</text>
+  <text x="1030" y="220" text-anchor="middle" font-size="11" font-family="JetBrains Mono, Consolas, monospace" fill="#c9d1d9">@agentage/shell-*</text>
+  <text x="1030" y="254" text-anchor="middle" font-size="12.5" fill="#9aa4b2">dashboard and docs</text>
+  <text x="1030" y="274" text-anchor="middle" font-size="12.5" fill="#9aa4b2">two pages for a host</text>
   <rect x="1150" y="130" width="200" height="190" rx="13" fill="#11161f" stroke="#2a3140" stroke-width="1"/>
   <text x="1250" y="185" text-anchor="middle" font-size="14" font-weight="700" letter-spacing="1.5" fill="#8ea3bd">TEMPLATE</text>
   <text x="1250" y="220" text-anchor="middle" font-size="11" font-family="JetBrains Mono, Consolas, monospace" fill="#c9d1d9">template/</text>
   <text x="1250" y="254" text-anchor="middle" font-size="12.5" fill="#9aa4b2">the start of every</text>
   <text x="1250" y="274" text-anchor="middle" font-size="12.5" fill="#9aa4b2">new extension</text>
   <line x1="270" y1="345" x2="1130" y2="345" stroke="#3d4660" stroke-width="1"/>
-  <text x="700" y="372" text-anchor="middle" font-size="12.5" fill="#8b949e">the five packages are public on npm; a <tspan fill="#F59E0B" font-family="JetBrains Mono, Consolas, monospace">v*</tspan> tag on master releases them</text>
+  <text x="700" y="372" text-anchor="middle" font-size="12.5" fill="#8b949e">the six packages are public on npm; a <tspan fill="#F59E0B" font-family="JetBrains Mono, Consolas, monospace">v*</tspan> tag on master releases them</text>
   <text x="700" y="400" text-anchor="middle" font-size="13" fill="#8b949e">agentage extension create copies template/ into a new repo of its own</text>
 </svg>

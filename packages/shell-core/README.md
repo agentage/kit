@@ -4,7 +4,7 @@ This workspace (`packages/shell-core`, private) is the source that each shell pa
 never published: a shell build (esbuild) bundles it into the shell page, as it bundles the shell's
 own `src/`. The exports point to the TypeScript source, so there is no build step.
 
-A shell is a built page that an app host serves at `/` (`@agentage/shell-dashboard` today). The
+A shell is a built page that an app host serves at `/` (`@agentage/shell-dashboard` or `@agentage/shell-docs`). The
 shell gives the frame; the core gives the parts that do not depend on a frame.
 
 ## The parts

@@ -220,7 +220,7 @@ pid). A start that throws before the port removes the folders it made.
 Limits: Node calls the permission model a seat belt, not a defence against hostile code. A symlink
 placed from outside the seal is followed. The network is open.
 
-## Shared values and databases (D125)
+## Shared values and databases
 
 Sharing is declared in the manifests only: the owner marks `share`, the consumer lists `uses`.
 There are no grants in `installation.json`. The daemon decides from the manifests on disk; a

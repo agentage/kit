@@ -33,7 +33,7 @@ flowchart LR
 - An **extension** has [parts](parts.md). A part reads [ctx](ctx.md), never the environment.
 - The **data service** holds the databases of the users of one cloud host. Only the extensions of that host call it. See [data-service.md](data-service.md).
 - The **core host** is the one cloud host of an estate that other hosts ask for shared apis. A **remote row** of [installation.json](installation.md#keys) names such an api: the router forwards `/api/<id>/*` to the core host.
-- The **sign-in service** signs the user tokens. It is not in this repo.
+- The **sign-in service** signs the user tokens. It is not in this repo. For `ctx.runAs`, a worker sends its actor key to this service and gets a token of the user (`actor-client.ts` in `packages/extension/src/auth`).
 - The **cli** (`agentage`, in [agentage/cli](https://github.com/agentage/cli)) bundles the daemon and the build tool. It creates, checks, runs and releases an extension.
 
 ## The packages

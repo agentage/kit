@@ -10,6 +10,8 @@ build tool that the `agentage extension` commands run. It is for extension autho
 npm install @agentage/extension express zod
 ```
 
+Since 0.30.13 an exchange token that auth made from a personal token keeps the id of that token (the signed claim `pat`). `tokenIdOf` returns it, and a revoke of the personal token refuses the exchange token too (`docs/parts.md`).
+
 Since 0.30.12 the request log samples machine routes (`/.well-known/*` and `/api/{id}/openapi.json`): 1 of 1000 good, fast reads leaves a row, with `agentage.sample_rate`. Errors and slow reads always leave a row (`docs/parts.md`, "Logs and spans").
 
 Since 0.30.11 `/health` writes the event `health.checks` on its first probe, then at most once in 5 minutes: the name and the state of each check, with no error text (`docs/parts.md`, "Logs and spans"). You change no code for it.

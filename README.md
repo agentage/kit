@@ -42,6 +42,8 @@ is its own `README.md`.
 | `template/`                | not on npm                  | The start of every new extension, copied by `extension create` |
 | `docs/`                    | -                           | The parts, the tool, the part image, the daemon, the release   |
 
+[docs/architecture.md](docs/architecture.md) shows who calls whom.
+
 Words: a **part** is one folder of an extension (`pages`, `app`, `ui`, `api`, `mcp`, `worker`,
 `cli`, and `store` with no code folder). An **app host** runs extensions: the daemon on your
 machine, or a cloud host. The **probe** extension in

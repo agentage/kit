@@ -43,17 +43,20 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
 
 ## Commands
 
-| Task    | Command                                                                                    |
-| ------- | ------------------------------------------------------------------------------------------ |
-| verify  | `npm run verify`: type-check, lint, format:check (Markdown too), test with coverage, build |
-| test    | `npm test`, or one package: `npx vitest run packages/<p>`                                  |
-| e2e     | `npm run test:e2e` (widget), `npm run test:e2e -w @agentage/shell-dashboard` (shell)       |
-| release | push the tag `v<version>` of a package on master; `release.yml` publishes                  |
+| Task    | Command                                                                                               |
+| ------- | ----------------------------------------------------------------------------------------------------- |
+| verify  | `npm run verify`: type-check, lint, lint:docs, format:check (Markdown too), test with coverage, build |
+| test    | `npm test`, or one package: `npx vitest run packages/<p>`                                             |
+| e2e     | `npm run test:e2e` (widget), `npm run test:e2e -w @agentage/shell-dashboard` (shell)                  |
+| release | push the tag `v<version>` of a package on master; `release.yml` publishes                             |
 
 - `npm run build && npm run schemas` - regenerate `packages/{extension,apphost}/schemas/*.json` from Zod; a
   test fails when the committed files drift
 - `npm run docs` - regenerate the tables between the `generated` markers in `docs/` from those schemas
   (`scripts/docs-tables.mjs`); a test fails when a page drifts. Run it after `npm run schemas`.
+- `npm run lint:docs` (`scripts/docs-lint.mjs`) fails on a relative link to no file or heading, on a line over
+  400 characters in `docs/` and `README.md` (not a table, not code), and on a plan id in any Markdown page.
+  A true exception is an entry in `docs-lint.json`: `{ "file", "rule", "text", "reason" }`.
 - The tool: `node packages/extension/dist/tool/cli.js build|app|up|down|token`; details `docs/tool.md`.
 - One package's type-check: `npx tsc -p packages/<p>/tsconfig.eslint.json --noEmit`
 - A version bump touches the package's `package.json`; widget also `src/host/version.ts`; extension

@@ -138,7 +138,11 @@ database and runs the files (before this fix a package with databases and no sto
 for a package whose store migrates or that declares a database (before this fix only the first, so a package
 with databases and no store had no file to post).
 
-A setting value that is exactly `{core}` becomes `AGENTAGE_CORE_URL`; a value that starts with `{core}/` becomes that address plus the rest of the path (a trailing slash of the address is dropped). Nothing else is a placeholder. It is resolved once, where `AGENTAGE_SETTINGS` is read, before the value is checked against its declared type. With `AGENTAGE_CORE_URL` unset or empty the start stops with `setting <key>: {core} needs AGENTAGE_CORE_URL, which is not set`. Only declared settings are resolved. `{core}` needs the app host to know its core address (`AGENTAGE_CORE_URL`, passed on to a child of the daemon and to the parts of `up` when the tool has it); the installation rows of cloud app hosts are the intended use. The installation key `core` is optional and not read.
+A setting value that is exactly `{core}` becomes `AGENTAGE_CORE_URL`; a value that starts with `{core}/` becomes that address plus the rest of the path (a trailing slash of the address is dropped). Nothing else is a placeholder.
+
+The value is resolved once, where `AGENTAGE_SETTINGS` is read, before the value is checked against its declared type. With `AGENTAGE_CORE_URL` unset or empty the start stops with `setting <key>: {core} needs AGENTAGE_CORE_URL, which is not set`. Only declared settings are resolved.
+
+`{core}` needs the app host to know its core address (`AGENTAGE_CORE_URL`, passed on to a child of the daemon and to the parts of `up` when the tool has it); the installation rows of cloud app hosts are the intended use. The installation key `core` is optional and not read.
 
 The one container (`build --container`) sets `AGENTAGE_HOST_BIND=all`, `PORT=8080` and
 `AGENTAGE_DRAIN_MS=8000`. With a postgres or git store, or a git database, it also sets

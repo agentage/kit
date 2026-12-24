@@ -4,7 +4,7 @@ What a user of the package sees, by version. A version with no note is not liste
 
 ## 0.30.14
 
-- The cloud client of `ctx.db()` sends the request id in the `agcid` header, so the log rows of the data service carry the id of the part request.
+- The cloud client of `ctx.db()` sends the request id in the `agcid` header. The log rows of the data service then carry the id of the part request.
 - The JSON schemas in `schemas/` describe every manifest key.
 
 ## 0.30.13

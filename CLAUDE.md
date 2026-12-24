@@ -20,6 +20,7 @@ docker-deploy, security, backend); this file only adds what the tree does not sa
 - Part image entry, port, `AGENTAGE_*` settings: `docs/part-image.md` (proof: `src/runtime/`, `src/auth/part-auth.ts`).
 - Host, daemon routes, limits, seal: `docs/part-image.md` "Host one extension" and `docs/daemon.md` (proof: `src/host/`, `packages/apphost/src/`).
 - Keys of the cloud `installation.json` and the rules across them: `docs/installation.md` (generated, proof: `packages/apphost/src/cloud-installation.ts`, `cloud-rules.ts`).
+- The packages and who calls whom: `docs/architecture.md`.
 - All `AGENTAGE_*` names: `docs/environment.md` (names generated; the meaning of a new one goes in `scripts/env-meanings.mjs`).
 - App host program: the router, request lines, security headers: `docs/apphost.md`.
 - Manifest, record, discovery, `/health` and envelope schemas: `packages/extension/schemas/*.json` (generated, never edit by hand).

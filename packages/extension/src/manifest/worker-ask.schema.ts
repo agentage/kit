@@ -46,7 +46,7 @@ export const WorkerPartSchema = z
       .max(EGRESS_MAX)
       .optional()
       .describe(
-        'Host names the worker may reach through the egress proxy. Needs `own: true`. Lower case, two labels or more, unique; no scheme, path, port, `*` or IP address.'
+        'Host names the worker may reach through the egress proxy. Needs `own: true`. Lower case, two labels or more, unique; the last label is not all digits. No scheme, path, port, `*` or IP address.'
       ),
   })
   .superRefine((part, ctx) => {

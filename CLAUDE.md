@@ -9,6 +9,7 @@ docker-deploy, security, backend); this file only adds what the tree does not sa
 
 - `create(ctx)`, part kinds, pages map and redirects: `docs/parts.md` "Write the parts" (proof: `src/pages/`, `src/manifest/`).
 - Manifest keys, their limits and defaults, the args of `commands`: `docs/manifest.md` (generated, proof: `src/manifest/*.schema.ts`).
+- Members of `ctx` by part, `SharedError` codes: `docs/ctx.md` (a test compares it with the types: `src/context/ctx-reference.test.ts`).
 - Migrations, seeds, store timeouts: `docs/parts.md` "Store" (proof: `src/store/migrations.ts`, `src/store/store.ts`).
 - Job runs, command output, exit codes: `docs/parts.md` "Workers and commands" (proof: `src/worker/`, `src/command/`).
 - Work folder of the worker (`ctx.work`, `workPath`, `AGENTAGE_WORK_DIR`): `docs/parts.md` "Work folder" (proof: `src/work/`).

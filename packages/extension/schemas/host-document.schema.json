@@ -309,6 +309,7 @@
             "type": "object",
             "properties": {
               "mcp": {
+                "description": "`public`: the router serves `/mcp/<id>`.",
                 "type": "string",
                 "enum": [
                   "public",
@@ -316,6 +317,7 @@
                 ]
               },
               "api": {
+                "description": "`public`: the router serves `/api/<id>/*`.",
                 "type": "string",
                 "enum": [
                   "public",
@@ -323,10 +325,12 @@
                 ]
               },
               "app": {
+                "description": "The app is in the shell, and its files are at `/app/<id>/*`.",
                 "type": "string",
                 "const": "public"
               },
               "pages": {
+                "description": "The pages part answers at `/`. One row of a host at most.",
                 "type": "string",
                 "const": "public"
               }

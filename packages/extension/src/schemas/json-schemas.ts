@@ -7,7 +7,9 @@ import { PackageSchema } from '../manifest/manifest.schema.js';
 
 const BASE = 'https://agentage.io/schemas/';
 
-const SOURCES: Record<string, { schema: z.ZodType; title: string }> = {
+type Source = { schema: z.ZodType; title: string };
+
+const SOURCES: Record<string, Source> = {
   'extension-package.schema.json': {
     schema: PackageSchema,
     title: 'agentage extension package.json',
@@ -30,12 +32,15 @@ const SOURCES: Record<string, { schema: z.ZodType; title: string }> = {
 };
 
 // Generated from the Zod schemas, the source of truth; cross-field rules live in Zod only.
+export const jsonSchemaOf = (file: string, { schema, title }: Source): Record<string, unknown> => ({
+  $id: `${BASE}${file}`,
+  title,
+  ...z.toJSONSchema(schema, { io: 'input' }),
+});
+
 export const jsonSchemas = (): Record<string, Record<string, unknown>> =>
   Object.fromEntries(
-    Object.entries(SOURCES).map(([file, { schema, title }]) => [
-      file,
-      { $id: `${BASE}${file}`, title, ...z.toJSONSchema(schema, { io: 'input' }) },
-    ])
+    Object.entries(SOURCES).map(([file, source]) => [file, jsonSchemaOf(file, source)])
   );
 
 export const schemaText = (schema: Record<string, unknown>): string =>

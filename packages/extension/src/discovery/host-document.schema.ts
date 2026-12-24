@@ -19,10 +19,16 @@ const ServedExposeSchema = z.enum(['public', 'internal']);
 
 // A part not named is off; app and pages are for the internet or not at all.
 export const ExposeSchema = z.strictObject({
-  mcp: ServedExposeSchema.optional(),
-  api: ServedExposeSchema.optional(),
-  app: z.literal('public').optional(),
-  pages: z.literal('public').optional(),
+  mcp: ServedExposeSchema.optional().describe('`public`: the router serves `/mcp/<id>`.'),
+  api: ServedExposeSchema.optional().describe('`public`: the router serves `/api/<id>/*`.'),
+  app: z
+    .literal('public')
+    .optional()
+    .describe('The app is in the shell, and its files are at `/app/<id>/*`.'),
+  pages: z
+    .literal('public')
+    .optional()
+    .describe('The pages part answers at `/`. One row of a host at most.'),
 });
 
 export const ExtensionEntrySchema = z

@@ -5,75 +5,124 @@ import { ExposeSchema, PackageNameSchema, VersionSchema } from '@agentage/extens
 const NAME = /^[a-z][a-z0-9-]*$/;
 const MACHINE_ONLY = 'is for a machine only, not a cloud app host';
 
+// The JSON schema of a pipe shows its input only, so the pattern of the version is given by hand.
+const VERSION_PATTERN = z.toJSONSchema(VersionSchema).pattern;
+
 const required = (message: string) => (i: { input: unknown }) =>
   i.input === undefined ? message : undefined;
 const machineOnly = z.never({ error: MACHINE_ONLY }).optional();
 
 const RowSchema = z.strictObject({
-  id: z.string().max(48).regex(NAME),
-  version: z.string({ error: required('is required in a cloud app host') }).pipe(VersionSchema),
+  id: z.string().max(48).regex(NAME).describe('The extension id. Each id is listed once.'),
+  version: z
+    .string({ error: required('is required in a cloud app host') })
+    .pipe(VersionSchema)
+    .meta({ description: 'The exact release that runs.', pattern: VERSION_PATTERN }),
   source: machineOnly,
   enabled: machineOnly,
-  store: z.enum(['postgres', 'git', 'clickhouse', 'sqlite']).optional(),
-  track: z.literal('latest').optional(),
-  settings: z.record(z.string(), z.unknown()).optional(),
-  expose: ExposeSchema.optional(),
-  // Api paths below /api/{id} that take a service token as sent when the exchange is on.
+  store: z
+    .enum(['postgres', 'git', 'clickhouse', 'sqlite'])
+    .optional()
+    .describe('The store that the deploy gives the extension.'),
+  track: z
+    .literal('latest')
+    .optional()
+    .describe(
+      'For the release tooling: move `version` to each new release. The program ignores it.'
+    ),
+  settings: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe('Values for `agentage.settings` of the manifest. The deploy hands them to the part.'),
+  expose: ExposeSchema.optional().describe(
+    'The parts that the router serves. A part not named is off.'
+  ),
   serviceIngest: z
     .array(z.string().regex(/^\/[a-z0-9/_-]*$/))
     .max(4)
-    .optional(),
-  // A cookie session gets auth's plain admin token for this row; only on a host of access.role admin.
-  admin: z.literal(true).optional(),
+    .optional()
+    .describe('Api paths below `/api/<id>` that take a service token as sent, with no exchange.'),
+  admin: z
+    .literal(true)
+    .optional()
+    .describe('A cookie session gets the plain admin token for this row. Needs `access.role`.'),
 });
 
 // An api answered by core: /api/{id}/* is forwarded to AGENTAGE_CORE_URL (cloud-remote.ts).
 const RemoteSchema = z.strictObject({
-  id: z.string().max(48).regex(NAME),
-  origin: z.literal('{core}', { error: 'is {core}, the only remote origin' }),
+  id: z.string().max(48).regex(NAME).describe('The id. It is no row of this host.'),
+  origin: z
+    .literal('{core}', { error: 'is {core}, the only remote origin' })
+    .describe('The core host, as `AGENTAGE_CORE_URL` names it.'),
 });
 
 const ShellSchema = z.strictObject({
-  package: PackageNameSchema,
+  package: PackageNameSchema.describe('A shell package that the program carries.'),
   version: z.never({ error: 'is gone: the program carries the shell version' }).optional(),
-  title: z.string().max(64).optional(),
-  home: z.string().regex(/^\//).optional(),
+  title: z.string().max(64).optional().describe('Reserved: the program accepts and ignores it.'),
+  home: z
+    .string()
+    .regex(/^\//)
+    .optional()
+    .describe('Reserved: the program accepts and ignores it.'),
 });
 
 const ProgramSchema = z.strictObject(
-  { version: VersionSchema },
+  {
+    version: VersionSchema.describe(
+      'The version of the running program, else the start is refused.'
+    ),
+  },
   { error: required('is required: { "version": "x.y.z" }') }
 );
 
 // Opt-in: only an account with this auth role gets the host; any other signed-in account goes to `else`.
 const AccessSchema = z.strictObject({
-  role: z.literal('admin'),
-  else: z.url({ protocol: /^https$/, error: 'is an absolute https URL' }),
+  role: z.literal('admin').describe('The auth role that gets the host.'),
+  else: z
+    .url({ protocol: /^https$/, error: 'is an absolute https URL' })
+    .meta({ description: 'The https page for any other signed-in user.', pattern: '^https://' }),
 });
 
 const ImportSchema = z.strictObject({
-  from: z.string().regex(NAME),
-  id: z.string().regex(NAME),
-  widgets: z.array(z.string().regex(NAME)),
+  from: z.string().regex(NAME).describe('The host that serves the widgets.'),
+  id: z.string().regex(NAME).describe('The extension on that host.'),
+  widgets: z.array(z.string().regex(NAME)).describe('The names of the widgets.'),
 });
 
 export const CloudInstallationSchema = z.strictObject({
-  host: z.string().max(63).regex(NAME),
+  host: z.string().max(63).regex(NAME).describe('The name of the host, equal to its folder.'),
   core: z
     .string()
     .regex(/^https:\/\/[a-z0-9.-]+$/)
-    .optional(),
-  program: ProgramSchema,
-  shell: ShellSchema.optional(),
-  // The primary extension: the shell shows its app at / and /<page>, and its api part answers
-  // the files at /. A host with no primary routes as before.
-  primary: z.string().max(48).regex(NAME).optional(),
-  extensions: z.array(RowSchema),
-  remotes: z.array(RemoteSchema).max(8).optional(),
-  // Rows whose /api takes an exchange token of their id as sent (a remote row of another host).
-  accepts: z.array(z.string().max(48).regex(NAME)).max(16).optional(),
-  imports: z.array(ImportSchema).optional(),
-  access: AccessSchema.optional(),
+    .optional()
+    .describe('Reserved: the program reads the core from `AGENTAGE_CORE_URL`.'),
+  program: ProgramSchema.describe('The app host program.'),
+  shell: ShellSchema.optional().describe('The shell at `/`. Without it the host has no shell.'),
+  primary: z
+    .string()
+    .max(48)
+    .regex(NAME)
+    .optional()
+    .describe(
+      'The row whose app is at `/` and whose api part answers the files at `/`. Needs `shell`.'
+    ),
+  extensions: z.array(RowSchema).describe('The extensions of the host, one row each.'),
+  remotes: z
+    .array(RemoteSchema)
+    .max(8)
+    .optional()
+    .describe('Ids whose `/api/<id>/*` the core host answers.'),
+  accepts: z
+    .array(z.string().max(48).regex(NAME))
+    .max(16)
+    .optional()
+    .describe('Rows whose api takes an exchange token that another host forwards.'),
+  imports: z
+    .array(ImportSchema)
+    .optional()
+    .describe('Reserved, for widgets of other hosts: the program accepts and ignores it.'),
+  access: AccessSchema.optional().describe('Keeps the host for one auth role.'),
 });
 
 export type CloudInstallation = z.infer<typeof CloudInstallationSchema>;

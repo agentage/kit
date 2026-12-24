@@ -113,7 +113,7 @@ export const AppPagePathSchema = z
   });
 
 export const AppNavItemSchema = z.strictObject({
-  title: z.string().min(1).max(40).describe('The text of the item or the group.'),
+  title: z.string().min(1).max(40).describe('The text of the entry.'),
   path: AppPathSchema.describe(
     'The page, relative to `/<id>/`: segments of `A-Z a-z 0-9 . _ ~ -`, never `.` or `..`.'
   ),
@@ -127,7 +127,9 @@ export const AppNavGroupSchema = z.strictObject({
     .array(AppNavItemSchema)
     .min(1)
     .max(100)
-    .describe('Makes the entry a group (one level): it has `title` and `items` only.'),
+    .describe(
+      'The pages of the group, one level in: a group holds no group, no `path` and no `icon`.'
+    ),
 });
 
 export type AppNavItem = z.infer<typeof AppNavItemSchema>;

@@ -109,10 +109,8 @@ The pages part maps each path to a page:
 
 The ui part is a `widgets` map on [`@agentage/widget`](../packages/widget).
 
-Every extension, with or without an app part, can declare its look under `agentage`: `"icon": "radar"`
-(a lucide icon name) and `"color": "violet"` (one of `amber`, `blue`, `green`, `violet`, `red`, `cyan`,
-`pink`, `slate`). Both are optional. The release record, the discovery document and the host document
-row carry them. The nav row uses `agentage.icon` when `app.icon` is absent.
+Every extension, with or without an app part, can declare its look with `agentage.icon` and
+`agentage.color`. The release record, the discovery document and the host document row carry them.
 
 The app part is one root component in `src/app/index.tsx`, its default export. It imports
 `react`, `react-dom` and `@agentage/extension/app`; the shell gives one copy of each. Turn it on with
@@ -124,11 +122,9 @@ The app part is one root component in `src/app/index.tsx`, its default export. I
     "nav": [{ "title": "Runs", "path": "runs", "icon": "list" }] } }
 ```
 
-- `title` is 1 to 40 characters. `icon` is a lucide icon name. `order` is 0 to 10000 (default 1000) and sorts the nav rows, then the title; a high value puts a row last. The row icon shows in the extension `color`.
-- `nav` (optional, at most 40 entries) lists items under the app row, so they show before the app opens. An entry is an item, or a group `{ "title": "Guides", "items": [ ... ] }` with 1 to 100 items (one level of groups; a catalog of 90 pages in 10 groups fits). An item: `title` 1 to 40 characters, `path` relative to `/{id}/` (segments of `A-Z a-z 0-9 . _ ~ -`, no `.` or `..`, max 200), `icon` a lucide name. Discovery carries them. The docs shell draws its left navigation from the nav of the open app, and shows its not found page for a path of the primary extension that its nav does not declare (the root page always opens).
-- `pages` (optional, at most 200 paths with a leading `/`, a final `/*` allows all below) declares the pages that have no `nav` row. With the key, a path outside the root, the `nav` paths and `pages` is not a page: the router answers 404 with the shell page. With no key every path is a page. See [build-an-extension.md](build-an-extension.md).
-- `pinned` (optional, default `false`) lists the row in the first group of the left panel, above Apps. `settings` (optional, `{ title?, path }`, path as in `nav`) gives the app's settings page an entry under "Extensions" in the shell's settings dialog. An app host of an older kit refuses a manifest with these keys (`agentage.app` is strict). Discovery carries both.
-- `shell` (optional, `["extensions"]`) gives the app the user's extension switches (`useAppShell().extensions`), and the shell never hides its row. Only the id `marketplace` (the market UI of the platform host, agentage/host-platform; `market` is the api on core) in an `@agentage/` package may set it. An app host or cli of an older kit refuses a manifest, or a served row, with the key: release the kit to the hosts and the cli first.
+- [manifest.md](manifest.md#keys) lists every key of `agentage.app` (`nav`, `pages`, `pinned`, `settings`, `shell`), its limits and its default. Discovery carries them.
+- The docs shell draws its left navigation from the `nav` of the open app. For a path of the primary extension that is not a declared page, it shows its not found page.
+- An app gets the switches of `shell` as `useAppShell().extensions`, and the shell never hides its row.
 - The app is no image and no child process. The host serves `dist/app` as static files.
 - The one container (the kit host on an app host) serves them too, anonymous, at `/app/{id}/*`, and its nav row (`title`, `icon`, `order`, `entry`, `css`) as JSON at `/app/{id}/`. An app host router reads that row into its host document and forwards `/app/{id}/*`.
 - The tool's `app` command writes `dist/app`; `build` does it too. See [tool.md](tool.md).
@@ -141,8 +137,8 @@ The app part is one root component in `src/app/index.tsx`, its default export. I
   - A refusal is a "Content Security Policy" error in the browser console and a `securitypolicyviolation` event on the page.
 - `check` refuses an app part whose package.json does not declare `@agentage/components` in `>=0.21.0 <1.0.0` (the app build uses its tokens); `@agentage/extension` lists it as an optional peer. An app part that declares only `@agentage/design-system` is refused with the advice to switch. Both together give a warning.
 
-The manifest is the `agentage` block of the extension's `package.json`. See
-[the probe extension](https://github.com/agentage/examples) for every part kind.
+The manifest is the `agentage` block of the extension's `package.json`: [manifest.md](manifest.md) is
+its reference. See [the probe extension](https://github.com/agentage/examples) for every part kind.
 
 ## Store
 
@@ -201,7 +197,7 @@ host folder, `ctx.dataDir` is undefined. `createTestContext({ dataDir })` sets i
 
 ### Work folder
 
-A worker that asks for `work` (see `parts.worker` in `docs/extension-package.md`) gets a
+A worker that asks for `work` (see `parts.worker` in [manifest.md](manifest.md#keys)) gets a
 fixed-size work folder. The host names it in `AGENTAGE_WORK_DIR`. Use it for clones and other
 files of one run.
 

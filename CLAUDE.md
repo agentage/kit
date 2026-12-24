@@ -19,7 +19,8 @@ docker-deploy, security, backend); this file only adds what the tree does not sa
 - Build steps, seven rules, image recipe, `up`, `down`, `token`, timeouts: `docs/tool.md` (proof: `src/tool/`).
 - Part image entry, port, `AGENTAGE_*` settings: `docs/part-image.md` (proof: `src/runtime/`, `src/auth/part-auth.ts`).
 - Host, daemon routes, limits, seal: `docs/part-image.md` "Host one extension" and `docs/daemon.md` (proof: `src/host/`, `packages/apphost/src/`).
-- App host program: cloud `installation.json`, request lines, security headers: `docs/apphost.md`.
+- Keys of the cloud `installation.json` and the rules across them: `docs/installation.md` (generated, proof: `packages/apphost/src/cloud-installation.ts`, `cloud-rules.ts`).
+- App host program: the router, request lines, security headers: `docs/apphost.md`.
 - Manifest, record, discovery, `/health` and envelope schemas: `packages/extension/schemas/*.json` (generated, never edit by hand).
 - Kit subpaths, the core client, check report JSON, secrets: `docs/extension-package.md`.
 - Event line kinds, redaction and limits, events client: `packages/logs/README.md` (proof: `packages/logs/src/`).
@@ -47,7 +48,7 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
 | e2e     | `npm run test:e2e` (widget), `npm run test:e2e -w @agentage/shell-dashboard` (shell)       |
 | release | push the tag `v<version>` of a package on master; `release.yml` publishes                  |
 
-- `npm run build && npm run schemas` - regenerate `packages/extension/schemas/*.json` from Zod; a
+- `npm run build && npm run schemas` - regenerate `packages/{extension,apphost}/schemas/*.json` from Zod; a
   test fails when the committed files drift
 - `npm run docs` - regenerate the tables between the `generated` markers in `docs/` from those schemas
   (`scripts/docs-tables.mjs`); a test fails when a page drifts. Run it after `npm run schemas`.

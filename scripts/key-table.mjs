@@ -48,11 +48,16 @@ const needOf = (node, name, siblings) => {
   return siblings.every(needs) ? 'required' : 'required in its form';
 };
 
+// A key that is refused on purpose (z.never) is no key of the table.
+const isAllowed = ([, child]) => child.not === undefined;
+
 // The keys under a node: its properties, the values of a map, the items of a list, each form of a union.
 const below = (path, node, siblings = []) => [
-  ...Object.entries(node.properties ?? {}).flatMap(([name, child]) =>
-    keyRows(path ? `${path}.${name}` : name, child, needOf(node, name, siblings))
-  ),
+  ...Object.entries(node.properties ?? {})
+    .filter(isAllowed)
+    .flatMap(([name, child]) =>
+      keyRows(path ? `${path}.${name}` : name, child, needOf(node, name, siblings))
+    ),
   ...(node.anyOf ?? []).flatMap((form, _, forms) => below(path, form, forms.filter(isObject))),
   ...(node.items ? below(`${path}[]`, node.items) : []),
   ...(typeof node.additionalProperties === 'object'

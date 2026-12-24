@@ -159,7 +159,7 @@ export const AppMetaSchema = z.strictObject({
     .max(200)
     .optional()
     .describe(
-      'Pages with no nav row: `/theming`, or `/components/*` for all below. With the key, any path outside the root, `nav` and this list is a 404.'
+      'Pages with no nav row: `/theming`, or `/components/*` for all below. An entry starts with `/`, has segments of `A-Z a-z 0-9 . _ ~ -`, and `*` only as the last segment. With the key, any path outside the root, `nav` and this list is a 404.'
     ),
   pinned: z.boolean().optional().meta({
     description: 'Lists the row in the first group of the left panel, above Apps.',

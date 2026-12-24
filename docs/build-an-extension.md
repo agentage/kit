@@ -170,7 +170,7 @@ A page that has no navigation row is declared in `agentage.app.pages`, so `/them
 - With no key, every path is a page (free routes, for an app that shows its own paths) and the status is as before.
 - A trailing slash and the query of a request do not change the answer.
 
-Two more keys put an extension in the shell's own places: `pinned` (the first group of the left panel) and `settings` (an entry in the settings dialog that opens a page of the app). `agentage.app.settings` is not `agentage.settings`, the config values of the extension.
+Two more keys put an extension in the shell's own places. `pinned` lists it in the first group of the left panel. `settings` gives an entry in the settings dialog that opens a page of the app. `agentage.app.settings` is not `agentage.settings`, the config values of the extension.
 
 ```json
 "agentage": { "app": { "title": "Inbox", "icon": "bell", "pinned": true } }

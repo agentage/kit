@@ -32,6 +32,8 @@ flowchart LR
 - A **shell** is a built page. The host serves it at `/`, and it loads the app part of each extension in the browser. The app part calls its own api part through the host.
 - An **extension** has [parts](parts.md). A part reads [ctx](ctx.md), never the environment.
 - The **data service** holds the databases of the users of one cloud host. Only the extensions of that host call it. See [data-service.md](data-service.md).
+- The **core host** is the one cloud host of an estate that other hosts ask for shared apis. A **remote row** of [installation.json](installation.md#keys) names such an api: the router forwards `/api/<id>/*` to the core host.
+- The **sign-in service** signs the user tokens. It is not in this repo.
 - The **cli** (`agentage`, in [agentage/cli](https://github.com/agentage/cli)) bundles the daemon and the build tool. It creates, checks, runs and releases an extension.
 
 ## The packages

@@ -242,7 +242,7 @@ spawn('git', ['clone', url, dir], { env: { ...gitEnv, ...ctx.egress.env() } });
   A sampled row has `agentage.sample_rate` (0.001): divide a count by it. Other rows have no such field.
 - The agcid (the request id) comes from the `agcid` header or `traceparent`. Without either, the
   kit mints one.
-- `ctx.exit()` runs the normal SIGTERM shutdown once the current answer is sent. Part code never
+- `ctx.exit()` runs the normal SIGTERM shutdown: in a request once the answer is sent, elsewhere at once. Part code never
   touches `process`.
 - `ctx.health(name, check)` adds a check to `/health`.
 - `/health` writes the event `health.checks` on its first probe, then at most once in 5 minutes. It

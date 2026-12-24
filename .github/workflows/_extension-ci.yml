@@ -122,7 +122,7 @@ jobs:
         run: npm ci
 
       # The store tests (src/**/*clickhouse.test.ts) skip without CLICKHOUSE_URL; CI runs them on a real store.
-      # Access management lets a test make a login with the rights of the estate and prove them.
+      # The image gives this flag to CLICKHOUSE_USER (entrypoint.sh): a test can then make a limited login.
       - name: ClickHouse for the store tests (the estate's store user, never default)
         if: matrix.store == 'clickhouse'
         env:

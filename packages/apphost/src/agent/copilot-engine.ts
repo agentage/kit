@@ -8,11 +8,12 @@ import {
   type RunSpec,
   type Turn,
 } from '@agentage/extension/agents';
+import { type Log } from '@agentage/extension/internal';
 import { COPILOT_START, mapCopilotEvent } from './copilot-events.js';
 import {
   type CopilotFailure,
   failureText,
-  isNoAccount,
+  isAccountMissed,
   secretsOf,
   thrownFailure,
 } from './copilot-failure.js';
@@ -32,12 +33,14 @@ export interface CopilotEngineOptions {
   env?: Env;
   // The wait before the one new start of a run whose child found no account.
   retryMs?: number;
+  log?: Pick<Log, 'warn'>;
 }
 
 interface RunSetup {
   open: () => CopilotClient;
   env: Env;
   retryMs: number;
+  log?: Pick<Log, 'warn'>;
 }
 
 const stopClient = async (client: CopilotClient): Promise<void> => {
@@ -111,11 +114,15 @@ class CopilotRun implements RunHandle {
 
   // With a turn, a model or a tool may have run, and a new start would run it twice.
   #canRetry(failure?: CopilotFailure): boolean {
-    return this.#signIn() && this.#state.usage.turns === 0 && isNoAccount(failure);
+    const early = this.#signIn() && this.#state.usage.turns === 0;
+    return early && failure !== undefined && isAccountMissed(failure);
   }
 
   #waited(): Promise<boolean> {
     const { signal } = this.#cancelled;
+    const agent = this.spec.agent.name;
+    if (!signal.aborted)
+      this.setup.log?.warn('the account lookup failed once; trying again', { agent });
     return sleep(this.setup.retryMs, true, { signal }).catch(() => false);
   }
 
@@ -152,6 +159,7 @@ export const createCopilotEngine = ({
   load,
   env,
   retryMs = RETRY_MS,
+  log,
 }: CopilotEngineOptions = {}): AgentEngine => ({
   start: async (spec, emit) => {
     const from = env ?? process.env;
@@ -159,7 +167,7 @@ export const createCopilotEngine = ({
     const { CopilotClient, RuntimeConnection } = await loadSdk(load);
     const open = () =>
       new CopilotClient({ ...client, runtime: RuntimeConnection.forSpawnedStdio(runtime) });
-    const run = new CopilotRun({ open, env: from, retryMs }, spec, emit);
+    const run = new CopilotRun({ open, env: from, retryMs, log }, spec, emit);
     void run.drive(session);
     return run;
   },

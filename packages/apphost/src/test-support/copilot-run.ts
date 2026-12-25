@@ -43,12 +43,19 @@ export const NO_ACCOUNT: CopilotEvent = {
   },
 };
 
+// What the runtime throws when only its first account lookup fails.
+export const accountChanged = (state = 'prepared=false, selected=true'): Error => {
+  const said = `Session authentication changed (construction: ${state}) during a step`;
+  const text = `Request session.create failed with message: SDK session authentication failed: ${said}`;
+  return Object.assign(new Error(text), { code: -32603 });
+};
+
 // An SDK whose run says `text`; it settles when `turn` does and stops when `stopped` does.
-// The first children end with the events in `failed`, one list for each child.
+// The first children end with the events in `failed`, or throw the error there at the session start.
 export const talkingSdk = (
   seen: SdkSeen,
   { turn = Promise.resolve(), stopped = Promise.resolve() }: Record<string, Promise<void>> = {},
-  failed: CopilotEvent[][] = []
+  failed: (CopilotEvent[] | Error)[] = []
 ): LoadSdk => {
   const said = { type: 'assistant.message', timestamp: '', data: { content: 'pong' } };
   const CopilotClient = class {
@@ -57,6 +64,8 @@ export const talkingSdk = (
       seen.clients = (seen.clients ?? 0) + 1;
     }
     createSession = async (session: object) => {
+      const { says } = this;
+      if (says instanceof Error) throw says;
       let tell = (_event: CopilotEvent): void => undefined;
       Object.assign(seen, { session, imported: undefined });
       const importConversation = async ({ events }: { events: ImportedMessage[] }) => {
@@ -66,7 +75,7 @@ export const talkingSdk = (
       const on = (listener: typeof tell) => ((tell = listener), () => undefined);
       const rpc = { history: { importConversation } };
       const sendAndWait = async () =>
-        this.says ? this.says.forEach((event) => tell(event)) : (tell(said), turn);
+        says ? says.forEach((event) => tell(event)) : (tell(said), turn);
       return { on, rpc, sendAndWait };
     };
     stop = () => ((seen.stopped = (seen.stopped ?? 0) + 1), stopped);

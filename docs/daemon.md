@@ -391,7 +391,7 @@ yet.
 
 ## The Copilot engine
 
-`createCopilotEngine({ load?, env?, retryMs? })` in `packages/apphost/src/agent/copilot-engine.ts` is an `AgentEngine` on the Copilot SDK
+`createCopilotEngine({ load?, env?, retryMs?, log? })` in `packages/apphost/src/agent/copilot-engine.ts` is an `AgentEngine` on the Copilot SDK
 ([tool.md](tool.md), "Run an agent"). Each run has its own runtime, a child process. The SDK is an optional peer, because its runtime
 is about 256 MB. A run without it fails and says to run `npm install @microsoft/copilot-sdk@2.0.16`; `load` takes it from another folder.
 
@@ -414,6 +414,8 @@ The rules of each run (proof: `copilot-options.test.ts`):
 - One known cause: each of the three `gh auth token` calls of the runtime fails or takes more than 5 seconds.
 - The other known cause: the account request to GitHub fails, for example at the API limit.
 - After `no_account` with no turn, the engine waits 3 seconds and starts one new child. A second failure ends the run.
+- It does the same when the SDK says `Session authentication changed` at the session start: there only the first lookup failed.
+- The log of the daemon then has the line `the account lookup failed once; trying again`.
 - No other error starts a run again, so a model request or a tool call never runs twice.
 - A token, a key or a header value in a message becomes `***`.
 - The runtime writes the full transcript to `workDir`: the host gives each run its own folder and removes it after the run.

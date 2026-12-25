@@ -21,9 +21,15 @@ export const thrownFailure = (err: unknown): CopilotFailure => {
   return { text: String(err), facts: { errorCode: code, ...(Object(data) as object) } };
 };
 
-// The runtime found no usable account and sent no request to a model.
-export const isNoAccount = (failure?: CopilotFailure): boolean =>
-  failure?.facts.errorCode === 'no_account';
+// Seen in SDK 2.0.16 when only the first account lookup fails: its code is the general -32603, so the text decides.
+const ACCOUNT_CHANGED =
+  'Error: Request session.create failed with message: SDK session authentication failed: ' +
+  'Session authentication changed (construction: prepared=false, selected=true)';
+
+// The runtime missed the account at the start and sent no request to a model.
+export const isAccountMissed = ({ text, facts }: CopilotFailure): boolean =>
+  facts.errorCode === 'no_account' ||
+  (facts.errorCode === -32603 && text.startsWith(ACCOUNT_CHANGED));
 
 // Every value that this host gave to the child and that no message may repeat.
 export const secretsOf = ({ model, tools }: RunSpec, env: Env): string[] => {

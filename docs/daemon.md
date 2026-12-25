@@ -220,6 +220,31 @@ pid). A start that throws before the port removes the folders it made.
 Limits: Node calls the permission model a seat belt, not a defence against hostile code. A symlink
 placed from outside the seal is followed. The network is open.
 
+## Agent runs
+
+The daemon runs the agents of its extensions with one runner ([tool.md](tool.md#run-an-agent)). These paths have the same guard as the other daemon paths and need no token. A cloud app host does not have them.
+
+| Path                           | Answer                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------- |
+| `GET /agent/{id}`              | the agent rows of one extension, as in the host document                              |
+| `POST /agent/{id}/{name}/runs` | 201 `{ id, agent, version, status, session }`; with `"stream": true` the event stream |
+
+The body of a start is `{ input, session?, stream? }`, for example `{ "input": { "question": "ping" }, "stream": true }`. The same `Idempotency-Key` within 10 minutes gives the same run of that agent.
+
+An event stream is `text/event-stream`. Each message has `id: <seq>`, `event: <type>` and `data: <the event as JSON>`. The stream ends after the final event. A client that closes the stream does not cancel the run.
+
+- The agent file is read at each start, so an edited prompt is used by the next run with no restart. `run.started` has the `hash` of the file.
+- A tool call goes to `/mcp/{id}` of the daemon.
+- The runs are in memory: a restart of the daemon loses them. A stop of the daemon cancels each open run.
+- The daemon has no engine of its own yet. `AGENTAGE_AGENT_ENGINE` sets one for tests ([environment.md](environment.md)).
+
+| Status | Code                 | When                                                                                    |
+| ------ | -------------------- | --------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`   | the path, a header or the body is not valid, or a limit of the file is over the maximum |
+| 404    | `AGENT_NOT_FOUND`    | the extension is not installed or is disabled, or it has no such agent                  |
+| 409    | `AGENT_REFUSED`      | the file does not parse, has the map form of `tools`, or has a write scope              |
+| 503    | `ENGINE_UNAVAILABLE` | the daemon has no engine                                                                |
+
 ## Shared values and databases
 
 Sharing is declared in the manifests only: the owner marks `share`, the consumer lists `uses`.

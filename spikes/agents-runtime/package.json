@@ -1,0 +1,11 @@
+{
+  "name": "spike-agents-runtime",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@microsoft/copilot-sdk": "2.0.16"
+  }
+}

@@ -20,23 +20,23 @@ const HEADERS = {
 };
 
 describe('a body over the limit through the proxy', () => {
-  it('is 413 PAYLOAD_TOO_LARGE in the envelope on /api/{id} and /mcp/{id}; the child runs on', async () => {
+  it('is 413: the envelope on /api/{id}, a JSON-RPC error on /mcp/{id}; the child runs on', async () => {
     h = await startHarness();
     const secrets = { all: { 'tick-key': 'k' } };
     await writeFile(join(h.configDir, 'secrets.json'), JSON.stringify(secrets), { mode: 0o600 });
     await h.call('POST', '/host/extensions', { source: await allPartsPackage() });
-    for (const path of ['/api/all/ticks', '/mcp/all']) {
+    const refusals = [
+      ['/api/all/ticks', 'PAYLOAD_TOO_LARGE'],
+      ['/mcp/all', -32000],
+    ];
+    for (const [path, code] of refusals) {
       const res = await fetch(`http://127.0.0.1:${h.daemon.port}${path}`, {
         method: 'POST',
         headers: HEADERS,
         body: BIG,
       });
       const body = (await res.json()) as { error: object };
-      expect([path, res.status, body.error]).toMatchObject([
-        path,
-        413,
-        { code: 'PAYLOAD_TOO_LARGE' },
-      ]);
+      expect([path, res.status, body.error]).toMatchObject([path, 413, { code }]);
     }
     expect((await h.call('GET', '/api/all/ticks')).status).toBe(200);
   });

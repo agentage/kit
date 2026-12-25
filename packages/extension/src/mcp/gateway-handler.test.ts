@@ -284,6 +284,21 @@ describe('gateway handler, transport', () => {
     expect(call).toHaveBeenCalledTimes(8);
   });
 
+  it('refuses two requests with one id in a batch, not ids of two types or notifications', async () => {
+    const { handler, call } = gateway();
+    const send = (...ids: unknown[]) => {
+      const batch = ids.map((id) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: CALL }));
+      return handler(requestOf('2025-11-25', '', {}, { body: JSON.stringify(batch) }));
+    };
+    const refused = await send(1, 2, 1);
+    expect([refused.status, await refused.json()]).toMatchObject([
+      400,
+      { error: { code: -32600, message: 'Two requests in one batch have the same id' } },
+    ]);
+    expect(call).not.toHaveBeenCalled();
+    expect((await send(1, '1', undefined, undefined)).status).toBe(200);
+  });
+
   it('logs a body that cannot be read', async () => {
     const { handler, lines } = gateway();
     const body = new ReadableStream({ pull: (c) => c.error(new Error('cut')) });

@@ -11,15 +11,14 @@ import {
 import { type Log, messageOf } from '../log/log.js';
 import { GatewayServer, invalidParams } from './gateway-server.js';
 import {
+  batchRefusal,
   BODY_TOO_LARGE,
   callsIn,
   isOpening,
-  isOverBatch,
   MCP_CORS,
   METHOD_NOT_ALLOWED,
   PARSE_ERROR,
   parsed,
-  TOO_MANY_CALLS,
 } from './mcp-http.js';
 
 // A tool as its part listed it: every field passes unchanged.
@@ -164,7 +163,8 @@ const serve = async (options: GatewayHandlerOptions, request: Request): Promise<
   if (body === undefined) return Response.json(PARSE_ERROR, { status: 400 });
   if (isObject(body) && body['method'] === LISTEN && !(await isLegacyRequest(request, body)))
     return refuseListen(body);
-  if (isOverBatch(body)) return Response.json(TOO_MANY_CALLS, { status: 400 });
+  const refused = batchRefusal(body);
+  if (refused) return Response.json(refused, { status: 400 });
   const instructions = isOpening(body) ? await textOf(options, request) : undefined;
   const calls = callsIn(body) > 0;
   const handler = createMcpHandler(() => serverOf(options, request, { calls, instructions }), {

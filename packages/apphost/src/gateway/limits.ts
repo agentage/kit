@@ -15,6 +15,6 @@ export const GATEWAY_LIMITS = {
   // Of one source.
   viewHiddenTools: 512,
   answerBytes: 4 * 1024 * 1024,
-  // Of all kept lists, as JSON; in memory a list takes a few times more.
+  // Of all entries of one cache, as JSON; in memory an entry takes a few times more.
   keptBytes: 32 * 1024 * 1024,
 } as const;

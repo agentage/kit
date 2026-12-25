@@ -41,6 +41,23 @@ describe('the kept view of one caller', () => {
     expect(await views('c1', async () => seen('beta'))).toEqual(seen('beta'));
   });
 
+  it('drops the oldest views over the total size, never a last good one below it', async () => {
+    let now = 0;
+    const views = createCallerViews(() => now, 250);
+    const big = () => vi.fn(async () => seen('alpha', 'x'.repeat(50)));
+    const fails = async () => undefined;
+    const [first, second] = [big(), big()];
+    await views('c1', first);
+    await views('c2', second);
+    now = 30_000;
+    // Not in time order now: c1 is the newest one, and ends first.
+    expect(await views('c1', fails)).toEqual(seen('alpha', 'x'.repeat(50)));
+    await views('c3', big());
+    now = 24 * 3_600_000;
+    expect(await views('c2', fails)).toBeUndefined();
+    expect(await views('c1', fails)).toEqual(seen('alpha', 'x'.repeat(50)));
+  });
+
   it('drops the oldest caller over 1000', async () => {
     const views = createCallerViews(() => 0);
     const read = vi.fn(async () => seen('alpha'));

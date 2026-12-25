@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { type Log } from '@agentage/extension/internal';
 import { type GatewayCaller } from './caller.js';
+import { createKeptMap, type KeptEntry } from './kept-map.js';
 import { GATEWAY_LIMITS } from './limits.js';
 
 const { viewSources, viewHiddenTools, viewKeepMs, viewRetryMs } = GATEWAY_LIMITS;
-const MAX_KEPT = 1000;
 const ALL_TOOLS = { on: true, hiddenTools: [] };
 
 const SourceViewSchema = z.object({
@@ -29,7 +29,7 @@ export const isVisible = (view: Visibility, id: string, tool: string): boolean =
   return row !== undefined && row.on && !row.hiddenTools.includes(tool);
 };
 
-interface Kept {
+interface Kept extends KeptEntry {
   until: number;
   view: Promise<Visibility | undefined>;
 }
@@ -41,23 +41,22 @@ export type CallerViews = (
 ) => Promise<Visibility | undefined>;
 
 // The view of one caller, kept viewKeepMs. A failed read gives the last good view of that caller.
-export const createCallerViews = (now = Date.now): CallerViews => {
-  const kept = new Map<string, Kept>();
+// That view has no age limit: after it the caller would see each tool that it turned off.
+export const createCallerViews = (now = Date.now, maxBytes?: number): CallerViews => {
+  const kept = createKeptMap<Kept>(maxBytes);
   return (caller, read) => {
     const last = kept.get(caller);
     if (last && last.until > now()) return last.view;
     const ask = async () => {
-      const view = await read();
-      if (view) return view;
+      const fresh = await read();
       // Not asked again at once: each request would wait for the deadline of a dead extension.
-      entry.until = now() + viewRetryMs;
-      return last?.view;
+      if (!fresh) entry.until = now() + viewRetryMs;
+      const view = fresh ?? (await last?.view);
+      if (view && kept.get(caller) === entry) kept.weigh(entry, [...view]);
+      return view;
     };
-    kept.delete(caller);
-    const [oldest] = kept.keys();
-    if (kept.size >= MAX_KEPT && oldest !== undefined) kept.delete(oldest);
-    const entry: Kept = { until: now() + viewKeepMs, view: ask() };
-    kept.set(caller, entry);
+    const entry: Kept = { until: now() + viewKeepMs, view: ask(), bytes: 0 };
+    kept.add(caller, entry);
     return entry.view;
   };
 };

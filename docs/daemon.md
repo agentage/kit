@@ -230,7 +230,7 @@ The daemon runs the agents of its extensions with one runner ([tool.md](tool.md#
 | `POST /agent/{id}/{name}/runs`              | 201 `{ id, agent, version, status, session }`; with `"stream": true` the event stream |
 | `GET /agent/_runs`                          | the runs of the host, newest first; the query is below                                |
 | `GET /agent/{id}/{name}/runs`               | the runs of one agent, newest first; `limit`, `cursor`                                |
-| `GET /agent/{id}/{name}/runs/{run}`         | the row of a run, with `output?` and `steps?: [{ call, tool, ok, ms }]`               |
+| `GET /agent/{id}/{name}/runs/{run}`         | the row of a run, with `output?`, `steps?`, `error?`, `message?` and `limit?` (below) |
 | `GET /agent/{id}/{name}/runs/{run}/events`  | the event stream of a run; `Last-Event-ID` continues it                               |
 | `POST /agent/{id}/{name}/runs/{run}/input`  | `{ id, status }`; the body `{ request, value }` answers an `input.required` event     |
 | `POST /agent/{id}/{name}/runs/{run}/cancel` | `{ id, status }`; no body; a run that has ended keeps its status                      |
@@ -245,6 +245,8 @@ Runs of one agent with the same `session` form one conversation. `session` is a 
 - The turns come from the [run records](#run-records) on this machine, never from a session store of the SDK. The `fake` engines ignore them.
 
 A row is `{ id, agent, version, status, trigger, where, model, startedAt, ms, usage, title? }`. `ms` of an open run is its time until now. `title` is the first 80 characters of the question; it stays on the machine.
+
+One run adds keys to its row. `output` is the answer, and `steps` is `[{ call, tool, ok, ms }]`. A failed run has `error` and `message`, and an expired run has `limit`. The values are those of the final event ([tool.md](tool.md#run-an-agent)); a list does not have these keys.
 
 The query of `GET /agent/_runs` is `limit` (1 to 100, default 20), `cursor`, `status`, `agent` and `trigger`. A filter takes one value or a comma list, for example `status=failed,expired`. The `meta` of a list is `{ nextCursor, total }`: `nextCursor` is `null` on the last page, and `total` counts every match. A call with the app header of `useAppHost().api` gets the runs of that app only.
 

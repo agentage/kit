@@ -59,9 +59,12 @@ export const recordFor = async (
 
 export const detailOf = (notes: RunNotes, record: RunRecord) => {
   const steps = stepsOf(record);
+  const { output, error, message, limit } = record;
   return {
     ...rowOf(notes, record),
-    ...(record.output !== undefined && { output: record.output }),
+    ...(output !== undefined && { output }),
+    ...(error && { error, message }),
+    ...(limit && { limit }),
     ...(steps.length > 0 && { steps }),
   };
 };

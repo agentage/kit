@@ -122,6 +122,19 @@ describe('one run', () => {
     });
   });
 
+  it.each([
+    ['fake', {}, 'failed', { error: 'tool', message: expect.stringMatching(/./) }],
+    ['fake-loop', { question: 'ping' }, 'expired', { limit: 'turns' }],
+  ])('on the engine %s says why it ended; a list does not', async (engine, input, status, why) => {
+    await daemonWith(engine);
+    const res = await d.send(RUNS, { input, stream: true });
+    const run = String(eventsOf(await res.text())[0]?.data['run']);
+    expect((await read(`${RUNS}/${run}`)).data).toMatchObject({ id: run, status, ...why });
+    const [row] = (await read(RUNS)).data;
+    expect(row).toMatchObject({ id: run, status });
+    for (const key of Object.keys(why)) expect(row).not.toHaveProperty(key);
+  });
+
   it('ends its stream with run.cancelled; a second cancel changes nothing', async () => {
     await daemonWith('fake-loop');
     await writeAgent(d.dir, 'ask', agentText('ask').replace('turns: 2', 'turns: 50'));

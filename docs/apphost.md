@@ -55,6 +55,7 @@ The optional key `access` keeps a host for one auth role. Example: `"access": { 
 - The host reads the role from the auth session of the cookie. It uses the cached identity read of `/shell/session`, so a request costs no extra auth call.
 - A role change shows within the cache time of a signed-in read (up to 270 s).
 - A bearer never carries a role here. On a host with `access`, a PAT, a desktop bearer or git Basic gets the 403 envelope.
+- Every cloud host with a sign-in service (`AGENTAGE_ISSUER`) serves `POST /shell/sign-out`, also with no `shell` key. `/shell/session` of a cookie session names it as `signOut`. A page of the host sends the POST from its own origin; a page of another origin gets 403. `/shell/events` needs the `shell` key.
 - On every cloud host, `/shell/session` of a cookie session names the user's own auth role as `user.role` (no key when the user has none, and never for a bearer). The dashboard shell shows the Platform and Admin switch by it. It is not an authorization input of the browser: `access` stays the gate.
 
 | Visitor                            | Page (GET or HEAD, Accept names `text/html`) | `/shell/session`                     | Any other route (api, mcp, `/shell/events`, app files) |

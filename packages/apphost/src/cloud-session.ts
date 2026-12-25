@@ -28,8 +28,6 @@ export interface CloudSessionOptions {
   // AGENTAGE_URL: the origin of this host's own pages.
   own: string;
   fetcher?: typeof fetch;
-  // false: a host with no shell key serves no /shell/sign-out, so its session names none.
-  signOut?: boolean;
   // AGENTAGE_EXCHANGE_ALL: every part credential is swapped (cloud-swap.ts); off, today's rules.
   exchangeAll?: boolean;
   // AGENTAGE_EXCHANGE_BUDGET: auth's exchange limit per 15 minutes; 80 percent of it is the soft ceiling.
@@ -101,12 +99,11 @@ const headersOf =
 interface Links {
   issuer: string | null;
   signIn: string | null;
-  signOut: boolean;
 }
 
 // The user of the session needs no extension id: a host name is never one.
 const answerOf =
-  (identity: IdentityRead, { issuer, signIn, signOut }: Links) =>
+  (identity: IdentityRead, { issuer, signIn }: Links) =>
   async (req: CloudRequest): Promise<Session> => {
     const credential = credentialOf(req);
     const seen = credential && (await identity.seen(credential, addressOf(req)));
@@ -117,7 +114,7 @@ const answerOf =
       user: () => user,
       signIn,
       // Only a cookie session can sign out here; the desktop signs out on its own.
-      signOut: signOut && issuer && credential && 'cookie' in credential ? CLOUD_SIGN_OUT : null,
+      signOut: issuer && credential && 'cookie' in credential ? CLOUD_SIGN_OUT : null,
     };
     return sessionOf(source);
   };
@@ -138,8 +135,7 @@ export const createCloudSession = (options: CloudSessionOptions): CloudSession =
     },
     ...(options.fetcher && { fetcher: options.fetcher }),
   });
-  const links = { issuer, signIn, signOut: options.signOut ?? true };
-  const answer = answerOf(identity, links);
+  const answer = answerOf(identity, { issuer, signIn });
   const swap = options.exchangeAll
     ? {
         swap: createSwap(

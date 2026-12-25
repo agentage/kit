@@ -109,12 +109,10 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   };
   const { issuer, own, local, exchangeAll, exchangeBudget, routerKey } = env;
   const fetcher = o.fetcher && { fetcher: o.fetcher };
-  const signOut = shell !== undefined;
   const session = createCloudSession({
     issuer,
     own,
     local,
-    signOut,
     exchangeAll,
     exchangeBudget,
     ...(routerKey && { routerKey }),

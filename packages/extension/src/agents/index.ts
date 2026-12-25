@@ -5,8 +5,10 @@ export {
   type EngineEvent,
   isFinalEvent,
   type RunEvent,
+  RUN_ID,
   RunEventSchema,
   type Usage,
+  UsageSchema,
 } from './run-event.schema.js';
 export { nextStatus, recordOf, summaryOf } from './run-record.js';
 export { agentToolNames } from './package-agents.js';

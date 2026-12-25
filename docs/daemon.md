@@ -340,3 +340,12 @@ The rules of each run (proof: `copilot-options.test.ts`):
 - The prompt of the agent file replaces the system prompt. Telemetry is off, and the engine never turns on the session sync.
 - The child gets a short list of variables, not the env of the daemon. Only `copilot` gets the home folder and the GitHub tokens.
 - The runtime writes the full transcript to `workDir`: the host gives each run its own folder and removes it after the run.
+
+## Run records
+
+`createFileRunStore({ dir })` keeps the record of each agent run in files on the machine. Each run
+has a folder `<dir>/runs/<run id>/`: `events.jsonl` holds one event for each line, and `run.json`
+holds the summary for lists. The events hold the text of the user, so only that user can read
+them (folders 0700, files 0600). The store sends them nowhere. A run that did not end before its
+process stopped shows as `failed` with the error `internal`, and its files do not change. Records
+stay until the user deletes the folder.

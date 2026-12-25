@@ -1,10 +1,13 @@
 import { mkdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { type AgentEngine } from '@agentage/extension/agents';
 import { type Log } from '@agentage/extension/internal';
 
 const workRoot = (configDir: string): string => join(configDir, 'agents', 'work');
 const remove = (dir: string) => rm(dir, { recursive: true, force: true, maxRetries: 3 });
+// A spec from another caller must never make the host remove a folder outside its work root.
+const inWorkRoot = (dir: string): boolean =>
+  basename(dirname(dir)) === 'work' && basename(dirname(dirname(dir))) === 'agents';
 
 export const workDirOf = (configDir: string, run: string): string => join(workRoot(configDir), run);
 
@@ -20,13 +23,15 @@ export interface WorkDirEngine extends AgentEngine {
 export const withWorkDir = (engine: AgentEngine, log: Log): WorkDirEngine => {
   const open = new Set<Promise<void>>();
   const start: AgentEngine['start'] = (spec, emit) => {
-    const started = mkdir(spec.workDir, { recursive: true, mode: 0o700 }).then(() =>
-      engine.start(spec, emit)
-    );
+    let created = false;
+    const started = mkdir(spec.workDir, { recursive: true, mode: 0o700 }).then(() => {
+      created = true;
+      return engine.start(spec, emit);
+    });
     const gone = started
       .then(async ({ stopped, done }) => void (await (stopped ?? done)))
       .catch(() => undefined)
-      .then(() => remove(spec.workDir))
+      .then(() => (created && inWorkRoot(spec.workDir) ? remove(spec.workDir) : undefined))
       .catch((err: Error) => log.warn('a work folder was not removed', { reason: err.message }))
       .finally(() => open.delete(gone));
     open.add(gone);

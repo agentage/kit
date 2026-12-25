@@ -1,4 +1,5 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { type AgentEngine, type RunResult } from '@agentage/extension/agents';
 import { expect, it, vi } from 'vitest';
 import { withWorkDir, workDirOf } from './agent-work-dir.js';
@@ -36,4 +37,23 @@ it('is removed when the engine does not start', async () => {
   await expect(run()).rejects.toThrow('no');
   await idle();
   expect(existsSync(workDir)).toBe(false);
+});
+
+it('keeps a folder that is not in the work root of the host', async () => {
+  const workDir = join(await tempConfigDir(), 'notes');
+  const { start, idle } = withWorkDir({ start: () => Promise.reject(new Error('no')) }, log);
+  await expect(start(copilotSpec({ workDir }), () => undefined)).rejects.toThrow('no');
+  await idle();
+  expect(existsSync(workDir)).toBe(true);
+});
+
+it('removes nothing when the folder cannot be made', async () => {
+  const file = join(await tempConfigDir(), 'agents');
+  writeFileSync(file, 'x');
+  const { start, idle } = withWorkDir({ start: vi.fn() }, log);
+  await expect(
+    start(copilotSpec({ workDir: join(file, 'work', 'run_1') }), () => undefined)
+  ).rejects.toThrow();
+  await idle();
+  expect(readFileSync(file, 'utf8')).toBe('x');
 });

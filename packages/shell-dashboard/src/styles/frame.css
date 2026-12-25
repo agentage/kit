@@ -16,8 +16,14 @@ body {
   overflow: hidden;
   background: var(--color-background);
   color: var(--color-foreground);
-  font: 14px/1.45 var(--font-sans);
   color-scheme: dark;
+}
+/* The rem sizes of the library and of the app sheets assume a 16px root. */
+html {
+  font-size: 16px;
+}
+body {
+  font: 14px/1.45 var(--font-sans);
 }
 button {
   font: inherit;

@@ -1,12 +1,10 @@
-import { type GatewayHandlerOptions } from '@agentage/extension/internal';
+import { type GatewayHandlerOptions, type GatewayListedTool } from '@agentage/extension/internal';
 import { type GatewayCaller } from './caller.js';
-import { type ViewDeps, viewOf } from './caller-view.js';
+import { isVisible, type ViewDeps, viewOf } from './caller-view.js';
 import { GATEWAY_LIMITS } from './limits.js';
-import { type MergedTools, mergeTools } from './merge-tools.js';
 import { type PartFailureKind } from './part-answer.js';
 import { type PartClient, type PartFailure, type PartTarget } from './part-client.js';
 import { type SourceLists } from './source-lists.js';
-import { isVisible } from './visibility.js';
 
 export interface GatewayDeps extends ViewDeps {
   // Where the MCP endpoint of a source is now; undefined: nowhere.
@@ -18,7 +16,7 @@ export interface GatewayDeps extends ViewDeps {
 // no_access: auth gives this caller no token of the source.
 type Miss = 'no_access' | 'no_token' | 'not_served' | PartFailureKind | 'rpc_error';
 type Source =
-  | { ok: true; id: string; target: PartTarget; token: string; tools: MergedTools }
+  | { ok: true; id: string; target: PartTarget; token: string; tools: GatewayListedTool[] }
   | { ok: false; id: string; miss: Miss };
 type Result = Record<string, unknown>;
 type Outcome = { outcome: string; source?: string; result?: Result };
@@ -55,19 +53,22 @@ const sourceOf = async (deps: GatewayDeps, caller: GatewayCaller, id: string): P
   const token = await caller.tokenOf(id).catch(() => null);
   if (!token) return missed(token === null ? 'no_token' : 'no_access');
   const answer = await readTools(deps, caller, target, token);
-  return answer.ok ? { ok: true, id, target, token, tools: answer.value } : missed(answer.kind);
+  if (!answer.ok) return missed(answer.kind);
+  return { ok: true, id, target, token, tools: answer.value.tools };
 };
+
+// Code units, not localeCompare: the order must not depend on the locale of the host.
+const byId = (a: { id: string }, b: { id: string }) => Number(a.id > b.id) - Number(a.id < b.id);
 
 const listFor = async (deps: GatewayDeps, caller: GatewayCaller) => {
   const view = await viewOf(deps, caller);
-  const on = Object.keys(view.extensions).filter((id) => view.extensions[id]?.inMcp);
-  const all = await Promise.all(on.map((id) => sourceOf(deps, caller, id)));
-  const read = all.flatMap((s) => (s.ok ? [{ id: s.id, tools: s.tools.tools }] : []));
+  const on = [...view].filter(([, row]) => row.on);
+  const all = await Promise.all(on.map(([id]) => sourceOf(deps, caller, id)));
+  const read = all.filter((s) => s.ok).sort(byId);
   // An outage must not look like an account with no tools.
   if (read.length === 0 && all.some((s) => !s.ok && s.miss !== 'no_access'))
     throw new Error('no source gave its tools');
-  const { tools, owners } = mergeTools(read);
-  return tools.filter(({ name }) => isVisible(view, owners.get(name) ?? '', name));
+  return read.flatMap(({ id, tools }) => tools.filter(({ name }) => isVisible(view, id, name)));
 };
 
 const failedWith = (text: string): Result => ({ isError: true, content: [{ type: 'text', text }] });
@@ -90,13 +91,13 @@ const outcomeOf = (id: string, failure: PartFailure): Outcome => {
 const isOwnName = (id: string, name: string): boolean =>
   name.startsWith(`${id}_`) && name.length <= GATEWAY_LIMITS.nameChars;
 
-// Each tool name starts with the id of its source and an id has no "_". The part leaves out a tool
-// that the token may not call, so the part, not its list, answers for a name that is not listed.
+// The part, not its list, answers for a name off the list: it lists only what the token may call.
 const callFor = async (
   deps: GatewayDeps,
   caller: GatewayCaller,
   [name, args, signal]: [name: string, args: Result, signal: AbortSignal]
 ): Promise<Outcome> => {
+  // An id has no "_".
   const [id = ''] = name.split('_', 1);
   const view = await viewOf(deps, caller);
   if (!isOwnName(id, name) || !isVisible(view, id, name)) return { outcome: 'unknown_tool' };

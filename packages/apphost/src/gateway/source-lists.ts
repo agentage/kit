@@ -1,12 +1,12 @@
+import { type CheckedTools, checkTools } from './check-tools.js';
 import { GATEWAY_LIMITS } from './limits.js';
-import { type MergedTools, mergeTools } from './merge-tools.js';
 import { type PartResult } from './part-client.js';
 
 const MAX_KEPT = 1000;
 
 interface Kept {
   until: number;
-  tools: Promise<PartResult<MergedTools>>;
+  tools: Promise<PartResult<CheckedTools>>;
 }
 
 // caller: the hash of a credential. read: asks the part with the token of that caller.
@@ -14,7 +14,7 @@ export type SourceLists = (
   caller: string,
   id: string,
   read: () => Promise<PartResult<unknown[]>>
-) => Promise<PartResult<MergedTools>>;
+) => Promise<PartResult<CheckedTools>>;
 
 // The list of one source for one caller, kept listMs; a failed read is not kept.
 export const createSourceLists = (now = Date.now): SourceLists => {
@@ -30,9 +30,9 @@ export const createSourceLists = (now = Date.now): SourceLists => {
     const key = `${caller}:${id}`;
     const hit = kept.get(key);
     if (hit && hit.until > now()) return hit.tools;
-    const ask = async (): Promise<PartResult<MergedTools>> => {
+    const ask = async (): Promise<PartResult<CheckedTools>> => {
       const answer = await read();
-      if (answer.ok) return { ok: true, value: mergeTools([{ id, tools: answer.value }]) };
+      if (answer.ok) return { ok: true, value: checkTools(id, answer.value) };
       if (kept.get(key) === entry) kept.delete(key);
       return answer;
     };

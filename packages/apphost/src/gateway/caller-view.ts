@@ -2,11 +2,10 @@ import { z } from 'zod';
 import { type Log } from '@agentage/extension/internal';
 import { type GatewayCaller } from './caller.js';
 import { GATEWAY_LIMITS } from './limits.js';
-import { type Visibility } from './visibility.js';
 
 const { viewSources, viewHiddenTools, viewKeepMs, viewRetryMs } = GATEWAY_LIMITS;
 const MAX_KEPT = 1000;
-const ALL_TOOLS = { inMcp: true, hiddenTools: [] };
+const ALL_TOOLS = { on: true, hiddenTools: [] };
 
 const SourceViewSchema = z.object({
   on: z.boolean(),
@@ -20,6 +19,15 @@ const ViewAnswerSchema = z.object({
       .refine((sources) => Object.keys(sources).length <= viewSources),
   }),
 });
+
+// What one caller sees, by extension id; hiddenTools has full listed names, {id}_{tool}.
+export type Visibility = ReadonlyMap<string, z.infer<typeof SourceViewSchema>>;
+
+// The one rule for listed and callable.
+export const isVisible = (view: Visibility, id: string, tool: string): boolean => {
+  const row = view.get(id);
+  return row !== undefined && row.on && !row.hiddenTools.includes(tool);
+};
 
 interface Kept {
   until: number;
@@ -78,14 +86,8 @@ const readView = async (
 ): Promise<Visibility | undefined> => {
   const answer = token === null ? undefined : await ask(token);
   const parsed = ViewAnswerSchema.safeParse(answer);
-  if (parsed.success) {
-    const rows = Object.entries(parsed.data.data.sources).filter(([source]) => known.has(source));
-    const extensions = rows.map(([source, { on, hiddenTools }]) => [
-      source,
-      { inMcp: on, hiddenTools },
-    ]);
-    return { extensions: Object.fromEntries(extensions) };
-  }
+  if (parsed.success)
+    return new Map(Object.entries(parsed.data.data.sources).filter(([row]) => known.has(row)));
   const reason = token === null ? 'no_token' : answer === undefined ? 'no_answer' : 'bad_answer';
   log.warn('mcp view not read', { extension: id, reason });
   return undefined;
@@ -96,7 +98,7 @@ export const viewOf = async (
   { sources, view, log }: ViewDeps,
   caller: GatewayCaller
 ): Promise<Visibility> => {
-  const all = { extensions: Object.fromEntries(sources.map((id) => [id, ALL_TOOLS])) };
+  const all = new Map(sources.map((source) => [source, ALL_TOOLS]));
   if (!view) return all;
   const token = await caller.tokenOf(view.id).catch(() => null);
   // auth gives this credential no view, as for a token of one source: the token rule decides.

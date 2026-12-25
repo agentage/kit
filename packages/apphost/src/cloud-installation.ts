@@ -126,12 +126,14 @@ export const CloudInstallationSchema = z.strictObject({
     .array(RemoteSchema)
     .max(8)
     .optional()
-    .describe('Ids whose `/api/<id>/*` the core host answers.'),
+    .describe(
+      'Ids whose `/api/<id>/*` the core host answers. Their tools can be sources of `gateway`.'
+    ),
   accepts: z
     .array(z.string().max(48).regex(NAME))
     .max(16)
     .optional()
-    .describe('Rows whose api takes an exchange token that another host forwards.'),
+    .describe('Rows whose api and mcp take an exchange token that another host forwards.'),
   imports: z
     .array(ImportSchema)
     .optional()

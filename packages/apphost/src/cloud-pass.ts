@@ -7,7 +7,7 @@ const VERBS = new Set(['read', 'write', 'admin']);
 const namesOnly = (scope: unknown, id: string) =>
   typeof scope === 'string' && scope.startsWith(`${id}:`) && VERBS.has(scope.slice(id.length + 1));
 
-// An actor token (via actor, act) is for the data service only: never passed at /api.
+// An actor token (via actor, act) is for the data service only: never passed at /api or /mcp.
 const isActor = (claims: { via?: unknown; act?: unknown }) =>
   claims.via === 'actor' || claims.act !== undefined;
 

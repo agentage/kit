@@ -60,8 +60,8 @@ interface Ask {
   signal: AbortSignal | undefined;
 }
 
-// upstream: the origin of the part, as a route or a lane of this host gives it.
-export const localPartTarget = (id: string, upstream: string): PartTarget => ({
+// upstream: the origin of the part (a route or a lane of this host) or of the host that serves it.
+export const partTargetAt = (id: string, upstream: string): PartTarget => ({
   id,
   url: new URL(mcpPathOf(id), upstream).href,
 });

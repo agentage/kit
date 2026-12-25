@@ -132,7 +132,8 @@ export const createSwap =
   async (req, target) => {
     const service = target.part === 'api' && serviceTokenOf(req, target.id, ingest);
     const plain = target.part === 'api' && signIn && plainAdminOf(req);
-    const forwarded = target.part === 'api' && signIn && exchangeTokenOf(req, target.id, accepts);
+    const forwardable = target.part === 'api' || target.part === 'mcp';
+    const forwarded = forwardable && signIn && exchangeTokenOf(req, target.id, accepts);
     const passed = service || plain || forwarded;
     if (passed) return { ...bareHeaders(req.headers), authorization: `Bearer ${passed}` };
     const presented = presentedOf(req, target, own, signIn);

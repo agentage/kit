@@ -10,7 +10,7 @@ import { badGateway, pathLeaves } from './cloud-proxy.js';
 import { type CloudSession } from './cloud-session.js';
 import { clock, mark, withTiming } from './server-timing.js';
 
-// The remote api rows of a host: ids that run on core, and core's origin.
+// The remote rows of a host: ids that run on core, and core's origin.
 export interface Remote {
   ids: ReadonlySet<string>;
   core: string;

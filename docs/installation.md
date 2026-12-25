@@ -51,10 +51,10 @@
 | `extensions[].expose.pages`  | `public`                                      |          | The pages part answers at `/`. One row of a host at most.                               |
 | `extensions[].serviceIngest` | list (up to 4) of string                      |          | Api paths below `/api/<id>` that take a service token as sent, with no exchange.        |
 | `extensions[].admin`         | `true`                                        |          | A cookie session gets the plain admin token for this row. Needs `access.role`.          |
-| `remotes`                    | list (up to 8) of object                      |          | Ids whose `/api/<id>/*` the core host answers.                                          |
+| `remotes`                    | list (up to 8) of object                      |          | Ids whose `/api/<id>/*` the core host answers. Their tools can be sources of `gateway`. |
 | `remotes[].id`               | string up to 48 characters                    | required | The id. It is no row of this host.                                                      |
 | `remotes[].origin`           | `{core}`                                      | required | The core host, as `AGENTAGE_CORE_URL` names it.                                         |
-| `accepts`                    | list (up to 16) of string up to 48 characters |          | Rows whose api takes an exchange token that another host forwards.                      |
+| `accepts`                    | list (up to 16) of string up to 48 characters |          | Rows whose api and mcp take an exchange token that another host forwards.               |
 | `imports`                    | list of object                                |          | Reserved, for widgets of other hosts: the program accepts and ignores it.               |
 | `imports[].from`             | string                                        | required | The host that serves the widgets.                                                       |
 | `imports[].id`               | string                                        | required | The extension on that host.                                                             |

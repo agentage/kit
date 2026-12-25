@@ -12,7 +12,7 @@ import { createMcpApp } from '../../../extension/src/mcp/mcp-app.js';
 import { createToolRegistry } from '../../../extension/src/mcp/tools.js';
 import { API_MANIFEST } from '../../../extension/src/test-support/packages.js';
 import { GATEWAY_LIMITS } from './limits.js';
-import { createPartClient, localPartTarget } from './part-client.js';
+import { createPartClient, partTargetAt } from './part-client.js';
 
 const AGCID = 'b1dd0194c682e07410904b0e4e9e811e';
 const RESULT = { content: [{ type: 'later_kind', extra: 1 }], structuredContent: { n: 1 }, x: 'y' };
@@ -37,7 +37,7 @@ const fake = async (listener: RequestListener) => {
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
-  return { seen, target: localPartTarget('alpha', `http://127.0.0.1:${port}`) };
+  return { seen, target: partTargetAt('alpha', `http://127.0.0.1:${port}`) };
 };
 
 const sends =
@@ -71,7 +71,7 @@ describe('the client against the real part of the kit', () => {
         },
       })
     );
-    return localPartTarget('alpha', part.url);
+    return partTargetAt('alpha', part.url);
   };
 
   it('lists the tools with no initialize first', async () => {

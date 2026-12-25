@@ -79,9 +79,9 @@ A row of a host with `access.role` `admin` may carry `"admin": true`. For that r
 - A PAT, a session JWT, an OAuth bearer and every row without the flag are exchanged as before.
 - The cache key holds the level, so the plain token of one row never reaches another row.
 
-### Remote api rows (`remotes`)
+### Remote rows (`remotes`)
 
-`"remotes": [{ "id": "platform", "origin": "{core}" }]` lists ids whose api runs on core, not on this host (at most 8). The router forwards `/api/{id}/*` of such an id to `AGENTAGE_CORE_URL` with the same path and query. The browser calls only its own host.
+`"remotes": [{ "id": "platform", "origin": "{core}" }]` lists ids whose api runs on core, not on this host (at most 8). The router forwards `/api/{id}/*` of such an id to `AGENTAGE_CORE_URL` with the same path and query. The browser calls only its own host. When `gateway` names the id, its tools are at `/mcp` too (below).
 
 - A remote row runs nothing here: it is no row of the host document, and `/mcp/{id}`, `/app/{id}/*` and `/files/{id}` of it stay a 404. The start and `--check` refuse a remote id that is also a row or the primary, a reserved id and an id listed twice. The start refuses remotes with no `AGENTAGE_CORE_URL` or with `AGENTAGE_CORE_URL` equal to `AGENTAGE_URL`. `origin` takes only `{core}`.
 - The credential follows the exchange-all rules on every host, also with the exchange off: a session cookie (on a page of this host only: a foreign page is a 403), a session JWT, a PAT or an OAuth bearer becomes auth's 5 minute token of that id (`Bearer aga_<xt>`).
@@ -92,7 +92,7 @@ A row of a host with `access.role` `admin` may carry `"admin": true`. For that r
 
 ### Accepted exchange tokens (`accepts`)
 
-`"accepts": ["platform", "market", "cloud"]` on the receiving host (core) grants the exchange token pass for these ids: the token another host's remote row forwards. The default is closed: with no key or an empty list, every `xt_` token but the plain admin pass is a 401 with no call to auth, as before.
+`"accepts": ["platform", "market", "cloud"]` on the receiving host (core) grants the exchange token pass for these ids: the token another host's remote row or `/mcp` forwards, on `/api/{id}/*` and `/mcp/{id}`. The default is closed: with no key or an empty list, every `xt_` token but the plain admin pass is a 401 with no call to auth, as before.
 
 An id must be a row of the host and is listed once (the start and `--check` refuse it otherwise); the start also refuses the key without `AGENTAGE_EXCHANGE_ALL=1` or without a sign-in service (`AGENTAGE_ISSUER`). The forwarding host gets `remotes`, the receiving host `accepts`: a peer asks, the host config grants.
 
@@ -103,7 +103,8 @@ An id must be a row of the host and is listed once (the start and `--check` refu
 
 `"gateway": { "enabled": true, "sources": ["memory"] }` turns on `/mcp`: one MCP server with the tools of every source. With no key, or with `enabled: false`, `/mcp` is a 404. `/mcp/{id}` does not change.
 
-- A source is a row or a remote of the host. A row needs a public `mcp` part. The router does not call a remote yet, so it is left out. The start refuses the key without a sign-in service (`AGENTAGE_ISSUER`). On a host with `access`, a bearer gets the 403 of that key on `/mcp` too.
+- A source is a row or a remote of the host. A row needs a public `mcp` part. The start refuses the key without a sign-in service (`AGENTAGE_ISSUER`). On a host with `access`, a bearer gets the 403 of that key on `/mcp` too.
+- The router calls a remote at `AGENTAGE_CORE_URL` + `/mcp/{id}`, with the same token, limits and headers as a row. The `accepts` key of core must name the id, else core answers 401 and the source is left out.
 - `POST` needs an `Authorization` header; a cookie is no credential here. None, or one that auth refuses, is a 401. Its `WWW-Authenticate` names `/.well-known/oauth-protected-resource/mcp`, which the router serves.
 - Each source gets only auth's 5 minute token of its own id, never the credential of the client. The router builds the headers to a source from zero.
 - `tools/list` merges the lists of the sources. A source that auth refuses for this caller, or that does not answer in 30 s, is left out. When no source answers, the list is an error.
@@ -129,10 +130,10 @@ An id must be a row of the host and is listed once (the start and `--check` refu
   - The router reads only these two claims and does not check the signature, the issuer or the time: the part verifies all of them. The same token on `/mcp`, `/files` or as a git password stays a 401.
   - An actor token (`via: "actor"` or an `act` claim) never passes.
 - Exchange token pass: only for an id in the installation key `accepts` ("Accepted exchange tokens" above).
-  - On `/api/{id}/*` of a host with sign-in, a `Bearer aga_` token with an `xt_` `jti` whose `scope` claim is exactly `{id}:read`, `{id}:write` or `{id}:admin` goes to the part as sent, with no call to auth.
+  - On `/api/{id}/*` and `/mcp/{id}` of a host with sign-in, a `Bearer aga_` token with an `xt_` `jti` whose `scope` claim is exactly `{id}:read`, `{id}:write` or `{id}:admin` goes to the part as sent, with no call to auth.
   - An actor token (`via: "actor"` or an `act` claim) never passes.
   - The router decodes the payload but does not verify it: an unverified claim only refuses, and the part checks the signature, issuer, audience, time, revoked list and scope.
-  - With no `accepts` key, every other id, `/mcp`, `/files`, `/connector` and a git password: 401 as before.
+  - With no `accepts` key, every other id, `/files`, `/connector` and a git password: 401 as before.
 - The access asked: a session cookie asks `admin`, then `write` (today's rule); a session JWT on `/api` asks `admin`, then the default. Every other input sends no `access`, so auth gives the verb it holds (a read-only PAT gets `read`). Off `/api`, admin is never asked.
 - A refusal is never sent on anonymous: auth 401 is a 401 with the part's own challenge (`Bearer resource_metadata="{AGENTAGE_URL}/.well-known/oauth-protected-resource"`, plus `/mcp/{id}` or `/connector/{id}` on those paths, `Basic realm="agentage"` on `/files`); 403 or 400 is a 403; 429 is a 429 with auth's `Retry-After`; 5xx or no answer is a 503.
   - The answer carries the part's CORS (`*`, `WWW-Authenticate` exposed). A request with no credential goes on with none, and the part decides. A host with no `AGENTAGE_ISSUER` drops a cookie and refuses any sent credential with 401.

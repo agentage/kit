@@ -131,7 +131,7 @@ The manifest is the `agentage` block of the `package.json` of an extension. This
 | ----------------------- | ------------------------------------------------------------------------------------------- |
 | `parts.cli`, `commands` | Both or none.                                                                               |
 | `parts.app`, `app`      | Both or none.                                                                               |
-| `parts.agents`          | Needs a valid agent file in `src/agents`. Only `check` reads it ([tool.md](tool.md)).       |
+| `parts.agents`          | Needs a valid agent file in `src/agents`. Only `check` enforces it ([tool.md](tool.md)).    |
 | `settings`              | The key `mcp.listing` needs `parts.mcp`. The key `shared` is refused: write `shared.<key>`. |
 | `secrets`               | Names are unique, also in camelCase. `parts` names only parts that the extension has.       |
 | `uses`                  | An entry names another extension once. It never names the extension itself or `shared`.     |

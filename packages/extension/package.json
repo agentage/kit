@@ -39,6 +39,10 @@
       "types": "./dist/host/index.d.ts",
       "default": "./dist/host/index.js"
     },
+    "./agents": {
+      "types": "./dist/agents/index.d.ts",
+      "default": "./dist/agents/index.js"
+    },
     "./core": {
       "types": "./dist/core-client/index.d.ts",
       "default": "./dist/core-client/index.js"

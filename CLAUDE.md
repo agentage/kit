@@ -81,7 +81,8 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
 - `manifest/` the Zod manifest (`package.json` `agentage` key), parts normalization, reader,
   `entry.ts` (`loadCreate`: the one way part, command and build code reach a part's `create`)
 - `agents/` the agent file `src/agents/<name>.agent.md`: schema, front matter parser, hash;
-  `package-agents.ts` reads the agents of a package folder (rule: `tool/rules/agents.ts`)
+  `package-agents.ts` reads the agents of a package folder (rule: `tool/rules/agents.ts`); the
+  runner library, its three ports in `runner.types.ts`; exported as `@agentage/extension/agents`
 - `discovery/` the build record, the served discovery document, the committed `openapi.json`
 - `context/` ctx, settings from `AGENTAGE_SETTINGS`, `createTestContext` (parts and commands)
 - `server/` the kit app every part runs (`createPartApp`), errors, listen and shutdown

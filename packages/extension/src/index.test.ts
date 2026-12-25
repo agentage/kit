@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as agents from './agents/index.js';
 import * as contracts from './contracts/index.js';
 import * as core from './core-client/index.js';
 import * as host from './host/index.js';
@@ -117,6 +118,20 @@ describe('public surface', () => {
       'isDeclaredPage',
       'isKnownPage',
       'localOnly',
+    ]);
+  });
+
+  it('the agents subpath: the ports of a run, its event schema and a store', () => {
+    expect(Object.keys(agents).sort()).toEqual([
+      'RUNNER_ERRORS',
+      'RunEventSchema',
+      'RunnerError',
+      'agentToolNames',
+      'createMemoryRunStore',
+      'isFinalEvent',
+      'nextStatus',
+      'recordOf',
+      'summaryOf',
     ]);
   });
 

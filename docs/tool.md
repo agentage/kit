@@ -64,6 +64,25 @@ It also refuses an agent file when:
 `name`, `title`, `description` and `tools` are required. `model` is `fast`, `balanced` (default) or `strong`.
 The default of `limits` is `{ turns: 12, seconds: 120, credits: 20 }`. A tool name has no `{id}_` prefix.
 
+### The events of a run
+
+`RunEventSchema` of `@agentage/extension/agents` is the contract of the events.
+Each event has `type`, `seq` (from 1) and `at` (ISO time). A run has exactly one final event, and no event follows it.
+
+| Event            | Fields                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `run.started`    | `run`, `agent`, `version`, `hash`, `where`, `model { provider, name }`                |
+| `message.delta`  | `text`                                                                                |
+| `message`        | `text`                                                                                |
+| `tool.started`   | `call`, `tool`, `args`                                                                |
+| `tool.completed` | `call`, `ok`, `ms`                                                                    |
+| `input.required` | `request`, `kind` (`review`, `question`)                                              |
+| `usage`          | `turns`, `toolCalls`, `toolErrors`, `tokensIn`, `tokensOut`, `credits`: totals so far |
+| `run.completed`  | `output`, `usage` (final)                                                             |
+| `run.failed`     | `error` (`model`, `tool`, `limit`, `engine`, `internal`), `message`, `usage` (final)  |
+| `run.cancelled`  | `usage` (final)                                                                       |
+| `run.expired`    | `limit` (`turns`, `seconds`, `credits`), `usage` (final)                              |
+
 ### The `data` rule
 
 The rule reads `migrations/*.sql` and `migrations/postgres/<name>/*.sql` (postgres), and `migrations/sqlite/<name>/*.sql` (SQLite), as text.

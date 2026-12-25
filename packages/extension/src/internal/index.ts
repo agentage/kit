@@ -3,7 +3,13 @@ export { agcidMiddleware } from '../agcid/scope.js';
 export { type AgentFile } from '../agents/agent-file.js';
 export { AGENT_LIMITS_MAX, MODEL_TIERS } from '../agents/agent-file.schema.js';
 export { type AgentRow } from '../agents/agent-row.schema.js';
-export { type AgentRead, agentRowOf, agentsOf, readAgents } from '../agents/package-agents.js';
+export {
+  type AgentRead,
+  agentRowOf,
+  agentsOf,
+  findAgent,
+  readAgents,
+} from '../agents/package-agents.js';
 export { download } from '../api/download.js';
 export {
   currentActor,

@@ -5,6 +5,9 @@ export default defineConfig({
   resolve: {
     // The program's tests run the kit from source, as the kit's own tests do: one copy of each module.
     alias: {
+      '@agentage/extension/agents': fileURLToPath(
+        new URL('./packages/extension/src/agents/index.ts', import.meta.url)
+      ),
       '@agentage/extension/internal': fileURLToPath(
         new URL('./packages/extension/src/internal/index.ts', import.meta.url)
       ),

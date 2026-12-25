@@ -43,13 +43,14 @@ export interface CloudParts {
 }
 
 // The session answer on every host (the host contract reads it): no-store, no CORS header.
-// Sign-out and the feed only with a shell key; else they fall through to the site or a 404.
-const shellRoutes = (app: Express, { session, events, shell }: CloudParts) => {
+// Sign-out where the session can name it: a host with a sign-in service, or a shell.
+// The feed only with a shell key; else it falls through to the site or a 404.
+const shellRoutes = (app: Express, { env, session, events, shell }: CloudParts) => {
   app.get('/shell/session', async (req, res) => {
     res.set(NO_STORE).json(await session.answer(req));
   });
+  if (shell || env.issuer) app.post(CLOUD_SIGN_OUT, session.signOut);
   if (!shell) return;
-  app.post(CLOUD_SIGN_OUT, session.signOut);
   // One feed per host: it says what changed for every user, never a session event.
   app.get('/shell/events', (req, res, next) => {
     // A HEAD has no body to stream: the headers, then the end.

@@ -60,7 +60,7 @@ describe('the session of a host whose name is not an extension id (B4)', () => {
     expect(JSON.parse(res.body)).toEqual({
       host: { kind: 'cloud' },
       signIn: null,
-      signOut: null,
+      signOut: '/shell/sign-out',
       user: USER,
     });
     expect(exchangesOf(auth)).toEqual([]);

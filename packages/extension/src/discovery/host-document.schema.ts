@@ -8,7 +8,12 @@ import {
   VersionSchema,
 } from '../manifest/primitives.schema.js';
 import { AGENTS_RULE, AgentRowSchema, agentsAreOwn } from '../agents/agent-row.schema.js';
-import { ToolRecordSchema, TOOLS_RULE, toolsAreOwn } from './discovery.schema.js';
+import {
+  DescriptionSchema,
+  ServedToolSchema,
+  TOOLS_RULE,
+  toolsAreOwn,
+} from './discovery.schema.js';
 import { APP_ROW_RULE, appRowFits, AppRowSchema, SERVES_KINDS } from './served.schema.js';
 
 export const HOST_KINDS = ['local', 'cloud'] as const;
@@ -37,8 +42,9 @@ export const ExtensionEntrySchema = z
     id: ExtensionIdSchema,
     version: VersionSchema,
     commit: CommitSchema.optional(),
+    description: DescriptionSchema.optional(),
     parts: z.array(z.enum(SERVES_KINDS)),
-    tools: z.array(ToolRecordSchema).min(1).optional(),
+    tools: z.array(ServedToolSchema).min(1).optional(),
     openapi: z
       .string()
       .regex(/^\/api\/[a-z][a-z0-9-]*\/openapi\.json$/)

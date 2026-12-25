@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { read } from '../test-support/combine-setup.js';
+import { entryOfDocument } from './combine-answers.js';
 import { DiscoveryDocumentSchema, ExtensionRecordSchema } from './discovery.schema.js';
 import { HostDocumentSchema, type HostDocument } from './host-document.schema.js';
 
@@ -61,6 +62,36 @@ describe('host document schema', () => {
     });
     expect(bad({ state: 'gone' })).toBe(true);
     expect(bad({ expose: { app: 'internal' } })).toBe(true);
+  });
+
+  it('takes an optional description of an extension and of a tool, 300 characters at most', async () => {
+    const doc = await golden();
+    const [probe] = doc.extensions;
+    const row = (description: unknown) => ({
+      ...probe,
+      description,
+      tools: [{ name: 'probe_echo', scope: 'probe:read', description }],
+    });
+    const taken = { ...doc, extensions: [row('Echoes')] };
+    expect(HostDocumentSchema.parse(taken)).toEqual(taken);
+    for (const bad of ['', 'x'.repeat(301), 7])
+      expect(refused({ ...doc, extensions: [row(bad)] })).toBe(true);
+  });
+
+  it('gives the descriptions of a served document to the host entry, never to a build record', async () => {
+    const tools = [{ name: 'probe_echo', scope: 'probe:read', description: 'Echoes' }];
+    const served = { ...(await read('probe.json')), description: 'A probe', tools };
+    const entry = entryOfDocument(DiscoveryDocumentSchema.parse(served));
+    expect(entry).toMatchObject({ description: 'A probe', tools });
+    expect(
+      entryOfDocument(DiscoveryDocumentSchema.parse(await read('probe.json')))
+    ).not.toHaveProperty('description');
+    const parts = { api: { image: `ghcr.io/agentage/probe-api@sha256:${'d'.repeat(64)}` } };
+    const { id, version, commit, buildTime } = DiscoveryDocumentSchema.parse(served);
+    const record = { id, version, commit, buildTime, parts };
+    expect(ExtensionRecordSchema.safeParse(record).success).toBe(true);
+    expect(ExtensionRecordSchema.safeParse({ ...record, tools }).success).toBe(false);
+    expect(ExtensionRecordSchema.safeParse({ ...record, description: 'A' }).success).toBe(false);
   });
 
   it('takes its tool rule from the discovery document; the build record keeps what it takes', async () => {

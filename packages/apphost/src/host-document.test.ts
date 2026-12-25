@@ -147,7 +147,14 @@ describe('hostDocumentOf: the host document from the discovery of each child (J.
 
   it('tools in the {id}_ form are listed; a foreign tool and an old-form tool are down', async () => {
     const withTool = (id: string, name: string) =>
-      child(200, JSON.stringify({ ...docOf(id), tools: [{ name, scope: 'public' }] }));
+      child(
+        200,
+        JSON.stringify({
+          ...docOf(id),
+          description: 'Of a',
+          tools: [{ name, scope: 'public', description: 'Echoes' }],
+        })
+      );
     const entries = entriesOf(
       entryOf('a', 'running', await withTool('a', 'a_echo')),
       entryOf('b', 'running', await withTool('b', `b${'_'.repeat(2)}echo`)),
@@ -155,6 +162,10 @@ describe('hostDocumentOf: the host document from the discovery of each child (J.
     );
     const doc = await hostDocumentOf(entries, new Map());
     expect(doc.extensions.map((e) => [e.id, e.tools?.[0]?.name])).toEqual([['a', 'a_echo']]);
+    expect(doc.extensions[0]).toMatchObject({
+      description: 'Of a',
+      tools: [{ description: 'Echoes' }],
+    });
   });
 
   it('every row of an id: the pages row is in the document as it is in the routes', async () => {

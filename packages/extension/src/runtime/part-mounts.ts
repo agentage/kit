@@ -3,7 +3,7 @@ import { generatedOpenapi } from '../api/openapi-doc.js';
 import { type PartContext } from '../context/context.js';
 import { type RecordExtras } from '../discovery/discovery.js';
 import { openapiPath } from '../discovery/openapi.js';
-import { toolRecords } from '../discovery/served-extras.js';
+import { servedTools } from '../discovery/served-extras.js';
 import { type HealthCheck } from '../health/health.js';
 import { loadCreate, type ImportModule } from '../manifest/entry.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
@@ -81,7 +81,7 @@ const mcp = async (input: RunnerInput): Promise<PartMount> => {
   const options = { ...input.base, tools: registered, listing, paths, ...served };
   const mount = (app: Express) => mountWithConnector(app, options, registry.connectors);
   // Connector tools stay out of the record: the record lists the {id}_{name} tools only.
-  const tools = toolRecords(input.pkg.agentage.id, registry.tools);
+  const tools = servedTools(input.pkg.agentage.id, registry.tools);
   return { mount, record: tools.length ? { tools } : {} };
 };
 

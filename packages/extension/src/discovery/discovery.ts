@@ -14,6 +14,7 @@ import {
   type ExtensionRecord,
 } from './discovery.schema.js';
 import { type AppRowDoc, type ServesKind } from './served.schema.js';
+import { shortText } from './short-text.js';
 
 export interface BuildInfo {
   commit: string;
@@ -26,7 +27,7 @@ export const DEFAULT_RECORD_FILE = '/run/agentage/agentage-extension.json';
 
 export interface RecordExtras {
   openapi?: string;
-  tools?: { name: string; scope: string }[];
+  tools?: { name: string; scope: string; description?: string }[];
   widgets?: { name: string; element: string; module: string }[];
   migrations?: number;
 }
@@ -70,7 +71,8 @@ export const recordOf = (
 };
 
 // What a part serves in discovery: a build record, or the kit host's (parts with no image).
-export type ServedRecord = Omit<ExtensionRecord, 'parts'> & { parts: DiscoveryDocument['parts'] };
+export type ServedRecord = Omit<ExtensionRecord, 'parts' | 'tools'> &
+  Pick<DiscoveryDocument, 'parts' | 'tools' | 'description'>;
 
 // The kit host never knows its digest: the parts it runs have no image; pages and ui are not listed.
 export const hostedRecordOf = (
@@ -81,7 +83,9 @@ export const hostedRecordOf = (
 ): ServedRecord => {
   const record = recordOf(pkg, build, {}, extras);
   const bare = Object.fromEntries(hosted.map((kind) => [kind, {}]));
-  return { ...record, parts: { ...bare, ...record.parts } };
+  const own = typeof pkg['description'] === 'string' && shortText(pkg['description']);
+  const description = own ? { description: own } : {};
+  return { ...record, ...description, parts: { ...bare, ...record.parts } };
 };
 
 export const validateRecord = (value: unknown): ExtensionRecord => {

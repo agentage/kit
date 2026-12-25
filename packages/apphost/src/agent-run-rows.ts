@@ -69,10 +69,11 @@ export const detailOf = (notes: RunNotes, record: RunRecord) => {
 const cursorOf = ({ id }: RunRow): string => Buffer.from(id).toString('base64url');
 
 // The cursor is found before the filters: a run that changed its status still marks its place.
-export const pageOf = async ({ store, notes }: RunReads, query: HostRunsQuery) => {
+export const pageOf = async ({ store, notes }: RunReads, query: HostRunsQuery, app?: string) => {
   const { limit, cursor, ...filters } = query;
   const { runs } = await store.list({ limit: Number.MAX_SAFE_INTEGER });
-  const all = runs.map((summary) => rowOf(notes, summary));
+  const own = ({ agent }: RunRow) => app === undefined || agent.startsWith(`${app}/`);
+  const all = runs.map((summary) => rowOf(notes, summary)).filter(own);
   const at = cursor === undefined ? -1 : all.findIndex((row) => cursorOf(row) === cursor);
   if (cursor !== undefined && at < 0) throw refuse('VALIDATION_ERROR', 'Invalid cursor');
   const matches = ({ status, agent, trigger }: RunRow) =>

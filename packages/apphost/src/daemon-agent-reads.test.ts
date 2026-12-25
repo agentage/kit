@@ -38,6 +38,7 @@ const start = async (question: string, more: object = {}, path = RUNS) => {
   const res = await d.send(path, { input: { question }, ...more });
   return ((await res.json()) as { data: Row }).data.id;
 };
+const RUNS_OF_HOST = '/agent/_runs';
 const idsOf = async (path: string) => (await read(path)).data.map(({ id }) => id);
 
 describe('the runs of the host', () => {
@@ -50,6 +51,17 @@ describe('the runs of the host', () => {
     const next = await read(`${RUNS}?limit=2&cursor=${first.meta.nextCursor}`);
     expect(next.data.map(({ id }) => id)).toEqual(ids.slice(2));
     expect(next.meta).toEqual({ total: 3, nextCursor: null });
+  });
+
+  it('gives the page of an app the runs of its own agents only', async () => {
+    await daemonWith('fake');
+    const ask = await start('1');
+    const from = async (app: string) => {
+      const res = await d.send(RUNS_OF_HOST, undefined, { 'x-agentage-app': app });
+      return (await res.json()) as Answer;
+    };
+    expect(await from('all')).toMatchObject({ data: [{ id: ask }], meta: { total: 1 } });
+    expect(await from('al')).toMatchObject({ data: [], meta: { total: 0, nextCursor: null } });
   });
 
   it('takes more than one value in a filter', async () => {

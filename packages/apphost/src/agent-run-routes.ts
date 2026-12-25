@@ -12,13 +12,14 @@ import {
 } from './agent-run.schema.js';
 import { detailOf, pageOf, recordFor } from './agent-run-rows.js';
 import { type AgentRuns } from './agent-runs.js';
+import { appOf } from './app-header.js';
 import { streamRun } from './agent-stream.js';
 import { type Entries } from './entries.js';
 
-// Every run of the host, newest first.
+// Every run of the host, newest first; the page of an app gets the runs of its own agents only.
 export const hostRunsRoute = (router: Router, runs: AgentRuns): void => {
-  router.get('/agent/_runs', async ({ query }, res) => {
-    const { rows, meta } = await pageOf(runs, parse(HostRunsSchema, query));
+  router.get('/agent/_runs', async (req, res) => {
+    const { rows, meta } = await pageOf(runs, parse(HostRunsSchema, req.query), appOf(req));
     res.json(ok(rows, meta));
   });
 };

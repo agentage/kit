@@ -239,7 +239,7 @@ The body of a start is `{ input, session?, stream?, trigger? }`, for example `{ 
 
 A row is `{ id, agent, version, status, trigger, where, model, startedAt, ms, usage, title? }`. `ms` of an open run is its time until now. `title` is the first 80 characters of the question; it stays on the machine.
 
-The query of `GET /agent/_runs` is `limit` (1 to 100, default 20), `cursor`, `status`, `agent` and `trigger`. A filter takes one value or a comma list, for example `status=failed,expired`. The `meta` of a list is `{ nextCursor, total }`: `nextCursor` is `null` on the last page, and `total` counts every match.
+The query of `GET /agent/_runs` is `limit` (1 to 100, default 20), `cursor`, `status`, `agent` and `trigger`. A filter takes one value or a comma list, for example `status=failed,expired`. The `meta` of a list is `{ nextCursor, total }`: `nextCursor` is `null` on the last page, and `total` counts every match. A call with the app header of `useAppHost().api` gets the runs of that app only.
 
 An event stream is `text/event-stream`. Each message has `id: <seq>`, `event: <type>` and `data: <the event as JSON>`. The stream ends after the final event. A client that closes the stream does not cancel the run.
 

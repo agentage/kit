@@ -30,7 +30,7 @@ export const agentRoutes = (entries: Entries, runs: AgentRuns): Router => {
     if (asked.stream) return streamRun(runs.runner, run.id, res);
     res.status(201).json(ok(run));
   };
-  // An id has no "_", and the page of any app may read this list.
+  // An id has no "_"; the list keeps to the runs of the calling app by itself.
   hostRunsRoute(router, runs);
   router.use('/agent/:id', ownAppOnly);
   router.get('/agent/:id', list);

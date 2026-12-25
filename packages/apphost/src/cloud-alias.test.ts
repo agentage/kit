@@ -1,4 +1,7 @@
+import express from 'express';
 import { afterEach, describe, expect, it } from 'vitest';
+import { startOn } from '@agentage/extension/internal';
+import { aliasRoutes } from './cloud-alias.js';
 import { checkInstallation } from './cloud-rules.js';
 import {
   closeUpstreams,
@@ -95,6 +98,19 @@ describe('a 401 through an alias', () => {
     const { post } = await start();
     const authorization = `Bearer ${PAT}`;
     expect(await post('/mcp/probe', { ...THROUGH, authorization })).toEqual([403, SCOPE_BEARER]);
+  });
+
+  it('is named once in a header array too, and the other headers stay', async () => {
+    const discovery = { current: () => ({}), servedBy: () => [] } as never;
+    const app = express().use(aliasRoutes([ALIAS], discovery), (_req, res) => {
+      const headers = ['Content-Type', 'text/plain', 'WWW-Authenticate', PART_BEARER, 'x-a', '1'];
+      res.writeHead(401, headers).end();
+    });
+    const part = await startOn(app);
+    const { headers } = await fetch(`${part.url}/mcp/probe`, { headers: THROUGH });
+    await part.close();
+    const names = ['content-type', 'www-authenticate', 'x-a', '0'];
+    expect(names.map((name) => headers.get(name))).toEqual(['text/plain', ALIAS_BEARER, '1', null]);
   });
 
   it('another path of the host does not name it', async () => {

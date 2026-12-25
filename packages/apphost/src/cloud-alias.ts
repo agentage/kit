@@ -33,8 +33,13 @@ const challengeWith = (res: Response, challenge: string) => {
   res.writeHead = ((status: number, ...rest: unknown[]) => {
     if (status !== 401) return writeHead(status, ...rest);
     res.setHeader('www-authenticate', challenge);
-    const named = (arg: unknown) =>
-      typeof arg === 'object' ? { ...arg, 'www-authenticate': challenge } : arg;
+    const named = (arg: unknown) => {
+      if (!Array.isArray(arg))
+        return typeof arg === 'object' ? { ...arg, 'www-authenticate': challenge } : arg;
+      // A flat list: a name at each even place, its value after it.
+      const isOld = (i: number) => String(arg[i - (i % 2)]).toLowerCase() === 'www-authenticate';
+      return [...arg.filter((_, i) => !isOld(i)), 'www-authenticate', challenge];
+    };
     return writeHead(status, ...rest.map(named));
   }) as typeof res.writeHead;
 };

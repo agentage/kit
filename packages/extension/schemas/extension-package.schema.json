@@ -771,6 +771,13 @@
             "maxLength": 200
           },
           "description": "Store tables that name a user but hold host data, each with the reason. The rule `data-store-user` then does not warn."
+        },
+        "analytics": {
+          "type": "string",
+          "enum": [
+            "ga4"
+          ],
+          "description": "Opens the security policy of the pages and api parts for one analytics provider: `ga4` is Google Analytics 4. Without the key, the policy allows none."
         }
       },
       "required": [

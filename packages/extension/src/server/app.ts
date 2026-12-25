@@ -16,6 +16,7 @@ import { createHealthHandler, type HealthCheck } from '../health/health.js';
 import { type Log } from '../log/log.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { type ImagePartKind } from '../manifest/primitives.schema.js';
+import { analyticsHelmet } from './analytics.js';
 import { callerHandler } from './caller-route.js';
 import { discoveryHandler } from './discovery-handler.js';
 import { errorHandler, notFound } from './errors.js';
@@ -116,9 +117,12 @@ export const resourceDocAt = (app: Express, path: string, resource: Record<strin
 // The kit app every part image runs: agcid, headers, /health, discovery, the part, the envelope.
 export const createPartApp = (options: PartAppOptions): Express => {
   const app = express();
+  // An api part image and the host process of all parts are both the part api.
+  const headers =
+    options.helmet ?? (options.part === 'api' ? analyticsHelmet(options.pkg) : undefined);
   // The gateway calls parts over a private network; its X-Forwarded-Proto then sets req.protocol.
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
-  app.use(dropCookie, agcidMiddleware, helmet(options.helmet), ...(options.guards ?? []));
+  app.use(dropCookie, agcidMiddleware, helmet(headers), ...(options.guards ?? []));
   app.get('/health', healthHandler(options));
   // After /health: it is probed every few seconds and never gets a request line.
   app.use(requestLine(options.log, options.onExit));

@@ -205,6 +205,13 @@ const HostDataSchema = z
     'Store tables that name a user but hold host data, each with the reason. The rule `data-store-user` then does not warn.'
   );
 
+// Each preset is a reviewed list of sources in the kit: a manifest never names a host.
+const AnalyticsSchema = z
+  .enum(['ga4'])
+  .describe(
+    'Opens the security policy of the pages and api parts for one analytics provider: `ga4` is Google Analytics 4. Without the key, the policy allows none.'
+  );
+
 const AgentageBaseSchema = z.strictObject({
   id: ExtensionIdSchema.describe(
     'The extension id: a lowercase letter, then lowercase letters, digits or `-`. Never a reserved name.'
@@ -232,6 +239,7 @@ const AgentageBaseSchema = z.strictObject({
   uses: UsesSchema.optional().describe('What the extension reads from other extensions.'),
   system: SystemSchema.optional(),
   hostData: HostDataSchema.optional(),
+  analytics: AnalyticsSchema.optional(),
 });
 
 const AgentageSchema = AgentageBaseSchema.superRefine(crossFieldRules);
@@ -289,6 +297,8 @@ function crossFieldRules(manifest: z.infer<typeof AgentageBaseSchema>, ctx: z.Re
   if (manifest.settings?.['mcp.listing'] && !isOn(manifest.parts.mcp)) {
     issue('mcp.listing needs the mcp part', ['settings', 'mcp.listing']);
   }
+  if (manifest.analytics && !isOn(manifest.parts.pages) && !isOn(manifest.parts.api))
+    issue('analytics needs the pages or api part', ['analytics']);
   if (manifest.settings?.shared) issue('a shared setting is shared.<key>', ['settings', 'shared']);
   usesRules(manifest.id, manifest.uses, issue);
   if (typeof manifest.system === 'object')

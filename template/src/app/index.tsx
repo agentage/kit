@@ -4,7 +4,6 @@ import { EmptyState } from '@agentage/components/empty-state';
 export default function App() {
   return (
     <section className="flex max-w-xl flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">template</h1>
       <EmptyState title="Nothing here yet" />
     </section>
   );

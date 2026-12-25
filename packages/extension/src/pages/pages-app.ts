@@ -83,8 +83,9 @@ const serve =
       );
     const { type, body } = typeof entry === 'object' && 'type' in entry ? entry : { body: entry };
     res.type(type ?? typeOf(req.path));
-    // By the entry's own path: a /* page over the folder is no hashed file.
-    res.setHeader('Cache-Control', key.startsWith(HASHED) && !rest ? IMMUTABLE : 'no-cache');
+    // A /* page over the folder is no hashed file, whatever path asked for it.
+    const hashed = key.startsWith(HASHED) && !key.endsWith('/*');
+    res.setHeader('Cache-Control', hashed ? IMMUTABLE : 'no-cache');
     res.send(bytes(body));
   };
 

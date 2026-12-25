@@ -35,9 +35,14 @@ describe('the cache of a pages part', () => {
     async (path) => expect(await cacheOf(path)).toEqual([200, LONG])
   );
 
-  it.each(['/', '/robots.txt', '/_next/image.js', '/_next/static/docs/a.js'])(
-    'any other path is asked again: %s',
-    async (path) => expect(await cacheOf(path)).toEqual([200, 'no-cache'])
+  it.each([
+    '/',
+    '/robots.txt',
+    '/_next/image.js',
+    '/_next/static/docs/a.js',
+    '/_next/static/docs/',
+  ])('any other path is asked again: %s', async (path) =>
+    expect(await cacheOf(path)).toEqual([200, 'no-cache'])
   );
 
   it('a missing hashed file is a 404 that nobody keeps, and a redirect has no cache time', async () => {

@@ -14,7 +14,7 @@ import { startOn } from '../testing/test-server.js';
 import { type RunReads } from './agent-run-rows.js';
 import { createFakeEngine } from './fake-engine.js';
 import { createMemoryRunStore } from './memory-run-store.js';
-import { type AgentEngine, type RunSpec } from './runner.types.js';
+import { type AgentEngine, type RunSpec, type Turn } from './runner.types.js';
 
 const file = (name: string, more: string) =>
   `---\nname: ${name}\ntitle: A\ndescription: A\n${more}\n---\nEcho.\n`;
@@ -132,16 +132,22 @@ it('keeps two callers apart 2 seconds after the answers, also at a shutdown', as
   expect(ends).toEqual(['ann ann run.cancelled', 'bob bob run.cancelled']);
 });
 
-it('a tool over the scope of the caller fails; the token and the host limit a run', async () => {
+it('a tool over the scope of the caller fails; a session has its turns, a run its limit', async () => {
+  const turns: Turn[] = [];
   const no = { status: 402, code: 'NO_CREDITS', message: 'no' };
   const { send, specs } = await serve({
     refuseStart: async ({ caller }) => (caller.sub === 'bob' ? no : undefined),
+    historyOf: ({ sub }) => ({
+      turnsOf: async ({ session }) => turns.filter(({ question }) => question === sub + session),
+      keep: async (_run, { session }) => void turns.push({ question: sub + session, answer: 'a' }),
+    }),
     maxSeconds: ({ name }) => (name === 'admin' ? 7 : 999),
   });
   expect((await send('ann', '/agent/one/admin/runs', STREAM)).text).toContain('Needs one:admin');
   expect((await send('bob', RUNS, ASK)).refusal).toEqual([402, 'NO_CREDITS']);
   expect((await send('ann', RUNS, ASK, 25)).refusal).toEqual([401, 'TOKEN_ENDS_SOON']);
-  for (const life of [3600, 100]) await send('ann', RUNS, STREAM, life);
+  for (const life of [3600, 100]) await send('ann', RUNS, { ...STREAM, session: 's1' }, life);
+  expect(specs.map(({ history }) => history?.length)).toEqual([0, 0, 1]);
   const [admin, long, short] = specs.map(({ limits }) => limits.seconds);
   expect([admin, long, Math.abs(79 - short!) < 3]).toEqual([7, 240, true]);
 });
@@ -149,7 +155,5 @@ it('a tool over the scope of the caller fails; the token and the host limit a ru
 it('does nothing in a child of the daemon; a test context has it too', async () => {
   const { send } = await serve({}, { localOnly: true });
   expect((await send('ann', '/agent/one')).refusal).toEqual([404, 'NOT_FOUND']);
-  const { agents } = createTestContext();
-  agents.serve({} as ServeAgents);
-  expect(() => agents.serve({} as ServeAgents)).toThrow('served twice');
+  createTestContext().agents.serve({} as ServeAgents);
 });

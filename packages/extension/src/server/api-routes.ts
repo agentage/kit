@@ -118,10 +118,11 @@ export const mountApi = async (
   ctx: PartContext,
   create: (ctx: ApiContext) => unknown
 ): Promise<MountedApi> => {
-  const registry = createRouteRegistry();
-  const { route, routes, wellKnown, documents, files, rootRoute, rootRoutes, agents } = registry;
+  const { agents, agentsServed, ...registry } = createRouteRegistry();
+  const { route, routes, wellKnown, documents, files, filesServed, rootRoute, rootRoutes } =
+    registry;
   const returned = await create({ ...ctx, route, wellKnown, rootRoute, files, agents });
-  const [served, serve] = [registry.filesServed.files, registry.agentsServed.options];
-  const router = handlerFor(ctx, routes, returned, (served ?? serve) !== undefined);
-  return { router, routes, documents, files: served, rootRoutes, agents: serve };
+  const { options } = agentsServed;
+  const router = handlerFor(ctx, routes, returned, !!(filesServed.files ?? options));
+  return { router, routes, documents, files: filesServed.files, rootRoutes, agents: options };
 };

@@ -100,7 +100,6 @@ const inputOf = async (
     openapi,
     mcpPaths,
     openListing: !base.tokenCheck,
-    // The daemon serves the agent paths of its children itself.
     ...(!h.opts.localOnly && { agentTools }),
   };
 };

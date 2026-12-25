@@ -1,11 +1,10 @@
 import type { EngineState, StartAsk } from '../agents/agent-routes.types.js';
 import type { StartRefusal } from '../agents/agent-refusal.js';
 import type { RunReads } from '../agents/agent-run-rows.js';
-import type { RunEngine } from '../agents/agent-runs.types.js';
+import type { RunEngine, RunHistory } from '../agents/agent-runs.types.js';
 import type { AgentDefinition } from '../agents/runner.types.js';
 import type { Caller } from '../auth/token-check.js';
 
-// The verified user of a request to the agent paths.
 export interface AgentCaller extends Caller {
   // The life of the token when the request came; undefined when the token does not tell.
   secondsLeft?: number | undefined;
@@ -20,6 +19,8 @@ export interface ServeAgents {
   refuseStart?(ask: StartAsk<AgentCaller>): Promise<StartRefusal | undefined>;
   // The runs of this caller only: what it gives here, the caller can read.
   runsOf(caller: AgentCaller): RunReads;
+  // Gives and keeps the turns of a session of this caller; the kit does not limit them.
+  historyOf?(caller: AgentCaller): RunHistory;
   // The most seconds of a run; it only lowers the limit of the agent and of the kit.
   maxSeconds?(agent: AgentDefinition, caller: AgentCaller): number | undefined;
   // The most live runs in this process, 2 when left out; a start over it is a 429.

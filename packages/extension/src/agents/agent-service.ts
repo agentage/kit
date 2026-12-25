@@ -10,7 +10,7 @@ import { type Log } from '../log/log.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { boundTools } from '../mcp/bound-tools.js';
 import { type ToolEntry } from '../mcp/tools.js';
-import { refuse, type StartRefusal } from './agent-refusal.js';
+import { refuse } from './agent-refusal.js';
 import { createAgentRoutes } from './agent-routes.js';
 import { type StartAsk } from './agent-routes.types.js';
 import { type AgentRef } from './agent-run.schema.js';
@@ -90,13 +90,10 @@ const readsOf = ({ serve }: AgentServiceInput, asker: Asker): RunReads => {
   };
 };
 
-const refusalOf = async (
-  input: AgentServiceInput,
-  ask: StartAsk<Asker>
-): Promise<StartRefusal | undefined> => {
+const refusalOf = async (input: AgentServiceInput, ask: StartAsk<Asker>) => {
   const { name, cloud } = await agentIn(input)(ask.ref);
   const message = `the agent ${name} runs only on the machine of its user`;
-  if (!cloud) return { status: 409, code: 'AGENT_NOT_CLOUD', message };
+  if (!cloud) throw fail('CONFLICT', message, { code: 'AGENT_NOT_CLOUD' });
   const { caller } = ask.caller;
   if ((caller.secondsLeft ?? Infinity) < TOKEN_MARGIN + MIN_SECONDS)
     throw fail('UNAUTHORIZED', 'the token ends too soon for a run', {
@@ -112,18 +109,18 @@ const secondsOf = ({ serve }: AgentServiceInput, agent: AgentDefinition, caller:
 };
 
 const runsIn = (input: AgentServiceInput) => {
-  const { pkg, log, tokenCheck, tools, serve } = input;
+  const { pkg, log, serve } = input;
   const { id } = pkg.agentage;
-  const own = { id, tools, log, tokenCheck };
   return createAgentRuns<Asker>({
     agentOf: agentIn(input),
     engineOf: (agent, { caller }) => serve.engineOf(agent, caller),
     toolsOf: (agent, { authorization }) => ({
       kind: 'handlers',
-      tools: boundTools(own, agentToolNames(id, agent), authorization),
+      tools: boundTools({ id, ...input }, agentToolNames(id, agent), authorization),
     }),
     workDirOf: (run) => join(tmpdir(), 'agentage-agents', run),
     runsOf: (asker) => readsOf(input, asker),
+    ...(serve.historyOf && { historyOf: ({ caller }) => serve.historyOf!(caller) }),
     keyScopeOf: ({ caller }) => caller.sub,
     maxSeconds: (agent, { caller }) => secondsOf(input, agent, caller),
     maxLive: serve.maxLive ?? 2,
@@ -132,12 +129,10 @@ const runsIn = (input: AgentServiceInput) => {
   });
 };
 
-// The agent paths of one extension, in the service of its api part.
 export const createAgentService = (input: AgentServiceInput) => {
   const { dir, pkg, serve } = input;
   const runs = runsIn(input);
-  const rows = async (id: string) =>
-    (await agentsOf(dir, pkg)).map((agent) => agentRowOf(id, agent));
+  const rows = async (id: string) => (await agentsOf(dir, pkg)).map((a) => agentRowOf(id, a));
   const routes = createAgentRoutes<Asker>({
     agents: { rows, find: agentIn(input) },
     runner: runs.runner,

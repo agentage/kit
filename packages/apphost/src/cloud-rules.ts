@@ -1,4 +1,4 @@
-import { ROOT_ROUTE_OWN } from '@agentage/extension/internal';
+import { RESERVED_EXTENSION_IDS, ROOT_ROUTE_OWN } from '@agentage/extension/internal';
 import { type z } from 'zod';
 import {
   type CloudInstallation,
@@ -12,8 +12,8 @@ interface Refusal {
   message: string;
 }
 
-// The router is a service of every stack, and the daemon keeps the id host for itself.
-const RESERVED = new Set(['router', 'host']);
+// The router is a service of every stack; the other names no manifest may take.
+const RESERVED = new Set(['router', ...RESERVED_EXTENSION_IDS]);
 
 // The first path segments the host keeps: a primary extension may not take one (the router and
 // the api parts answer them before the primary's pages and files).

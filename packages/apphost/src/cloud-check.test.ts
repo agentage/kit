@@ -152,21 +152,25 @@ describe('each refusal of --check is one line', () => {
     ]);
   });
 
-  it('an id the host document refuses: the one combine with no reads', async () => {
-    const { lines } = await check(await hostWith(withRow({ id: 'api' })));
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(
-      /^installation\.json: the host document refuses it: extensions\.2\.id: /
-    );
+  it('an id over the limit of the manifest', async () => {
+    const { lines } = await check(await hostWith(withRow({ id: 'x'.repeat(33) })));
+    expect(lines).toEqual([expect.stringMatching(/^installation\.json extensions\[2\]\.id: .*32/)]);
+    expect((await check(await hostWith(withRow({ id: 'x'.repeat(32) })))).lines).toEqual([]);
   });
 
-  it('two issues of the combine are two lines', async () => {
+  it('a remote with an id no extension may take', async () => {
+    const remotes = [{ id: 'auth', origin: '{core}' }];
+    const { lines } = await check(await hostWith((doc) => ({ ...doc, remotes })));
+    expect(lines).toEqual(['installation.json remotes[0].id: auth is reserved']);
+  });
+
+  it('two ids that no manifest may take are two lines', async () => {
     const two = (doc: Record<string, unknown>) =>
       withRow({ id: 'mcp' })(withRow({ id: 'api' })(doc));
     const { lines } = await check(await hostWith(two));
-    expect(lines.map((l) => l.replace(/: lowercase.*$/, ''))).toEqual([
-      'installation.json: the host document refuses it: extensions.2.id',
-      'installation.json: the host document refuses it: extensions.3.id',
+    expect(lines).toEqual([
+      'installation.json extensions[2].id: api is reserved',
+      'installation.json extensions[3].id: mcp is reserved',
     ]);
   });
 
@@ -218,20 +222,22 @@ describe('the primary key of installation.json (D3)', () => {
     });
   });
 
-  it.each(['files', 'connector', 'git'])(
-    'a primary of the reserved first segment %s is refused',
-    async (id) => {
-      const dir = await hostWith((doc) => ({
-        ...doc,
-        primary: id,
-        extensions: [...(doc['extensions'] as object[]), row({ id, expose: { app: 'public' } })],
-      }));
-      expect(await check(dir)).toEqual({
-        code: 1,
-        lines: [`installation.json primary: ${id} is a reserved first segment of this host`],
-      });
-    }
-  );
+  // No manifest may take git, so its row is refused too.
+  it.each([
+    ['files', []],
+    ['connector', []],
+    ['git', ['installation.json extensions[2].id: git is reserved']],
+  ])('a primary of the reserved first segment %s is refused', async (id, more) => {
+    const dir = await hostWith((doc) => ({
+      ...doc,
+      primary: id,
+      extensions: [...(doc['extensions'] as object[]), row({ id, expose: { app: 'public' } })],
+    }));
+    expect(await check(dir)).toEqual({
+      code: 1,
+      lines: [...more, `installation.json primary: ${id} is a reserved first segment of this host`],
+    });
+  });
 
   it('the notes fixture names a primary and passes', async () => {
     const doc = JSON.parse(readFileSync(join(FIXTURES, 'notes', 'installation.json'), 'utf8')) as {

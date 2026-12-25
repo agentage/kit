@@ -59,8 +59,10 @@ export { hasStore, hostParts, mountedIn, secretNames } from '../manifest/parts.j
 export {
   CommitSchema,
   DatabaseNameSchema,
+  EXTENSION_ID_MAX,
   ExtensionIdSchema,
   PackageNameSchema,
+  RESERVED_EXTENSION_IDS,
   SecretNameSchema,
   VersionSchema,
 } from '../manifest/primitives.schema.js';

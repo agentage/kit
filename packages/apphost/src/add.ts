@@ -12,8 +12,6 @@ import { needsSecret } from './start-checks.js';
 import { isSharedRefusal } from './shared-launch.js';
 import { startEntry, startFailed, type Entry, type SupervisorDeps } from './supervisor.js';
 
-const RESERVED_ID = 'host';
-
 // The cli's rule for what follows `<id>@`: a version, a range or a dist-tag; never a path, URL or flag.
 const DIST_TAG = /^[A-Za-z][\w.-]*$/;
 const isVersionSpec = (spec: string): boolean =>
@@ -46,7 +44,6 @@ const existing = ({ id, version, install }: Entry) => ({
 });
 
 const reserve = (entries: Entries, id: string): void => {
-  if (id === RESERVED_ID) throw fail('VALIDATION_ERROR', 'the id host is reserved');
   const has = entries.get(id);
   if (has) throw fail('CONFLICT', `${id} is installed`, { details: existing(has) });
 };

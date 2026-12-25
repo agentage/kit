@@ -99,7 +99,9 @@ const GatewaySchema = z.strictObject({
     .min(1)
     .max(16)
     .describe('The ids whose tools `/mcp` lists. Each one is a row or a remote.'),
-  view: SourceSchema.optional().describe('Reserved: the program accepts and ignores it.'),
+  view: SourceSchema.optional().describe(
+    'The row whose api answers which sources and tools a caller sees.'
+  ),
 });
 
 export const CloudInstallationSchema = z.strictObject({

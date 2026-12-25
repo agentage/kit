@@ -2,7 +2,7 @@ import { type IncomingMessage } from 'node:http';
 import { targetOf } from './proxy.js';
 
 const DOC_PATH = '/.well-known/agentage-extension.json';
-// A discovery document is a few KiB; a bigger answer is refused, never held in memory.
+// A document is a few KiB; a bigger answer is refused, never held in memory.
 export const MAX_DOC_BYTES = 256 * 1024;
 
 const bodyOf = (res: IncomingMessage, fail: (err: Error) => void) =>
@@ -29,12 +29,13 @@ const parse = (text: string): unknown => {
 export const readDocument = (
   address: string,
   ms: number,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  path = DOC_PATH
 ): Promise<unknown> =>
   new Promise((resolve) => {
     const { send, host, port, servername } = targetOf(address);
     const signal = AbortSignal.timeout(ms);
-    const options = { host, port, servername, path: DOC_PATH, headers, signal, agent: false };
+    const options = { host, port, servername, path, headers, signal, agent: false };
     const req = send(options, (res) => {
       const ok = (res.statusCode ?? 0) >= 200 && (res.statusCode ?? 0) < 300;
       void bodyOf(res, (err) => req.destroy(err)).then((text) =>

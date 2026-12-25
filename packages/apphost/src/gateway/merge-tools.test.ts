@@ -94,6 +94,11 @@ it('the limits are those of the contract', () => {
     nameChars: 64,
     listMs: 30_000,
     callMs: 120_000,
+    viewMs: 3_000,
+    viewKeepMs: 30_000,
+    viewRetryMs: 5_000,
+    viewSources: 64,
+    viewHiddenTools: 512,
     bodyBytes: 1_048_576,
     answerBytes: 4_194_304,
   });

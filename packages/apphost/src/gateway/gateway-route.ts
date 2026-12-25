@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import { type ReadableStream } from 'node:stream/web';
 import { type Request as HostRequest, type RequestHandler } from 'express';
+import { AGCID_HEADER } from '@agentage/extension/contracts';
 import {
   createGatewayHandler,
   type Log,
@@ -8,26 +9,44 @@ import {
   sendWebAnswer,
 } from '@agentage/extension/internal';
 import { type CloudDiscovery } from '../cloud-discovery.js';
+import { type CloudInstallation } from '../cloud-installation.js';
 import { ROOT_RESOURCE } from '../cloud-records.js';
 import { type CloudSession } from '../cloud-session.js';
 import { bareHeaders } from '../cloud-swap.js';
+import { readDocument } from '../document-read.js';
 import { PROGRAM_VERSION } from '../program-version.js';
 import { partRoute } from '../route-of.js';
 import { callerOf } from './caller.js';
+import { createCallerViews } from './caller-view.js';
 import { gatewayCalls } from './gateway-calls.js';
+import { GATEWAY_LIMITS } from './limits.js';
 import { createPartClient, localPartTarget } from './part-client.js';
 import { createSourceLists } from './source-lists.js';
 
 const INFO = { name: 'agentage', version: PROGRAM_VERSION };
 const OPEN = { 'access-control-allow-origin': '*', 'cache-control': 'no-store' };
 
+// The key `gateway` of an installation, and the ids that a view may open.
+export interface Gateway {
+  sources: readonly string[];
+  view?: string | undefined;
+  known: ReadonlySet<string>;
+}
+
 export interface GatewayRouteOptions {
   own: string;
-  sources: readonly string[];
+  gateway: Gateway;
   discovery: Pick<CloudDiscovery, 'current'>;
   session: Pick<CloudSession, 'forward'>;
   log: Log;
 }
+
+export const gatewayOf = (installation: CloudInstallation): Gateway | undefined => {
+  const { gateway, extensions, remotes = [] } = installation;
+  if (!gateway?.enabled) return undefined;
+  const { sources, view } = gateway;
+  return { sources, view, known: new Set([...extensions, ...remotes].map(({ id }) => id)) };
+};
 
 // The document a 401 of /mcp names. No scopes: auth does not offer the scopes of every source.
 export const gatewayDocument = (own: string, issuer: string | null): RequestHandler => {
@@ -59,10 +78,24 @@ const webRequestOf = (req: HostRequest, signal: AbortSignal): Request => {
 // ANY /mcp, the exact path: the tools of every source of the installation as one MCP server.
 export const gatewayRoute = (o: GatewayRouteOptions): RequestHandler => {
   const { origin } = new URL(o.own);
+  const { sources, view: id, known } = o.gateway;
   const lists = createSourceLists();
-  const targetOf = (id: string) => {
-    const route = partRoute(o.discovery.current().routes, id, 'mcp', 'public');
-    return route && localPartTarget(id, route.upstream);
+  const views = createCallerViews();
+  const upstreamOf = (part: 'api' | 'mcp', of: string) =>
+    partRoute(o.discovery.current().routes, of, part, 'public')?.upstream;
+  const targetOf = (source: string) => {
+    const upstream = upstreamOf('mcp', source);
+    return upstream === undefined ? undefined : localPartTarget(source, upstream);
+  };
+  const viewSourceOf = (agcid: string | undefined) => {
+    if (id === undefined) return undefined;
+    const ask = async (token: string) => {
+      const upstream = upstreamOf('api', id);
+      if (upstream === undefined) return undefined;
+      const headers = { authorization: `Bearer ${token}`, ...(agcid && { [AGCID_HEADER]: agcid }) };
+      return readDocument(upstream, GATEWAY_LIMITS.viewMs, headers, `/api/${id}/gateway/view`);
+    };
+    return { id, known, views, ask };
   };
   return async (req, res, next) => {
     if (req.path !== MCP_PATH) return next();
@@ -72,9 +105,11 @@ export const gatewayRoute = (o: GatewayRouteOptions): RequestHandler => {
     res.on('close', () => void (res.writableFinished || gone.abort()));
     const caller = callerOf(o.session, origin, req);
     // One source is enough: auth checks the credential first, then what it opens.
-    if (req.method === 'POST') await caller.tokenOf(o.sources[0] ?? '');
-    const client = createPartClient({ agcid: res.locals['agcid'] as string | undefined });
-    const calls = gatewayCalls({ ...o, targetOf, lists, client }, caller);
+    if (req.method === 'POST') await caller.tokenOf(sources[0] ?? '');
+    const agcid = res.locals['agcid'] as string | undefined;
+    const client = createPartClient({ agcid });
+    const view = viewSourceOf(agcid);
+    const calls = gatewayCalls({ log: o.log, sources, view, targetOf, lists, client }, caller);
     const answer = await createGatewayHandler({ info: INFO, log: o.log, ...calls })(
       webRequestOf(req, gone.signal)
     );

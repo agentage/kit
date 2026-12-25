@@ -13,7 +13,7 @@ const seg = (value: object) => Buffer.from(JSON.stringify(value)).toString('base
 export const jwtOf = (claims: object) => `${seg({ alg: 'EdDSA' })}.${seg(claims)}.c2ln`;
 
 export const xtOf = (extension: string, n: number) =>
-  `aga_${jwtOf({ jti: `xt_${String(n).padStart(20, '0')}`, scope: `${extension}:write` })}`;
+  `aga_${jwtOf({ jti: `xt_${String(n).padStart(20, '0')}`, sub: 'u1', scope: `${extension}:write` })}`;
 
 export const exchangeAuth = (status: (input: string, extension: string) => number = () => 201) => {
   const calls: ExchangeCall[] = [];
@@ -24,14 +24,19 @@ export const exchangeAuth = (status: (input: string, extension: string) => numbe
     const headers = new Headers(init?.headers);
     const body = JSON.parse(String(init?.body)) as ExchangeCall['body'];
     const [authorization, cookie] = [headers.get('authorization'), headers.get('cookie')];
-    calls.push({ authorization, cookie, body, routerKey: headers.get('x-agentage-router-key') });
+    const n = calls.push({
+      authorization,
+      cookie,
+      body,
+      routerKey: headers.get('x-agentage-router-key'),
+    });
     await new Promise((resolve) => setTimeout(resolve, state.delayMs));
     const code = status(authorization ?? cookie ?? '', body.extension);
     if (code === 0) throw new TypeError('fetch failed');
     if (code !== 201)
       return new Response('{}', { status: code, headers: { 'retry-after': state.retryAfter } });
     const expiresAt = state.expiresAt || new Date(Date.now() + 300_000).toISOString();
-    const token = xtOf(body.extension, calls.length);
+    const token = xtOf(body.extension, n);
     return Response.json({ data: { token, user: { id: 'u1' }, expiresAt } }, { status: 201 });
   };
   return { calls, fetcher, state };

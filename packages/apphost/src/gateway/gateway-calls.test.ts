@@ -17,7 +17,7 @@ const callsWith = (kind: PartFailureKind) => {
     client: { listTools, callTool },
     log: cloudLog('0.0.0', (line) => lines.push(line)),
   };
-  const calls = gatewayCalls(deps, { key: 'k', tokenOf: async () => 'tok' });
+  const calls = gatewayCalls(deps, { key: 'k', sub: () => 'u1', tokenOf: async () => 'tok' });
   return { calls, callTool, lines };
 };
 const REQUEST = new Request('http://host/mcp');

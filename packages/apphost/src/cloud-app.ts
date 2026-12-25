@@ -13,7 +13,7 @@ import { cloudPageRule } from './cloud-page.js';
 import { partRoutes } from './cloud-parts.js';
 import { recordRoutes } from './cloud-records.js';
 import { type Remote, remoteApi } from './cloud-remote.js';
-import { gatewayDocument, gatewayRoute } from './gateway/gateway-route.js';
+import { type Gateway, gatewayDocument, gatewayRoute } from './gateway/gateway-route.js';
 import { hostHeaders } from './security-headers.js';
 import { streamRoutes } from './cloud-streams.js';
 import { CLOUD_SIGN_OUT, type CloudSession } from './cloud-session.js';
@@ -37,8 +37,8 @@ export interface CloudParts {
   access?: CloudAccess | undefined;
   // The remote api rows: /api/{id}/* of these ids goes to core.
   remote?: Remote | undefined;
-  // The sources of the merged MCP endpoint; unset: no /mcp.
-  sources?: readonly string[] | undefined;
+  // The merged MCP endpoint; unset: no /mcp.
+  gateway?: Gateway | undefined;
   log: Log;
   // The fetch of auth calls: the exchange, the sign-out, the metadata mirror.
   fetcher?: typeof fetch | undefined;
@@ -79,13 +79,13 @@ export const cloudApp = (parts: CloudParts): Express => {
   const records = { fetcher: parts.fetcher, bare: parts.env.exchangeAll };
   app.use(recordRoutes(parts.discovery, parts.env.own, records));
   app.use(authMirror(parts.env.issuer, { fetcher: parts.fetcher }));
-  const { sources, env } = parts;
-  if (sources) app.use(gatewayDocument(env.own, env.issuer));
+  const { gateway, env } = parts;
+  if (gateway) app.use(gatewayDocument(env.own, env.issuer));
   if (parts.access) app.use(accessGate(parts.access, parts.session));
   shellRoutes(app, parts);
   app.use(streamRoutes(parts.discovery, parts.session.swap));
   if (parts.remote) app.use(remoteApi(parts.remote, parts.session, parts.fetcher));
-  if (sources) app.use(gatewayRoute({ ...parts, own: env.own, sources }));
+  if (gateway) app.use(gatewayRoute({ ...parts, own: env.own, gateway }));
   // One store of coded static text (the shell files, the app parts' files) for the host.
   const coded = createCodedCache();
   app.use(partRoutes(parts.discovery, parts.session, coded));

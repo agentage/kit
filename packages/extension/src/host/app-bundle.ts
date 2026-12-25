@@ -19,6 +19,8 @@ export interface AppRow {
 }
 
 const HASHED = /^app-[0-9a-f]+\.(?:js|css)$/;
+// The name that the app build gives a code-split file: esbuild's base32 content hash.
+const CHUNK = /^chunk-[0-9A-Z]+\.js$/;
 
 const builtFiles = async (dir: string) => {
   const text = await readFile(join(dir, APP_DIR, APP_META_FILE), 'utf8');
@@ -42,7 +44,8 @@ export const appRowIn = async (
 
 // K5: hashed files never change; index.js and app.json name the newest build.
 const setAppHeaders = (res: Response, path: string) => {
-  const hashed = HASHED.test(path.split('/').pop() ?? '');
+  const name = path.split('/').pop() ?? '';
+  const hashed = HASHED.test(name) || CHUNK.test(name);
   res.set('Cache-Control', hashed ? 'public, max-age=31536000, immutable' : 'no-cache');
 };
 

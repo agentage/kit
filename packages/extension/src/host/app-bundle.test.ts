@@ -22,6 +22,7 @@ const APP_MANIFEST = {
   },
 };
 const FILES = { entry: 'app-0123456789.js', css: 'app-abcdef0123.css' };
+const CHUNK = 'chunk-Q7ABCD23.js';
 
 let issuer: TestIssuer;
 const served: ServedHost[] = [];
@@ -42,6 +43,7 @@ const appPackage = async (manifest: object, built: object | null = FILES) => {
   await writeFile(join(dir, 'dist/app/app.json'), json(built));
   await writeFile(join(dir, 'dist/app', FILES.entry), 'export default () => null;');
   await writeFile(join(dir, 'dist/app', FILES.css), '.x{}');
+  await writeFile(join(dir, 'dist/app', CHUNK), 'export default 1;');
   return dir;
 };
 
@@ -99,10 +101,21 @@ describe('the one container serves the app part at /app/{id}/* (C4)', () => {
     expect((await get('/app/hosted/../package.json')).status).toBe(404);
   });
 
+  it('a chunk is immutable JavaScript, as the entry; a chunk that is gone is 404', async () => {
+    const get = await serve(await appPackage(APP_MANIFEST, { ...FILES, chunks: [CHUNK] }));
+    const chunk = await get(`/app/hosted/${CHUNK}`);
+    expect(chunk.status).toBe(200);
+    expect(chunk.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(chunk.headers.get('content-type')).toMatch(/^text\/javascript/);
+    expect((await get('/app/hosted/chunk-AAAAAAAA.js')).status).toBe(404);
+    expect(await (await get('/app/hosted/')).json()).not.toHaveProperty('chunks');
+  });
+
   it.each([
     ['no app part', NO_STORE_MANIFEST, FILES],
     ['an app part never built', APP_MANIFEST, null],
     ['an app.json with no hashed names', APP_MANIFEST, { entry: 'index.js', css: 'x.css' }],
+    ['an app.json with a chunk as the entry', APP_MANIFEST, { ...FILES, entry: CHUNK }],
   ])('%s: /app/{id}/ is 404', async (_name, manifest, built) => {
     const get = await serve(await appPackage(manifest, built));
     expect((await get('/app/hosted/')).status).toBe(404);

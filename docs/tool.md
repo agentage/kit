@@ -189,15 +189,22 @@ through `@agentage/extension/tool`. Its plain `up` runs the working copy on the 
 ## The app bundle
 
 `app` (and `build` for a package with the app part) bundles `src/app/index.tsx` with esbuild and
-compiles its Tailwind classes. It writes four kinds of file to `dist/app`:
+compiles its Tailwind classes. It writes these files to `dist/app`:
 
-| File             | What                                                                                                                      | Cache     |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `app-<hash>.js`  | the bundle; `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client` and `@agentage/extension/app` stay bare imports | immutable |
-| `app-<hash>.css` | the Tailwind utilities that `src/app` uses; no preflight, no theme variables                                              | immutable |
-| `index.js`       | `export { default } from './app-<hash>.js'`                                                                               | no-cache  |
-| `app.json`       | `{ "entry": "app-<hash>.js", "css": "app-<hash>.css" }`, read by the host                                                 | no-cache  |
+| File              | What                                                                                                                      | Cache     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `app-<hash>.js`   | the bundle; `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client` and `@agentage/extension/app` stay bare imports | immutable |
+| `app-<hash>.css`  | the Tailwind utilities that `src/app` uses; no preflight, no theme variables                                              | immutable |
+| `index.js`        | `export { default } from './app-<hash>.js'`                                                                               | no-cache  |
+| `chunk-<hash>.js` | code of an `import()`, one file or more; the shared imports stay bare here too                                            | immutable |
+| `app.json`        | `{ "entry": "app-<hash>.js", "css": "app-<hash>.css", "chunks"?: ["chunk-<hash>.js"] }`, read by the host                 | no-cache  |
 
+- Code that the app loads with `import()` goes to its own `chunk-<hash>.js`, beside the entry. The
+  browser fetches it only when the app calls the `import()`. Code that both use goes to a chunk that
+  the entry imports. An app with no `import()` is one file, and `app.json` has no `chunks`.
+- An `import()` can fail: a deploy replaces the container, and its new image has no old chunks. An
+  app catches the error (an error boundary around `React.lazy`) and tells the user to load the page again.
+- The app cannot load `src/app/index.tsx` itself with `import()`: the build stops.
 - The build keeps the files of the previous build: an open page can still import them.
 - `esbuild`, `postcss`, `@tailwindcss/postcss`, `tailwindcss` and `@agentage/components` are
   required for an app part (the extension template adds them as dev dependencies). The tool takes

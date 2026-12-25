@@ -43,8 +43,8 @@ self-hosted runner: the jobs run code of the pull request.
 
 ## Release order, kit to template
 
-A kit change reaches new extensions in this order. Do the steps one at a time. When a merge or a
-run fails, stop and find the cause: never start a later step on a failed one.
+A kit change reaches new extensions in this order. Steps 1 to 3 are by hand; the rest starts by
+itself. A red run or a red PR stops the chain there: find the cause, then start that step again.
 
 1. Kit release PR (`chore(release): extension X.Y.Z`): set `version` in
    `packages/<name>/package.json` and add a line on the change to `packages/<name>/README.md`.
@@ -55,17 +55,25 @@ run fails, stop and find the cause: never start a later step on a failed one.
    `node -e "const fs=require('fs'),l=JSON.parse(fs.readFileSync('package-lock.json'));l.packages['packages/<name>'].version='X.Y.Z';fs.writeFileSync('package-lock.json',JSON.stringify(l,null,2)+'\n')"`
 3. Merge the PR when CI is green. Push the tag on the merge commit (only the owner, or an agent
    that the owner asks): `git tag vX.Y.Z <merge commit> && git push origin vX.Y.Z`.
-4. Wait for npm: `npm view @agentage/<name>@X.Y.Z version` prints the version after about 3
-   minutes.
-5. Cli pin PR in `agentage/cli`: set the exact kit version in `package.json`, `package-lock.json`
-   and `src/core/kit-bundle.test.ts`. Merge it when CI is green.
-6. Only after the pin PR is merged: `gh workflow run prepare-release.yml -R agentage/cli -f bump=auto`.
-   It opens the `chore(release)` PR with auto-merge; its merge publishes the cli. Wait for
-   `npm view @agentage/cli version`.
-7. Template pin PR in this repo: set `@agentage/cli` in `template/package.json` and
-   `template/package-lock.json` (and `@agentage/extension` and `engines.agentage` for a kit minor).
-   The template lock is the one place of the cli version: kit CI (`Template create`) and the
-   template `release.yml` take the cli from it. `create` copies `template/` from master at once.
+4. The job `Start the cli release` of `release.yml` runs when the tag run published
+   `@agentage/extension` and no package is held. It dispatches `prepare-release.yml` in
+   `agentage/cli` with `kit=X.Y.Z`: the cli pins that kit and releases itself. When only this job is
+   red, run it again (`gh run rerun <id> --failed`), or dispatch by hand:
+   `gh workflow run prepare-release.yml -R agentage/cli -f kit=X.Y.Z`.
+5. The cli release dispatches `chain.yml` in this repo with `cli=<version>`. It waits for npm, then
+   opens or updates one PR in each repo of its matrix, on the branch `chain/pin-<repo>`:
+   - this repo: `@agentage/cli` in `template/package.json` and `template/package-lock.json` (and
+     `@agentage/extension` and `engines.agentage` for a kit minor). The template lock is the one
+     place of the cli version: kit CI (`Template create`) and the template `release.yml` take the
+     cli from it. `create` copies `template/` from master at once.
+   - each consumer repo: the kit and cli pins and locks of every folder in `extensions/`.
+
+A release of `@agentage/apphost` alone does not start the chain: pin it in the cli by hand.
+
+The Chain workflow by hand: `gh workflow run chain.yml -R agentage/kit -f cli=X.Y.Z`
+(`-f dry_run=true` only prints). It arms auto-merge only in a repo that has required status checks
+and allows auto-merge; else the PR stays open with a warning. It never lowers a pin, and it leaves a
+chain PR with a second commit alone. To add a consumer, add a line to its matrix.
 
 ## Places that name a version
 

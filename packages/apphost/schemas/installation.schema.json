@@ -62,7 +62,7 @@
     "primary": {
       "description": "The row whose app is at `/` and whose api part answers the files at `/`. Needs `shell`.",
       "type": "string",
-      "maxLength": 48,
+      "maxLength": 32,
       "pattern": "^[a-z][a-z0-9-]*$"
     },
     "extensions": {
@@ -72,7 +72,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "maxLength": 48,
+            "maxLength": 32,
             "pattern": "^[a-z][a-z0-9-]*$",
             "description": "The extension id. Each id is listed once."
           },
@@ -175,7 +175,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "maxLength": 48,
+            "maxLength": 32,
             "pattern": "^[a-z][a-z0-9-]*$",
             "description": "The id. It is no row of this host."
           },
@@ -198,7 +198,7 @@
       "type": "array",
       "items": {
         "type": "string",
-        "maxLength": 48,
+        "maxLength": 32,
         "pattern": "^[a-z][a-z0-9-]*$"
       }
     },
@@ -249,7 +249,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "maxLength": 48,
+            "maxLength": 32,
             "pattern": "^[a-z][a-z0-9-]*$"
           },
           "description": "The ids whose tools `/mcp` lists. Each one is a row or a remote."
@@ -257,7 +257,7 @@
         "view": {
           "description": "The row whose api answers which sources and tools a caller sees.",
           "type": "string",
-          "maxLength": 48,
+          "maxLength": 32,
           "pattern": "^[a-z][a-z0-9-]*$"
         }
       },

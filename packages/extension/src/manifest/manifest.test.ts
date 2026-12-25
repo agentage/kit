@@ -13,7 +13,7 @@ import {
   secretNames,
   mountedIn,
 } from './parts.js';
-import { SERVED_KINDS, STORE_KINDS } from './primitives.schema.js';
+import { RESERVED_EXTENSION_IDS, SERVED_KINDS, STORE_KINDS } from './primitives.schema.js';
 import { readManifest, validateManifest } from './read-manifest.js';
 
 // C1 of the M2 sheet, as an author writes it.
@@ -74,6 +74,8 @@ describe('manifest schema', () => {
     const owned = ['lowercase id, never a name the platform owns'];
     for (const id of ['auth', 'health', 'Probe', 'extension', 'com1'])
       expect(issuesOf(withAgentage({ id }))).toEqual(owned);
+    expect(RESERVED_EXTENSION_IDS).toEqual(expect.arrayContaining(['host', 'com0', 'lpt9']));
+    for (const id of RESERVED_EXTENSION_IDS) expect(issuesOf(withAgentage({ id }))).toEqual(owned);
     expect(issuesOf(withAgentage({ id: 'x'.repeat(33) }))).toEqual([expect.stringMatching(/<=32/)]);
     expect(issuesOf(withAgentage({ id: 'authors' }))).toEqual([]);
     expect(issuesOf(withAgentage({ parts: { worker: true } }))).toContain(

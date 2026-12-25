@@ -1,8 +1,14 @@
 import { z } from 'zod';
-import { ExposeSchema, PackageNameSchema, VersionSchema } from '@agentage/extension/internal';
+import {
+  EXTENSION_ID_MAX,
+  ExposeSchema,
+  PackageNameSchema,
+  VersionSchema,
+} from '@agentage/extension/internal';
 
 // C2, the cloud form of installation.json: the one schema of the start and of --check.
 const NAME = /^[a-z][a-z0-9-]*$/;
+const IdSchema = z.string().max(EXTENSION_ID_MAX).regex(NAME);
 const MACHINE_ONLY = 'is for a machine only, not a cloud app host';
 
 // The JSON schema of a pipe shows its input only, so the pattern of the version is given by hand.
@@ -13,7 +19,7 @@ const required = (message: string) => (i: { input: unknown }) =>
 const machineOnly = z.never({ error: MACHINE_ONLY }).optional();
 
 const RowSchema = z.strictObject({
-  id: z.string().max(48).regex(NAME).describe('The extension id. Each id is listed once.'),
+  id: IdSchema.describe('The extension id. Each id is listed once.'),
   version: z
     .string({ error: required('is required in a cloud app host') })
     .pipe(VersionSchema)
@@ -50,7 +56,7 @@ const RowSchema = z.strictObject({
 
 // An api answered by core: /api/{id}/* is forwarded to AGENTAGE_CORE_URL (cloud-remote.ts).
 const RemoteSchema = z.strictObject({
-  id: z.string().max(48).regex(NAME).describe('The id. It is no row of this host.'),
+  id: IdSchema.describe('The id. It is no row of this host.'),
   origin: z
     .literal('{core}', { error: 'is {core}, the only remote origin' })
     .describe('The core host, as `AGENTAGE_CORE_URL` names it.'),
@@ -90,16 +96,14 @@ const ImportSchema = z.strictObject({
   widgets: z.array(z.string().regex(NAME)).describe('The names of the widgets.'),
 });
 
-const SourceSchema = z.string().max(48).regex(NAME);
-
 const GatewaySchema = z.strictObject({
   enabled: z.boolean().describe('`true`: the host serves `/mcp`. `false`: as with no key.'),
   sources: z
-    .array(SourceSchema)
+    .array(IdSchema)
     .min(1)
     .max(16)
     .describe('The ids whose tools `/mcp` lists. Each one is a row or a remote.'),
-  view: SourceSchema.optional().describe(
+  view: IdSchema.optional().describe(
     'The row whose api answers which sources and tools a caller sees.'
   ),
 });
@@ -113,14 +117,9 @@ export const CloudInstallationSchema = z.strictObject({
     .describe('Reserved: the program reads the core from `AGENTAGE_CORE_URL`.'),
   program: ProgramSchema.describe('The app host program.'),
   shell: ShellSchema.optional().describe('The shell at `/`. Without it the host has no shell.'),
-  primary: z
-    .string()
-    .max(48)
-    .regex(NAME)
-    .optional()
-    .describe(
-      'The row whose app is at `/` and whose api part answers the files at `/`. Needs `shell`.'
-    ),
+  primary: IdSchema.optional().describe(
+    'The row whose app is at `/` and whose api part answers the files at `/`. Needs `shell`.'
+  ),
   extensions: z.array(RowSchema).describe('The extensions of the host, one row each.'),
   remotes: z
     .array(RemoteSchema)
@@ -130,7 +129,7 @@ export const CloudInstallationSchema = z.strictObject({
       'Ids whose `/api/<id>/*` the core host answers. Their tools can be sources of `gateway`.'
     ),
   accepts: z
-    .array(z.string().max(48).regex(NAME))
+    .array(IdSchema)
     .max(16)
     .optional()
     .describe('Rows whose api and mcp take an exchange token that another host forwards.'),

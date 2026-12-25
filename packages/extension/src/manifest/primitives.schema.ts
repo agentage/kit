@@ -1,13 +1,27 @@
 import { z } from 'zod';
 
 // Platform names, the daemon's first path segments and cli verbs, plus Windows device names: an id is a folder name on machines.
-const RESERVED_IDS =
-  'auth|www|api|shared|config|sync|mail|mcp|ui|app|shell|host|health|git|setup|status|update|extension|add|remove|help|con|prn|aux|nul|com[0-9]|lpt[0-9]';
+const RESERVED_NAMES =
+  'auth www api shared config sync mail mcp ui app shell host health git setup status update extension add remove help con prn aux nul'.split(
+    ' '
+  );
+const NUMBERED_DEVICES = ['com', 'lpt'];
+
+// Every id no extension may take, each one written out.
+export const RESERVED_EXTENSION_IDS: readonly string[] = [
+  ...RESERVED_NAMES,
+  ...NUMBERED_DEVICES.flatMap((name) => Array.from({ length: 10 }, (_, n) => `${name}${n}`)),
+];
+
+export const EXTENSION_ID_MAX = 32;
+
+// The same list in its short form: the pattern is in the published JSON schemas.
+const RESERVED_PATTERN = [...RESERVED_NAMES, ...NUMBERED_DEVICES.map((d) => `${d}[0-9]`)].join('|');
 
 export const ExtensionIdSchema = z
   .string()
-  .max(32)
-  .regex(new RegExp(`^(?!(?:${RESERVED_IDS})$)[a-z][a-z0-9-]*$`), {
+  .max(EXTENSION_ID_MAX)
+  .regex(new RegExp(`^(?!(?:${RESERVED_PATTERN})$)[a-z][a-z0-9-]*$`), {
     message: 'lowercase id, never a name the platform owns',
   });
 

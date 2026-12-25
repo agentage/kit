@@ -42,3 +42,8 @@ it.each([[undefined], [null], ['a.md'], [{ paths: ['a.md'], text: 'see a.md' }]]
 it('takes no web address, no other file and no plain text', () => {
   expect(sourcesOf('`a.txt` b.md [c](https://example.com/c.md) `npm run`', [])).toEqual([]);
 });
+
+it('takes a link target with a fragment, angle brackets or a title', () => {
+  const answer = '[a](a.md#heading) [b](<b c.md>) [d](d.md "The plan")';
+  expect(sourcesOf(answer, []).map(({ path }) => path)).toEqual(['a.md', 'b c.md', 'd.md']);
+});

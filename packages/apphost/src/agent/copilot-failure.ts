@@ -1,4 +1,5 @@
 import { type RunSpec } from '@agentage/extension/agents';
+import { redact } from '../start-checks.js';
 import { type Env } from './copilot-options.js';
 
 export interface CopilotFailure {
@@ -28,11 +29,10 @@ export const secretsOf = ({ model, tools }: RunSpec, env: Env): string[] => {
   return [model.apiKey, ...headers, ...bare, ...tokens].filter((value) => value !== undefined);
 };
 
+const known = (secrets: string[]): Record<string, string> =>
+  Object.fromEntries(secrets.filter(Boolean).map((secret) => [secret, secret]));
 const mask = (text: string, secrets: string[]): string =>
-  secrets
-    .filter(Boolean)
-    .reduce((left, secret) => left.replaceAll(secret, MASK), text)
-    .replace(TOKEN, MASK);
+  redact(text, known(secrets)).replace(TOKEN, MASK);
 
 const codesOf = ({
   statusCode,
@@ -54,7 +54,8 @@ export const failureText = (
   { signIn, secrets }: { signIn: boolean; secrets: string[] }
 ): string => {
   const codes = codesOf(facts);
-  const said = codes.length > 0 ? `${text} (${codes.join(', ')})` : text;
+  const base = text || 'the SDK sent a session error with no message';
+  const said = codes.length > 0 ? `${base} (${codes.join(', ')})` : base;
   const refused = facts.errorType === 'authentication' || facts.statusCode === 401;
   return mask(signIn && refused ? `${said} ${NEXT_STEP}` : said, secrets);
 };

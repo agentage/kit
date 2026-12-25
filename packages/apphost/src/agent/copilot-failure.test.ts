@@ -75,3 +75,8 @@ it('a value that is no code stays out; a thrown value of any shape has a text', 
   const refused = Object.assign(new Error('spawn'), { code: 'EACCES' });
   expect(failureText(thrownFailure(refused), at)).toBe('Error: spawn (EACCES)');
 });
+
+it('an error with no text still names a cause, with its codes', () => {
+  const said = failureText({ text: '', facts: { statusCode: 500 } }, { signIn: true, secrets: [] });
+  expect(said).toBe('the SDK sent a session error with no message (HTTP 500)');
+});

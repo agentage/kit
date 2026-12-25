@@ -18,30 +18,20 @@ export interface PartTarget {
 }
 
 export type PartFailure =
-  | { ok: false; kind: PartFailureKind; status?: number }
-  | { ok: false; kind: 'rpc_error'; error: PartRpcError };
+  { ok: false; kind: PartFailureKind } | { ok: false; kind: 'rpc_error'; error: PartRpcError };
 
 export type PartResult<T> = { ok: true; value: T } | PartFailure;
-
-export type PartLimits = Pick<
-  { [name in keyof typeof GATEWAY_LIMITS]: number },
-  'listMs' | 'callMs' | 'answerBytes'
->;
 
 export interface PartClientOptions {
   // The request id of the router row, so the row of the part joins it.
   agcid?: string | undefined;
-  limits?: PartLimits;
+  limits?: { listMs: number; callMs: number; answerBytes: number };
 }
 
 // Neither one throws: each failure is a PartFailure.
 export interface PartClient {
-  // The tools as the part listed them, not checked yet (mergeTools does).
-  listTools(
-    target: PartTarget,
-    token: string,
-    signal?: AbortSignal
-  ): Promise<PartResult<unknown[]>>;
+  // The tools as the part listed them, not checked yet (checkTools does).
+  listTools(target: PartTarget, token: string): Promise<PartResult<unknown[]>>;
   callTool(
     target: PartTarget,
     token: string,
@@ -57,7 +47,7 @@ interface Ask {
   method: string;
   params: Record<string, unknown>;
   ms: number;
-  signal: AbortSignal | undefined;
+  signal?: AbortSignal | undefined;
 }
 
 // upstream: the origin of the part (a route or a lane of this host) or of the host that serves it.
@@ -97,8 +87,7 @@ const post = (
 const failureOf = (err: unknown, ask: Ask, deadline: AbortSignal): PartFailure => {
   if (ask.signal?.aborted) return { ok: false, kind: 'aborted' };
   if (deadline.aborted) return { ok: false, kind: 'timeout' };
-  if (!(err instanceof PartError)) return { ok: false, kind: 'unreachable' };
-  return { ok: false, kind: err.kind, ...(err.status !== undefined && { status: err.status }) };
+  return { ok: false, kind: err instanceof PartError ? err.kind : 'unreachable' };
 };
 
 const exchange = async (
@@ -123,14 +112,12 @@ const exchange = async (
 export const createPartClient = (options: PartClientOptions = {}): PartClient => {
   const { listMs, callMs } = options.limits ?? GATEWAY_LIMITS;
   return {
-    listTools: async (target, token, signal) => {
-      const ask = { target, token, method: 'tools/list', params: {}, ms: listMs, signal };
+    listTools: async (target, token) => {
+      const ask = { target, token, method: 'tools/list', params: {}, ms: listMs };
       const answer = await exchange(ask, options);
       if (!answer.ok) return answer;
       const { tools } = answer.value;
-      return Array.isArray(tools)
-        ? { ok: true, value: tools as unknown[] }
-        : { ok: false, kind: 'bad_answer', status: 200 };
+      return Array.isArray(tools) ? { ok: true, value: tools } : { ok: false, kind: 'bad_answer' };
     },
     callTool: (target, token, name, args, signal) => {
       const params = { name, arguments: args };

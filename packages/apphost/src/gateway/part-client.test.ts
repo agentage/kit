@@ -95,7 +95,7 @@ describe('the client against the real part of the kit', () => {
 
   it('names a refused token and passes a JSON-RPC error', async () => {
     const target = await start();
-    const refused = { ok: false, kind: 'refused', status: 401 };
+    const refused = { ok: false, kind: 'refused' };
     expect(await client.listTools(target, 'bad')).toEqual(refused);
     expect(await client.callTool(target, 'good', 'alpha_none', {})).toMatchObject({
       ok: false,
@@ -129,11 +129,11 @@ describe('the client against a fake part', () => {
   });
 
   it.each([
-    ['401', sends(401, 'application/json', '{}'), { kind: 'refused', status: 401 }],
-    ['403', sends(403, 'text/plain', 'no'), { kind: 'refused', status: 403 }],
-    ['421', sends(421, 'text/plain', ''), { kind: 'bad_answer', status: 421 }],
-    ['503', sends(503, 'application/json', '{}'), { kind: 'bad_answer', status: 503 }],
-    ['cut JSON', sends(200, 'application/json', '{"id":1'), { kind: 'bad_answer', status: 200 }],
+    ['401', sends(401, 'application/json', '{}'), { kind: 'refused' }],
+    ['403', sends(403, 'text/plain', 'no'), { kind: 'refused' }],
+    ['421', sends(421, 'text/plain', ''), { kind: 'bad_answer' }],
+    ['503', sends(503, 'application/json', '{}'), { kind: 'bad_answer' }],
+    ['cut JSON', sends(200, 'application/json', '{"id":1'), { kind: 'bad_answer' }],
     ['other id', sends(200, 'application/json', '{"id":2,"result":{}}'), { kind: 'bad_answer' }],
     ['no answer event', sends(200, 'text/event-stream', ': hi\n\n'), { kind: 'bad_answer' }],
     [
@@ -158,7 +158,7 @@ describe('the client against a fake part', () => {
       res.writeHead(status, { location: other.target.url, 'content-type': 'application/json' });
       res.end(answer({ result: RESULT }));
     });
-    expect(await call(target)).toEqual({ ok: false, kind: 'bad_answer', status });
+    expect(await call(target)).toEqual({ ok: false, kind: 'bad_answer' });
     expect([seen.length, other.seen.length]).toEqual([1, 0]);
   });
 
@@ -185,7 +185,7 @@ describe('the client against a fake part', () => {
   it('refuses an answer over the limit', async () => {
     const text = 'x'.repeat(GATEWAY_LIMITS.answerBytes);
     const { target } = await fake(sends(200, 'application/json', answer({ result: { text } })));
-    expect(await call(target)).toEqual({ ok: false, kind: 'too_large', status: 200 });
+    expect(await call(target)).toEqual({ ok: false, kind: 'too_large' });
   });
 
   it('refuses a list that is no array', async () => {

@@ -1,12 +1,9 @@
-import { REVOKED_POLL_MS } from '@agentage/extension/internal';
+import { type createRevokedList, REVOKED_POLL_MS } from '@agentage/extension/internal';
 import { type Exchange } from './auth-exchange.js';
 import { type Credential } from './cloud-credentials.js';
 import { jtiOf } from './cloud-swap.js';
 
-export interface RevokedList {
-  has(jti: string): boolean;
-  refresh(): Promise<void>;
-}
+export type RevokedList = Pick<ReturnType<typeof createRevokedList>, 'has' | 'refresh'>;
 
 // Reads the list now and every 30 s. A failed read keeps the last list: the host serves on.
 export const pollRevoked = (list: RevokedList, everyMs = REVOKED_POLL_MS) => {

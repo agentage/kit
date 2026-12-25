@@ -12,8 +12,10 @@ import { type Log, messageOf } from '../log/log.js';
 import {
   BODY_TOO_LARGE,
   MCP_CORS,
+  messagesOf,
   METHOD_NOT_ALLOWED,
   PARSE_ERROR,
+  parsed,
   TOO_MANY_CALLS,
 } from './mcp-http.js';
 
@@ -41,18 +43,13 @@ export interface GatewayHandlerOptions {
   ) => Promise<GatewayToolResult | undefined>;
 }
 
-export type GatewayHandler = (request: Request) => Promise<Response>;
+type GatewayHandler = (request: Request) => Promise<Response>;
 
 const BODY_BYTES = 1024 * 1024;
 // The calls of one 2025 batch run at the same time.
 const BATCH_CALLS = 8;
 const LOGGED_NAME = 64;
 const LISTEN = 'subscriptions/listen';
-
-interface Message {
-  id?: unknown;
-  method?: unknown;
-}
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -70,17 +67,6 @@ const preflight = (): Response =>
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const parsed = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
-};
-
-const callsIn = (body: unknown): number =>
-  [body].flat().filter((message) => (message as Message | null)?.method === 'tools/call').length;
 
 const methodNotFound = () =>
   new ProtocolError(ProtocolErrorCode.MethodNotFound, 'Method not found');
@@ -142,9 +128,8 @@ const serverOf = (options: GatewayHandlerOptions, request: Request, calls: boole
 };
 
 // The SDK holds a subscription stream open by itself; the gateway keeps no state.
-const refuseListen = (body: unknown): Response => {
+const refuseListen = ({ id = null }: Record<string, unknown>): Response => {
   const { code, message } = methodNotFound();
-  const id = (body as Message).id ?? null;
   return Response.json({ jsonrpc: '2.0', id, error: { code, message } }, { status: 404 });
 };
 
@@ -167,7 +152,7 @@ const serve = async (options: GatewayHandlerOptions, request: Request): Promise<
   if (body === undefined) return Response.json(PARSE_ERROR, { status: 400 });
   if (isObject(body) && body['method'] === LISTEN && !(await isLegacyRequest(request, body)))
     return refuseListen(body);
-  const calls = callsIn(body);
+  const calls = messagesOf(body).filter((message) => message?.method === 'tools/call').length;
   if (calls > BATCH_CALLS) return Response.json(TOO_MANY_CALLS, { status: 400 });
   const handler = createMcpHandler(() => serverOf(options, request, calls > 0), {
     legacy: 'stateless',

@@ -12,6 +12,23 @@ const refusal = (code: number, message: string) => ({
   id: null,
 });
 
+// undefined: no JSON.
+export const parsed = (text: string): unknown => {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+};
+
+interface Message {
+  method?: unknown;
+  params?: { name?: unknown; clientInfo?: { name?: unknown } };
+}
+
+// One message, or each one of a 2025 batch.
+export const messagesOf = (body: unknown) => [body].flat() as (Message | null)[];
+
 export const PARSE_ERROR = refusal(-32700, 'Parse error');
 export const METHOD_NOT_ALLOWED = refusal(-32000, 'Method not allowed.');
 export const TOO_MANY_CALLS = refusal(-32600, 'Too many tools/call messages in one batch');

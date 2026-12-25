@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import { agcidMiddleware, errorHandler, type Log, notFound } from '@agentage/extension/internal';
 import { requestLine } from '@agentage/extension/internal';
 import { accessGate } from './cloud-access.js';
+import { type Alias, aliasRoutes } from './cloud-alias.js';
 import { authMirror } from './cloud-auth-mirror.js';
 import { type CloudDiscovery } from './cloud-discovery.js';
 import { closeWhileDraining } from './cloud-drain.js';
@@ -39,6 +40,8 @@ export interface CloudParts {
   remote?: Remote | undefined;
   // The merged MCP endpoint; unset: no /mcp.
   gateway?: Gateway | undefined;
+  // Other public addresses of an MCP part (the key `aliases`).
+  aliases: readonly Alias[];
   log: Log;
   // The fetch of auth calls: the exchange, the sign-out, the metadata mirror.
   fetcher?: typeof fetch | undefined;
@@ -77,6 +80,8 @@ export const cloudApp = (parts: CloudParts): Express => {
   const { version, commit } = parts.env.build;
   app.get(ROUTER_DOC, (_req, res) => void res.set(NO_STORE).json({ version, commit }));
   const records = { fetcher: parts.fetcher, bare: parts.env.exchangeAll };
+  const { aliases, discovery } = parts;
+  if (aliases.length) app.use(aliasRoutes(aliases, discovery, parts.fetcher));
   app.use(recordRoutes(parts.discovery, parts.env.own, records));
   app.use(authMirror(parts.env.issuer, { fetcher: parts.fetcher }));
   const { gateway, env } = parts;

@@ -10,7 +10,7 @@ const PER_ID =
   /^\/([a-z][a-z0-9-]*)(\/\.well-known\/(?:agentage-extension\.json|oauth-protected-resource))$/;
 // RFC 9728 metadata of /mcp/{id}: the same path, at the first container that answered for the id.
 const MCP_META = /^\/\.well-known\/oauth-protected-resource\/mcp\/([a-z][a-z0-9-]*)$/;
-const OPEN = { 'access-control-allow-origin': '*', 'cache-control': 'no-store' };
+export const OPEN = { 'access-control-allow-origin': '*', 'cache-control': 'no-store' };
 const KEYS = ['authorization_servers', 'scopes_supported', 'bearer_methods_supported'] as const;
 
 export interface RecordsOptions {
@@ -25,14 +25,19 @@ export interface RecordsOptions {
 type Doc = Partial<Record<(typeof KEYS)[number], unknown[]>>;
 type Discovery = Pick<CloudDiscovery, 'current' | 'servedBy'>;
 
-const publicEntries = (discovery: Discovery) =>
+export const publicEntries = (discovery: Discovery) =>
   discovery.current().document.extensions.filter((e) => Object.values(e.expose).includes('public'));
 
 // null: the row has no token check (adds no scope); undefined: no answer (timeout, 5xx, not JSON).
-const resourceOf = async (upstream: string | undefined, readMs: number, fetcher: typeof fetch) => {
+export const resourceOf = async (
+  upstream: string | undefined,
+  readMs: number,
+  fetcher: typeof fetch,
+  at = ROOT_RESOURCE
+) => {
   if (!upstream) return undefined;
   const init = { redirect: 'manual', signal: AbortSignal.timeout(readMs) } as const;
-  const res = await fetcher(new URL(ROOT_RESOURCE, upstream), init).catch(() => undefined);
+  const res = await fetcher(new URL(at, upstream), init).catch(() => undefined);
   if (res?.status === 404) return null;
   if (!res?.ok) return undefined;
   return (await res.json().catch(() => undefined)) as Doc | undefined;

@@ -120,6 +120,18 @@ An id must be a row of the host and is listed once (the start and `--check` refu
 - A body over 1 MB is a 413. A batch with more than 8 calls is a 400.
 - Log: one event `mcp.gateway.call` per call, with the tool, the subject, the source, the outcome, the duration and the sizes. It has no arguments and no token.
 
+### Another address of an MCP part (`aliases`)
+
+`"aliases": [{ "origin": "https://old.example.com", "path": "/mcp", "to": "/mcp/probe" }]` makes another public address of `/mcp/{id}` a complete OAuth resource (at most 8). An MCP client refuses a resource document that names another address than the one it called (RFC 9728).
+
+- A request came through an alias when its `X-Forwarded-Host` equals the host of a configured `origin`. The header is only compared: every URL in an answer comes from the key.
+- Each 401 of such a request on `to`, or on a path under it, names `<origin>/.well-known/oauth-protected-resource<path>`. This is so for a refusal of the router and for one of the part. A 403 does not change.
+- `GET /.well-known/oauth-protected-resource<path>` of such a request is the document of the part with `resource` set to `<origin><path>`. A part that is not public is a 404, and one that does not answer is a 503.
+- A request without that header, or with another value, is answered as with no key.
+- The edge needs two rows for the alias host: `path` rewritten to `to`, and the document path with no rewrite. Both send the `Host` of this host and the alias host as `X-Forwarded-Host`.
+- The start and `--check` refuse a `to` that is no row, and a `path` or a `to` listed twice for one origin. The start also refuses the origin of this host.
+- An older program refuses the key: release the program first, then write `program.version` and `aliases` in one change.
+
 ## Exchange of every credential (`AGENTAGE_EXCHANGE_ALL`)
 
 `AGENTAGE_EXCHANGE_ALL=1` turns it on; unset or `0` keeps today's rules (only a session cookie or a desktop bearer on `/api/{id}/*` is exchanged, a PAT and git Basic pass as sent). Any other value refuses the start. With it on, the router forwards to a part only `Authorization: Bearer aga_<xt>`: auth's 5 minute token (`jti` `xt_`) of that one id, from `POST /account/extension-token`.

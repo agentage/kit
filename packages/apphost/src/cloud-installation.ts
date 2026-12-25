@@ -108,6 +108,21 @@ const GatewaySchema = z.strictObject({
   ),
 });
 
+const AliasSchema = z.strictObject({
+  origin: z
+    .string()
+    .regex(/^https:\/\/[a-z0-9.-]+$/)
+    .describe('The https origin of the other address.'),
+  path: z
+    .string()
+    .regex(/^(\/[a-z0-9_-]+)+$/)
+    .describe('The path that clients call on that origin.'),
+  to: z
+    .string()
+    .regex(/^\/mcp\/[a-z][a-z0-9-]*$/)
+    .describe('The path on this host that the edge sends it to: `/mcp/<id>` of a row.'),
+});
+
 export const CloudInstallationSchema = z.strictObject({
   host: z.string().max(63).regex(NAME).describe('The name of the host, equal to its folder.'),
   core: z
@@ -138,6 +153,11 @@ export const CloudInstallationSchema = z.strictObject({
     .optional()
     .describe('Reserved, for widgets of other hosts: the program accepts and ignores it.'),
   gateway: GatewaySchema.optional().describe('One MCP endpoint `/mcp` for the tools of many ids.'),
+  aliases: z
+    .array(AliasSchema)
+    .max(8)
+    .optional()
+    .describe('Other public addresses of an MCP part, each one a complete OAuth resource.'),
   access: AccessSchema.optional().describe('Keeps the host for one auth role.'),
 });
 

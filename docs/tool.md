@@ -90,6 +90,17 @@ An engine sends `usage` when a turn starts, with that turn counted. A limit of 1
 `sourcesOf(output, events)` checks the notes that an answer names; it calls no model. It takes each path that ends with `.md` in a code span or as the target of a Markdown link, but no web address.
 It gives `[{ path, read }]`, each path once. `read` is true when a tool call of the run that succeeded got exactly this path as a top-level string argument. A note that the run saw only in a search result is not read.
 
+### Serve agent runs
+
+`createAgentRoutes(deps)` (`@agentage/extension/internal`) gives an express router with the `/agent` paths of the daemon ([daemon.md](daemon.md)), for a service with its own runs.
+The bodies, status codes, error codes and event stream are the same. The app that mounts the router must end with the kit's `errorHandler`.
+
+- `agents` gives the rows and one agent by name. `runner` gives the events of a run. `engine` gives `meta.engine`.
+- `callerOf(req)` names the caller, or throws a refusal. `runsOf(caller)` gives the store and the notes that this caller may read. Each read, stream, answer and cancel asks it first.
+- `start(ask)` starts the run and resolves when the store has its first event. It must keep the runs of one `Idempotency-Key` apart for each caller.
+- `refuseStart(ask)` runs before each start. A result `{ status, code, message, retryAfter? }` is the answer, and `start` is not called.
+- `guard` is a request handler before each path of one extension.
+
 ### The `data` rule
 
 The rule reads `migrations/*.sql` and `migrations/postgres/<name>/*.sql` (postgres), and `migrations/sqlite/<name>/*.sql` (SQLite), as text.

@@ -1,6 +1,8 @@
 import { type Response } from 'express';
-import { type AgentRunner, isFinalEvent, type RunEvent } from '@agentage/extension/agents';
-import { HEARTBEAT_MS } from './shell-events.js';
+import { isFinalEvent, type RunEvent } from './run-event.schema.js';
+import { type AgentRunner } from './runner.types.js';
+
+const HEARTBEAT_MS = 25_000;
 
 const frameOf = (event: RunEvent): string =>
   `id: ${event.seq}\nevent: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;

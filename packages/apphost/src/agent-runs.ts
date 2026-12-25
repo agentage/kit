@@ -6,15 +6,20 @@ import {
   newRunId,
   type RunHandle,
   type RunSpec,
-  type RunStatus,
   type RunStore,
 } from '@agentage/extension/agents';
-import { mcpPathOf } from '@agentage/extension/internal';
+import {
+  type AgentRef,
+  type EngineState,
+  mcpPathOf,
+  noteOf,
+  refuse,
+  type RunNotes,
+  type StartedRun,
+  type StartRun,
+} from '@agentage/extension/internal';
 import { type HostEngine, hostEngine } from './agent-engine.js';
 import { readAgent } from './agent-lookup.js';
-import { refuse } from './agent-refusal.js';
-import { type AgentRef, type StartRun } from './agent-run.schema.js';
-import { noteOf, type RunNotes } from './agent-run-rows.js';
 import { createAgentTools } from './agent-tools.js';
 import { withWorkDir, workDirOf } from './agent-work-dir.js';
 import { hostSdk, type LoadSdk } from './agent/copilot-sdk.js';
@@ -24,21 +29,6 @@ import { type Entries } from './entries.js';
 import { recentKeys } from './recent-keys.js';
 import { stopsNow } from './stopping.js';
 import { type SupervisorDeps } from './supervisor.js';
-
-export interface StartedRun {
-  id: string;
-  agent: string;
-  version: string;
-  status: RunStatus;
-  session: string | null;
-}
-
-// Who gets the text of a run, for a client to show before the first one.
-export interface EngineState {
-  provider: HostEngine['provider'];
-  ready: boolean;
-  problem?: string;
-}
 
 export interface AgentRuns {
   runner: AgentRunner;

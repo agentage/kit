@@ -75,7 +75,7 @@ describe('the runs of the host', () => {
       await daemonWith('fake');
       expect(await read(`/agent/_runs?${query}`)).toMatchObject({
         status: 400,
-        error: { code: 'invalid_input' },
+        error: { code: 'VALIDATION_ERROR' },
       });
     }
   );
@@ -106,7 +106,7 @@ describe('one run', () => {
     expect(eventsOf(await rest.text()).map(({ id }) => id)).toEqual([5, 6]);
     expect(await read(`${at}/input`, { request: 'r', value: 'v' })).toMatchObject({
       status: 409,
-      error: { code: 'request_not_open' },
+      error: { code: 'REQUEST_NOT_OPEN' },
     });
   });
 
@@ -124,12 +124,12 @@ describe('one run', () => {
   it('is not found under another agent or with another id', async () => {
     await daemonWith('fake');
     const run = await start('ping');
-    const gone = { status: 404, error: { code: 'run_not_found' } };
+    const gone = { status: 404, error: { code: 'RUN_NOT_FOUND' } };
     expect(await read(`/agent/all/two/runs/${run}`)).toMatchObject(gone);
     expect(await read(`${RUNS}/run_000000000000/events`)).toMatchObject(gone);
     expect(await read('/agent/all/none/runs')).toMatchObject({
       status: 404,
-      error: { code: 'agent_not_found' },
+      error: { code: 'AGENT_NOT_FOUND' },
     });
   });
 });

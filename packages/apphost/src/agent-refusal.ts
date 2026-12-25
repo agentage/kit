@@ -7,6 +7,7 @@ const REFUSALS = {
   RUN_NOT_FOUND: 'NOT_FOUND',
   VALIDATION_ERROR: 'VALIDATION_ERROR',
   AGENT_REFUSED: 'CONFLICT',
+  REQUEST_NOT_OPEN: 'CONFLICT',
 } as const;
 
 export type AgentRefusal = keyof typeof REFUSALS | 'ENGINE_UNAVAILABLE';
@@ -25,8 +26,9 @@ const BY_CODE: Partial<Record<RunnerError['code'], AgentRefusal>> = {
 };
 
 const wireError = (err: unknown): unknown => {
-  const known = err instanceof RunnerError ? BY_CODE[err.code] : undefined;
-  return known ? refuse(known, (err as RunnerError).message) : err;
+  if (!(err instanceof RunnerError)) return err;
+  const known = err.reason === 'request-unknown' ? 'REQUEST_NOT_OPEN' : BY_CODE[err.code];
+  return known ? refuse(known, err.message) : err;
 };
 
 export const agentErrors: ErrorRequestHandler = (err, _req, _res, next) => next(wireError(err));

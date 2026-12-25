@@ -53,7 +53,7 @@ export const recordFor = async (
 ): Promise<RunRecord> => {
   const record = await store.read(run);
   if (record?.agent !== `${id}/${name}`)
-    throw refuse('run_not_found', `${id}/${name} has no such run`);
+    throw refuse('RUN_NOT_FOUND', `${id}/${name} has no such run`);
   return record;
 };
 
@@ -74,7 +74,7 @@ export const pageOf = async ({ store, notes }: RunReads, query: HostRunsQuery) =
   const { runs } = await store.list({ limit: Number.MAX_SAFE_INTEGER });
   const all = runs.map((summary) => rowOf(notes, summary));
   const at = cursor === undefined ? -1 : all.findIndex((row) => cursorOf(row) === cursor);
-  if (cursor !== undefined && at < 0) throw refuse('invalid_input', 'Invalid cursor');
+  if (cursor !== undefined && at < 0) throw refuse('VALIDATION_ERROR', 'Invalid cursor');
   const matches = ({ status, agent, trigger }: RunRow) =>
     (filters.status?.includes(status) ?? true) &&
     (filters.agent?.includes(agent) ?? true) &&

@@ -53,7 +53,7 @@ export const runRoutes = (router: Router, entries: Entries, runs: AgentRuns): vo
   router.post(`${at}/:run/input`, express.json({ limit: BODY_LIMIT }), async (req, res) => {
     const { request, value } = parse(AnswerSchema, req.body);
     const handle = runs.runner.handle((await recordOf(req)).run);
-    if (!handle) throw refuse('request_not_open', 'the run has ended');
+    if (!handle) throw refuse('REQUEST_NOT_OPEN', 'the run has ended');
     await handle.answer(request, value);
     res.json(await statusOf(req));
   });

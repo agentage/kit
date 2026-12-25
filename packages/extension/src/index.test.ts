@@ -121,13 +121,18 @@ describe('public surface', () => {
     ]);
   });
 
-  it('the agents subpath: the ports of a run, its event schema and a store', () => {
+  it('the agents subpath: the runner library, its event schema and the fake engine', () => {
     expect(Object.keys(agents).sort()).toEqual([
+      'AGENT_ENGINES',
+      'AGENT_ENGINE_ENV',
       'RUNNER_ERRORS',
       'RunEventSchema',
       'RunnerError',
       'agentToolNames',
+      'createFakeEngine',
       'createMemoryRunStore',
+      'createRunner',
+      'engineFromEnv',
       'isFinalEvent',
       'nextStatus',
       'recordOf',

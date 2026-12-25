@@ -1,3 +1,5 @@
+export { createFakeEngine, type FakeEngineOptions } from './fake-engine.js';
+export { AGENT_ENGINE_ENV, AGENT_ENGINES, engineFromEnv } from './engine-from-env.js';
 export { createMemoryRunStore } from './memory-run-store.js';
 export {
   type EngineEvent,
@@ -8,5 +10,6 @@ export {
 } from './run-event.schema.js';
 export { nextStatus, recordOf, summaryOf } from './run-record.js';
 export { agentToolNames } from './package-agents.js';
+export { createRunner, type RunnerDeps } from './runner.js';
 export { RUNNER_ERRORS, RunnerError, type RunnerErrorReason } from './runner-error.js';
 export * from './runner.types.js';

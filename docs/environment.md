@@ -13,6 +13,7 @@ The detail of a name is on the page of its program: [part-image.md](part-image.m
 | Name                              | Package                  | Set by         | Meaning                                                                                             |
 | --------------------------------- | ------------------------ | -------------- | --------------------------------------------------------------------------------------------------- |
 | `AGENTAGE_ACTOR_KEY_FILE`         | extension                | estate         | The file with the actor key that `runAs` of a worker needs. [part-image.md](part-image.md)          |
+| `AGENTAGE_AGENT_ENGINE`           | extension                | internal       | Tests only: `fake` or `fake-loop` runs agents with no model. [tool.md](tool.md)                     |
 | `AGENTAGE_AUDIENCE`               | data, extension          | estate         | The host that a user token is valid for: one host, or `*.{domain}`.                                 |
 | `AGENTAGE_CLOCK_RATE`             | apphost, extension       | internal       | Tests only: how many times faster the clock of the worker runs, 1 to 3600.                          |
 | `AGENTAGE_CORE_URL`               | apphost, extension       | estate         | The origin of the core host: the target of the remote rows, and the value of `{core}` in a setting. |

@@ -45,7 +45,7 @@ The seven rules:
 
 ### Agent files
 
-An agent file is `src/agents/<name>.agent.md`: YAML front matter, then the prompt. The kit checks these files; it does not run them.
+An agent file is `src/agents/<name>.agent.md`: YAML front matter, then the prompt. `check` reads these files; the runner library runs them (below).
 
 Set `parts.agents: true` in the manifest and add `src/agents` to the npm `files` list, so the published package has the files. The `surface` rule refuses:
 
@@ -64,9 +64,10 @@ It also refuses an agent file when:
 `name`, `title`, `description` and `tools` are required. `model` is `fast`, `balanced` (default) or `strong`.
 The default of `limits` is `{ turns: 12, seconds: 120, credits: 20 }`. A tool name has no `{id}_` prefix.
 
-### The events of a run
+### Run an agent
 
-`RunEventSchema` of `@agentage/extension/agents` is the contract of the events.
+`@agentage/extension/agents` is the runner library of a host: `createRunner({ engine, store })`, an in-memory store and a fake engine.
+`runner.start(spec)` gives the run id and a handle; `runner.subscribe(run, listener, after)` gives the events with a `seq` over `after`.
 Each event has `type`, `seq` (from 1) and `at` (ISO time). A run has exactly one final event, and no event follows it.
 
 | Event            | Fields                                                                                |
@@ -82,6 +83,9 @@ Each event has `type`, `seq` (from 1) and `at` (ISO time). A run has exactly one
 | `run.failed`     | `error` (`model`, `tool`, `limit`, `engine`, `internal`), `message`, `usage` (final)  |
 | `run.cancelled`  | `usage` (final)                                                                       |
 | `run.expired`    | `limit` (`turns`, `seconds`, `credits`), `usage` (final)                              |
+
+The runner enforces the limits, not the engine. A run may use all of a limit: it expires on the first `usage` over it.
+An engine sends `usage` when a turn starts, with that turn counted. The seconds also count while a run waits for input.
 
 ### The `data` rule
 

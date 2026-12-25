@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.14.13
+
+- A cloud host with a sign-in service serves `POST /shell/sign-out` also with no `shell` key, and `/shell/session` names it (`docs/apphost.md`).
+
 ## 0.14.12
 
 - The router samples its rows of `/.well-known/` reads, as the kit does since 0.30.12.

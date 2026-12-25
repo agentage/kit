@@ -2,6 +2,12 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.15
+
+- The manifest key `"analytics": "ga4"` opens the security policy of the pages and api parts for Google Analytics 4. Without the key both policies are unchanged (`docs/parts.md`, "Analytics").
+- A pages part sends `public, max-age=31536000, immutable` for a file under `/_next/static/`. All other files stay `no-cache`.
+- `ctx.connectorInfo` gives the connector at `/connector/<id>` its name, title, site, instructions and cache hints (`docs/parts.md`, "The connector profile").
+
 ## 0.30.14
 
 - The cloud client of `ctx.db()` sends the request id in the `agcid` header. The log rows of the data service then carry the id of the part request.

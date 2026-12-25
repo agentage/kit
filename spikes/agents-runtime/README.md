@@ -22,7 +22,7 @@ It prints one JSON report and exits 0 when the tool answered with the nonce of t
 | `ALLOW`                    | the `tools` list of the MCP server; empty means no tool                       |
 | `AVAILABLE`                | the `tools.availableTools` list of the session                                |
 | `RECORD=1`                 | puts a recorder before the endpoint and prints each request                   |
-| `DEFAULTS=1`               | leaves telemetry and the built-in GitHub MCP server on, to compare            |
+| `DEFAULTS=1`               | turns on telemetry and the built-in GitHub MCP server, to compare             |
 | `VENDOR_URL`, `VENDOR_KEY` | an OpenAI-shaped vendor in place of the sign-in; the key stays in the process |
 | `SPIKE_TMP`                | the parent of the runtime home folder                                         |
 
@@ -37,6 +37,6 @@ It prints one JSON report and exits 0 when the tool answered with the nonce of t
 
 - `mode: 'empty'` still connects the built-in GitHub MCP server. Turn it off with `mcp.disabledServers`.
 - Telemetry: `github.telemetryEnabled: false` and `COPILOT_TELEMETRY_DISABLED=true`.
-- Session sync: the runtime refuses the cli flag `--sync-session=off`. An SDK session did not sync by default.
+- Session sync: the runtime refuses the cli flag `--sync-session=off`. No sync was seen by default, and no off switch was proven.
 - `session.rpc.remote.enable()` starts a sync even with `--no-remote-export`, so never call it.
 - The default system prompt names built-in tools that the session does not have. Replace it.

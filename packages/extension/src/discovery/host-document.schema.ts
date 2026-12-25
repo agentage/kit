@@ -7,6 +7,7 @@ import {
   PackageNameSchema,
   VersionSchema,
 } from '../manifest/primitives.schema.js';
+import { AGENTS_RULE, AgentRowSchema, agentsAreOwn } from '../agents/agent-row.schema.js';
 import { ToolRecordSchema, TOOLS_RULE, toolsAreOwn } from './discovery.schema.js';
 import { APP_ROW_RULE, appRowFits, AppRowSchema, SERVES_KINDS } from './served.schema.js';
 
@@ -45,6 +46,11 @@ export const ExtensionEntrySchema = z
     icon: IconNameSchema.optional(),
     color: ColorSchema.optional(),
     app: AppRowSchema.optional(),
+    agents: z
+      .array(AgentRowSchema)
+      .min(1)
+      .optional()
+      .describe('The agents of the extension. Only a local host lists them.'),
     expose: ExposeSchema,
     state: z.enum(ENTRY_STATES),
   })
@@ -53,7 +59,8 @@ export const ExtensionEntrySchema = z
     message: 'openapi is /api/{id}/openapi.json',
     path: ['openapi'],
   })
-  .refine(toolsAreOwn, TOOLS_RULE);
+  .refine(toolsAreOwn, TOOLS_RULE)
+  .refine(agentsAreOwn, AGENTS_RULE);
 
 // The shell is a library the host serves: named here only, never a row of extensions.
 const ShellSchema = z.strictObject({ package: PackageNameSchema, version: VersionSchema });

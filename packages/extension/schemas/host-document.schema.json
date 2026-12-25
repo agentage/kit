@@ -305,6 +305,86 @@
             ],
             "additionalProperties": false
           },
+          "agents": {
+            "description": "The agents of the extension. Only a local host lists them.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "`<extension id>/<name>`."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 32,
+                  "pattern": "^[a-z][a-z0-9-]*$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "tools": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "As `tools/list` names them: `<extension id>_<name>`."
+                },
+                "model": {
+                  "type": "string",
+                  "enum": [
+                    "fast",
+                    "balanced",
+                    "strong"
+                  ]
+                },
+                "surface": {
+                  "type": "object",
+                  "properties": {
+                    "cli": {
+                      "type": "boolean"
+                    },
+                    "panel": {
+                      "type": "boolean"
+                    },
+                    "tool": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "cli",
+                    "panel",
+                    "tool"
+                  ],
+                  "additionalProperties": false
+                },
+                "hash": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$",
+                  "description": "The hash of the agent file: an edit changes it."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "title",
+                "description",
+                "tools",
+                "model",
+                "surface",
+                "hash"
+              ],
+              "additionalProperties": false
+            }
+          },
           "expose": {
             "type": "object",
             "properties": {

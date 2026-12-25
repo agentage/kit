@@ -228,6 +228,10 @@
                   "additionalProperties": false
                 }
               ]
+            },
+            "agents": {
+              "description": "Agents: the files `src/agents/<name>.agent.md`.",
+              "type": "boolean"
             }
           },
           "additionalProperties": false,

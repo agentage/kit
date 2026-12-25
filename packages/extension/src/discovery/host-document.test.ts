@@ -48,6 +48,12 @@ describe('host document schema', () => {
     expect(bad({ parts: ['api', 'mcp'] })).toBe(true);
     expect(bad({ openapi: '/api/other/openapi.json' })).toBe(true);
     expect(bad({ tools: [{ name: 'other_echo', scope: 'other:read' }] })).toBe(true);
+    const ask = { name: 'ask', title: 'Ask', description: 'Asks', tools: [], model: 'fast' };
+    const surface = { cli: true, panel: false, tool: false };
+    const agent = { ...ask, id: 'probe/ask', surface, hash: `sha256:${'a'.repeat(64)}` };
+    expect(bad({ agents: [agent] })).toBe(false);
+    expect(bad({ agents: [{ ...agent, id: 'other/ask' }] })).toBe(true);
+    expect(bad({ agents: [{ ...agent, prompt: 'x' }] })).toBe(true);
     expect(bad({ state: 'gone' })).toBe(true);
     expect(bad({ expose: { app: 'internal' } })).toBe(true);
   });

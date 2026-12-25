@@ -51,6 +51,7 @@ const PartsSchema = z
       .describe('Jobs on a five-field cron.'),
     cli: CodePartSchema.optional().describe('Terminal commands. Needs `agentage.commands`.'),
     store: StorePartSchema.optional().describe('The store that `ctx.store` opens.'),
+    agents: z.boolean().optional().describe('Agents: the files `src/agents/<name>.agent.md`.'),
   })
   .refine((parts) => ROUTED.some((kind) => isOn(parts[kind])), {
     message: 'at least one routed part (pages, ui, app, api or mcp)',
@@ -177,7 +178,8 @@ export const AppMetaSchema = z.strictObject({
     ),
 });
 
-const PART_NAMES = Object.keys(PartsSchema.shape) as [string, ...string[]];
+// Agents are files, not code, so no grant names them.
+const PART_NAMES = Object.keys(PartsSchema.shape).filter((name) => name !== 'agents');
 
 // The grant a part with no user request asks for: scopes on the own extension, and the parts that get it.
 export const SystemGrantSchema = z.strictObject({

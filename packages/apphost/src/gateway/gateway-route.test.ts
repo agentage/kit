@@ -110,11 +110,16 @@ const scopeSeen = ({ headers }: PartCall) => {
   return (JSON.parse(Buffer.from(payload, 'base64url').toString()) as Json)['scope'];
 };
 
+const cut: Part['up']['custom'] = (_req, res) => (res.destroy(), true);
+
 describe('the merged list', () => {
   it('has the tools of every source; each part sees only its own token', async () => {
     const parts = await pair();
-    const { send, ask, names } = await start([...parts]);
+    const { send, ask, names, call } = await start([...parts]);
     expect(await names()).toEqual(ALL);
+    const body = JSON.stringify({ method: 'tools/list' });
+    expect((await call('/mcp/alpha', { method: 'POST', body })).status).toBe(200);
+    expect(parts[0]?.calls.pop()?.headers.authorization).toBeUndefined();
     await ask('tools/call', { name: 'beta_a' });
     await send('tools/list', {}, { cookie: 'better-auth.session_token=s1.sig' });
     for (const { id, calls } of parts) {
@@ -142,13 +147,16 @@ describe('the merged list', () => {
 
   it('leaves out a source that is down or that auth cannot serve now', async () => {
     const [alpha, beta] = await pair();
-    beta.up.custom = (_req, res) => (res.destroy(), true);
     const { names, ask, lines } = await start([alpha, beta], () => 201);
+    const works = beta.up.custom;
+    beta.up.custom = cut;
     expect(await names()).toEqual(['alpha_a', 'alpha_b']);
-    expect(lines.join('')).toContain('mcp source left out');
+    expect(lines.join('')).toContain('"reason":"unreachable"');
     const { result } = await ask('tools/call', { name: 'beta_a' });
     expect(result).toMatchObject({ isError: true });
     expect(JSON.stringify(result)).toContain('The call was not sent');
+    beta.up.custom = works;
+    expect(await names()).toEqual(ALL);
     await host?.stop();
     const gamma = await partOf('gamma');
     const next = await start([alpha, gamma], (_input, id) => (id === 'gamma' ? 503 : 201));
@@ -157,8 +165,8 @@ describe('the merged list', () => {
 
   it('is an error, not an empty list, when no source answers', async () => {
     const alpha = await partOf('alpha');
-    alpha.up.custom = (_req, res) => (res.destroy(), true);
     const { ask } = await start([alpha]);
+    alpha.up.custom = cut;
     expect((await ask('tools/list')).error).toMatchObject({ code: -32603 });
   });
 });
@@ -303,7 +311,8 @@ describe('sign-in and transport', () => {
   it('answers OPTIONS and GET with no credential, and an answer is not stored', async () => {
     const { call, send, auth } = await start([await partOf('alpha')]);
     expect((await call('/mcp', { method: 'OPTIONS' })).status).toBe(204);
-    expect((await call('/mcp')).status).toBe(405);
+    for (const method of ['GET', 'DELETE', 'TRACE'])
+      expect((await call('/mcp', { method })).status).toBe(405);
     expect(auth.calls).toEqual([]);
     const listed = await send('tools/list');
     expect([listed.status, listed.headers['cache-control']]).toEqual([200, 'no-store']);

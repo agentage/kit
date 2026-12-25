@@ -29,7 +29,7 @@ export interface GatewayRouteOptions {
   log: Log;
 }
 
-// The document a 401 of /mcp names. No scopes: a client then takes those of the auth metadata.
+// The document a 401 of /mcp names. No scopes: auth does not offer the scopes of every source.
 export const gatewayDocument = (own: string, issuer: string | null): RequestHandler => {
   const { origin } = new URL(own);
   const document = {
@@ -47,7 +47,9 @@ export const gatewayDocument = (own: string, issuer: string | null): RequestHand
 const webRequestOf = (req: HostRequest, signal: AbortSignal): Request => {
   const sent = Object.entries(bareHeaders(req.headers));
   const headers = sent.filter((h): h is [string, string] => typeof h[1] === 'string');
-  const init = { method: req.method, headers, signal };
+  // Request throws for TRACE: any other method is a 405, as GET is.
+  const method = ['POST', 'OPTIONS'].includes(req.method) ? req.method : 'GET';
+  const init = { method, headers, signal };
   const url = `http://host${MCP_PATH}`;
   if (req.method !== 'POST') return new Request(url, init);
   const body = Readable.toWeb(req) as ReadableStream<Uint8Array>;

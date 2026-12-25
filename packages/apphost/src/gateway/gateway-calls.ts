@@ -28,7 +28,7 @@ type Outcome = { outcome: string; source?: string; result?: Result };
 const UNKNOWN_TOOL = -32602;
 
 // The one place that decides what a caller sees: now every tool of each source.
-const viewOf = async (_caller: GatewayCaller, sources: readonly string[]): Promise<Visibility> => ({
+const viewOf = async ({ sources }: GatewayDeps, _caller: GatewayCaller): Promise<Visibility> => ({
   extensions: Object.fromEntries(sources.map((id) => [id, { inMcp: true, hiddenTools: [] }])),
 });
 
@@ -66,7 +66,7 @@ const sourceOf = async (deps: GatewayDeps, caller: GatewayCaller, id: string): P
 };
 
 const listFor = async (deps: GatewayDeps, caller: GatewayCaller) => {
-  const view = await viewOf(caller, deps.sources);
+  const view = await viewOf(deps, caller);
   const on = Object.keys(view.extensions).filter((id) => view.extensions[id]?.inMcp);
   const all = await Promise.all(on.map((id) => sourceOf(deps, caller, id)));
   const read = all.flatMap((s) => (s.ok ? [{ id: s.id, tools: s.tools.tools }] : []));
@@ -101,7 +101,7 @@ const callFor = async (
   [name, args, signal]: [name: string, args: Result, signal: AbortSignal]
 ): Promise<Outcome> => {
   const [id = ''] = name.split('_', 1);
-  const view = await viewOf(caller, deps.sources);
+  const view = await viewOf(deps, caller);
   if (!isVisible(view, id, name)) return { outcome: 'unknown_tool' };
   const from = await sourceOf(deps, caller, id);
   if (!from.ok && from.miss === 'no_access') return { outcome: from.miss, source: id };

@@ -198,8 +198,9 @@ describe('preferences unavailable: everything visible, no error surface', () => 
 });
 
 describe('the app api of preferences', () => {
-  // The throws row with app.shell, under the id marketplace (or another id, which gets nothing).
-  const managed = (id = 'marketplace') => {
+  // The throws row with app.shell, under the id marketplace.
+  const managed = () => {
+    const id = 'marketplace';
     const doc = structuredClone(DOC);
     doc.extensions = doc.extensions.map((x) =>
       x.id === 'throws' ? { ...x, id, app: { ...x.app!, shell: ['extensions' as const] } } : x
@@ -219,11 +220,6 @@ describe('the app api of preferences', () => {
     const app = main().querySelector('[data-switcher]');
     expect(app?.getAttribute('data-switcher')).toBe('no');
     expect(app?.getAttribute('data-own')).toBe('{"view":"grid"}');
-  });
-
-  it('a served row of another id with app.shell gets no switches', async () => {
-    await start('/throws', list([]), 'cloud', managed('throws'));
-    expect(main().querySelector('[data-switcher]')?.getAttribute('data-switcher')).toBe('no');
   });
 
   it('the manager app switches a row off: one PUT of the shell document, the nav drops it', async () => {

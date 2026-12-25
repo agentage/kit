@@ -56,6 +56,24 @@ describe('combineHost never throws on one bad answer', () => {
   });
 });
 
+describe('app.shell in the host document', () => {
+  it.each([
+    ['marketplace', ['extensions']],
+    ['probe', undefined],
+  ])('%s: %j', async (id, shell) => {
+    const { probe } = await setup();
+    const none = { tools: undefined, openapi: undefined };
+    const file = `/app/${id}/app-1a2b3c4d`;
+    const app = { title: 'A', entry: `${file}.js`, css: `${file}.css`, shell: ['extensions'] };
+    const document = { ...probe, ...none, id, serves: ['app'], app };
+    const installation = { host: 'h', extensions: [{ id, version: String(probe['version']) }] };
+    const out = combineHost({ kind: 'cloud', installation, answers: [at(id, document)] });
+    expect(out.refused).toEqual([]);
+    expect(entry(out, id)?.app).toMatchObject({ title: 'A', entry: app.entry });
+    expect(entry(out, id)?.app?.shell).toEqual(shell);
+  });
+});
+
 describe('combineHost checks the id each container was listed for', () => {
   it('refuses a container listed as fixture that answers as probe; probe keeps its entry', async () => {
     const { probe, installation } = await setup();

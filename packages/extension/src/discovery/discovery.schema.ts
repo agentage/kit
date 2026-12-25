@@ -80,6 +80,15 @@ export const ToolRecordSchema = z.strictObject({
   scope: z.string().regex(/^(public|[a-z][a-z0-9-]*:(read|write|admin))$/),
 });
 
+export const DESCRIPTION_MAX = 300;
+export const DescriptionSchema = z.string().min(1).max(DESCRIPTION_MAX);
+
+// Only a served tool has its description: a reader of build records on an older kit is strict.
+export const ServedToolSchema = z.strictObject({
+  ...ToolRecordSchema.shape,
+  description: DescriptionSchema.optional(),
+});
+
 const recordShape = {
   id: ExtensionIdSchema,
   version: VersionSchema,
@@ -192,8 +201,15 @@ export const ExtensionRecordSchema = z
         ctx.addIssue({ code: 'custom', path: ['secretParts', name], message: scoped(name) });
   });
 
-// The record as served: its host, the parts this container answers for and the app nav row.
-const servedShape = { host: OriginSchema, serves: ServesSchema, app: AppRowSchema.optional() };
+// The record as served: its host, the parts this container answers for, the app nav row and the
+// descriptions of the extension and its tools.
+const servedShape = {
+  host: OriginSchema,
+  serves: ServesSchema,
+  app: AppRowSchema.optional(),
+  description: DescriptionSchema.optional(),
+  tools: z.array(ServedToolSchema).min(1).optional(),
+};
 
 // What a deployment serves at /.well-known/agentage-extension.json.
 export const DiscoveryDocumentSchema = z

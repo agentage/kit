@@ -42,12 +42,25 @@ describe('the kit host serves the full discovery record', () => {
       host,
       parts: { api: {}, mcp: {}, worker: {}, store: { kind: 'postgres', migrations: 1 } },
       openapi: '/api/all/openapi.json',
-      tools: [{ name: 'all_echo', scope: 'all:read' }],
+      tools: [{ name: 'all_echo', scope: 'all:read', description: 'Echo' }],
       serves: ['api', 'mcp', 'worker'],
     });
     expect(doc).not.toHaveProperty('app');
+    expect(doc).not.toHaveProperty('description');
     expect(doc).not.toHaveProperty('secretParts');
     expect(DiscoveryDocumentSchema.safeParse(doc).error?.issues).toBeUndefined();
+  });
+
+  it('the description of the package, cut at 300 characters; one that is no text is left out', async () => {
+    const described = async (description: unknown) => {
+      const dir = await hostedPackage({ ...NO_STORE_MANIFEST, description });
+      const { doc } = await discoveryOf(dir, { 'api-token': 'tok-123' });
+      expect(DiscoveryDocumentSchema.safeParse(doc).error?.issues).toBeUndefined();
+      return (doc as { description?: string }).description;
+    };
+    expect(await described(' Keeps notes ')).toBe('Keeps notes');
+    expect(await described('x'.repeat(301))).toBe(`${'x'.repeat(299)}…`);
+    for (const none of [' ', 7]) expect(await described(none)).toBeUndefined();
   });
 
   it('an api package with a store: the api part and the store, no openapi when none is served', async () => {

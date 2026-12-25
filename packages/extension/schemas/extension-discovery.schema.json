@@ -191,6 +191,11 @@
           "scope": {
             "type": "string",
             "pattern": "^(public|[a-z][a-z0-9-]*:(read|write|admin))$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
           }
         },
         "required": [
@@ -443,6 +448,11 @@
         "css"
       ],
       "additionalProperties": false
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
     }
   },
   "required": [

@@ -29,6 +29,11 @@ lists every part it runs, and `app` when it serves the app bundle. `app` is then
 the new keys. With no record mounted, a part lists its image only by digest; with an image by tag
 it lists `{}`, as a host does.
 
+A host also serves `description`, the `description` of `package.json`, and the `description` of each
+tool. Both are optional and have 300 characters at most; a longer text is cut. The host document
+repeats them. The build record has none, so its readers do not change. A host program on an older kit
+refuses a document that has them: release the program first, then the extensions.
+
 An app host combines these documents and its installation into
 `/.well-known/agentage-host.json`: `host`, `kind`, `program` (on a cloud host: the version and commit of the program), `shell`, `primary` and one entry for each installed id.
 The daemon adds `agents` to the entry of an enabled extension with `parts.agents`: `id` (`{id}/{name}`), `name`, `title`, `description`, `tools`, `model`, `writes`, `surface` and `hash` of each agent, never the prompt.

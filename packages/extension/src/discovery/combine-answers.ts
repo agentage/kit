@@ -28,6 +28,7 @@ export const entryOfDocument = (doc: DiscoveryDocument) => ({
   id: doc.id,
   version: doc.version,
   commit: doc.commit,
+  ...(doc.description && { description: doc.description }),
   parts: SERVES_KINDS.filter((kind) => doc.serves.includes(kind)),
   ...(doc.tools && { tools: doc.tools }),
   ...(doc.openapi && { openapi: doc.openapi }),

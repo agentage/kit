@@ -20,7 +20,7 @@ export default defineConfig({
     include: [
       'packages/*/src/**/*.test.{ts,tsx}',
       'packages/apphost/scripts/*.test.mjs',
-      'scripts/*.test.mjs',
+      'scripts/**/*.test.mjs',
     ],
     globalSetup: ['packages/extension/src/test-support/pglite-template.ts'],
     setupFiles: [

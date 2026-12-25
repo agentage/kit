@@ -1,0 +1,37 @@
+const BASE = 'master';
+
+// Why auto-merge must stay off for this repo, or null. With no required check it merges at once.
+export const autoMergeBlocker = (repo, gh) => {
+  const rules = JSON.parse(gh(['api', `repos/${repo}/rules/branches/${BASE}`]));
+  const required = rules.some(
+    (rule) =>
+      rule.type === 'required_status_checks' && rule.parameters?.required_status_checks?.length > 0
+  );
+  if (!required) return `${repo} has no required status checks`;
+  const { allow_auto_merge: allowed } = JSON.parse(gh(['api', `repos/${repo}`]));
+  return allowed === false ? `${repo} does not allow auto-merge` : null;
+};
+
+const openOf = (repo, branch, gh) => {
+  const head = `${repo.split('/')[0]}:${branch}`;
+  const [found] = JSON.parse(gh(['api', `repos/${repo}/pulls?state=open&head=${head}`]));
+  return found && JSON.parse(gh(['api', `repos/${repo}/pulls/${found.number}`]));
+};
+
+// REST where possible: PAT_TOKEN cannot run the GraphQL query of `gh pr edit`.
+export const openPullRequest = ({ repo, branch, title, body, gh, push, warn }) => {
+  const open = openOf(repo, branch, gh);
+  if (open?.commits > 1) {
+    warn(`${open.html_url} has commits of someone else: not updated to "${title}"`);
+    return open.html_url;
+  }
+  push();
+  const text = ['-f', `title=${title}`, '-f', `body=${body}`];
+  if (open) gh(['api', '-X', 'PATCH', `repos/${repo}/pulls/${open.number}`, ...text]);
+  const create = ['pr', 'create', '-R', repo, '--base', BASE, '--head', branch];
+  const url = open?.html_url ?? gh([...create, '--title', title, '--body', body]).trim();
+  const blocker = autoMergeBlocker(repo, gh);
+  if (blocker) warn(`${blocker}: ${url} waits for a merge by hand`);
+  else if (!open?.auto_merge) gh(['pr', 'merge', url, '--auto', '--squash']);
+  return url;
+};

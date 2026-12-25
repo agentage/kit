@@ -1,0 +1,69 @@
+name: Chain
+
+# The cli release dispatches it after a publish: one pin PR per repo (docs/release.md).
+on:
+  workflow_dispatch:
+    inputs:
+      cli:
+        description: 'The exact @agentage/cli version, on npm or about to be'
+        type: string
+        required: true
+      dry_run:
+        description: 'Print the changes, open no PR'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chain
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    name: Pin in ${{ matrix.repo }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { repo: agentage/kit, path: template }
+          - { repo: agentage/examples, path: extensions }
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@v7
+        with:
+          path: kit
+          persist-credentials: false
+
+      # PAT_TOKEN: a push or a PR by GITHUB_TOKEN starts no workflow.
+      - name: Checkout the target
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ matrix.repo }}
+          ref: master
+          path: target
+          token: ${{ secrets.PAT_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # npm 10 rewrites the dev flags of the whole lock file.
+      - name: Upgrade npm
+        run: npm install -g npm@11
+
+      - name: Pin and open the PR
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+          CLI: ${{ inputs.cli }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+          REPO: ${{ matrix.repo }}
+          TARGET_PATH: ${{ matrix.path }}
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          node kit/scripts/chain/pin.mjs --repo "$REPO" --root target --path "$TARGET_PATH" --cli "$CLI" $DRY_RUN

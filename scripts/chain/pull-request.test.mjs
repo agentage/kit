@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from 'vitest';
+import { autoMergeBlocker, openPullRequest } from './pull-request.mjs';
+
+const REPO = 'agentage/examples';
+const URL = `https://github.com/${REPO}/pull/7`;
+const CHECKS = {
+  type: 'required_status_checks',
+  parameters: { required_status_checks: [{ context: 'ci-required' }] },
+};
+const github = ({ rules = [CHECKS], autoMerge = true, open } = {}) =>
+  vi.fn(([command, path, ...rest]) => {
+    if (command === 'pr') return path === 'create' ? `${URL}\n` : '';
+    if (rest.length > 0) return '{}';
+    if (path.includes('/rules/')) return JSON.stringify(rules);
+    if (path.includes('/pulls?')) return JSON.stringify(open ? [{ number: 7 }] : []);
+    if (path.endsWith('/pulls/7')) return JSON.stringify({ number: 7, html_url: URL, ...open });
+    return JSON.stringify({ allow_auto_merge: autoMerge });
+  });
+const run = (options) => {
+  const gh = github(options);
+  const [push, warn] = [vi.fn(), vi.fn()];
+  const url = openPullRequest({
+    ...{ repo: REPO, branch: 'chain/pin-examples', title: 't', body: 'b' },
+    ...{ gh, push, warn },
+  });
+  const calls = gh.mock.calls.map(([args]) => args.join(' '));
+  const has = (text) => calls.some((call) => call.includes(text));
+  return { url, push, warn, has };
+};
+
+describe('the chain PR', () => {
+  it('is opened and armed when the repo has required checks', () => {
+    const { url, push, warn, has } = run();
+    expect(url).toBe(URL);
+    expect(push).toHaveBeenCalledOnce();
+    expect(has(`pr create -R ${REPO} --base master --head chain/pin-examples`)).toBe(true);
+    expect(has(`pr merge ${URL} --auto --squash`)).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('stays open with a warning when auto-merge is not safe or not allowed', () => {
+    for (const options of [{ rules: [{ type: 'deletion' }] }, { autoMerge: false }]) {
+      const { warn, has } = run(options);
+      expect(has('pr create')).toBe(true);
+      expect(has('pr merge')).toBe(false);
+      expect(warn).toHaveBeenCalledOnce();
+    }
+    const empty = { type: CHECKS.type, parameters: { required_status_checks: [] } };
+    expect(autoMergeBlocker(REPO, github({ rules: [empty] }))).toContain('no required');
+  });
+
+  it('is updated, not duplicated, and armed once', () => {
+    const armed = run({ open: { commits: 1, auto_merge: {} } });
+    expect(armed.push).toHaveBeenCalledOnce();
+    expect(armed.has('-X PATCH')).toBe(true);
+    expect(armed.has('pr create')).toBe(false);
+    expect(armed.has('pr merge')).toBe(false);
+    expect(run({ open: { commits: 1, auto_merge: null } }).has('pr merge')).toBe(true);
+  });
+
+  it('is left alone when someone added commits to it', () => {
+    const { push, warn } = run({ open: { commits: 2, auto_merge: null } });
+    expect(push).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledOnce();
+  });
+});

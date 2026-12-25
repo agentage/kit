@@ -320,3 +320,23 @@ A local git database is the folder `data/<user>/<owner>/git/<name>/`. The daemon
 data service) and no non-empty `uses`: `assertEstateServes(pkg, env)` and `estateRefusals(pkgs, env)` in
 `packages/apphost/src/estate-refusal.ts` refuse them with `LOCAL_ONLY`. The cloud program reads no manifest today, so no route calls them
 yet.
+
+## The Copilot engine
+
+`createCopilotEngine({ load?, env? })` in `packages/apphost/src/agent/copilot-engine.ts` is an `AgentEngine` on the Copilot SDK
+([tool.md](tool.md), "Run an agent"). Each run has its own runtime, a child process. The SDK is an optional peer, because its runtime
+is about 256 MB. A run without it fails and says to run `npm install @microsoft/copilot-sdk@2.0.16`; `load` takes it from another folder.
+
+| `model.provider` | Needs               | Who gets the prompt, the input and the tool results                          |
+| ---------------- | ------------------- | ---------------------------------------------------------------------------- |
+| `copilot`        | a Copilot sign-in   | GitHub Copilot and its model vendor; the runtime also calls `api.github.com` |
+| `own-key`        | `baseUrl`, `apiKey` | only the host of `baseUrl` (an OpenAI-shaped API)                            |
+| `local`          | `baseUrl`           | only a model server on `127.0.0.1` or `localhost`                            |
+
+With `copilot`, the `model.name` `fast`, `balanced` or `strong` is a model of `COPILOT_MODELS`; any other name goes to the SDK as it is.
+The rules of each run (proof: `copilot-options.test.ts`):
+
+- Built-in tools and the GitHub MCP server are off: a run has only the tools in `allow`, from one MCP endpoint on this machine.
+- The prompt of the agent file replaces the system prompt. Telemetry is off, and the engine never turns on the session sync.
+- The child gets a short list of variables, not the env of the daemon. Only `copilot` gets the home folder and the GitHub tokens.
+- The runtime writes the full transcript to `workDir`: the host gives each run its own folder and removes it after the run.

@@ -1,4 +1,5 @@
 import { RunnerError, type RunSpec } from '@agentage/extension/agents';
+import { isLoopbackName } from '../cloud-env.js';
 
 export type Env = Record<string, string | undefined>;
 
@@ -10,18 +11,21 @@ export const COPILOT_MODELS: Record<string, string> = {
 } satisfies Record<RunSpec['agent']['model'], string>;
 
 const SERVER = 'agentage';
-const LOOPBACK = ['127.0.0.1', 'localhost'];
+const NO_PROXY = '127.0.0.1,localhost';
 const BASE_ENV =
   'PATH LANG TMPDIR TEMP TMP SystemRoot PATHEXT ComSpec NODE_EXTRA_CA_CERTS HTTPS_PROXY HTTP_PROXY https_proxy http_proxy';
 const SIGN_IN_ENV =
   'HOME USERPROFILE APPDATA LOCALAPPDATA XDG_CONFIG_HOME XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS GH_CONFIG_DIR COPILOT_GITHUB_TOKEN GH_TOKEN GITHUB_TOKEN';
+
+const tierModel = (name: string) =>
+  Object.hasOwn(COPILOT_MODELS, name) ? COPILOT_MODELS[name] : name;
 
 const need = (ok: unknown, message: string): void => {
   if (!ok) throw new RunnerError('spec-invalid', `the Copilot engine: ${message}`);
 };
 
 const isLoopback = (url: string): boolean =>
-  URL.canParse(url) && LOOPBACK.includes(new URL(url).hostname);
+  URL.canParse(url) && isLoopbackName(new URL(url).hostname);
 
 const pick = (env: Env, names: string): Env =>
   Object.fromEntries(names.split(' ').flatMap((name) => (env[name] ? [[name, env[name]]] : [])));
@@ -63,8 +67,7 @@ export const copilotOptionsOf = (spec: RunSpec, env: Env = {}) => {
   const signIn = model.provider === 'copilot';
   // With no sign-in the child gets no home of the user, so it finds no account there.
   const home = signIn ? pick(env, SIGN_IN_ENV) : { HOME: workDir, USERPROFILE: workDir };
-  const noProxy = LOOPBACK.join();
-  const quiet = { COPILOT_TELEMETRY_DISABLED: 'true', NO_PROXY: noProxy, no_proxy: noProxy };
+  const quiet = { COPILOT_TELEMETRY_DISABLED: 'true', NO_PROXY, no_proxy: NO_PROXY };
   return {
     client: {
       mode: 'empty',
@@ -77,7 +80,7 @@ export const copilotOptionsOf = (spec: RunSpec, env: Env = {}) => {
       env: { ...pick(env, BASE_ENV), ...home, ...quiet },
     },
     session: {
-      ...(signIn ? { model: COPILOT_MODELS[model.name] ?? model.name } : ownModel(model)),
+      ...(signIn ? { model: tierModel(model.name) } : ownModel(model)),
       workingDirectory: workDir,
       systemMessage: { mode: 'replace', content: agent.prompt },
       github: { telemetryEnabled: false, capi: { enabled: signIn } },

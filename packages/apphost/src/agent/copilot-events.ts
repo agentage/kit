@@ -29,7 +29,8 @@ const add = (state: CopilotState, more: Partial<Usage>): CopilotState => {
 const counted = (state: CopilotState): Step => [state, [{ type: 'usage', ...state.usage }]];
 
 const STEPS: Record<string, (state: CopilotState, event: CopilotEvent) => Step> = {
-  'assistant.turn_start': (state) => counted(add({ ...state, output: '' }, { turns: 1 })),
+  'assistant.turn_start': (state) =>
+    counted(add({ ...state, output: '', error: undefined }, { turns: 1 })),
   'assistant.usage': (state, { data }) => {
     const billed = data.copilotUsage as { totalNanoAiu?: number } | undefined;
     const tokens = { tokensIn: numberOf(data.inputTokens), tokensOut: numberOf(data.outputTokens) };

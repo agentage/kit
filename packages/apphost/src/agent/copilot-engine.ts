@@ -67,7 +67,7 @@ class CopilotRun implements RunHandle {
     const failure = await this.#send(config).catch((err: unknown) => String(err));
     await this.#stop();
     const { output, error, usage } = this.#state;
-    if (failure === undefined && (output || !error))
+    if (failure === undefined && !error)
       return this.#result.resolve({ status: 'completed', output, usage });
     const { apiKey } = this.spec.model;
     const text = error ?? failure ?? '';

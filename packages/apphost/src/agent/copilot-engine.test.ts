@@ -74,6 +74,27 @@ it('a model error fails the run, and the key is not in the message', async () =>
   expect(sendAndWait).toHaveBeenCalledWith({ prompt: '{"a":1}' }, 70_000);
 });
 
+it('an error after a text fails the run, and a clean turn after it completes the run', async () => {
+  const failed = [
+    at('assistant.turn_start'),
+    at('assistant.message', { content: 'par' }),
+    at('session.error', { message: 'cut' }),
+  ];
+  const { done } = await setup(failed).start();
+  expect(await done).toMatchObject({ status: 'failed', error: 'model', message: 'cut' });
+  const again = await setup([...failed, ...RUN]).start();
+  expect(await again.done).toMatchObject({ status: 'completed', output: 'ping' });
+});
+
+it('a send that rejects fails the run with its text and stops the child', async () => {
+  const { start, stop, sendAndWait } = setup([]);
+  sendAndWait.mockRejectedValue(new Error('no answer in time'));
+  const result = await (await start()).done;
+  expect(result).toMatchObject({ status: 'failed', error: 'engine' });
+  expect(result.message).toContain('no answer in time');
+  expect(stop).toHaveBeenCalledOnce();
+});
+
 it('cancel stops the child one time, and kills it when it does not stop', async () => {
   vi.useFakeTimers();
   const { start, stop, forceStop } = setup([], never);

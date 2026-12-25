@@ -2,6 +2,12 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.14.19
+
+- A cloud host forwards `/agent/{id}` and the paths below it to the public api part of the extension, with the credential rules of `/api/{id}`. `/agent/_runs` stays a 404 (`docs/apphost.md`, "Agent paths").
+- The daemon names `cloud` on each agent of the host document, and starts an extension whose optional secret has no value.
+- It carries `@agentage/shell-dashboard` 0.7.10 and needs `@agentage/extension` 0.30.21 or later.
+
 ## 0.14.18
 
 - The document of the merged endpoint names the scopes `mcps:read`, `mcps:write` and `offline_access` on a host with `"view": "mcps"`, so an OAuth client at `/mcp` asks them (`docs/apphost.md`, "One MCP endpoint for many ids").

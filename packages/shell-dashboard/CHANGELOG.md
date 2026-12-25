@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.7.10
+
+- The title of the actions bar is the only `h1` of the shell. An app renders no `h1` and starts its headings at `h2` (`docs/shell-dashboard.md`).
+
 ## 0.7.9
 
 - With one tab type the "+" of the panel opens it with no menu. Share shows a toast with the result.

@@ -113,22 +113,22 @@ export class LiveRun {
     if (this.#ended) return;
     if (!isEngineEvent(body)) return this.#fail('engine', `an engine cannot emit ${body.type}`);
     try {
-      const event = this.#push(body);
+      // The turn over the limit is stopped at its start, so no event counts it.
+      const { turns } = this.spec.limits;
+      const over = body.type === 'usage' && body.turns > turns;
+      const event = this.#push(over ? { ...body, turns } : body);
       if (event.type === 'input.required') this.#requests.add(event.request);
-      if (event.type === 'usage') this.#count(event);
+      if (event.type === 'usage') this.#count(event, over);
     } catch (err) {
       this.#fail('engine', err);
     }
   }
 
   // The parsed event: it has no keys that are not in the contract.
-  #count(event: UsageEvent): void {
-    const usage = usageOf(event);
-    const { limits } = this.spec;
-    // The turn over the limit is stopped at its start, so the run did not do it.
-    this.#usage = { ...usage, turns: Math.min(usage.turns, limits.turns) };
-    if (usage.turns > limits.turns) this.#expire('turns');
-    else if (usage.credits > limits.credits) this.#expire('credits');
+  #count(event: UsageEvent, over: boolean): void {
+    this.#usage = usageOf(event);
+    if (over) this.#expire('turns');
+    else if (this.#usage.credits > this.spec.limits.credits) this.#expire('credits');
   }
 
   #expire(limit: 'turns' | 'seconds' | 'credits'): void {

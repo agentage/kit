@@ -85,7 +85,7 @@ Each event has `type`, `seq` (from 1) and `at` (ISO time). A run has exactly one
 | `run.expired`    | `limit` (`turns`, `seconds`, `credits`), `usage` (final)                              |
 
 The runner enforces the limits, not the engine. A run may use all of a limit: it expires on the first `usage` over it.
-An engine sends `usage` when a turn starts, with that turn counted. A limit of 12 turns gives 12 turns, and the run expires at the start of turn 13. The final `usage` then says 12 turns, because the run did not do turn 13. The seconds also count while a run waits for input.
+An engine sends `usage` when a turn starts, with that turn counted. A limit of 12 turns gives 12 turns, and the run expires at the start of turn 13. The last `usage` event and the final `usage` then say 12 turns, because the run did not do turn 13. The seconds also count while a run waits for input.
 
 ### The `data` rule
 

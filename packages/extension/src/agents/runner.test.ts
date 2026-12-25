@@ -175,6 +175,7 @@ describe('the runner', () => {
     const usage = { ...NO_USAGE, turns: 3, tokensIn: 9 };
     expect(await handle.done).toEqual({ status: 'expired', limit: 'turns', usage });
     expect(events.slice(-3).map(({ type }) => type)).toEqual(['message', 'usage', 'run.expired']);
+    expect(events.at(-2)).toMatchObject({ type: 'usage', turns: 3, tokensIn: 9 });
     expect((await read())?.usage).toEqual(usage);
   });
 

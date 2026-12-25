@@ -61,6 +61,8 @@ export {
   qualify,
 } from '../manifest/qualified-key.js';
 export { readManifest } from '../manifest/read-manifest.js';
+export { MCP_PATH, mcpPathOf } from '../mcp/mcp-app.js';
+export { PROTOCOL_VERSIONS, type ProtocolVersion } from '../mcp/snapshot.js';
 export {
   databaseFile,
   hasAuthorizer,
@@ -179,7 +181,7 @@ export { parentDatabases } from '../host/ipc-databases.js';
 export { sqlError } from '../shared/sql-error.js';
 export { usedOwners, UsesError } from '../tool/types/uses-check.js';
 export { type Database, type DatabaseMode, type DatabaseProvider } from '../shared/shared.types.js';
-export { BODY_LIMIT } from '../server/app.js';
+export { BODY_LIMIT, PUBLIC_CORS, resourceDocAt } from '../server/app.js';
 export { errorHandler, notFound } from '../server/errors.js';
 export { requestLine } from '../server/request-line.js';
 export { closeNow, listen } from '../server/serve.js';

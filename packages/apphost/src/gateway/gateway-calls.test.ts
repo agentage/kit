@@ -5,13 +5,17 @@ import { type PartFailureKind } from './part-answer.js';
 import { type PartClient } from './part-client.js';
 import { createSourceLists } from './source-lists.js';
 
-const callsWith = (kind: PartFailureKind) => {
+const TOOLS = [{ name: 'alpha_a' }, { name: 'beta_x' }];
+
+const callsWith = (
+  kind: PartFailureKind,
+  sources = ['alpha'],
+  listTools: PartClient['listTools'] = async () => ({ ok: true, value: TOOLS })
+) => {
   const callTool = vi.fn<PartClient['callTool']>(async () => ({ ok: false, kind }));
-  const tools = [{ name: 'alpha_a' }, { name: 'beta_x' }];
-  const listTools = vi.fn<PartClient['listTools']>(async () => ({ ok: true, value: tools }));
   const lines: string[] = [];
   const deps = {
-    sources: ['alpha'],
+    sources,
     targetOf: (id: string) => ({ id, url: 'http://part' }),
     lists: createSourceLists(),
     client: { listTools, callTool },
@@ -32,6 +36,17 @@ describe('the callbacks of the merged endpoint', () => {
     const result = await calls.call(REQUEST, 'alpha_a', {}, signal);
     expect(result).toEqual({ isError: true, content: [{ type: 'text', text }] });
     expect(callTool).toHaveBeenCalledTimes(1);
+  });
+
+  it('orders the sources by id and keeps the tool order of each one', async () => {
+    const listTools: PartClient['listTools'] = async ({ id }) => ({
+      ok: true,
+      value: [{ name: `${id}_z` }, { name: `${id}_a` }],
+    });
+    const { calls } = callsWith('timeout', ['beta', 'alpha-2', 'alpha'], listTools);
+    const names = (await calls.list(REQUEST)).map(({ name }) => name);
+    const expected = ['alpha_z', 'alpha_a', 'alpha-2_z', 'alpha-2_a', 'beta_z', 'beta_a'];
+    expect(names).toEqual(expected);
   });
 
   it('leaves out a tool with a foreign name and logs it once per read', async () => {

@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cloudLog } from '../cloud-host.js';
-import { createCallerViews, viewOf } from './caller-view.js';
-import { type Visibility } from './visibility.js';
+import { createCallerViews, isVisible, type Visibility, viewOf } from './caller-view.js';
 
-const seen = (id: string): Visibility => ({
-  extensions: { [id]: { inMcp: true, hiddenTools: [] } },
+const seen = (id: string, ...hiddenTools: string[]): Visibility =>
+  new Map([[id, { on: true, hiddenTools }]]);
+
+it('shows a tool of an extension that is on, except the hidden ones', () => {
+  const view = new Map([...seen('alpha', 'alpha_y'), ['beta', { on: false, hiddenTools: [] }]]);
+  const shown = (id: string, tool: string) => isVisible(view, id, tool);
+  expect([shown('alpha', 'alpha_x'), shown('alpha', 'alpha_y')]).toEqual([true, false]);
+  expect([shown('beta', 'beta_x'), shown('constructor', 'x')]).toEqual([false, false]);
 });
 
 describe('the kept view of one caller', () => {
@@ -88,7 +93,7 @@ describe('the answer of the view extension', () => {
   it('is taken at the limits', async () => {
     const ids = Object.fromEntries(many(63).map((id) => [id, ON]));
     const { got } = ask(of({ ...ids, beta: { on: true, hiddenTools: many(512) } }));
-    expect(Object.keys((await got).extensions)).toEqual(['beta']);
+    expect([...(await got).keys()]).toEqual(['beta']);
   });
 
   it('is not asked for with no token: refused is quiet, a failed exchange is a warn line', async () => {

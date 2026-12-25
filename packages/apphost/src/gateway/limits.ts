@@ -10,6 +10,5 @@ export const GATEWAY_LIMITS = {
   viewSources: 64,
   // Of one source.
   viewHiddenTools: 512,
-  bodyBytes: 1024 * 1024,
   answerBytes: 4 * 1024 * 1024,
 } as const;

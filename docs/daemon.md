@@ -226,7 +226,7 @@ The daemon runs the agents of its extensions with one runner ([tool.md](tool.md#
 
 | Path                                        | Answer                                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `GET /agent/{id}`                           | the agent rows of one extension, as in the host document                              |
+| `GET /agent/{id}`                           | the agent rows of one extension, as in the host document; `meta.engine` is below      |
 | `POST /agent/{id}/{name}/runs`              | 201 `{ id, agent, version, status, session }`; with `"stream": true` the event stream |
 | `GET /agent/_runs`                          | the runs of the host, newest first; the query is below                                |
 | `GET /agent/{id}/{name}/runs`               | the runs of one agent, newest first; `limit`, `cursor`                                |
@@ -245,8 +245,9 @@ An event stream is `text/event-stream`. Each message has `id: <seq>`, `event: <t
 
 - The agent file is read at each start, so an edited prompt is used by the next run with no restart. `run.started` has the `hash` of the file.
 - A tool call goes to `/mcp/{id}` of the daemon.
-- The runs are in memory: a restart of the daemon loses them. A stop of the daemon cancels each open run.
-- The daemon has no engine of its own yet. `AGENTAGE_AGENT_ENGINE` sets one for tests ([environment.md](environment.md)).
+- The records are in `<config>/runs/`, so a restart keeps the runs ([Run records](#run-records)).
+- Each run has a work folder `<config>/agents/work/<run id>/` (0700). The daemon removes it after the engine has stopped, and removes at its start what a crash left.
+- A stop of the daemon cancels each open run and waits until its engine has stopped.
 
 | Status | Code                 | When                                                                                               |
 | ------ | -------------------- | -------------------------------------------------------------------------------------------------- |
@@ -255,7 +256,30 @@ An event stream is `text/event-stream`. Each message has `id: <seq>`, `event: <t
 | 409    | `AGENT_REFUSED`      | the file does not parse, has the map form of `tools`, or has a write scope                         |
 | 404    | `RUN_NOT_FOUND`      | the agent has no such run                                                                          |
 | 409    | `REQUEST_NOT_OPEN`   | the run has ended or does not wait for this `request`                                              |
-| 503    | `ENGINE_UNAVAILABLE` | the daemon has no engine                                                                           |
+| 503    | `ENGINE_UNAVAILABLE` | the engine setting is bad or the Copilot SDK is absent; the message names what is missing          |
+
+### The engine of the daemon
+
+The daemon reads these variables once, at its start. A bad setting does not stop the daemon: each start of a run answers 503.
+
+| `AGENTAGE_AGENT_ENGINE` | Also needs                                                                               | Model of a run                              |
+| ----------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------- |
+| not set, or `copilot`   | the Copilot SDK (below) and a Copilot sign-in                                            | the model for the `model` tier of the agent |
+| `own-key`               | the SDK, `AGENTAGE_AGENT_BASE_URL`, `AGENTAGE_AGENT_API_KEY`, `AGENTAGE_AGENT_MODEL`     | `AGENTAGE_AGENT_MODEL`                      |
+| `local`                 | the SDK, `AGENTAGE_AGENT_BASE_URL` on `127.0.0.1` or `localhost`, `AGENTAGE_AGENT_MODEL` | `AGENTAGE_AGENT_MODEL`                      |
+| `fake`, `fake-loop`     | nothing; tests only                                                                      | the name of the engine                      |
+
+The daemon looks for the SDK beside the app host, then in `<config>/agents/sdk/node_modules`. With a cli that is installed globally, install it there:
+
+```sh
+npm install @microsoft/copilot-sdk@2.0.16 --prefix ~/.agentage/agents/sdk
+```
+
+The next run finds it, with no restart of the daemon. [The Copilot engine](#the-copilot-engine) says who gets the text for each provider.
+
+`GET /agent/{id}` tells a client the same before the first run: `meta: { engine: { provider, ready, problem? } }`. `provider` is `copilot`, `own-key`, `local` or `fake`.
+With `ready: false`, `problem` is the sentence of the 503. It never has the key or the address. An unknown engine name gives `provider: "copilot"` with `ready: false`.
+`ready: true` does not check the sign-in, the key or the model server: a wrong one fails the run.
 
 ## Shared values and databases
 
@@ -380,9 +404,10 @@ The rules of each run (proof: `copilot-options.test.ts`):
 
 ## Run records
 
-`createFileRunStore({ dir })` keeps the record of each agent run in files on the machine. Each run
+`createFileRunStore({ dir, notes? })` keeps the record of each agent run in files on the machine; the daemon
+uses its config folder as `dir`. Each run
 has a folder `<dir>/runs/<run id>/`: `events.jsonl` holds one event for each line, and `run.json`
-holds the summary for lists. The events hold the text of the user, so only that user can read
+holds the summary for lists, with `title` and `trigger`. The events hold the text of the user, so only that user can read
 them (folders 0700, files 0600). The store sends them nowhere. A run that did not end before its
 process stopped shows as `failed` with the error `internal`, and its files do not change. Records
 stay until the user deletes the folder.

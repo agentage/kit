@@ -40,7 +40,8 @@ it('passes an answer to the run that waits for it, once', async () => {
     limits,
     workDir: '/work',
   });
-  const idle = { start: () => Promise.reject(new Error('unused')), stop: async () => undefined };
+  const unused = () => Promise.reject(new Error('unused'));
+  const idle = { start: unused, engine: unused, stop: async () => undefined };
   const routes = agentRoutes(new Map(), { runner, store, notes: new Map(), ...idle });
   const server = await startOn(express().use(routes));
   const at = `${server.url}/agent/one/ask/runs/${run}`;

@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { resolveShared } from '../shared/resolve-shared.js';
 import { type Agentage } from '../shared/declared.js';
@@ -104,5 +106,14 @@ describe('runCommand with resolved values', () => {
     const secret = await run({ dir, command: 'secret' });
     expect(secret.err).toContain('secret api-key: declared, but the host gave no value');
     expect(await checkCli(dir)).toBeNull();
+  });
+
+  it('reads an optional secret with no value as undefined', async () => {
+    const dir = await sync();
+    const manifest = { ...API_MANIFEST, agentage: AGENTAGE, agentageOptionalSecrets: ['api-key'] };
+    await writeFile(join(dir, 'package.json'), json(manifest));
+    const secret = await run({ dir, command: 'secret' });
+    expect(secret.code).toBe(0);
+    expect(secret.err).not.toContain('no value');
   });
 });

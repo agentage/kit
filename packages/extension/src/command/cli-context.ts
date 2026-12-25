@@ -4,6 +4,7 @@ import { type Caller } from '../auth/token-check.js';
 import { createLog } from '../log/log.js';
 import { createSpan } from '../log/span.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
+import { optionalSecretNames } from '../manifest/parts.js';
 import { camelName } from '../manifest/primitives.schema.js';
 import { ownSecretNames } from '../shared/declared.js';
 import { ownShared, type ResolvedShared } from '../shared/resolve-shared.js';
@@ -43,10 +44,11 @@ const ownDir = (dataDir: string | undefined, id: string) => (): string => {
 
 // Own secrets by their ctx name; a declared one with no value throws on read, never reads empty.
 const ownSecrets = (pkg: ExtensionPackage, given: Record<string, string>) => {
-  const values: Record<string, string> = {};
+  const values: Record<string, string | undefined> = {};
   for (const name of ownSecretNames(pkg.agentage)) {
     const value = given[name];
-    if (value) values[camelName(name)] = value;
+    if (value || optionalSecretNames(pkg).includes(name))
+      values[camelName(name)] = value || undefined;
     else
       Object.defineProperty(values, camelName(name), {
         enumerable: false,

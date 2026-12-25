@@ -62,6 +62,7 @@ It also refuses an agent file when:
 - a value is not on one line: write a list as `[a, b]` and a map as `{ a: 1 }`.
 
 `name`, `title`, `description` and `tools` are required. `model` is `fast`, `balanced` (default) or `strong`.
+`cloud` is `false` (default) or `true`. `true` says that the agent may run on a cloud app host. `false` says that it runs only on the machine of the user.
 The default of `limits` is `{ turns: 12, seconds: 120, credits: 20 }`. A tool name has no `{id}_` prefix.
 
 ### Run an agent

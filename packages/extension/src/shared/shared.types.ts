@@ -72,7 +72,7 @@ export interface SharedOf<S, M, X, D> {
   readonly secrets: Secrets;
   // <owner>.<key>: own, shared.<key> declared in the manifest, or listed in uses.settings.
   setting<K extends KeyOf<M>>(key: K): ValueOf<M, K, SettingValue>;
-  secret<K extends KeyOf<X>>(key: K): string;
+  secret<K extends KeyOf<X>>(key: K): ValueOf<X, K, string>;
   db<N extends KeyOf<D>>(name: N): Database & { readonly mode: ValueOf<D, N, DatabaseMode> };
 }
 

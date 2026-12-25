@@ -12,6 +12,7 @@ export const AgentRowSchema = z.object({
   tools: z.array(z.string()).describe('As `tools/list` names them: `<extension id>_<name>`.'),
   model: z.enum(MODEL_TIERS),
   writes: z.boolean().default(false).describe('The agent file has a write scope.'),
+  cloud: z.boolean().default(false).describe('The agent may run on a cloud app host.'),
   surface: z.object({ cli: z.boolean(), panel: z.boolean(), tool: z.boolean() }),
   hash: z
     .string()

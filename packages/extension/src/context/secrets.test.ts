@@ -1,11 +1,12 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { type ExtensionPackage } from '../manifest/manifest.schema.js';
+import { PackageSchema, type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { API_MANIFEST, tempPackage } from '../test-support/packages.js';
 import { type PartContext } from './context.js';
 import { camelName } from '../manifest/primitives.schema.js';
 import { readSecrets } from './secrets.js';
+import { createTestContext } from './test-context.js';
 
 type Declared = NonNullable<ExtensionPackage['agentage']['secrets']>;
 const declaring = (...secrets: Declared): ExtensionPackage => ({
@@ -42,6 +43,31 @@ describe('secrets', () => {
     await expect(readSecrets(declaring('github-read'), 'api', dir)).rejects.toThrow(
       'api refused to start: secret github-read has no value'
     );
+  });
+
+  it('starts with no value of an optional secret, which then reads undefined', async () => {
+    const dir = await tempPackage({ 'github-read': 'ghp_x', 'smtp-pass': '\n' });
+    const pkg = {
+      ...declaring('github-read', 'smtp-pass', 'app-key'),
+      agentageOptionalSecrets: ['smtp-pass', 'app-key'],
+    };
+    const secrets = (await readSecrets(pkg, 'api', dir)) as Record<string, string | undefined>;
+    expect(secrets).toEqual({ githubRead: 'ghp_x' });
+    // The keys are there: ctx.secret() tells an optional secret from an unknown one by them.
+    expect(Object.keys(secrets)).toEqual(['githubRead', 'smtpPass', 'appKey']);
+    const ctx = createTestContext({ extension: { id: pkg.agentage.id }, manifest: pkg });
+    expect(ctx.secret(`${pkg.agentage.id}.smtp-pass`)).toBeUndefined();
+    expect(() => ctx.secret(`${pkg.agentage.id}.github-read`)).toThrow('the host gave no value');
+  });
+
+  it('refuses an optional name that is not an own declared secret', () => {
+    for (const [declared, optional] of [
+      ['a', 'b'],
+      ['shared.a', 'shared.a'],
+    ] as const) {
+      const pkg = { ...declaring(declared), agentageOptionalSecrets: [optional] };
+      expect(PackageSchema.safeParse(pkg).success).toBe(false);
+    }
   });
 
   it('leaves a secret of another part out, and a read of it throws by name', async () => {

@@ -66,7 +66,7 @@ export { serveHost } from '../host/serve-host.js';
 export { createLog, type Log } from '../log/log.js';
 export { LOCAL_ONLY, LocalOnlyError, localOnlyRefusal } from '../manifest/local-only.js';
 export { type ExtensionPackage } from '../manifest/manifest.schema.js';
-export { hasStore, hostParts, mountedIn, secretNames } from '../manifest/parts.js';
+export { hasStore, hostParts, mountedIn, requiredIn, secretNames } from '../manifest/parts.js';
 export {
   CommitSchema,
   DatabaseNameSchema,

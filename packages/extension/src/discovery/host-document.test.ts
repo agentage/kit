@@ -59,6 +59,7 @@ describe('host document schema', () => {
     expect(HostDocumentSchema.parse(later).extensions[0]?.agents?.[0]).toEqual({
       ...agent,
       writes: false,
+      cloud: false,
     });
     expect(bad({ state: 'gone' })).toBe(true);
     expect(bad({ expose: { app: 'internal' } })).toBe(true);

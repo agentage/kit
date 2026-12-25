@@ -23,7 +23,7 @@ const asking: AgentEngine = {
   },
 };
 
-const tier = { cite: false, writes: 'none', model: 'fast' } as const;
+const tier = { cite: false, cloud: false, writes: 'none', model: 'fast' } as const;
 const surface = { cli: true, panel: false, tool: false };
 const limits = { turns: 2, seconds: 30, credits: 1 };
 const extension = { id: 'one', version: '1.0.0' };

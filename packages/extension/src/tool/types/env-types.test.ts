@@ -67,6 +67,13 @@ const pretty = (text: string) =>
   format(text, { parser: 'typescript', singleQuote: true, trailingComma: 'es5', printWidth: 100 });
 
 describe('envTypes', () => {
+  it('types an optional secret as string or undefined', () => {
+    const text = envTypes(OWN, new Map([['memory', MEMORY]]), ['github-read']);
+    expect(text).toContain('    githubRead: string | undefined;\n');
+    expect(text).toContain("    'echo.github-read': string | undefined;\n");
+    expect(text).toContain('    openaiKey: string;\n');
+  });
+
   it('writes the five interfaces: own bare keys, qualified maps, databases', async () => {
     const text = envTypes(OWN, new Map([['memory', MEMORY]]));
     expect(text).toBe(EXPECTED);

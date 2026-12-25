@@ -1,10 +1,10 @@
-import { type ExtensionPackage, hostParts, mountedIn } from '@agentage/extension/internal';
+import { type ExtensionPackage, hostParts, requiredIn } from '@agentage/extension/internal';
 
 const NEEDS_SECRET = 'NEEDS_SECRET';
 
 // C6: a declared secret of a server part with no value; the daemon checks it before the fork.
 export const assertSecrets = (pkg: ExtensionPackage, secrets: Record<string, string>): void => {
-  const names = new Set(hostParts(pkg).flatMap((part) => mountedIn(pkg, part)));
+  const names = new Set(hostParts(pkg).flatMap((part) => requiredIn(pkg, part)));
   const missing = [...names].find((name) => !secrets[name]);
   if (missing) throw Object.assign(new Error(`needs secret ${missing}`), { code: NEEDS_SECRET });
 };

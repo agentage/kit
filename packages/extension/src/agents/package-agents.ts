@@ -51,8 +51,9 @@ export const agentToolNames = (id: string, { tools }: AgentFile): string[] =>
   );
 
 export const agentRowOf = (id: string, agent: AgentFile): AgentRow => {
-  const { name, title, description, model, surface, hash } = agent;
+  const { name, title, description, model, cloud, surface, hash } = agent;
   const writes = agent.writes !== 'none';
   const tools = agentToolNames(id, agent);
-  return { id: `${id}/${name}`, name, title, description, tools, model, writes, surface, hash };
+  const flags = { writes, cloud, surface, hash };
+  return { id: `${id}/${name}`, name, title, description, tools, model, ...flags };
 };

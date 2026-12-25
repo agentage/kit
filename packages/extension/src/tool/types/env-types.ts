@@ -38,11 +38,14 @@ const settings = (own: Agentage): Members =>
       .map(([key, setting]) => [key, tsType(setting)])
   );
 
-const secrets = (own: Agentage): Members =>
+const secretType = (name: string, optional: readonly string[]): string =>
+  optional.includes(name) ? 'string | undefined' : 'string';
+
+const secrets = (own: Agentage, optional: readonly string[]): Members =>
   Object.fromEntries(
     secretNamesOf(own)
       .filter((name) => !isSharedKey(name))
-      .map((name) => [camelName(name), 'string'])
+      .map((name) => [camelName(name), secretType(name, optional)])
   );
 
 const settingMap = (own: Agentage, owners: Owners): Members => {
@@ -58,9 +61,10 @@ const settingMap = (own: Agentage, owners: Owners): Members => {
   return Object.fromEntries([...mine, ...used]);
 };
 
-const secretMap = (own: Agentage): Members => {
-  const mine = secretNamesOf(own).map((name) => qualify(own.id, name));
-  return Object.fromEntries([...mine, ...(own.uses?.secrets ?? [])].map((k) => [k, 'string']));
+const secretMap = (own: Agentage, optional: readonly string[]): Members => {
+  const mine = secretNamesOf(own).map((n) => [qualify(own.id, n), secretType(n, optional)]);
+  const used = (own.uses?.secrets ?? []).map((k) => [k, 'string']);
+  return Object.fromEntries([...mine, ...used]);
 };
 
 const databases = (own: Agentage): Members => {
@@ -92,12 +96,16 @@ const block = (name: string, members: Members): string[] => {
 };
 
 // The text of src/agentage-env.d.ts: declaration merging into the kit's empty interfaces.
-export const envTypes = (own: Agentage, owners: Owners): string => {
+export const envTypes = (
+  own: Agentage,
+  owners: Owners,
+  optional: readonly string[] = []
+): string => {
   const blocks = [
     ...block('Settings', settings(own)),
-    ...block('Secrets', secrets(own)),
+    ...block('Secrets', secrets(own, optional)),
     ...block('SettingMap', settingMap(own, owners)),
-    ...block('SecretMap', secretMap(own)),
+    ...block('SecretMap', secretMap(own, optional)),
     ...block('Databases', databases(own)),
   ];
   const head = [

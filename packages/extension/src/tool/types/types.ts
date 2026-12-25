@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { optionalSecretNames } from '../../manifest/parts.js';
 import { readManifest } from '../../manifest/read-manifest.js';
 import { ENV_TYPES_FILE, envTypes } from './env-types.js';
 import { findOwners } from './owners.js';
@@ -26,10 +27,11 @@ const onDisk = (file: string): Promise<string | undefined> =>
 // Writes src/agentage-env.d.ts from the manifest and its owners; with check, only compares.
 export const types = async (options: TypesOptions = {}): Promise<TypesResult> => {
   const dir = options.dir ?? '.';
-  const own = (await readManifest(dir)).agentage;
+  const pkg = await readManifest(dir);
+  const own = pkg.agentage;
   const owners = await findOwners(dir, usedOwners(own), options.owners);
   checkUses(own, owners);
-  const text = envTypes(own, owners);
+  const text = envTypes(own, owners, optionalSecretNames(pkg));
   const file = join(dir, ENV_TYPES_FILE);
   const changed = (await onDisk(file)) !== text;
   if (options.check && changed) {

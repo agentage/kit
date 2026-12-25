@@ -9,11 +9,13 @@ import {
   IconNameSchema,
   PackageNameSchema,
   PackagePathSchema,
+  SecretNameSchema,
   SemverRangeSchema,
   SettingKeySchema,
   StoreKindSchema,
   VersionSchema,
 } from './primitives.schema.js';
+import { isSharedKey } from './qualified-key.js';
 import {
   ArgTypeSchema,
   DatabasesSchema,
@@ -256,6 +258,15 @@ export const PackageSchema = z
       })
       .describe('The npm `engines` block.'),
     agentage: AgentageSchema.describe('The extension manifest.'),
+    // Outside `agentage`, which is strict: an older kit ignores this key and requires the value.
+    agentageOptionalSecrets: z
+      .array(SecretNameSchema)
+      .optional()
+      .describe('Names in `agentage.secrets` that a host may leave with no value.'),
+  })
+  .refine(optionalSecretsDeclared, {
+    message: 'every optional secret is a secret in agentage.secrets, not a shared one',
+    path: ['agentageOptionalSecrets'],
   })
   .refine((pkg) => !isFirstParty(pkg.agentage.id) || pkg.name.startsWith('@agentage/'), {
     message: 'a first-party id is claimed only by an @agentage/ package',
@@ -270,6 +281,14 @@ export type CodePart = z.infer<typeof CodePartSchema>;
 export type CommandSpec = z.infer<typeof CommandSchema>;
 export type Parts = z.infer<typeof PartsSchema>;
 export type ExtensionPackage = z.infer<typeof PackageSchema>;
+
+function optionalSecretsDeclared(pkg: {
+  agentage: z.infer<typeof AgentageBaseSchema>;
+  agentageOptionalSecrets?: string[] | undefined;
+}): boolean {
+  const names = (pkg.agentage.secrets ?? []).map((s) => (typeof s === 'string' ? s : s.name));
+  return (pkg.agentageOptionalSecrets ?? []).every((n) => !isSharedKey(n) && names.includes(n));
+}
 
 function isOn(part: unknown): boolean {
   return part !== undefined && part !== false;

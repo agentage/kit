@@ -13,6 +13,7 @@ model: strong
 limits: { turns: 6, seconds: 60, credits: 2.5 }
 writes: none                   # later: { folders: [inbox/], max: 20, deletes: 0 }
 cite: true
+cloud: true
 input: { question: string }
 surface: { cli: true, panel: true, tool: false }
 # triggers: [{ cron: "7 6 * * *" }]
@@ -37,6 +38,7 @@ describe('parseAgentFile', () => {
       limits: { turns: 6, seconds: 60, credits: 2.5 },
       writes: 'none',
       cite: true,
+      cloud: true,
       input: { question: 'string' },
       surface: { cli: true, panel: true, tool: false },
       prompt: 'Search first.\n---\nGive the path of each note.',
@@ -50,6 +52,7 @@ describe('parseAgentFile', () => {
       model: 'balanced',
       limits: { turns: 12, seconds: 120, credits: 20 },
       cite: false,
+      cloud: false,
       writes: 'none',
       surface: { cli: true, panel: false, tool: false },
     });
@@ -61,6 +64,7 @@ describe('parseAgentFile', () => {
     ['tools: [search]', 'tools: https://x.test/mcp', 'tools: a list of tool names'],
     ['title: Ask', 'model: gpt', 'model: Invalid option'],
     ['title: Ask', 'triggers: none', 'Unrecognized key'],
+    ['title: Ask', 'title: Ask\ncloud: maybe', 'cloud: Invalid input'],
     ['title: Ask', 'limits: { turns: 0 }', 'limits.turns: Too small'],
     ['title: Ask', 'writes: all', 'writes: none, or'],
     ['Search.', '', 'has no prompt'],

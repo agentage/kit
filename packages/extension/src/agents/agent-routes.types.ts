@@ -17,6 +17,8 @@ export interface StartedRun {
 export interface EngineState {
   provider: string;
   ready: boolean;
+  // Why it is not ready, for a client to act on; `problem` is the same for a person.
+  code?: string;
   problem?: string;
 }
 
@@ -41,7 +43,7 @@ export interface AgentRoutesDeps<Caller> {
   agents: AgentsPort;
   // Gives the live events and the handle of a run, only after `runsOf` gave its record.
   runner: LiveRunner;
-  engine(): Promise<EngineState>;
+  engine(caller: Caller): Promise<EngineState>;
   // Names the caller of a request, or throws the refusal of one it does not know.
   callerOf(req: Request): Caller;
   // The runs that this caller may read.

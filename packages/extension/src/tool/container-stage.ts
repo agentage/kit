@@ -1,6 +1,7 @@
 import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { AGENTS_DIR } from '../agents/agent-file.js';
 import { OPENAPI_FILE } from '../discovery/openapi.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { hasStore, imageParts, migratesStore, usesGitFolder } from '../manifest/parts.js';
@@ -36,10 +37,11 @@ const shippedFrom =
     return !record && !/\.test\.|\.map$/.test(name);
   };
 
-// The one image carries all of dist/, the OpenAPI file and the migrations; seeds never ship.
+// The one image carries all of dist/, the OpenAPI file, the agent files and the migrations; seeds never ship.
 const containerPaths = async (dir: string, pkg: ExtensionPackage): Promise<string[]> => {
   const paths = ['package.json', 'dist'];
   if (await exists(join(dir, OPENAPI_FILE))) paths.push(OPENAPI_FILE);
+  if (await exists(join(dir, AGENTS_DIR))) paths.push(AGENTS_DIR);
   // A store, or a database of the data service: the migrate job posts the sets from the image.
   const migrates = migratesStore(pkg) || Object.keys(pkg.agentage.databases ?? {}).length > 0;
   if (migrates && (await exists(join(dir, 'migrations')))) paths.push('migrations');

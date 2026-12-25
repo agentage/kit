@@ -131,6 +131,7 @@ describe('container context', () => {
       'migrations/001-echoes.sql': 'create table echoes (id int);',
       'migrations/sqlite/lite/001-x.sql': 'create table x (id int);',
       'seeds/001.sql': 'insert into echoes values (1);',
+      'src/agents/ask.agent.md': '',
     };
     const dir = await packageDir(STORE_MANIFEST, files);
     const root = await stageContainer(dir, STORE_MANIFEST, dir);
@@ -139,6 +140,7 @@ describe('container context', () => {
       'migrations',
       'openapi.json',
       'package.json',
+      'src',
     ]);
     expect((await readdir(join(root, 'app', 'dist'))).sort()).toEqual(['api', 'lib']);
     expect(await readdir(join(root, 'app', 'migrations', 'sqlite', 'lite'))).toEqual(['001-x.sql']);

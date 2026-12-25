@@ -15,11 +15,11 @@ import {
 import { streamRun } from './agent-stream.js';
 
 const listOf =
-  <Caller>({ agents, engine }: AgentRoutesDeps<Caller>): RequestHandler =>
-  async ({ params }, res) => {
-    const { id } = parse(ExtensionParamsSchema, params);
+  <Caller>({ agents, engine, callerOf }: AgentRoutesDeps<Caller>): RequestHandler =>
+  async (req, res) => {
+    const { id } = parse(ExtensionParamsSchema, req.params);
     const rows = await agents.rows(id);
-    res.json(ok(rows, { engine: await engine() }));
+    res.json(ok(rows, { engine: await engine(callerOf(req)) }));
   };
 
 const startOf =

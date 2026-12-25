@@ -5,6 +5,7 @@ export {
   type GithubAppOptions,
   type GithubRequestOptions,
 } from './github/app.js';
+export { type AgentCaller, type AgentsRegistrar, type ServeAgents } from './api/agents-registry.js';
 export {
   type ApiContext,
   type ParamsOf,

@@ -110,6 +110,19 @@ The bodies, status codes, error codes and event stream are the same. The app tha
 - `keyScopeOf(caller)` separates the `Idempotency-Key` values of the callers. Keys are kept in this process for 10 minutes.
 - `historyOf(caller)` gives and keeps the turns of a session. `maxSeconds` can lower the `seconds` of a run, for example to the life of a token.
 
+### Serve the own agents
+
+On a cloud app host the service of the `api` part serves the runs of its own agents, after one call in `create`: `ctx.agents.serve({ engineOf, stateOf, runsOf, refuseStart?, maxSeconds?, maxLive? })`.
+The daemon runs the agents itself, so there the call does nothing. An image of one part does not serve them.
+
+- Each function gets the caller: `sub`, `scopes` and `secondsLeft` of the token. A read needs `<id>:read`; a start, an answer and a cancel need `<id>:write`.
+- `engineOf(agent, caller)` gives the engine and the model of one run. `stateOf(caller)` gives `meta.engine`. `runsOf(caller)` gives the store and the notes of this user only: the same ones at each call.
+- A tool call of a run has the checks of a `tools/call` over MCP. The tools, the store and the engine work as the caller until the run ends, so `ctx.db()` works in them.
+- A run ends after 240 seconds at most, and 20 seconds before its token ends. `maxSeconds` can only lower this.
+- The kit does not limit or keep the history of a `session` here, and it makes no work folder.
+
+A start is a 409 `AGENT_NOT_CLOUD` when the file has no `cloud: true`. It is a 401 `TOKEN_ENDS_SOON` under 30 seconds of token life. It is a 429 `TOO_MANY_RUNS` over `maxLive` (default 2) live runs. `refuseStart` adds its own refusals, for example a budget.
+
 ### The `data` rule
 
 The rule reads `migrations/*.sql` and `migrations/postgres/<name>/*.sql` (postgres), and `migrations/sqlite/<name>/*.sql` (SQLite), as text.

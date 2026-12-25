@@ -1,4 +1,6 @@
 import { type Express } from 'express';
+import { createAgentService } from '../agents/agent-service.js';
+import { type ServeAgents } from '../api/agents-registry.js';
 import { generatedOpenapi } from '../api/openapi-doc.js';
 import { type PartContext } from '../context/context.js';
 import { type RecordExtras } from '../discovery/discovery.js';
@@ -12,7 +14,7 @@ import { type ImagePartKind } from '../manifest/primitives.schema.js';
 import { createSpan } from '../log/span.js';
 import { mountWithConnector } from '../mcp/connector.js';
 import { type McpAppOptions } from '../mcp/mcp-app.js';
-import { createToolRegistry } from '../mcp/tools.js';
+import { createToolRegistry, type ToolEntry } from '../mcp/tools.js';
 import { mountApiRoutes, type PartAppBase } from '../server/app.js';
 import { mountApi } from '../server/api-routes.js';
 import { runLog } from '../worker/run-log.js';
@@ -32,6 +34,8 @@ export interface RunnerInput {
   mcpPaths?: string[];
   // A host with no token check: tools/list stays open whatever mcp.listing says.
   openListing?: boolean;
+  // Set where the api part serves its agents: the mcp part adds its tools, and a run calls them.
+  agentTools?: ToolEntry[];
 }
 
 // A part's routes for one app, and its jobs: start once every part is created, stop before the store closes.
@@ -51,6 +55,12 @@ export const callCreate = async <C>(
   ctx: C
 ): Promise<unknown> => (await loadCreate<C>(input.dir, input.pkg, part, input.importModule))(ctx);
 
+const agentsIn = ({ dir, pkg, base, agentTools: tools }: RunnerInput, serve?: ServeAgents) => {
+  const { log, tokenCheck } = base;
+  if (!serve || !tokenCheck || !tools) return undefined;
+  return createAgentService({ dir, pkg, log, tokenCheck, tools, serve });
+};
+
 const api = async (input: RunnerInput): Promise<PartMount> => {
   const ctx = input.ctx();
   const mounted = await mountApi(ctx, (api) => callCreate(input, 'api', api));
@@ -67,7 +77,12 @@ const api = async (input: RunnerInput): Promise<PartMount> => {
     rootRoutes,
   };
   const record = openapi ? { openapi: openapiPath(input.pkg.agentage.id) } : {};
-  return { mount: (app) => mountApiRoutes(app, options), record };
+  const agents = agentsIn(input, mounted.agents);
+  const mount = (app: Express) => {
+    mountApiRoutes(app, options);
+    if (agents) app.use(agents.routes);
+  };
+  return { mount, record, ...(agents && { stop: agents.stop }) };
 };
 
 const mcp = async (input: RunnerInput): Promise<PartMount> => {
@@ -75,6 +90,7 @@ const mcp = async (input: RunnerInput): Promise<PartMount> => {
   const ctx = input.ctx();
   const { tool, instructions, connector, connectorInfo, tools: registered, served } = registry;
   await callCreate(input, 'mcp', { ...ctx, tool, instructions, connector, connectorInfo });
+  input.agentTools?.push(...registered);
   const token = !input.openListing && ctx.settings['mcp.listing'] === 'token';
   const listing: McpAppOptions['listing'] = token ? 'token' : 'open';
   const paths = input.mcpPaths;

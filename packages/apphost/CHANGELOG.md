@@ -2,6 +2,11 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.14.15
+
+- `gateway.view` in `installation.json` names the extension that answers which sources and tools are on for a caller on `/mcp` (`docs/apphost.md`).
+- `/mcp` also serves the sources on core: a gateway source that is in `remotes` is called at core, and `accepts` of core must name its id (`docs/apphost.md`).
+
 ## 0.14.14
 
 - The `gateway` key of `installation.json` turns on `/mcp`: one MCP server with the tools of every source (`docs/apphost.md`). It needs `@agentage/extension` 0.30.16 or later.

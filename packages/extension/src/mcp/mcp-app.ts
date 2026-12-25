@@ -9,7 +9,7 @@ import { fail } from '../envelope/envelope.js';
 import { declaredType, printable } from '../log/who.js';
 import { BODY_LIMIT, createPartApp, resourceDocAt, type PartAppBase } from '../server/app.js';
 import { type ConnectorInfo } from './connector-info.js';
-import { MCP_CORS, METHOD_NOT_ALLOWED, PARSE_ERROR } from './mcp-http.js';
+import { MCP_CORS, messagesOf, METHOD_NOT_ALLOWED, PARSE_ERROR, parsed } from './mcp-http.js';
 import { authInfoOf, serverFactory } from './server.js';
 import { nameOf, type Instructions, type ToolEntry } from './tools.js';
 
@@ -29,22 +29,6 @@ export const MCP_PATH = '/mcp';
 
 // The endpoint of an extension on a host that runs many: the daemon routes it to its child.
 export const mcpPathOf = (id: string): string => `${MCP_PATH}/${id}`;
-
-const parsed = (body: Buffer): unknown => {
-  try {
-    return JSON.parse(body.toString('utf8')) as unknown;
-  } catch {
-    return undefined;
-  }
-};
-
-interface Message {
-  method?: unknown;
-  params?: { name?: unknown; clientInfo?: { name?: unknown } };
-}
-
-const messagesOf = (body: unknown): (Message | null)[] =>
-  (Array.isArray(body) ? body : [body]) as (Message | null)[];
 
 const isListing = (body: unknown): boolean =>
   messagesOf(body).some((message) => message?.method === 'tools/list');
@@ -111,11 +95,8 @@ const guard = async (options: McpAppOptions, req: Request, body: unknown, at: st
 const markRow = (options: McpAppOptions, req: Request, res: Response, body: unknown): void => {
   const messages = messagesOf(body);
   const scope = requestScope.getStore();
-  const id = options.pkg.agentage.id;
-  const known = (m: Message | null) =>
-    options.tools.some((t) => nameOf(id, t.name, options.bare) === m?.params?.name);
   // An unknown tool never reaches a handler, so it keeps its http row.
-  if (messages.some((m) => m?.method === 'tools/call' && known(m))) {
+  if (calledTools(options, body).some((tool) => tool)) {
     res.locals['toolCall'] = true;
     if (scope) scope.user_type = declaredType((name) => req.get(name)) ?? 'agent';
   }
@@ -128,7 +109,7 @@ const webRequest = (req: Request, body: Buffer): globalThis.Request => {
   for (const [key, value] of Object.entries(req.headers)) {
     if (typeof value === 'string') headers.set(key, value);
   }
-  return new globalThis.Request(`http://${req.get('host') ?? 'mcp'}/mcp`, {
+  return new globalThis.Request(`http://${req.get('host') ?? 'mcp'}${MCP_PATH}`, {
     method: 'POST',
     headers,
     body,
@@ -154,7 +135,7 @@ const handle =
   (handler: McpHttpHandler, options: McpAppOptions, at: string) =>
   async (req: Request, res: Response): Promise<void> => {
     const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-    const message = parsed(body);
+    const message = parsed(body.toString('utf8'));
     // The SDK reads a body again when given none (a BOM, say): it must only run what guard read.
     if (message === undefined) return void res.status(400).json(PARSE_ERROR);
     const caller = await guard(options, req, message, at);

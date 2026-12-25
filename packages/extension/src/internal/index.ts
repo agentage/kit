@@ -76,10 +76,8 @@ export {
 export { readManifest } from '../manifest/read-manifest.js';
 export {
   createGatewayHandler,
-  type GatewayHandler,
   type GatewayHandlerOptions,
   type GatewayListedTool,
-  type GatewayToolResult,
 } from '../mcp/gateway-handler.js';
 export { MCP_PATH, mcpPathOf, sendWebAnswer } from '../mcp/mcp-app.js';
 export { PROTOCOL_VERSIONS, type ProtocolVersion } from '../mcp/snapshot.js';

@@ -1,5 +1,5 @@
 import { type Express } from 'express';
-import { mountMcp, type McpAppOptions } from './mcp-app.js';
+import { MCP_PATH, mountMcp, type McpAppOptions } from './mcp-app.js';
 import { type ToolEntry } from './tools.js';
 
 // A shared cache must never hold what only one caller may see.
@@ -22,7 +22,7 @@ export const mountWithConnector = (
   mountMcp(app, own);
   if (connectors.length === 0) return;
   checkCache(options, connectors);
-  const paths = (options.paths ?? ['/mcp']).map((path) => path.replace(/^\/mcp/, '/connector'));
+  const paths = (options.paths ?? [MCP_PATH]).map((path) => path.replace(/^\/mcp/, '/connector'));
   const instructions = connectorInfo?.instructions;
   mountMcp(app, { ...options, tools: connectors, paths, bare: true, instructions });
 };

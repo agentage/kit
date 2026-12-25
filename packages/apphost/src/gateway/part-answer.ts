@@ -4,12 +4,8 @@ import { type IncomingMessage } from 'node:http';
 export type PartFailureKind =
   'timeout' | 'too_large' | 'refused' | 'bad_answer' | 'unreachable' | 'aborted';
 
-// status: the HTTP status of the part, when it sent one.
 export class PartError extends Error {
-  constructor(
-    readonly kind: PartFailureKind,
-    readonly status?: number
-  ) {
+  constructor(readonly kind: PartFailureKind) {
     super(kind);
   }
 }
@@ -36,7 +32,7 @@ async function* limited(res: IncomingMessage, maxBytes: number): AsyncGenerator<
   let received = 0;
   for await (const chunk of res as AsyncIterable<Buffer>) {
     received += chunk.length;
-    if (received > maxBytes) throw new PartError('too_large', res.statusCode);
+    if (received > maxBytes) throw new PartError('too_large');
     yield decoder.decode(chunk, { stream: true });
   }
 }
@@ -98,11 +94,11 @@ const isRpcError = (error: unknown): error is PartRpcError =>
   isObject(error) && typeof error['code'] === 'number' && typeof error['message'] === 'string';
 
 const messageOf = (answer: unknown, status: number): PartMessage => {
-  if (!isAnswer(answer)) throw new PartError('bad_answer', status);
+  if (!isAnswer(answer)) throw new PartError('bad_answer');
   const { error, result } = answer;
   if (isRpcError(error)) return { error };
   if (status === 200 && error === undefined && isObject(result)) return { result };
-  throw new PartError('bad_answer', status);
+  throw new PartError('bad_answer');
 };
 
 // The JSON-RPC answer of a part, checked only: what is in it stays as it was sent.
@@ -111,13 +107,13 @@ export const readPartAnswer = async (
   maxBytes: number
 ): Promise<PartMessage> => {
   const { statusCode: status = 0, headers } = res;
-  if (status === 401 || status === 403) throw new PartError('refused', status);
+  if (status === 401 || status === 403) throw new PartError('refused');
   const type = headers['content-type']?.split(';')[0]?.trim().toLowerCase() ?? '';
   const read = READERS.get(type);
   // An MCP endpoint does not move: a redirect is refused, whatever its body.
-  if (!read || (status >= 300 && status < 400)) throw new PartError('bad_answer', status);
+  if (!read || (status >= 300 && status < 400)) throw new PartError('bad_answer');
   const answer = await read(limited(res, maxBytes)).catch((err: unknown) => {
-    throw err instanceof SyntaxError ? new PartError('bad_answer', status) : err;
+    throw err instanceof SyntaxError ? new PartError('bad_answer') : err;
   });
   return messageOf(answer, status);
 };

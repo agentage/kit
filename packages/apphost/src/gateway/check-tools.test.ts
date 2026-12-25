@@ -56,6 +56,7 @@ it('the limits are those of the contract', () => {
   expect(GATEWAY_LIMITS).toEqual({
     nameChars: 64,
     listMs: 30_000,
+    listRetryMs: 5_000,
     callMs: 120_000,
     instructionsMs: 3_000,
     instructionsChars: 8_000,

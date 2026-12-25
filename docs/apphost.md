@@ -138,10 +138,11 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
   - The 401 names no scope, so a client asks the scopes of the document.
 - Each source gets only auth's 5 minute token of its own id, never the credential of the client. The router builds the headers to a source from zero.
 - `tools/list` merges the lists of the sources. A source that auth refuses for this caller, or that does not answer in 30 s, is left out. When no source answers, the list is an error.
+  - The router keeps a failed read for its caller for 5 s, so a silent source does not make each list take 30 s. A call to that source is still sent.
   - When a rate limit takes the token of a source away, the answer is a 429 `RATE_LIMITED` with `Retry-After`, never a shorter list. In a batch with a `tools/call` it is an error of the list alone.
   - One request to `/mcp` counts one hit of the limit of its client address, for any number of sources.
 - `initialize` and `server/discover` give the instructions of the sources that are on for the caller, each under a `# <id>` line, in the order of the ids.
-  - The router reads them with an `initialize` to each source (3 s at most) and keeps them as it keeps a list. A source with none, or with no answer, adds nothing.
+  - The router reads them with an `initialize` to each source (3 s at most) and keeps them as it keeps a list, but never a failed read. A source with none, or with no answer, adds nothing.
   - The limit is 8,000 characters in total. A source that goes over it is left out whole, with a warn line `mcp instructions left out`.
 - Each source gives only the tools that the token may call ([parts.md](parts.md) "Write the parts"), so a read token sees no write tool.
 - The router keeps the list of one source for one caller for at most 30 s. The key has the hash of the credential. No other caller gets that list. All kept lists are at most 32 MB as JSON: the oldest ones go first. The kept instructions and the kept views have the same limit each.

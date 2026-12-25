@@ -163,7 +163,10 @@ describe('the merged list', () => {
     expect(result).toMatchObject({ isError: true });
     expect(JSON.stringify(result)).toContain('beta gave no answer');
     beta.up.custom = works;
-    expect(await names()).toEqual(ALL);
+    // The failed list is kept for its caller for 5 s; a call does not wait for that.
+    expect(await names()).toEqual(['alpha_a', 'alpha_b']);
+    expect((await ask('tools/call', { name: 'beta_a' })).result).toMatchObject({ from: 'beta' });
+    expect(await names(OTHER)).toEqual(ALL);
     await host?.stop();
     const gamma = await partOf('gamma');
     const next = await start([alpha, gamma], (_input, id) => (id === 'gamma' ? 503 : 201));

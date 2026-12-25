@@ -21,11 +21,27 @@ describe('the kept list of one source for one caller', () => {
     expect(read).toHaveBeenCalledTimes(4);
   });
 
-  it('does not keep a failed read', async () => {
-    const lists = createSourceLists();
+  it('keeps a failed read 5 s from its end, so the next list does not wait for it', async () => {
+    let now = 0;
+    const lists = createSourceLists(() => now);
     const failure = { ok: false, kind: 'timeout' } as const;
-    expect(await lists('c1', 'alpha', async () => failure)).toEqual(failure);
-    expect(await lists('c1', 'alpha', async () => okOf('alpha_a'))).toMatchObject({ ok: true });
+    const fails = vi.fn(async () => ((now += 30_000), failure));
+    expect(await lists('c1', 'alpha', fails)).toEqual(failure);
+    now = 34_999;
+    expect(await lists('c1', 'alpha', fails)).toEqual(failure);
+    expect(fails).toHaveBeenCalledTimes(1);
+    const works = async () => okOf('alpha_a');
+    expect(await lists('c2', 'alpha', works)).toMatchObject({ ok: true });
+    now = 35_000;
+    expect(await lists('c1', 'alpha', works)).toMatchObject({ ok: true });
+  });
+
+  it('counts a failure in the total size', async () => {
+    const lists = createSourceLists(() => 0, 100);
+    const error = { code: -32000, message: 'x'.repeat(200) };
+    const fails = vi.fn(async () => ({ ok: false, kind: 'rpc_error', error }) as const);
+    for (let i = 0; i < 2; i++) await lists('c1', 'alpha', fails);
+    expect(fails).toHaveBeenCalledTimes(2);
   });
 
   it('drops the oldest lists over the total size, never one that is still read', async () => {

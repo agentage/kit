@@ -21,8 +21,12 @@ export type SourceLists = (
   read: () => Promise<PartResult<unknown[]>>
 ) => Promise<PartResult<CheckedTools>>;
 
-// The answer of one source for one caller, kept listMs; a failed read is not kept.
-export const createKeptAnswers = <T>(now = Date.now, maxBytes?: number): KeptAnswers<T> => {
+// The answer of one source for one caller, kept listMs; a failed one is kept failedMs from its end.
+export const createKeptAnswers = <T>(
+  now = Date.now,
+  maxBytes?: number,
+  failedMs = 0
+): KeptAnswers<T> => {
   const kept = createKeptMap<Kept<T>>(maxBytes);
   return (caller, id, read) => {
     const key = `${caller}:${id}`;
@@ -31,8 +35,9 @@ export const createKeptAnswers = <T>(now = Date.now, maxBytes?: number): KeptAns
     const ask = async (): Promise<PartResult<T>> => {
       const answer = await read();
       if (kept.get(key) !== entry) return answer;
-      if (answer.ok) kept.weigh(entry, answer.value);
-      else kept.drop(key);
+      if (!answer.ok) entry.until = now() + failedMs;
+      // A failure too: it can hold a long error text of the part.
+      kept.weigh(entry, answer.ok ? answer.value : answer);
       return answer;
     };
     const entry: Kept<T> = { until: now() + GATEWAY_LIMITS.listMs, answer: ask(), bytes: 0 };
@@ -42,7 +47,7 @@ export const createKeptAnswers = <T>(now = Date.now, maxBytes?: number): KeptAns
 };
 
 export const createSourceLists = (now = Date.now, maxBytes?: number): SourceLists => {
-  const kept = createKeptAnswers<CheckedTools>(now, maxBytes);
+  const kept = createKeptAnswers<CheckedTools>(now, maxBytes, GATEWAY_LIMITS.listRetryMs);
   return (caller, id, read) =>
     kept(caller, id, async () => {
       const answer = await read();

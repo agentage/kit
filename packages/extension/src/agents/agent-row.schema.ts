@@ -3,15 +3,16 @@ import { AgentFrontMatterSchema, MODEL_TIERS } from './agent-file.schema.js';
 
 const { name, title, description } = AgentFrontMatterSchema.shape;
 
-// What a list shows of one agent: never the prompt.
-export const AgentRowSchema = z.strictObject({
+// What a list shows of one agent: never the prompt. Not strict: a reader drops a key it does not know.
+export const AgentRowSchema = z.object({
   id: z.string().describe('`<extension id>/<name>`.'),
   name,
   title,
   description,
   tools: z.array(z.string()).describe('As `tools/list` names them: `<extension id>_<name>`.'),
   model: z.enum(MODEL_TIERS),
-  surface: z.strictObject({ cli: z.boolean(), panel: z.boolean(), tool: z.boolean() }),
+  writes: z.boolean().default(false).describe('The agent file has a write scope.'),
+  surface: z.object({ cli: z.boolean(), panel: z.boolean(), tool: z.boolean() }),
   hash: z
     .string()
     .regex(/^sha256:[0-9a-f]{64}$/)

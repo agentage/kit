@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { findAgent, readManifest } from '@agentage/extension/internal';
 import { agentRowsOf, withAgents } from './agent-rows.js';
 import { type Entry } from './supervisor.js';
 
@@ -50,6 +51,7 @@ describe('agentRowsOf: the agents of an installed or linked package', () => {
         description: 'Asks',
         tools: ['notes_search'],
         model: 'balanced',
+        writes: false,
         surface: { cli: true, panel: false, tool: false },
         hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) as string,
       },
@@ -61,6 +63,20 @@ describe('agentRowsOf: the agents of an installed or linked package', () => {
     await write('half', '---\nname: ha');
     await write('copy', agent('ask', 'A copy.'));
     expect((await agentRowsOf(entry())).map((row) => row.id)).toEqual(['notes/ask']);
+    const pkg = await readManifest(dir);
+    expect((await findAgent(dir, pkg, 'ask'))?.agent?.name).toBe('ask');
+    expect((await findAgent(dir, pkg, 'half'))?.error).toContain('needs front matter');
+    expect((await findAgent(dir, pkg, 'copy'))?.error).toBe('name ask is not the file name copy');
+    expect(await findAgent(dir, pkg, 'none')).toBeUndefined();
+  });
+
+  it('writes is true with a write scope', async () => {
+    const scoped = agent('ask', 'P.').replace(
+      'tools:',
+      'writes: { folders: [a/], max: 1 }\ntools:'
+    );
+    await write('ask', scoped);
+    expect((await agentRowsOf(entry()))[0]?.writes).toBe(true);
   });
 
   it('is empty with the key off, a disabled row, no folder or a broken manifest', async () => {

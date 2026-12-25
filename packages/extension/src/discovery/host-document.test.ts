@@ -53,7 +53,12 @@ describe('host document schema', () => {
     const agent = { ...ask, id: 'probe/ask', surface, hash: `sha256:${'a'.repeat(64)}` };
     expect(bad({ agents: [agent] })).toBe(false);
     expect(bad({ agents: [{ ...agent, id: 'other/ask' }] })).toBe(true);
-    expect(bad({ agents: [{ ...agent, prompt: 'x' }] })).toBe(true);
+    // A later key does not break a reader, and it goes no further.
+    const later = { ...doc, extensions: [{ ...probe, agents: [{ ...agent, prompt: 'x' }] }] };
+    expect(HostDocumentSchema.parse(later).extensions[0]?.agents?.[0]).toEqual({
+      ...agent,
+      writes: false,
+    });
     expect(bad({ state: 'gone' })).toBe(true);
     expect(bad({ expose: { app: 'internal' } })).toBe(true);
   });

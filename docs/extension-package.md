@@ -18,6 +18,7 @@ request scope: `currentCaller()` (internal) reads it, `runAsCaller()` sets it.
 A worker, a request with no token and startup code have no caller.
 The app kit fills the shell with four regions (`lead`, `side`, `nav`, `bottom`), `Popup`, `PanelTab`
 and eight port calls (`docs/build-an-extension.md`, "Fill the shell").
+`@agentage/extension/agents` has the ports and the events of an agent run ([tool.md](tool.md)).
 `@agentage/extension/logs` is the event line (`EventSchema`, `parseLine`, `createLogger`,
 `createEventsClient`, `KINDS`, `LEVELS`, `USER_TYPES`), built into the kit's own tarball.
 `@agentage/extension/core` is the one client of the core's services (see "The core client").

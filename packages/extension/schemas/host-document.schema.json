@@ -346,6 +346,11 @@
                     "strong"
                   ]
                 },
+                "writes": {
+                  "default": false,
+                  "description": "The agent file has a write scope.",
+                  "type": "boolean"
+                },
                 "surface": {
                   "type": "object",
                   "properties": {
@@ -363,8 +368,7 @@
                     "cli",
                     "panel",
                     "tool"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "hash": {
                   "type": "string",
@@ -381,8 +385,7 @@
                 "model",
                 "surface",
                 "hash"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "expose": {

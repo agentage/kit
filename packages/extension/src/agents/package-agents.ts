@@ -32,13 +32,27 @@ export const agentsOf = async (dir: string, pkg: ExtensionPackage): Promise<Agen
   );
 };
 
-const toolNames = (id: string, { tools }: AgentFile): string[] =>
+// One agent by name, with the reason when its file is there but cannot be used.
+export const findAgent = async (
+  dir: string,
+  pkg: ExtensionPackage,
+  name: string
+): Promise<AgentRead | undefined> => {
+  if (!pkg.agentage.parts.agents) return undefined;
+  const read = (await readAgents(dir)).find(({ file }) => isNamedAsFile(file, name));
+  if (!read?.agent || read.agent.name === name) return read;
+  return { file: read.file, error: `name ${read.agent.name} is not the file name ${name}` };
+};
+
+// The tools of an agent as `tools/list` names them: `{id}_{name}`.
+export const agentToolNames = (id: string, { tools }: AgentFile): string[] =>
   Object.entries(Array.isArray(tools) ? { [id]: tools } : tools).flatMap(([owner, names]) =>
     names.map((name) => prefixed(owner, name))
   );
 
 export const agentRowOf = (id: string, agent: AgentFile): AgentRow => {
   const { name, title, description, model, surface, hash } = agent;
-  const tools = toolNames(id, agent);
-  return { id: `${id}/${name}`, name, title, description, tools, model, surface, hash };
+  const writes = agent.writes !== 'none';
+  const tools = agentToolNames(id, agent);
+  return { id: `${id}/${name}`, name, title, description, tools, model, writes, surface, hash };
 };

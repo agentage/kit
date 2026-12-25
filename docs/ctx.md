@@ -49,6 +49,7 @@ The kit calls `create(ctx)` of a part and gives it one `ctx`. This page lists ea
 Every failure of `ctx.setting`, `ctx.secret` and `ctx.db` is a `SharedError` with one of these codes.
 The codes are the same on the cli, through the daemon and through the data service. A SQLite error keeps
 SQLite's own message and never holds a parameter value.
+Test an error with `isSharedError(err, 'UNAVAILABLE')` from `@agentage/extension`, not with `instanceof`: the host can load its own copy of the kit.
 
 | Code             | Cause                                                                                                                                                                                                                              |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,5 +1,6 @@
 import { DiscoveryDocumentSchema, type DiscoveryDocument } from './discovery.schema.js';
 import { ExtensionEntrySchema } from './host-document.schema.js';
+import { SHELL_API_IDS } from '../manifest/primitives.schema.js';
 import { type Served } from './route-table.js';
 import { SERVES_KINDS } from './served.schema.js';
 
@@ -23,7 +24,15 @@ export interface AnswerRow {
   enabled?: boolean;
 }
 
-// The fields of one extension document that the host document repeats as they are.
+type App = NonNullable<DiscoveryDocument['app']>;
+
+// The build checks app.shell too, but a container answers what it likes: the host drops it here.
+const appOf = (id: string, { shell, ...app }: App): App => ({
+  ...app,
+  ...(shell && (SHELL_API_IDS as readonly string[]).includes(id) && { shell }),
+});
+
+// The fields of one extension document that the host document repeats, app.shell by id only.
 export const entryOfDocument = (doc: DiscoveryDocument) => ({
   id: doc.id,
   version: doc.version,
@@ -34,7 +43,7 @@ export const entryOfDocument = (doc: DiscoveryDocument) => ({
   ...(doc.openapi && { openapi: doc.openapi }),
   ...(doc.icon && { icon: doc.icon }),
   ...(doc.color && { color: doc.color }),
-  ...(doc.app && { app: doc.app }),
+  ...(doc.app && { app: appOf(doc.id, doc.app) }),
 });
 
 const issuesOf = (error: { issues: { path: PropertyKey[]; message: string }[] }) =>

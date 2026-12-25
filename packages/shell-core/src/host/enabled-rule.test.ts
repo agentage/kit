@@ -20,7 +20,7 @@ describe('the rule of "on for this user"', () => {
     expect(isEnabled(row('memory'), { memory: false })).toBe(false);
     expect(isEnabled(row('marketplace', ['extensions']), { marketplace: false })).toBe(true);
     expect(isEnabled(row('marketplace'), { marketplace: false })).toBe(false);
-    expect(isEnabled(row('evil', ['extensions']), { evil: false })).toBe(false);
+    expect(isEnabled(row('store', ['extensions']), { store: false })).toBe(true);
     const rows = [row('a'), row('b'), row('marketplace', ['extensions'])];
     expect(visibleRows(rows, { a: false, marketplace: false }).map((r) => r.id)).toEqual([
       'b',

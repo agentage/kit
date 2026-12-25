@@ -17,13 +17,9 @@ export const enabledMapOf = (doc: PreferenceDocument | undefined): Record<string
   );
 };
 
-// The ids the manifest lets ask for app.shell (the kit's SHELL_API_IDS); a served row of another
-// id with the key gets nothing.
-const SHELL_API_IDS: readonly string[] = ['marketplace'];
-
-// The row of the app that manages the switches: app.shell extensions, on an id that may ask.
+// The row of the app that manages the switches. The host serves app.shell only for an id that may ask.
 export const managesSwitches = (row: RowWithApp): boolean =>
-  SHELL_API_IDS.includes(row.id) && row.app.shell?.includes('extensions') === true;
+  row.app.shell?.includes('extensions') === true;
 
 // No entry is on. The manager of the switches is never hidden, so a user cannot lock themselves
 // out of the place that turns the others on again.

@@ -1,4 +1,5 @@
 export { AGCID_HEADER, isAgcid } from '../agcid/header.js';
+export { AgentRowSchema, type AgentRow } from '../agents/agent-row.schema.js';
 export { CallerAnswerSchema, callerPath, type CallerAnswer } from '../auth/caller.schema.js';
 export {
   CloudDiscoveryDocumentSchema,

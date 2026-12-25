@@ -47,7 +47,12 @@ The seven rules:
 
 An agent file is `src/agents/<name>.agent.md`: YAML front matter, then the prompt. The kit checks these files; it does not run them.
 
-The `surface` rule refuses an agent file when:
+Set `parts.agents: true` in the manifest and add `src/agents` to the npm `files` list, so the published package has the files. The `surface` rule refuses:
+
+- the key with no agent file, and an agent file with no key;
+- a `files` list that leaves out `src/agents`.
+
+It also refuses an agent file when:
 
 - a tool is not in the committed `{id}.mcpc.json`;
 - a tool has no `readOnlyHint: true` in its annotations, and the file has no `writes` key or has `writes: none`;

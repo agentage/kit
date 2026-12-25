@@ -15,8 +15,13 @@ const CONTRACT = json({
 const agent = (tools: string, extra = '', name = 'ask') =>
   `---\nname: ${name}\ntitle: Ask\ndescription: Asks\ntools: ${tools}\n${extra}\n---\nSearch first.\n`;
 
-const checkOf = async (agents: Record<string, string>, contract: string | null = CONTRACT) => {
-  const manifest = { ...API_MANIFEST, agentage: { id: 'probe', parts: { store: 'postgres' } } };
+const checkOf = async (
+  agents: Record<string, string>,
+  contract: string | null = CONTRACT,
+  { on = true, files: shipped }: { on?: boolean; files?: string[] } = {}
+) => {
+  const parts = { store: 'postgres', agents: on };
+  const manifest = { ...API_MANIFEST, files: shipped, agentage: { id: 'probe', parts } };
   const files = Object.entries(agents).map(([name, text]) => [`src/agents/${name}`, text]);
   const dir = await tempPackage({
     'package.json': json(manifest),
@@ -55,6 +60,28 @@ describe('surface, the agent files', () => {
   it('takes a write tool with a write scope', async () => {
     const files = { 'ask.agent.md': agent('[write]', 'writes: { folders: [inbox/], max: 5 }') };
     expect((await checkOf(files)).conforms).toBe(true);
+  });
+
+  it('fails when the key and the files do not come together', async () => {
+    expect(await checkOf({})).toEqual(
+      refused('package.json parts.agents is on, but src/agents has no <name>.agent.md file')
+    );
+    expect(await checkOf({ 'ask.agent.md': agent('[search]') }, CONTRACT, { on: false })).toEqual(
+      refused('package.json src/agents has agent files: set parts.agents to true')
+    );
+    expect((await checkOf({}, CONTRACT, { on: false })).conforms).toBe(true);
+  });
+
+  it.each([
+    [['dist'], false],
+    [['dist', 'src/app', 'src/agents/ask.eval.yaml'], false],
+    [['dist', 'src/agents'], true],
+    [['./src/agents/*.agent.md'], true],
+    [['src/'], true],
+    [['src/**/*.md'], true],
+  ])('npm files %j ships the agents: %s', async (files, conforms) => {
+    const found = await checkOf({ 'ask.agent.md': agent('[search]') }, CONTRACT, { files });
+    expect(found.conforms).toBe(conforms);
   });
 
   it('fails on a map of tools', async () => {

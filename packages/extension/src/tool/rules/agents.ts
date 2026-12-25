@@ -1,12 +1,7 @@
 import { basename, join } from 'node:path';
-import {
-  AGENT_FILE_SUFFIX,
-  listAgentFiles,
-  readAgentFile,
-  type AgentFile,
-} from '../../agents/agent-file.js';
+import { AGENT_FILE_SUFFIX, type AgentFile } from '../../agents/agent-file.js';
 import { AGENT_LIMITS_MAX } from '../../agents/agent-file.schema.js';
-import { messageOf } from '../../log/log.js';
+import { isNamedAsFile, readAgents, type AgentRead } from '../../agents/package-agents.js';
 import { readJsonIfExists } from '../../manifest/read-manifest.js';
 import { type McpSnapshot } from '../../mcp/snapshot.js';
 import { prefixed } from '../../mcp/tools.js';
@@ -15,7 +10,6 @@ import { type CheckInput, type Finding } from '../check.js';
 // Tool name to read-only; a tool with no hint counts as a write tool, as in the MCP spec.
 type Tools = Map<string, boolean>;
 type Contract = { id: string; tools: Tools };
-type Read = { file: string; agent?: AgentFile; error?: string };
 
 const contractOf = async ({ dir, pkg }: CheckInput): Promise<Contract> => {
   const { id } = pkg.agentage;
@@ -46,28 +40,39 @@ const limitProblems = ({ limits }: AgentFile): string[] =>
       : []
   );
 
-const nameProblems = (file: string, { name }: AgentFile, all: Read[]): string[] => {
-  const expected = basename(file, AGENT_FILE_SUFFIX);
+const nameProblems = (file: string, { name }: AgentFile, all: AgentRead[]): string[] => {
   const others = all.filter((read) => read.file !== file && read.agent?.name === name);
   return [
-    ...(name === expected ? [] : [`name ${name} is not the file name ${expected}`]),
+    ...(isNamedAsFile(file, name)
+      ? []
+      : [`name ${name} is not the file name ${basename(file, AGENT_FILE_SUFFIX)}`]),
     ...others.map((read) => `name ${name} is also in ${read.file}`),
   ];
 };
 
-const read = async (dir: string, file: string): Promise<Read> =>
-  readAgentFile(dir, file).then(
-    (agent) => ({ file, agent }),
-    (err: unknown) => ({ file, error: messageOf(err) })
-  );
+// Entries of the npm `files` list that take src/agents with them.
+const SHIPS_AGENTS =
+  /^(?:\.?\/)?(?:\*.*|src(?:\/|\/\*.*)?|src\/agents(?:\/|\/\*.*|\/.+\.agent\.md)?)$/;
 
-// Each src/agents/<name>.agent.md against the committed tool list and the host limits.
+const partProblems = ({ pkg }: CheckInput, count: number): string[] => {
+  if (!pkg.agentage.parts.agents)
+    return count > 0 ? ['src/agents has agent files: set parts.agents to true'] : [];
+  if (count === 0) return ['parts.agents is on, but src/agents has no <name>.agent.md file'];
+  const { files } = pkg as { files?: unknown };
+  const ships = !Array.isArray(files) || files.some((entry) => SHIPS_AGENTS.test(String(entry)));
+  return ships ? [] : ['files has no src/agents: the published package would have no agents'];
+};
+
+// The key parts.agents, then each agent file against the committed tool list and the host limits.
 export const agentFindings = async (input: CheckInput): Promise<Finding[]> => {
-  const files = await listAgentFiles(input.dir);
-  if (files.length === 0) return [];
+  const all = await readAgents(input.dir);
+  const part = partProblems(input, all.length).map((problem) => ({
+    file: 'package.json',
+    problem,
+  }));
+  if (all.length === 0) return part;
   const contract = await contractOf(input);
-  const all = await Promise.all(files.map((file) => read(input.dir, file)));
-  return all.flatMap(({ file, agent, error }) => {
+  const found = all.flatMap(({ file, agent, error }) => {
     const problems = agent
       ? [
           ...nameProblems(file, agent, all),
@@ -77,4 +82,5 @@ export const agentFindings = async (input: CheckInput): Promise<Finding[]> => {
       : [error ?? 'cannot be read'];
     return problems.map((problem) => ({ file, problem }));
   });
+  return [...part, ...found];
 };

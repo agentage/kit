@@ -9,6 +9,7 @@ import {
   SERVES_KINDS,
   VersionSchema,
 } from '@agentage/extension/internal';
+import { agentRowsOf, withAgents } from './agent-rows.js';
 import { appRowOf, type AppRow } from './app-files.js';
 import { readDocument } from './document-read.js';
 import { type Entries } from './entries.js';
@@ -89,8 +90,9 @@ export const hostDocumentOf = async (entries: Entries, lastGood: LastGood, shell
   const all = [...entries.values()].filter((e) => VersionSchema.safeParse(e.version).success);
   const { document } = combineHost(await inputOf(all, lastGood, shell));
   const apps = await Promise.all(all.map(appRowOf));
+  const agents = await Promise.all(all.map(agentRowsOf));
   const extensions = document.extensions
-    .map((entry, i) => withAppRow(entry, apps[i]))
+    .map((entry, i) => withAgents(withAppRow(entry, apps[i]), agents[i]))
     .filter((entry) => entry.state === 'running' || entry.app);
   return HostDocumentSchema.parse({ ...document, extensions });
 };

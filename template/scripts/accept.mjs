@@ -14,6 +14,7 @@ const BIN = process.env.AGENTAGE_BIN || join(process.cwd(), 'node_modules', '.bi
 let started = false;
 let blocked = '';
 let failed = false;
+let running;
 
 // A .js bin can lack the execute bit, so node runs it.
 function command(args) {
@@ -33,7 +34,8 @@ async function cli(args, seconds = 120, env = ENV) {
   const fds = files.map((file) => fs.openSync(file, 'w'));
   const stdio = ['ignore', ...fds];
   const options = { env, stdio, timeout: seconds * 1000, killSignal: 'SIGKILL' };
-  const end = await finished(spawn(...command(args), options), seconds);
+  running = spawn(...command(args), options);
+  const end = await finished(running, seconds);
   fds.forEach((fd) => fs.closeSync(fd));
   const [out, err] = files.map((file) => fs.readFileSync(file, 'utf8'));
   return { ...end, out, err };
@@ -182,7 +184,11 @@ process.on('exit', () => {
   stopOwnDaemon();
   fs.rmSync(TMP, { recursive: true, force: true });
 });
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(130));
+for (const signal of ['SIGINT', 'SIGTERM'])
+  process.on(signal, () => {
+    running?.kill('SIGKILL');
+    process.exit(130);
+  });
 
 const { id } = JSON.parse(fs.readFileSync('package.json', 'utf8')).agentage;
 const refs = agentNames().map((name) => `${id}/${name}`);

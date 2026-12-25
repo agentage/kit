@@ -7,23 +7,26 @@ import {
 import type { SessionAccess } from './session-access.js';
 import type { ShellDeps } from './host.types.js';
 
-// Only a cloud host reaches the preferences of platform on core (a remote row of the host). The
-// daemon has no such route today (404 "platform is not installed"), so it is not asked.
+// Only a cloud host serves the preferences api. The daemon has no such route today, so it is not
+// asked.
 const READS_PREFERENCES = new Set(['cloud']);
 
 // One store per signed-in user and host kind: one read when the shell starts, none again on a
 // session read of the same user. Signed out or another kind: unavailable at once, no request.
 export const useShellPreferences = (
   deps: ShellDeps,
-  access: Pick<SessionAccess, 'state' | 'kind' | 'user'>
+  access: Pick<SessionAccess, 'state' | 'kind' | 'user' | 'preferences'>
 ): PreferencesStore | null => {
   const userId = access.user?.id ?? null;
   const reads = access.state === 'in' && !!access.kind && READS_PREFERENCES.has(access.kind);
+  const base = access.preferences;
   const pending = access.state === 'pending';
   const store = useMemo(
     () =>
-      pending ? null : createPreferences(deps.fetch, reads && userId ? 'pending' : 'unavailable'),
-    [deps, pending, reads, userId]
+      pending
+        ? null
+        : createPreferences(deps.fetch, reads && userId ? 'pending' : 'unavailable', base),
+    [deps, pending, reads, userId, base]
   );
   useEffect(() => void store?.load(), [store]);
   return store;

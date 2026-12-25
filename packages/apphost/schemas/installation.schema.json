@@ -52,6 +52,12 @@
           "description": "Reserved: the program accepts and ignores it.",
           "type": "string",
           "pattern": "^\\/"
+        },
+        "preferences": {
+          "description": "The path on this host where the shell reads and writes the user preferences.",
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^\\/api\\/([a-z][a-z0-9-]*)(\\/[a-z0-9_-]+)+$"
         }
       },
       "required": [

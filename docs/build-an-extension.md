@@ -232,7 +232,7 @@ export const Where = () => {
 
 ### Preferences
 
-The shell reads the preferences of the signed-in user once, when the page starts: one `GET /api/platform/preferences` (the extension `platform` on core, reached through the host). An app reads and writes only the document of its own extension id.
+The shell reads the preferences of the signed-in user once, when the page starts: one `GET` of the path that the host names in `/shell/session` (by default `/api/platform/preferences`). An app reads and writes only the document of its own extension id.
 
 ```tsx
 import { useAppPreferences } from '@agentage/extension/app';

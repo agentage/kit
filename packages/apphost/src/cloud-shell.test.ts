@@ -10,6 +10,7 @@ import {
 import {
   closeUpstreams,
   OWN,
+  SHELL_KEY,
   openFeed,
   startWithShell,
   type Started,
@@ -51,6 +52,17 @@ describe('the cloud session routes (L7 wired)', () => {
     expect(Object.keys(res.headers).filter((h) => h.startsWith('access-control-'))).toEqual([]);
     expect(exchangesOf(auth)).toEqual([]);
     expect(identityReadsOf(auth).map((c) => c.url)).toEqual(['/api/auth/get-session']);
+  });
+
+  it('names shell.preferences to a signed-in user only', async () => {
+    const preferences = '/api/platform/preferences';
+    const rows = { ...NO_ROWS, remotes: ['platform'], shell: { ...SHELL_KEY, preferences } };
+    const { fetcher } = fakeAuth();
+    host = await startWithShell(rows, { AGENTAGE_ISSUER: ISSUER }, { fetcher });
+    const signedIn = await host.call('/shell/session', { headers: PAGE });
+    expect(JSON.parse(signedIn.body)).toMatchObject({ user: USER, preferences });
+    const signedOut = JSON.parse((await host.call('/shell/session')).body) as object;
+    expect(Object.keys(signedOut).sort()).toEqual(['host', 'signIn', 'signOut', 'user']);
   });
 
   it('a host id auth does not know as an extension (400 at the exchange) still signs in', async () => {

@@ -21,6 +21,10 @@ The bin `agentage-apphost-cloud` runs a cloud app host. It reads `installation.j
 - `program.version` must be the version of this program, or the start is refused.
 - `shell` names a package only: `@agentage/shell-dashboard` (the default, also for the local daemon) or `@agentage/shell-docs`.
   - The program carries both, serves the shell version it carries and reports that version in the host document. A name the program does not carry is refused with the carried names.
+  - The optional key `shell.preferences` is the path of the preferences api on this host, such as `"/api/platform/preferences"`. The host sends it as `preferences` in `/shell/session` of a signed-in user, and the shell reads and writes there.
+  - With no key, `/shell/session` has no `preferences`, and the shell uses `/api/platform/preferences`.
+  - The path is `/api/<id>/<name>`: lowercase letters, digits, `-` and `_`, up to 128 characters. A scheme, a host, a dot, a query and a last slash are refused. The id is a remote, or a row with `expose.api: "public"`.
+  - A program before this key refuses the file. Set the key together with `program.version`, or after it.
   - A host with a shell and an app row with `expose.app: "public"` serves the shell page at `/{id}/*` to a signed-out visitor.
 - `primary` names the primary extension of the host. A host with a shell names at most one: the shell shows its app at `/` and `/<page>`, and its api part answers the files at `/` with the path kept. A root route of that api part (`ctx.rootRoute`, [parts.md](parts.md)) serves them. A host with no primary routes as before, and the local daemon takes no `primary`.
 

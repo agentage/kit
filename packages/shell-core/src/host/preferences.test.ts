@@ -197,6 +197,18 @@ describe('the preferences write', () => {
     expect(host.sent).toEqual([]);
   });
 
+  it('reads and writes at the path of the host', async () => {
+    const saved = () => json({ success: true, data: item('memory', { v: 2 }, '"m2"') });
+    const host = hostOf(listed, saved);
+    const prefs = createPreferences(host.fetchImpl, 'pending', '/api/account/prefs');
+    await prefs.load();
+    await prefs.save('memory', () => ({ v: 2 }));
+    expect(host.sent.map((s) => `${s.method} ${s.url}`)).toEqual([
+      'GET /api/account/prefs?limit=200',
+      'PUT /api/account/prefs/memory',
+    ]);
+  });
+
   it('a 412 with no details is a failure, not a blind replay', async () => {
     const { host, prefs } = await ready(() => json({ success: false }, 412));
     await expect(prefs.save('memory', () => ({}))).rejects.toMatchObject({ status: 412 });

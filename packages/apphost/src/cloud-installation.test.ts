@@ -31,6 +31,51 @@ describe('the remotes key', () => {
   });
 });
 
+describe('the shell.preferences key', () => {
+  const refusalsOf = (preferences: unknown) => {
+    const rows = [
+      { ...ROW, expose: { api: 'public' } },
+      { ...ROW, id: 'inner', expose: { api: 'internal' } },
+    ];
+    const shell = { package: '@agentage/shell-dashboard', preferences };
+    const remotes = [{ id: 'far', origin: '{core}' }];
+    return checkInstallation({ ...BASE, extensions: rows, remotes, shell }).refusals;
+  };
+
+  it.each([undefined, '/api/a/preferences', '/api/far/preferences', '/api/far/v1/user_prefs'])(
+    'takes %s',
+    (path) => expect(refusalsOf(path)).toEqual([])
+  );
+
+  it.each([
+    'https://a.test/api/a/x',
+    '//a.test/api/a/x',
+    'api/a/x',
+    '/shell/a/x',
+    '/api/a',
+    '/api/a/',
+    '/api/a/x/',
+    '/api/a/../x',
+    '/api/a/%2e%2e/x',
+    '/api/a/x?limit=1',
+    '/api/a/x#y',
+    '/api/a/x\n',
+    '/api/A/x',
+    `/api/a/${'x'.repeat(128)}`,
+    '',
+    null,
+    7,
+  ])('refuses %j', (path) => {
+    expect(refusalsOf(path)).toEqual([expect.stringMatching(/^installation\.json shell\.pref/)]);
+  });
+
+  it.each(['none', 'inner'])('refuses the id %s: no remote and no public api', (id) => {
+    expect(refusalsOf(`/api/${id}/x`)).toEqual([
+      `installation.json shell.preferences: ${id} is no remote and no row with a public api`,
+    ]);
+  });
+});
+
 describe('the gateway key', () => {
   const refusalsOf = (gateway: unknown) =>
     checkInstallation({ ...BASE, remotes: [{ id: 'far', origin: '{core}' }], gateway }).refusals;

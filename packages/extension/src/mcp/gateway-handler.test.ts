@@ -217,6 +217,38 @@ describe('gateway handler, transport', () => {
     expect(text).toContain('"code":-32601,"message":"Method not found"');
   });
 
+  it('refuses a batch of more than 8 calls before any of them runs', async () => {
+    const { handler, call } = gateway();
+    const batchOf = (n: number) => {
+      const ids = Array.from({ length: n }, (_, id) => id);
+      const batch = ids.map((id) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: CALL }));
+      return handler(requestOf('2025-11-25', '', {}, { body: JSON.stringify(batch) }));
+    };
+    const refused = await batchOf(9);
+    expect([refused.status, await refused.json()]).toMatchObject([
+      400,
+      { error: { code: -32600 } },
+    ]);
+    expect(call).not.toHaveBeenCalled();
+    await (await batchOf(8)).text();
+    expect(call).toHaveBeenCalledTimes(8);
+  });
+
+  it('logs a body that cannot be read', async () => {
+    const { handler, lines } = gateway();
+    const body = new ReadableStream({ pull: (c) => c.error(new Error('cut')) });
+    const init = { body, duplex: 'half' } as RequestInit;
+    expect((await handler(requestOf('2025-11-25', 'ping', {}, init))).status).toBe(400);
+    expect(lines).toMatchObject([{ level: 'warn', reason: 'cut' }]);
+  });
+
+  it('cuts a tool name of a request in the error log', async () => {
+    const call = async () => Promise.reject(new Error('boom'));
+    const { handler, lines } = gateway({ call });
+    await (await handler(requestOf(MODERN, 'tools/call', { name: 'n'.repeat(500) }))).text();
+    expect(lines[0]?.['agentage.where']).toBe('n'.repeat(64));
+  });
+
   it('stops a 2025 call when the answer stream is cancelled', async () => {
     let seen: AbortSignal | undefined;
     const { handler } = gateway({

@@ -1,3 +1,4 @@
+import { checkInstallation } from './cloud-rules.js';
 import { describe, expect, it } from 'vitest';
 import { CloudInstallationSchema } from './cloud-installation.js';
 
@@ -27,5 +28,27 @@ describe('the remotes key', () => {
     expect(remote([{ id: 'platform', origin: 'https://core.b.io' }]).success).toBe(false);
     expect(remote([{ id: 'platform', origin: '{core}', version: '1.0.0' }]).success).toBe(false);
     expect(remote([{ id: 'Platform', origin: '{core}' }]).success).toBe(false);
+  });
+});
+
+describe('the gateway key', () => {
+  const refusalsOf = (gateway: unknown) =>
+    checkInstallation({ ...BASE, remotes: [{ id: 'far', origin: '{core}' }], gateway }).refusals;
+
+  it.each([
+    ['a row and a remote', { enabled: true, sources: ['a', 'far'], view: 'a' }, []],
+    ['off', { enabled: false, sources: ['a'] }, []],
+    ['no source', { enabled: true, sources: [] }, [/gateway\.sources/]],
+    ['an unknown key', { enabled: true, sources: ['a'], more: 1 }, [/gateway/]],
+    [
+      'an unknown id',
+      { enabled: true, sources: ['b'] },
+      [/sources\[0\]: b is no row and no remote/],
+    ],
+    ['an id twice', { enabled: true, sources: ['a', 'a'] }, [/sources\[1\]: a is listed twice/]],
+  ])('%s', (_name, value, expected: RegExp[]) => {
+    const refusals = refusalsOf(value);
+    expect(refusals).toHaveLength(expected.length);
+    expected.forEach((pattern, i) => expect(refusals[i]).toMatch(pattern));
   });
 });

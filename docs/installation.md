@@ -59,6 +59,10 @@
 | `imports[].from`             | string                                        | required | The host that serves the widgets.                                                       |
 | `imports[].id`               | string                                        | required | The extension on that host.                                                             |
 | `imports[].widgets`          | list of string                                | required | The names of the widgets.                                                               |
+| `gateway`                    | object                                        |          | One MCP endpoint `/mcp` for the tools of many ids.                                      |
+| `gateway.enabled`            | boolean                                       | required | `true`: the host serves `/mcp`. `false`: as with no key.                                |
+| `gateway.sources`            | list (1 to 16) of string up to 48 characters  | required | The ids whose tools `/mcp` lists. Each one is a row or a remote.                        |
+| `gateway.view`               | string up to 48 characters                    |          | Reserved: the program accepts and ignores it.                                           |
 | `access`                     | object                                        |          | Keeps the host for one auth role.                                                       |
 | `access.role`                | `admin`                                       | required | The auth role that gets the host.                                                       |
 | `access.else`                | string                                        | required | The https page for any other signed-in user.                                            |
@@ -77,6 +81,7 @@ The start refuses a file that breaks one of these rules. `agentage-apphost-cloud
 | `primary`    | It names a row with `expose.app`, and the host has a `shell`. It is no first path segment that the host keeps, such as `api`.                                                                                           |
 | `remotes`    | An id is listed once and is no row, no `primary` and no reserved id.                                                                                                                                                    |
 | `accepts`    | An id is listed once and is a row.                                                                                                                                                                                      |
+| `gateway`    | An id in `sources` is listed once and is a row or a remote.                                                                                                                                                             |
 | `admin`      | The host has `access.role`.                                                                                                                                                                                             |
 
 The rules are in `cloud-rules.ts` of `packages/apphost/src`. The two `shell` rules are in `cloud-page.ts` (`servedShell`), which the start and `--check` both call.

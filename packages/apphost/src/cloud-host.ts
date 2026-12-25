@@ -84,6 +84,9 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     throw new Error(
       `${env.installationFile}: accepts needs AGENTAGE_EXCHANGE_ALL=1 and AGENTAGE_ISSUER`
     );
+  const gateway = files.installation.gateway;
+  if (gateway?.enabled && env.issuer === null)
+    throw new Error(`${env.installationFile}: gateway needs a sign-in service (AGENTAGE_ISSUER)`);
   const remote = remoteOf(files.installation, env);
   const entries = entriesOf(files);
   // The discovery is made below; the feed reads it only once a page connects.
@@ -135,6 +138,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     shell,
     access: installation.access,
     remote,
+    ...(gateway?.enabled && { sources: gateway.sources }),
     fetcher: o.fetcher,
   };
 };

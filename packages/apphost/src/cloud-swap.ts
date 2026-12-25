@@ -34,17 +34,20 @@ export const jtiOf = (token: string): string | undefined => {
   }
 };
 
+// at: the path of the protected resource, '' for the origin.
+export const bearerAt = (own: string, at: string) =>
+  `Bearer resource_metadata="${own}/.well-known/oauth-protected-resource${at}"`;
+
 // The WWW-Authenticate a part sends itself (kit verify-token.ts, api/files.ts).
 const challengeOf = (own: string, { part, id }: SwapTarget) => {
   if (part === 'files') return 'Basic realm="agentage"';
-  const at = part === 'api' ? '' : `/${part}/${id}`;
-  return `Bearer resource_metadata="${own}/.well-known/oauth-protected-resource${at}"`;
+  return bearerAt(own, part === 'api' ? '' : `/${part}/${id}`);
 };
 
-const unauthorized = (own: string, target: SwapTarget) =>
-  fail('UNAUTHORIZED', 'Invalid token', {
-    headers: { ...CORS, 'WWW-Authenticate': challengeOf(own, target) },
-  });
+export const refusedWith = (challenge: string, message = 'Invalid token') =>
+  fail('UNAUTHORIZED', message, { headers: { ...CORS, 'WWW-Authenticate': challenge } });
+
+const unauthorized = (own: string, target: SwapTarget) => refusedWith(challengeOf(own, target));
 
 const kindOf = (token: string, basic: boolean): InputKind | undefined => {
   if (!VISIBLE.test(token) || jtiOf(token)?.startsWith('xt_')) return undefined;

@@ -99,6 +99,19 @@ An id must be a row of the host and is listed once (the start and `--check` refu
 - The threat it stops: an exchange token that leaked from a part (any host that runs the same id, for example a test host) replayed on core for its last 300 s. Only the ids core grants take it, and never an actor token, which auth mints for a worker that runs untrusted code and is for the data service only.
 - An older program refuses the key (the schema is strict) and refuses an installation whose `program.version` is not its own: release the program first, then write `program.version` and `accepts` in one change.
 
+### One MCP endpoint for many ids (`gateway`)
+
+`"gateway": { "enabled": true, "sources": ["memory"] }` turns on `/mcp`: one MCP server with the tools of every source. With no key, or with `enabled: false`, `/mcp` is a 404. `/mcp/{id}` does not change.
+
+- A source is a row or a remote of the host. A row needs a public `mcp` part. The router does not call a remote yet, so it is left out. The start refuses the key without a sign-in service (`AGENTAGE_ISSUER`). On a host with `access`, a bearer gets the 403 of that key on `/mcp` too.
+- `POST` needs an `Authorization` header; a cookie is no credential here. None, or one that auth refuses, is a 401. Its `WWW-Authenticate` names `/.well-known/oauth-protected-resource/mcp`, which the router serves.
+- Each source gets only auth's 5 minute token of its own id, never the credential of the client. The router builds the headers to a source from zero.
+- `tools/list` merges the lists of the sources. A source that auth refuses for this caller, or that does not answer in 30 s, is left out. When no source answers, the list is an error.
+- The router keeps the list of one source for one caller for at most 30 s. The key has the hash of the credential. No other caller gets that list.
+- `tools/call` goes to the source of the tool, one time, with a limit of 120 s and an answer of at most 4 MB. A failure is a result with `isError`. A tool that is not in the list of the caller is an unknown tool.
+- A body over 1 MB is a 413. A batch with more than 8 calls is a 400.
+- Log: one event `mcp.gateway.call` per call, with the tool, the source, the outcome, the duration and the sizes. It has no arguments and no token.
+
 ## Exchange of every credential (`AGENTAGE_EXCHANGE_ALL`)
 
 `AGENTAGE_EXCHANGE_ALL=1` turns it on; unset or `0` keeps today's rules (only a session cookie or a desktop bearer on `/api/{id}/*` is exchanged, a PAT and git Basic pass as sent). Any other value refuses the start. With it on, the router forwards to a part only `Authorization: Bearer aga_<xt>`: auth's 5 minute token (`jti` `xt_`) of that one id, from `POST /account/extension-token`.

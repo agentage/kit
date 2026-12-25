@@ -68,7 +68,7 @@ export {
   type GatewayListedTool,
   type GatewayToolResult,
 } from '../mcp/gateway-handler.js';
-export { MCP_PATH, mcpPathOf } from '../mcp/mcp-app.js';
+export { MCP_PATH, mcpPathOf, sendWebAnswer } from '../mcp/mcp-app.js';
 export { PROTOCOL_VERSIONS, type ProtocolVersion } from '../mcp/snapshot.js';
 export {
   databaseFile,

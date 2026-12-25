@@ -57,6 +57,23 @@ describe('a run on the daemon', () => {
     });
   });
 
+  it('goes on when the client leaves the stream', async () => {
+    const { send, dir } = await daemonWith('fake-loop');
+    await writeAgent(dir, 'ask', agentText('ask').replace('turns: 2', 'turns: 50'));
+    const key = { 'idempotency-key': 'left' };
+    const res = await send(RUNS, { ...INPUT, stream: true }, key);
+    const reader = res.body?.getReader();
+    expect(new TextDecoder().decode((await reader?.read())?.value)).toContain('run.started');
+    await reader?.cancel();
+    const again = await send(RUNS, { ...INPUT, stream: true }, key);
+    const events = eventsOf(await again.text());
+    expect(events.filter(({ event }) => event === 'run.started')).toHaveLength(1);
+    expect(events.at(-1)).toMatchObject({
+      event: 'run.expired',
+      data: { limit: 'turns', usage: { turns: 50 } },
+    });
+  });
+
   it('answers 201 with the run; the same key gives the same run, another key a new one', async () => {
     const { send } = await daemonWith('fake');
     const start = async (key: string) => {

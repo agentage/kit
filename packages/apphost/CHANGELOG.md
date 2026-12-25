@@ -2,6 +2,18 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.14.16
+
+- The daemon runs the agents of an extension: `/agent/{id}` lists them, and the run paths start, stream, list, read, answer and cancel a run (`docs/daemon.md`). It needs `@agentage/extension` 0.30.18 or later.
+- The engine of a run is the Copilot SDK by default; `AGENTAGE_AGENT_ENGINE` sets `own-key` or `local` (`docs/environment.md`). The SDK is an optional package that the daemon looks up at each start.
+- Run records are files under `<config>/runs/`, so the run lists stay after a restart. Each run has its own work folder, removed when the engine has stopped.
+- A run with a `session` gets the earlier turns of that session, from the records on the machine (`docs/daemon.md`).
+- The detail of a run says why the run ended (`error`, `message`, `limit`) and has `sources`, the notes that the answer cites.
+- A failed sign-in of a run names its cause and a next step. When the SDK finds no account at the start, the daemon starts the run once more after 3 seconds.
+- `meta.engine` of `/agent/{id}` says that the SDK is absent after its folder is removed.
+- The daemon sends the cli version header to core.
+- The router of a cloud host refuses a credential that is on the revoked list of auth, on every path where it swaps the credential (`docs/apphost.md`).
+
 ## 0.14.15
 
 - `gateway.view` in `installation.json` names the extension that answers which sources and tools are on for a caller on `/mcp` (`docs/apphost.md`).

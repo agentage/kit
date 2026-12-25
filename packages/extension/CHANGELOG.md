@@ -2,6 +2,17 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.18
+
+- `runner.start(spec, run?)` takes a run id that `newRunId()` made before the start, and a `RunHandle` can have `stopped`, which settles when the engine process is gone (`docs/tool.md`).
+- The runner keeps an empty message of a failed engine result and ends a run with one final event in each edge case.
+- `RunSpec.history` gives an engine the earlier turns of a session, and `sourcesOf` lists the note paths of an answer with the ones that the run read (`docs/tool.md`).
+- A run reports no more turns than its limit: the turn that the limit stops is not counted in `usage`.
+- An MCP part lists only the tools that the token may call, so a read token sees no write tool (`docs/parts.md`).
+- A host serves `description` of the package and of each tool, and the host document repeats them (`docs/part-image.md`). A host program on an older kit refuses such a document: release the program first, then the extensions.
+- The contracts hold the answers and files of the local daemon and the discovery document of a site (`docs/extension-package.md`).
+- `isSharedError(err, code)` tests an error of the kit when the host loads its own copy (`docs/ctx.md`).
+
 ## 0.30.17
 
 - The events, ports and run store of an agent run are exported for a runner.

@@ -193,7 +193,7 @@ describe('a call', () => {
     expect(lines.join('')).not.toContain(PAT.slice(4));
   });
 
-  it.each(['alpha_none', 'gamma_a', 'alpha', '__proto___a', `alpha_${'x'.repeat(200)}`])(
+  it.each(['gamma_a', 'alpha', '__proto___a', `alpha_${'x'.repeat(200)}`])(
     'of the unknown tool %s reaches no part',
     async (name) => {
       const alpha = await partOf('alpha');
@@ -204,6 +204,24 @@ describe('a call', () => {
       expect(String(events()[0]?.['gen_ai.tool.name']).length).toBeLessThanOrEqual(64);
     }
   );
+
+  it('of a tool the part left off the list gets the answer of the part', async () => {
+    const alpha = await partOf('alpha', (call, res) => {
+      if (call.params['name'] !== 'alpha_wipe') return { error: { code: -32602, message: 'm' } };
+      return void res.writeHead(403, { 'content-type': 'application/json' }).end('{}');
+    });
+    const { ask, names, events } = await start([alpha]);
+    expect(await names()).not.toContain('alpha_wipe');
+    const text = 'alpha refused the call.';
+    expect((await ask('tools/call', { name: 'alpha_wipe' })).result).toEqual({
+      isError: true,
+      content: [{ type: 'text', text }],
+    });
+    const name = 'alpha_none';
+    const { error } = await ask('tools/call', { name });
+    expect(error).toEqual({ code: -32602, message: `Tool ${name} not found` });
+    expect(events().map((e) => e['agentage.outcome'])).toEqual(['refused', 'unknown_tool']);
+  });
 
   const status =
     (code: number): Reply =>
@@ -305,7 +323,7 @@ describe('the view of a caller', () => {
     const { names, ask, alpha, beta, asked } = await startWithView(() => view);
     expect(await names()).toEqual(['beta_a']);
     const unknown = async (name: string) => (await ask('tools/call', { name })).error;
-    for (const name of ['beta_b', 'beta_none', 'alpha_a'])
+    for (const name of ['beta_b', 'alpha_a'])
       expect(await unknown(name)).toEqual({ code: -32602, message: `Tool ${name} not found` });
     expect([alpha.calls.length, beta.called().length]).toEqual([0, 0]);
     expect((await ask('tools/call', { name: 'beta_a' })).result).toMatchObject({ from: 'beta' });

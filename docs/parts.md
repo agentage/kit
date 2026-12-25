@@ -23,6 +23,8 @@ export function create(ctx: McpContext) {
     { description, input: z.object({ msg: z.string() }), output: z.object({ msg: z.string() }) },
     async ({ msg }, caller) => ({ msg: `pong ${msg}` })
   );
+  // scope: public, read (when left out), write or admin. tools/list with a token of this extension
+  // has only the tools that the token may call; an open list with no such token has every tool.
   // Optional: title, annotations (hints) and output; instructions as a text or per caller.
   // The text is the JSON of the output; toolResult(markdown, { structured }) sends own text,
   // toolResult(text, { isError: true }) a tool error of that text only.

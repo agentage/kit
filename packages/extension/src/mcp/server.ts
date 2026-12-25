@@ -1,7 +1,8 @@
 import { McpServer, type AuthInfo, type McpRequestContext } from '@modelcontextprotocol/server';
 import { agcidOf } from '../agcid/agcid.js';
 import { runAsCaller } from '../auth/caller-scope.js';
-import { wideFieldsOf, type Caller } from '../auth/token-check.js';
+import { isWide, wideFieldsOf, type Caller } from '../auth/token-check.js';
+import { grants } from '../auth/verify-token.js';
 import { currentAgcid } from '../agcid/current.js';
 import { fail, isFailure, type Failure } from '../envelope/envelope.js';
 import { type Log } from '../log/log.js';
@@ -140,8 +141,12 @@ const textOf = async (
   }
 };
 
-// The SDK builds tools/list itself and hints only the 2026 era: each era gets the hint here.
-const hintList = (server: McpServer, hint: CacheHint) => {
+interface ToolList {
+  tools: { name: string }[];
+}
+
+// The SDK builds tools/list itself, and hints only the 2026 era: each era is changed here.
+const changeList = (server: McpServer, change: (list: ToolList) => object) => {
   type Set = (method: string, handler: (...args: unknown[]) => unknown) => void;
   const inner = server.server as unknown as { setRequestHandler: Set };
   const set = inner.setRequestHandler.bind(inner);
@@ -149,7 +154,7 @@ const hintList = (server: McpServer, hint: CacheHint) => {
     set(
       method,
       method === 'tools/list'
-        ? async (...args) => hintedList((await handler(...args)) as object, hint)
+        ? async (...args) => change((await handler(...args)) as ToolList)
         : handler
     );
 };
@@ -161,6 +166,20 @@ const implementationOf = ({ id, version, info }: ServerIdentity) => ({
   ...(info?.websiteUrl && { websiteUrl: info.websiteUrl }),
 });
 
+// The rule of the guard for a tools/call. No caller (no token, or no token check): every tool.
+const mayCall = (id: string, caller: Caller | null, { scope = 'read' }: ToolEntry['spec']) =>
+  !caller || isWide(caller) || scope === 'public' || grants(caller.scopes.join(' '), id, scope);
+
+// A tool the caller may not call is off the list only: a call of it is refused before, by the guard.
+const cutList = (server: McpServer, hidden: ReadonlySet<string>, hint?: CacheHint) => {
+  if (hidden.size === 0 && !hint) return;
+  const own = hint && hidden.size > 0 ? { ...hint, cacheScope: 'private' as const } : hint;
+  changeList(server, (list) => {
+    const cut = { ...list, tools: list.tools.filter(({ name }) => !hidden.has(name)) };
+    return own ? hintedList(cut, own) : cut;
+  });
+};
+
 // One fresh server per request (stateless); serverInfo agentage-{id} at the package version.
 export const serverFactory =
   (identity: ServerIdentity, tools: ToolEntry[], log: Log, instructions?: Instructions) =>
@@ -170,7 +189,9 @@ export const serverFactory =
     const server = new McpServer(implementationOf(identity), {
       instructions: await textOf(instructions, ctx, log),
     });
-    if (list) hintList(server, list);
+    const closed = tools.filter(({ spec }) => !mayCall(identity.id, caller, spec));
+    const hidden = new Set(closed.map(({ name }) => nameOf(identity.id, name, identity.bare)));
+    cutList(server, hidden, list);
     for (const entry of tools) {
       const tool = nameOf(identity.id, entry.name, identity.bare);
       server.registerTool(

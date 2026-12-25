@@ -3,6 +3,7 @@ import { type Express, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { isAudience } from '../auth/part-auth.js';
 import { type Env } from '../runtime/build-info.js';
+import { analyticsOf } from '../server/analytics.js';
 import { createPartApp, type PartAppBase } from '../server/app.js';
 import { siteScriptHashes } from './inline-hashes.js';
 import { NOT_FOUND_PATHS, notFoundOf } from './not-found.js';
@@ -94,6 +95,7 @@ export const createPagesApp = (options: PagesAppOptions): Express => {
   const site = SiteSchema.parse(options.site);
   const hashes = siteScriptHashes(site);
   const platform = options.platform ?? [];
+  const analytics = analyticsOf(options.pkg);
   const notFound = notFoundOf(site);
   // The hashes of the entry that answers (also under a /* key), else the not-found page's.
   const keyOf = (path: string) =>
@@ -101,7 +103,12 @@ export const createPagesApp = (options: PagesAppOptions): Express => {
   const scripts = (req: IncomingMessage) => {
     // The raw path, as `serve` reads it: no dot segment resolved.
     const key = keyOf((req.url ?? '/').split('?')[0] ?? '/');
-    return ["'self'", ...platform, ...((key && hashes.get(key)) ?? [])].join(' ');
+    return [
+      "'self'",
+      ...platform,
+      ...(analytics?.script ?? []),
+      ...((key && hashes.get(key)) ?? []),
+    ].join(' ');
   };
   return createPartApp({
     ...options,
@@ -110,7 +117,8 @@ export const createPagesApp = (options: PagesAppOptions): Express => {
       contentSecurityPolicy: {
         directives: {
           scriptSrc: [scripts],
-          connectSrc: ["'self'", ...(options.platform ?? [])],
+          connectSrc: ["'self'", ...platform, ...(analytics?.connect ?? [])],
+          ...(analytics && { imgSrc: ["'self'", 'data:', ...analytics.img] }),
           upgradeInsecureRequests: null,
         },
       },

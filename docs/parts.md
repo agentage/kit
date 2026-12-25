@@ -105,9 +105,23 @@ The pages part maps each path to a page:
 - A key that ends in `/*` covers every path under it. The rest of the path and the query are added
   to the target URL.
 - A redirect target is an http(s) URL with a path and no query. Under a `/*` key it ends in `/`.
+- `"analytics": "ga4"` in the manifest opens the policy for Google Analytics 4 ("Analytics" below).
 - Any other path answers status 404 with a not-found page, `no-store` and `noindex`, with no work in the extension.
   A site ships its own page as the key `/404` (a static export's `404.html` or `404/index.html`); else the kit's
   page says "Page not found" and links to `/`. `/404` and `/404.html` answer 404 too.
+
+### Analytics
+
+The security policy of a pages or api part allows no analytics provider. The manifest key `analytics` names a preset:
+
+```json
+"agentage": { "id": "site", "parts": { "pages": true }, "analytics": "ga4" }
+```
+
+- `ga4` adds the sources of Google Analytics 4 without its ads features: `script-src`, `connect-src` and `img-src`.
+- The kit owns the list. A manifest cannot name a host.
+- Put the start code of the tag in a script file of the site. Inline code that a script adds in the browser has no hash, and an api part has no inline hashes at all.
+- The provider runs code in the page. Do not use the key on a page with a session without a review.
 
 The ui part is a `widgets` map on [`@agentage/widget`](../packages/widget).
 

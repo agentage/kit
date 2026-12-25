@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { missingSdk } from '../test-support/copilot-run.js';
@@ -27,4 +27,15 @@ it('an SDK that is there but does not load is not reported as absent', async () 
   const configDir = await tempConfigDir();
   await install(configDir, "require('koffi-none');");
   await expect(hostSdk(configDir, missingSdk)()).rejects.toThrow("'koffi-none'");
+});
+
+it('an SDK whose folder was removed after a load is absent until it is installed again', async () => {
+  const configDir = await tempConfigDir();
+  const load = hostSdk(configDir, missingSdk);
+  await install(configDir, "exports.CopilotClient = 'own';");
+  await load();
+  await rm(join(configDir, 'agents/sdk'), { recursive: true });
+  await expect(load()).rejects.toThrow('npm install @microsoft/copilot-sdk@2.0.16 --prefix');
+  await install(configDir, "exports.CopilotClient = 'own';");
+  expect(await load()).toEqual({ CopilotClient: 'own' });
 });

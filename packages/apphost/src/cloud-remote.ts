@@ -6,7 +6,7 @@ import { AGCID_HEADER } from '@agentage/extension/contracts';
 import { fail } from '@agentage/extension/internal';
 import { type CloudEnv } from './cloud-env.js';
 import { type CloudInstallation } from './cloud-installation.js';
-import { badGateway, pathLeaves } from './cloud-proxy.js';
+import { badGateway, clientHeaders, pathLeaves } from './cloud-proxy.js';
 import { type CloudSession } from './cloud-session.js';
 import { clock, mark, withTiming } from './server-timing.js';
 
@@ -18,7 +18,7 @@ export interface Remote {
 
 export const FORWARD_MS = 10_000;
 export const BODY_CAP = 1_000_000;
-// Only these go to core beside the token and the agcid: no cookie, no client address, no Origin.
+// Only these go to core beside the token, the agcid and the cli version: no cookie, no client address, no Origin.
 const SENT = ['accept', 'content-type', 'if-match', 'if-none-match', 'cache-control'];
 const ANSWERED = [
   'content-type',
@@ -76,6 +76,7 @@ const headersOf = async (req: Request, id: string, session: CloudSession, agcid:
   const { authorization } = await session.forward(req, { id, part: 'api' });
   return {
     ...sentOf(req.headers),
+    ...clientHeaders(req.headers),
     // fetch would decode a compressed answer and keep its content-encoding.
     'accept-encoding': 'identity',
     ...(typeof agcid === 'string' && { [AGCID_HEADER]: agcid }),

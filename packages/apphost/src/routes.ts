@@ -8,6 +8,8 @@ import {
   localOnly,
 } from '@agentage/extension/internal';
 import { ownAppOnly } from './app-header.js';
+import { agentRoutes } from './agent-routes.js';
+import { type AgentRuns } from './agent-runs.js';
 import { appRoutes } from './app-files.js';
 import { isAppReload, reloadApp } from './app-reload.js';
 import { addExtension } from './add.js';
@@ -111,13 +113,14 @@ const hostRoutes = (
   valuesRoutes(app, json, { deps, entries, queued: runner(deps, info, deps.pending), events });
 };
 
-// C5 and C1: /health, discovery, /host/* (host token); /api, /mcp, /connector, /files of {id} to the child; S1.2 the shell and /app.
+// C5 and C1: /health, discovery, /host/* (host token); /api, /mcp, /connector, /files of {id} to the child; /agent; S1.2 the shell and /app.
 export const daemonApp = (
   deps: SupervisorDeps,
   entries: Entries,
   port: () => number,
   info: DaemonInfo,
   hostToken: string,
+  agents: AgentRuns,
   events: ShellEvents = shellEvents()
 ): Express => {
   const app = express();
@@ -130,6 +133,7 @@ export const daemonApp = (
   app.use('/mcp/:id', mcp, proxy);
   app.use('/connector/:id', ownAppOnly, mcp, proxy);
   app.use('/files/:id', ownAppOnly, api, proxy);
+  app.use(agentRoutes(entries, agents));
   healthRoutes(app, deps, entries, info);
   app.use('/host', requireHostToken(hostToken));
   hostRoutes(app, deps, entries, info, events);

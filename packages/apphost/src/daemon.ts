@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { closeNow, createLog, listen, processExecutor } from '@agentage/extension/internal';
+import { type AgentRuns, createAgentRuns } from './agent-runs.js';
 import { forkLaunch, type Launch } from './child.js';
 import { childRunner } from './runner.js';
 import { type CliUser, syncCliUser, watchCliUser } from './cli-user-watch.js';
@@ -88,10 +89,18 @@ const boot = async (deps: SupervisorDeps, entries: Entries): Promise<void> => {
   for (const entry of refused) await startEntry(deps, entry);
 };
 
-const stopper = (server: Server, entries: Entries, deps: SupervisorDeps, life: AbortController) => {
+interface Running {
+  server: Server;
+  entries: Entries;
+  agents: AgentRuns;
+  life: AbortController;
+}
+
+const stopper = (deps: SupervisorDeps, { server, entries, agents, life }: Running) => {
   let stopped: Promise<void> | undefined;
   const stop = async () => {
     life.abort();
+    await agents.stop();
     await Promise.all([...entries.values()].map((entry) => halt(entry, deps.drainMs)));
     await stopAll(deps.stopping);
     await deps.broker?.close();
@@ -169,10 +178,11 @@ export const startDaemon = async (opts: DaemonOptions, launch: Launch): Promise<
   const info = { ...launchMarks(launch), ...self, ...file, ...shell };
   const hostToken = newHostToken();
   const events = shellEvents();
-  const app = daemonApp(deps, entries, () => port, info, hostToken, events);
+  const agents = createAgentRuns({ deps, entries, hostToken });
+  const app = daemonApp(deps, entries, () => port, info, hostToken, agents, events);
   const server = await listen(app, port, '127.0.0.1');
   port = (server.address() as AddressInfo).port;
-  const stop = stopper(server, entries, deps, life);
+  const stop = stopper(deps, { server, entries, agents, life });
   try {
     await announce(opts, port, hostToken);
     await deps.queue(() => syncCliUser(deps, entries, events));

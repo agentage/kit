@@ -8,6 +8,7 @@ import {
   type Started,
   upstream,
 } from './test-support/cloud-start.js';
+import { exchangeAuth, ISSUER } from './test-support/exchange-auth.js';
 
 let host: Started | undefined;
 afterEach(async () => {
@@ -30,6 +31,27 @@ describe('client x-agentage-* headers on a cloud host', () => {
     expect(seen[CLI]).toBe('0.68.0');
     expect(seen).not.toHaveProperty('x-agentage-user');
     expect(seen).not.toHaveProperty('x-agentage-app');
+  });
+
+  it('the cli version reaches core through a remote row, only in its short form', async () => {
+    const core = await upstream(docOf('platform'));
+    const env = {
+      AGENTAGE_ISSUER: ISSUER,
+      AGENTAGE_EXCHANGE_ALL: '1',
+      STUB_LOOPBACK_HTTP: '1',
+      AGENTAGE_CORE_URL: core.address,
+    };
+    const files = { extensions: [], upstreams: [], remotes: ['platform'] };
+    host = await startCloud(await cloudEnv(files, env), { fetcher: exchangeAuth().fetcher });
+    const beat = async (version: string) => {
+      const headers = { [CLI]: version, 'x-agentage-user': 'admin' };
+      await host!.call('/api/platform/machines/m1/seen', { method: 'POST', headers });
+      return core.seen.at(-1)?.headers ?? {};
+    };
+    const seen = await beat('0.68.0');
+    expect(seen[CLI]).toBe('0.68.0');
+    expect(seen).not.toHaveProperty('x-agentage-user');
+    expect(await beat('1.2.3 admin')).not.toHaveProperty(CLI);
   });
 
   it.each(['1.2.3', '0.68.0', '1.0.0-rc.1', '10.20.30-beta-2'])('keeps the version %s', (v) => {

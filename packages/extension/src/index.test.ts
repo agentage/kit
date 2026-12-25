@@ -27,6 +27,7 @@ describe('public surface', () => {
       'download',
       'fail',
       'isClickhouseOutage',
+      'isSharedError',
       'ok',
       'pageOf',
       'parse',

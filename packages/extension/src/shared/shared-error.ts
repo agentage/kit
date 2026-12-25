@@ -34,3 +34,10 @@ export class SharedError extends Error {
     if (options.retryAfterS !== undefined) this.retryAfterS = options.retryAfterS;
   }
 }
+
+// By name and code: two copies of the kit in one process have two SharedError classes.
+export const isSharedError = (err: unknown, code?: SharedErrorCode): err is SharedError => {
+  if (typeof err !== 'object' || err === null) return false;
+  const { name, code: own } = err as { name?: unknown; code?: unknown };
+  return name === 'SharedError' && typeof own === 'string' && (code === undefined || own === code);
+};

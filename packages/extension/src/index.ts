@@ -101,7 +101,7 @@ export {
 export { versionPage, type PagesContext, type PagesEntry, type PagesSite } from './pages/pages.js';
 export { siteFromDir, type SiteFromDirOptions } from './pages/site-from-dir.js';
 export { type ApiCreate, type ApiHandler, type ApiPart } from './server/part.types.js';
-export { SharedError, type SharedErrorCode } from './shared/shared-error.js';
+export { isSharedError, SharedError, type SharedErrorCode } from './shared/shared-error.js';
 export { type RunAs, type RunAsOptions } from './auth/run-as.js';
 export { type Grant } from './auth/actor-client.js';
 export {

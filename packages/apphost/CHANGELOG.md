@@ -2,6 +2,17 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.14.18
+
+- The document of the merged endpoint names the scopes `mcps:read`, `mcps:write` and `offline_access` on a host with `"view": "mcps"`, so an OAuth client at `/mcp` asks them (`docs/apphost.md`, "One MCP endpoint for many ids").
+- `/mcp` gives the instructions of the sources, names the missing scope in a refusal, answers -32602 for wrong `params`, and cuts a tool name in an error at 64 characters.
+- A `tools/call` at `/mcp` does not wait for the list of its source. A batch with two requests of one id is a 400.
+- The kept lists, instructions and views of `/mcp` are at most 32 MB each. A token is not used after the `exp` of the JWT it was made for.
+- `shell.preferences` of `installation.json` names the path of the user preferences; with no key it is `/api/platform/preferences` (`docs/installation.md`).
+- `shell.hosts` of `installation.json` names the hosts that an admin switches between, such as `["platform", "admin"]`. With no key the shell shows no switch, also on the hosts that had it before (`docs/apphost.md`).
+- A 401 through an alias keeps its other headers when they came as a list.
+- It carries `@agentage/shell-dashboard` 0.7.9 and needs `@agentage/extension` 0.30.19 or later.
+
 ## 0.14.17
 
 - A cloud host takes the key `aliases`: another public address of an MCP part is a complete OAuth resource, with its own resource document and 401 (`docs/apphost.md`, "Another address of an MCP part").

@@ -38,7 +38,7 @@ export interface CloudSessionOptions {
   serviceIngest?: ServiceIngest;
   // The ids of rows with `admin: true`: a cookie session gets auth's plain admin token there.
   adminRows?: ReadonlySet<string>;
-  // The installation key `accepts`: ids whose /api takes an exchange token of that id as sent.
+  // The installation key `accepts`: ids whose /api and /mcp take an exchange token of that id as sent.
   accepts?: ReadonlySet<string>;
   log?: Log;
 }

@@ -57,13 +57,25 @@ describe('an exchange token passes as sent only for an id the host accepts', () 
     }
   );
 
-  it.each([
-    ['no accepts key', undefined],
-    ['an empty accepts key', []],
-    ['accepts of another id only', ['memory']],
-  ])('%s: an xt_ of platform is a 401 as before, auth and part never reached', async (_n, acc) => {
-    const { platform, auth, call } = await start(acc);
-    const answer = await call('/api/platform/x', { headers: { authorization: `Bearer ${READ}` } });
+  it('accepts platform, on /mcp: the part gets it unchanged, no auth call, no cookie', async () => {
+    const { platform, auth, call } = await start(['platform']);
+    const headers = { authorization: `Bearer ${READ}`, cookie: COOKIE };
+    const answer = await call('/mcp/platform', { method: 'POST', headers });
+    const seen = platform.seen[0]!.headers;
+    expect([answer.status, seen.authorization, seen.cookie, auth.calls.length]).toEqual([
+      200,
+      `Bearer ${READ}`,
+      undefined,
+      0,
+    ]);
+  });
+
+  const PATHS = ['/api/platform/x', '/mcp/platform'];
+  it.each(
+    [undefined, [], ['memory']].flatMap((acc) => PATHS.map((path) => [acc ?? 'no key', path, acc]))
+  )('accepts %j, %s: an xt_ of platform is a 401', async (_n, path, acc) => {
+    const { platform, auth, call } = await start(acc as string[] | undefined);
+    const answer = await call(path as string, { headers: { authorization: `Bearer ${READ}` } });
     expect([answer.status, auth.calls.length, platform.seen.length]).toEqual([401, 0, 0]);
   });
 
@@ -77,15 +89,18 @@ describe('an exchange token passes as sent only for an id the host accepts', () 
     ['an unknown verb', xt({ scope: 'platform:owner' })],
     ['the id with no verb', xt({ scope: 'platform' })],
     ['no scope', xt({})],
-  ])('accepts platform, %s: a 401, auth never asked', async (_n, token) => {
+    ['the plain admin scope', xt({ scope: 'admin' }), ['/mcp/platform']],
+  ])('accepts platform, %s: a 401, auth never asked', async (_n, token, paths = PATHS) => {
     const { platform, auth, call } = await start(['platform']);
-    const answer = await call('/api/platform/x', { headers: { authorization: `Bearer ${token}` } });
-    expect([answer.status, auth.calls.length, platform.seen.length]).toEqual([401, 0, 0]);
+    const headers = { authorization: `Bearer ${token}` };
+    for (const path of paths) expect((await call(path, { headers })).status).toBe(401);
+    expect([auth.calls.length, platform.seen.length]).toEqual([0, 0]);
   });
 
   it.each([
     ['no aga_ prefix', `Bearer ${READ.slice(4)}`, '/api/platform/x'],
-    ['on /mcp', `Bearer ${READ}`, '/mcp/platform'],
+    ['on /mcp with no aga_ prefix', `Bearer ${READ.slice(4)}`, '/mcp/platform'],
+    ['on /mcp as a git password', basic(READ), '/mcp/platform'],
     ['on /files', `Bearer ${READ}`, '/files/platform/x'],
     ['on /connector', `Bearer ${READ}`, '/connector/platform'],
     ['as a git password', basic(READ), '/api/platform/x'],

@@ -11,6 +11,7 @@ import {
 import { type CloudDiscovery } from '../cloud-discovery.js';
 import { type CloudInstallation } from '../cloud-installation.js';
 import { ROOT_RESOURCE } from '../cloud-records.js';
+import { type Remote } from '../cloud-remote.js';
 import { type CloudSession } from '../cloud-session.js';
 import { bareHeaders } from '../cloud-swap.js';
 import { readDocument } from '../document-read.js';
@@ -20,7 +21,7 @@ import { callerOf } from './caller.js';
 import { createCallerViews } from './caller-view.js';
 import { gatewayCalls } from './gateway-calls.js';
 import { GATEWAY_LIMITS } from './limits.js';
-import { createPartClient, localPartTarget } from './part-client.js';
+import { createPartClient, partTargetAt } from './part-client.js';
 import { createSourceLists } from './source-lists.js';
 
 const INFO = { name: 'agentage', version: PROGRAM_VERSION };
@@ -36,6 +37,8 @@ export interface Gateway {
 export interface GatewayRouteOptions {
   own: string;
   gateway: Gateway;
+  // The rows on core: a source of these ids is called there, with the same token swap.
+  remote?: Remote | undefined;
   discovery: Pick<CloudDiscovery, 'current'>;
   session: Pick<CloudSession, 'forward'>;
   log: Log;
@@ -84,8 +87,8 @@ export const gatewayRoute = (o: GatewayRouteOptions): RequestHandler => {
   const upstreamOf = (part: 'api' | 'mcp', of: string) =>
     partRoute(o.discovery.current().routes, of, part, 'public')?.upstream;
   const targetOf = (source: string) => {
-    const upstream = upstreamOf('mcp', source);
-    return upstream === undefined ? undefined : localPartTarget(source, upstream);
+    const upstream = o.remote?.ids.has(source) ? o.remote.core : upstreamOf('mcp', source);
+    return upstream === undefined ? undefined : partTargetAt(source, upstream);
   };
   const viewSourceOf = (agcid: string | undefined) => {
     if (id === undefined) return undefined;

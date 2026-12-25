@@ -167,7 +167,7 @@
       "description": "The extensions of the host, one row each."
     },
     "remotes": {
-      "description": "Ids whose `/api/<id>/*` the core host answers.",
+      "description": "Ids whose `/api/<id>/*` the core host answers. Their tools can be sources of `gateway`.",
       "maxItems": 8,
       "type": "array",
       "items": {
@@ -193,7 +193,7 @@
       }
     },
     "accepts": {
-      "description": "Rows whose api takes an exchange token that another host forwards.",
+      "description": "Rows whose api and mcp take an exchange token that another host forwards.",
       "maxItems": 16,
       "type": "array",
       "items": {

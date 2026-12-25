@@ -3,6 +3,7 @@ import { BODY_LIMIT, notFound, ok, parse } from '@agentage/extension/internal';
 import { agentEntryOf } from './agent-lookup.js';
 import { agentErrors } from './agent-refusal.js';
 import { agentRowsOf } from './agent-rows.js';
+import { hostRunsRoute, runRoutes } from './agent-run-routes.js';
 import {
   AgentParamsSchema,
   ExtensionParamsSchema,
@@ -29,9 +30,12 @@ export const agentRoutes = (entries: Entries, runs: AgentRuns): Router => {
     if (asked.stream) return streamRun(runs.runner, run.id, res);
     res.status(201).json(ok(run));
   };
+  // An id has no "_", and the page of any app may read this list.
+  hostRunsRoute(router, runs);
   router.use('/agent/:id', ownAppOnly);
   router.get('/agent/:id', list);
   router.post('/agent/:id/:name/runs', express.json({ limit: BODY_LIMIT }), start);
+  runRoutes(router, entries, runs);
   // An unknown path here stays a JSON 404, never a page of the shell.
   router.use('/agent', notFound);
   router.use(agentErrors);

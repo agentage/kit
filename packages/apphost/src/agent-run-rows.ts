@@ -1,0 +1,87 @@
+import { type RunRecord, type RunStore, type RunSummary } from '@agentage/extension/agents';
+import { refuse } from './agent-refusal.js';
+import {
+  type HostRunsQuery,
+  type RunRef,
+  type RUN_TRIGGERS,
+  type StartRun,
+} from './agent-run.schema.js';
+
+const TITLE_CHARS = 80;
+
+// What the events of a run do not have; the title never leaves this machine.
+export interface RunNote {
+  trigger: (typeof RUN_TRIGGERS)[number];
+  title?: string;
+}
+
+export type RunNotes = Map<string, RunNote>;
+
+export interface RunReads {
+  store: RunStore;
+  notes: RunNotes;
+}
+
+export const noteOf = ({ input, trigger }: StartRun): RunNote => {
+  const { question } = input;
+  const title = typeof question === 'string' ? [...question].slice(0, TITLE_CHARS).join('') : '';
+  return { trigger, ...(title && { title }) };
+};
+
+const rowOf = (notes: RunNotes, summary: RunSummary) => {
+  const { run: id, agent, version, status, where, model, startedAt, endedAt, usage } = summary;
+  const { trigger, ...title } = notes.get(id) ?? { trigger: 'manual' as const };
+  const ms = (endedAt ? Date.parse(endedAt) : Date.now()) - Date.parse(startedAt);
+  return { id, agent, version, status, trigger, where, model, startedAt, ms, usage, ...title };
+};
+
+export type RunRow = ReturnType<typeof rowOf>;
+
+const stepsOf = ({ events }: RunRecord) => {
+  const started = events.filter((event) => event.type === 'tool.started');
+  return events.flatMap((event) => {
+    if (event.type !== 'tool.completed') return [];
+    const { call, ok, ms } = event;
+    return [{ call, tool: started.find((from) => from.call === call)?.tool ?? '', ok, ms }];
+  });
+};
+
+// A run of another agent is not found under this one.
+export const recordFor = async (
+  { store }: Pick<RunReads, 'store'>,
+  { id, name, run }: RunRef
+): Promise<RunRecord> => {
+  const record = await store.read(run);
+  if (record?.agent !== `${id}/${name}`)
+    throw refuse('run_not_found', `${id}/${name} has no such run`);
+  return record;
+};
+
+export const detailOf = (notes: RunNotes, record: RunRecord) => {
+  const steps = stepsOf(record);
+  return {
+    ...rowOf(notes, record),
+    ...(record.output !== undefined && { output: record.output }),
+    ...(steps.length > 0 && { steps }),
+  };
+};
+
+const cursorOf = ({ id }: RunRow): string => Buffer.from(id).toString('base64url');
+
+// The cursor is found before the filters: a run that changed its status still marks its place.
+export const pageOf = async ({ store, notes }: RunReads, query: HostRunsQuery) => {
+  const { limit, cursor, ...filters } = query;
+  const { runs } = await store.list({ limit: Number.MAX_SAFE_INTEGER });
+  const all = runs.map((summary) => rowOf(notes, summary));
+  const at = cursor === undefined ? -1 : all.findIndex((row) => cursorOf(row) === cursor);
+  if (cursor !== undefined && at < 0) throw refuse('invalid_input', 'Invalid cursor');
+  const matches = ({ status, agent, trigger }: RunRow) =>
+    (filters.status?.includes(status) ?? true) &&
+    (filters.agent?.includes(agent) ?? true) &&
+    (filters.trigger?.includes(trigger) ?? true);
+  const rest = all.slice(at + 1).filter(matches);
+  const rows = rest.slice(0, limit);
+  const last = rest.length > limit ? rows.at(-1) : undefined;
+  const meta = { nextCursor: last ? cursorOf(last) : null, total: all.filter(matches).length };
+  return { rows, meta };
+};

@@ -15,6 +15,7 @@ import { hostEngine, type HostEngine } from './agent-engine.js';
 import { readAgent } from './agent-lookup.js';
 import { refuse } from './agent-refusal.js';
 import { type AgentRef, type StartRun } from './agent-run.schema.js';
+import { noteOf, type RunNotes } from './agent-run-rows.js';
 import { createAgentTools } from './agent-tools.js';
 import { type Entries } from './entries.js';
 import { recentKeys } from './recent-keys.js';
@@ -32,6 +33,7 @@ export interface StartedRun {
 export interface AgentRuns {
   runner: AgentRunner;
   store: RunStore;
+  notes: RunNotes;
   start(ref: AgentRef, body: StartRun, key?: string): Promise<StartedRun>;
   // Cancels each run that has not ended.
   stop(): Promise<void>;
@@ -88,6 +90,7 @@ export const createAgentRuns = (at: AgentRunsDeps): AgentRuns => {
   const tools = createAgentTools({ origin: deps.origin, hostToken });
   const host = hostEngine(env, tools, deps.log);
   const runner = createRunner({ engine: host?.engine ?? NO_ENGINE, store });
+  const notes: RunNotes = new Map();
   const live = liveRuns(signal);
   const once = recentKeys<Omit<StartedRun, 'status'>>();
 
@@ -96,6 +99,7 @@ export const createAgentRuns = (at: AgentRunsDeps): AgentRuns => {
     if (!host) throw refuse('ENGINE_UNAVAILABLE', 'This daemon has no engine to run agents');
     if (signal.aborted) throw stopsNow();
     const { run, handle } = await runner.start(specOf(at, agent, body, host.model));
+    notes.set(run, noteOf(body));
     await live.keep(handle);
     const { version } = agent.extension;
     return { id: run, agent: `${ref.id}/${ref.name}`, version, session: body.session ?? null };
@@ -107,5 +111,5 @@ export const createAgentRuns = (at: AgentRunsDeps): AgentRuns => {
     return { ...run, status: (await store.read(run.id))?.status ?? 'queued', session };
   };
 
-  return { runner, store, start, stop: live.stop };
+  return { runner, store, notes, start, stop: live.stop };
 };

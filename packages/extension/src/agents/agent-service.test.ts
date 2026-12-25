@@ -26,6 +26,7 @@ const FILES = {
   'dist/mcp/index.js': part('mcp'),
   'src/agents/ask.agent.md': file('ask', 'tools: [echo]\ncloud: true\nlimits: { seconds: 600 }'),
   'src/agents/admin.agent.md': file('admin', 'tools: [wipe]\ncloud: true'),
+  'src/agents/bad.agent.md': file('bad', 'tools: [gone]\ncloud: true'),
   'src/agents/home.agent.md': file('home', 'tools: [echo]'),
 };
 const RUNS = '/agent/one/ask/runs';
@@ -100,12 +101,14 @@ const serve = async (over: Partial<ServeAgents> = {}, { localOnly = false, hang 
 it('lists the agents, and a run gets the tools, the caller and the store of its user', async () => {
   const { send, reads, engineOf } = await serve();
   const { data, meta } = JSON.parse((await send('ann', '/agent/one', undefined, 60, 'read')).text);
-  expect(data).toMatchObject([{ cloud: true }, { cloud: true }, { name: 'home', cloud: false }]);
+  expect(data).toMatchObject([{ cloud: true }, {}, {}, { name: 'home', cloud: false }]);
   expect(meta).toEqual({ engine: { provider: 'ann', ready: false, code: 'NO_KEY' } });
   expect((await send('', RUNS, ASK)).refusal).toEqual([401, 'UNAUTHORIZED']);
   expect((await send('ann', RUNS, ASK, 60, 'read')).refusal).toEqual([403, 'FORBIDDEN']);
   const home = await send('ann', '/agent/one/home/runs', ASK);
   expect([...home.refusal, engineOf.mock.calls.length]).toEqual([409, 'AGENT_NOT_CLOUD', 0]);
+  expect((await send('ann', '/agent/one/bad/runs', ASK)).refusal).toEqual([409, 'AGENT_REFUSED']);
+  expect((await send('ann', '/agent/_runs')).refusal).toEqual([404, 'AGENT_NOT_FOUND']);
   const { text } = await send('ann', RUNS, STREAM);
   expect(text).toMatch(/^: open\n\n[^]*"where":"cloud"[^]*hi ann ann ann[^]*run\.completed/);
   const id = /"run":"(\w+)"/.exec(text)![1]!;
@@ -131,22 +134,21 @@ it('keeps two callers apart 2 seconds after the answers, also at a shutdown', as
 
 it('a tool over the scope of the caller fails; the token and the host limit a run', async () => {
   const no = { status: 402, code: 'NO_CREDITS', message: 'no' };
-  const refuseStart: ServeAgents['refuseStart'] = async ({ caller }) =>
-    caller.sub === 'bob' ? no : undefined;
-  const { send, specs } = await serve({ refuseStart });
+  const { send, specs } = await serve({
+    refuseStart: async ({ caller }) => (caller.sub === 'bob' ? no : undefined),
+    maxSeconds: ({ name }) => (name === 'admin' ? 7 : 999),
+  });
   expect((await send('ann', '/agent/one/admin/runs', STREAM)).text).toContain('Needs one:admin');
   expect((await send('bob', RUNS, ASK)).refusal).toEqual([402, 'NO_CREDITS']);
   expect((await send('ann', RUNS, ASK, 25)).refusal).toEqual([401, 'TOKEN_ENDS_SOON']);
   for (const life of [3600, 100]) await send('ann', RUNS, STREAM, life);
-  const [, long, short] = specs.map(({ limits }) => limits.seconds);
-  expect([long, Math.abs(79 - short!) < 3]).toEqual([240, true]);
+  const [admin, long, short] = specs.map(({ limits }) => limits.seconds);
+  expect([admin, long, Math.abs(79 - short!) < 3]).toEqual([7, 240, true]);
 });
 
 it('does nothing in a child of the daemon; a test context has it too', async () => {
-  const { host } = await serve({}, { localOnly: true });
-  const { fetch: at, close } = await startOn(host.app);
-  closing.push(close);
-  expect((await at('/agent/one')).status).toBe(404);
+  const { send } = await serve({}, { localOnly: true });
+  expect((await send('ann', '/agent/one')).refusal).toEqual([404, 'NOT_FOUND']);
   const { agents } = createTestContext();
   agents.serve({} as ServeAgents);
   expect(() => agents.serve({} as ServeAgents)).toThrow('served twice');

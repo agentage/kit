@@ -96,10 +96,10 @@ const routesRouter = (ctx: PartContext, routes: RouteEntry[]): Router => {
 };
 
 // What create(ctx) gave: its ctx.route routes, or the router it returned; exactly one (or ctx.files or ctx.agents alone).
-const handlerFor = (ctx: PartContext, routes: RouteEntry[], returned: unknown, other: boolean) => {
+const handlerFor = (ctx: PartContext, routes: RouteEntry[], returned: unknown, files: boolean) => {
   if (routes.length > 0 && returned)
     throw new Error('the api part registers ctx.route routes and returns a router: pick one');
-  if (routes.length > 0 || (other && !returned)) return routesRouter(ctx, routes);
+  if (routes.length > 0 || (files && !returned)) return routesRouter(ctx, routes);
   if (!returned) throw new Error('the api part registers nothing and returns no router');
   return returned as ApiHandler;
 };

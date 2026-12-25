@@ -44,12 +44,8 @@ const runAs = <T>({ caller, authorization }: Asker, fn: () => T): T =>
 
 // Only of a bearer that the guard verified.
 const secondsLeftOf = (authorization: string): number | undefined => {
-  try {
-    const { exp } = decodeJwt(authorization.split(' ')[1] ?? '');
-    return exp === undefined ? undefined : Math.floor(exp - Date.now() / 1000);
-  } catch {
-    return undefined;
-  }
+  const { exp } = decodeJwt(authorization.split(' ')[1] ?? '');
+  return exp === undefined ? undefined : Math.floor(exp - Date.now() / 1000);
 };
 
 const askerOf = (req: Request): Asker => {
@@ -103,7 +99,10 @@ const refusalOf = async (
   if (!cloud) return { status: 409, code: 'AGENT_NOT_CLOUD', message };
   const { caller } = ask.caller;
   if ((caller.secondsLeft ?? Infinity) < TOKEN_MARGIN + MIN_SECONDS)
-    return { status: 401, code: 'TOKEN_ENDS_SOON', message: 'the token ends too soon for a run' };
+    throw fail('UNAUTHORIZED', 'the token ends too soon for a run', {
+      code: 'TOKEN_ENDS_SOON',
+      headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' },
+    });
   return runAs(ask.caller, () => input.serve.refuseStart?.({ ...ask, caller }));
 };
 
@@ -148,6 +147,7 @@ export const createAgentService = (input: AgentServiceInput) => {
     start: (ask) => runAs(ask.caller, () => runs.start(ask)),
     refuseStart: (ask) => refusalOf(input, ask),
     guard: guardOf(input),
+    hostRuns: false,
   });
   return { routes, stop: runs.stop };
 };

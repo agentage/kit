@@ -54,6 +54,7 @@ export interface AgentRoutesDeps<Caller> {
   refuseStart?(ask: StartAsk<Caller>): Promise<StartRefusal | undefined>;
   // Runs before each path of one extension, not before `GET /agent/_runs`.
   guard?: RequestHandler;
+  hostRuns?: false; // In the service of one extension: no `GET /agent/_runs`.
 }
 
 export interface RunsOfRequest {

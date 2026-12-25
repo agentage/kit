@@ -48,7 +48,7 @@ export const createAgentRoutes = <Caller>(deps: AgentRoutesDeps<Caller>): Router
   const router = Router();
   const runs = { runner, readsOf: (req: Request) => runsOf(callerOf(req)) };
   // An id has no "_"; the list keeps to the runs of the caller by itself.
-  hostRunsRoute(router, runs);
+  if (deps.hostRuns !== false) hostRunsRoute(router, runs);
   if (deps.guard) router.use('/agent/:id', deps.guard);
   router.get('/agent/:id', listOf(deps));
   router.post('/agent/:id/:name/runs', express.json({ limit: BODY_LIMIT }), startOf(deps));

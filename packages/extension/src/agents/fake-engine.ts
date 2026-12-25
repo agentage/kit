@@ -37,16 +37,23 @@ const echo = async (spec: RunSpec, emit: Emit, options: FakeEngineOptions): Prom
   const [tool] = allowedTools(spec.tools);
   const usage = { ...NO_USAGE, turns: 1, toolCalls: tool ? 1 : 0 };
   const args = tool && options.argsOf ? options.argsOf(tool, spec.input) : spec.input;
+  emit({ type: 'usage', ...NO_USAGE, turns: 1 });
   try {
     const output = textOf(tool ? await callOnce(tool, args, emit, options) : args);
     emit({ type: 'message', text: output });
-    emit({ type: 'usage', ...usage });
     return { status: 'completed', output, usage };
   } catch (err) {
     const failed = { ...usage, toolErrors: 1 };
     return { status: 'failed', error: 'tool', message: messageOf(err), usage: failed };
   }
 };
+
+const crashed = (err: unknown): RunResult => ({
+  status: 'failed',
+  error: 'engine',
+  message: messageOf(err),
+  usage: NO_USAGE,
+});
 
 // No model and no network: echo calls the first allowed tool once, loop never ends by itself.
 export const createFakeEngine = (options: FakeEngineOptions): AgentEngine => ({
@@ -55,7 +62,7 @@ export const createFakeEngine = (options: FakeEngineOptions): AgentEngine => ({
     let turns = 0;
     const tick = () => emit({ type: 'usage', ...NO_USAGE, turns: ++turns });
     const timer = options.mode === 'loop' ? setInterval(tick, options.everyMs ?? 5) : undefined;
-    if (!timer) void echo(spec, emit, options).then(resolve);
+    if (!timer) void echo(spec, emit, options).then(resolve, (err) => resolve(crashed(err)));
     return {
       done: promise,
       answer: async () => undefined,

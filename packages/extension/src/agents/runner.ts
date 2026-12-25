@@ -21,7 +21,12 @@ export const createRunner = (deps: RunnerDeps): AgentRunner => {
     const run = new LiveRun(id(), spec, { engine, store, now, where });
     live.set(run.run, run);
     void run.handle.done.then(() => live.delete(run.run));
-    await run.start();
+    try {
+      await run.start();
+    } catch (err) {
+      live.delete(run.run);
+      throw err;
+    }
     return { run: run.run, handle: run.handle };
   };
 

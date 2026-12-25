@@ -27,11 +27,13 @@ export interface LiveRunDeps {
 }
 
 type Listener = (event: RunEvent) => void;
+type UsageEvent = Extract<RunEvent, { type: 'usage' }>;
 
 const finalOf = ({ status, output, usage, error, message = '' }: RunResult): FinalBody => {
   if (status === 'completed') return { type: 'run.completed', output: output ?? null, usage };
   if (status === 'cancelled') return { type: 'run.cancelled', usage };
-  return { type: 'run.failed', error: error ?? 'engine', message, usage };
+  const text = status === 'failed' ? message : message || `an engine ended with ${status}`;
+  return { type: 'run.failed', error: error ?? 'engine', message: text, usage };
 };
 
 const resultOf = ({ type, ...rest }: FinalBody): RunResult => ({
@@ -72,7 +74,7 @@ export class LiveRun {
   // Resolves when the store has run.started, so a read that follows finds the run.
   async start(): Promise<void> {
     const { agent, model, limits } = this.spec;
-    const stored = this.#push({
+    this.#push({
       type: 'run.started',
       run: this.run,
       agent: `${agent.extension.id}/${agent.name}`,
@@ -81,6 +83,7 @@ export class LiveRun {
       where: this.deps.where,
       model: { provider: model.provider, name: model.name },
     });
+    const stored = this.#tail;
     this.#timer = setTimeout(() => this.#expire('seconds'), limits.seconds * 1000);
     await stored;
     void this.#drive();
@@ -109,15 +112,16 @@ export class LiveRun {
     if (this.#ended) return;
     if (!isEngineEvent(body)) return this.#fail('engine', `an engine cannot emit ${body.type}`);
     try {
-      void this.#push(body);
+      const event = this.#push(body);
+      if (event.type === 'input.required') this.#requests.add(event.request);
+      if (event.type === 'usage') this.#count(event);
     } catch (err) {
-      return this.#fail('engine', err);
+      this.#fail('engine', err);
     }
-    if (body.type === 'input.required') this.#requests.add(body.request);
-    if (body.type === 'usage') this.#count(body);
   }
 
-  #count({ type: _type, ...usage }: Extract<EngineEvent, { type: 'usage' }>): void {
+  // The parsed event: it has no keys that are not in the contract.
+  #count({ type: _type, seq: _seq, at: _at, ...usage }: UsageEvent): void {
     this.#usage = usage;
     const { limits } = this.spec;
     if (usage.turns > limits.turns) this.#expire('turns');
@@ -143,7 +147,8 @@ export class LiveRun {
 
   #pushFinal(final: FinalBody): void {
     try {
-      void this.#push(final).then(() => this.#settle(resultOf(final)));
+      this.#push(final);
+      void this.#tail.then(() => this.#settle(resultOf(final)));
     } catch (err) {
       // The engine gave a result that is not in the contract; the last usage event was checked.
       const message = messageOf(err);
@@ -152,7 +157,7 @@ export class LiveRun {
   }
 
   // seq in the order of the calls, the store in the order of seq, listeners after the store.
-  #push(body: RunEventBody): Promise<void> {
+  #push(body: RunEventBody): RunEvent {
     const at = new Date(this.deps.now()).toISOString();
     const event = RunEventSchema.parse({ ...body, seq: this.#seq + 1, at });
     this.#seq = event.seq;
@@ -160,7 +165,7 @@ export class LiveRun {
       .then(() => this.deps.store.append(this.run, event))
       .catch((err: unknown) => this.#fail('internal', err))
       .then(() => this.#publish(event));
-    return this.#tail;
+    return event;
   }
 
   #publish(event: RunEvent): void {

@@ -165,11 +165,10 @@ shows only while it is open.
 ## Rules the code enforces
 
 - Tokens: only the Default theme of `@agentage/components` (`styles/tokens.css`, imported by
-  `src/styles/shell.css`), dark; the colours are not overridden. The root font is 14 px, so
-  `layout.css` sets the library rem sizes it uses in px (`--text-xs`, `--text-2xs`, `--radius-row`,
-  `--radius-card`, `--spacing-indent`), and `overrides.css` gives the icon buttons a 4 px
-  `--spacing`. `frame.css` reads only the token names
-  (`--color-background`, `--color-card`, `--color-accent` = hover surface,
+  `src/styles/shell.css`), dark; the colours are not overridden. The root font is 16 px, so each
+  `rem` size of the library and of an app sheet has its documented size (`text-ui` 13 px, `p-4`
+  16 px, an `md` control 28 px); the text of the page itself is 14 px (`body`). `frame.css` reads
+  only the token names (`--color-background`, `--color-card`, `--color-accent` = hover surface,
   `--color-primary` = amber).
 - No layout shift: the pre-paint script in `index.html` sets `--nav-full`, `--aside-w`, `--bot-h`
   and the `nh` (nav hidden), `sph` (side pane hidden) and `bo` (bottom open) classes from

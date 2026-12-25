@@ -32,7 +32,7 @@ type UsageEvent = Extract<RunEvent, { type: 'usage' }>;
 const finalOf = ({ status, output, usage, error, message = '' }: RunResult): FinalBody => {
   if (status === 'completed') return { type: 'run.completed', output: output ?? null, usage };
   if (status === 'cancelled') return { type: 'run.cancelled', usage };
-  const text = message || `an engine ended with ${status}`;
+  const text = status === 'failed' ? message : message || `an engine ended with ${status}`;
   return { type: 'run.failed', error: error ?? 'engine', message: text, usage };
 };
 

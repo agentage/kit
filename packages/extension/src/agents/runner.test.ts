@@ -168,7 +168,7 @@ describe('the runner', () => {
     const id = 'run_0123456789ab';
     const store = createMemoryRunStore();
     const runner = createRunner({ engine: scripted(() => forever), store, id: () => id });
-    const model = { provider: 'openai' as never, name: 'x' };
+    const model = { provider: 'none' as never, name: 'x' };
     await expect(runner.start(spec({ model }))).rejects.toThrow();
     expect(runner.handle(id)).toBeUndefined();
   });

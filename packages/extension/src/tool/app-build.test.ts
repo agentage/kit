@@ -79,6 +79,65 @@ describe('the app build (S1.2.2 row 7, K4)', () => {
   });
 });
 
+describe('an app that loads code with import()', () => {
+  const LAZY = `import { lazy } from 'react';
+const Graph = lazy(() => import('./graph.js'));
+export default function Probe() { return <Graph />; }
+`;
+  const graph = (tag: string) => `import { useState } from 'react';
+export default function Graph() { return <p className="pb-7">{useState('${tag}')[0]}</p>; }
+`;
+  const lazyPackage = () =>
+    tempPackage({
+      'package.json': json(PKG),
+      'src/app/index.tsx': LAZY,
+      'src/app/graph.tsx': graph('graph v1'),
+    });
+  const chunksIn = async (dir: string) =>
+    (await readdir(join(dir, 'dist/app'))).filter((n) => n.startsWith('chunk-')).sort();
+
+  it('builds the entry and a chunk that the entry names; the css has the classes of both', async () => {
+    const dir = await lazyPackage();
+    const { entry, css, chunks = [] } = await buildApp(dir);
+    expect(entry).toMatch(/^app-[0-9a-f]{10}\.js$/);
+    expect(chunks).toEqual([expect.stringMatching(/^chunk-[0-9A-Z]{8}\.js$/)]);
+    expect(JSON.parse(await read(dir, 'app.json'))).toEqual({ entry, css, chunks });
+    const [code, chunk] = [await read(dir, entry), await read(dir, chunks[0] ?? '')];
+    expect(code).toContain(`import("./${chunks[0]}")`);
+    expect(code).not.toContain('graph v1');
+    expect(chunk).toContain('graph v1');
+    expect(chunk).toMatch(/from"react"/);
+    expect(await read(dir, css)).toContain('.pb-7');
+  });
+
+  it('a rebuild keeps the chunks of the previous build and removes older ones', async () => {
+    const dir = await lazyPackage();
+    const builder = await appBuilder(dir);
+    const built = [];
+    for (const v of ['graph v1', 'graph v2', 'graph v3']) {
+      await writeFile(join(dir, 'src/app/graph.tsx'), graph(v));
+      built.push((await builder.rebuild()).chunks?.[0]);
+    }
+    expect(new Set(built).size).toBe(3);
+    expect(await chunksIn(dir)).toEqual(built.slice(1).sort());
+    await writeFile(join(dir, 'src/app/index.tsx'), APP);
+    expect(await builder.rebuild()).not.toHaveProperty('chunks');
+    expect(await chunksIn(dir)).toEqual([built[2]]);
+    await builder.rebuild();
+    expect(await chunksIn(dir)).toEqual([]);
+    await builder.dispose();
+  });
+
+  it.each([
+    ['the entry', 'index.tsx', `${APP}export const again = () => import('./index.js');\n`],
+    ['a chunk', 'graph.tsx', `export default () => import('./index.js');\n`],
+  ])('refuses an import() of the entry in %s', async (_name, file, code) => {
+    const dir = await lazyPackage();
+    await writeFile(join(dir, 'src/app', file), code);
+    await expect(buildApp(dir)).rejects.toThrow('src/app/index.tsx is loaded with import()');
+  });
+});
+
 describe('check of the app part', () => {
   const rules = { rules: RULES.filter((r) => ['entries', 'sealing'].includes(r.name)) };
 

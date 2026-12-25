@@ -173,6 +173,7 @@ The app part is one root component in `src/app/index.tsx`, its default export. I
 - An app gets the switches of `shell` as `useAppShell().extensions`, and the shell never hides its row.
 - The app is no image and no child process. The host serves `dist/app` as static files.
 - The one container (the kit host on an app host) serves them too, anonymous, at `/app/{id}/*`, and its nav row (`title`, `icon`, `order`, `entry`, `css`) as JSON at `/app/{id}/`. An app host router reads that row into its host document and forwards `/app/{id}/*`.
+- Load a large part of an app on demand with `import()` (`React.lazy`): the build puts it in a chunk of its own. See [tool.md](tool.md#the-app-bundle).
 - The tool's `app` command writes `dist/app`; `build` does it too. See [tool.md](tool.md).
 - `check` warns on `fetch(` in `src/app`: an app calls its api through `useAppHost().api`.
 - The app runs in the shell page, under its Content Security Policy (`default-src 'self'`, no `unsafe-inline`, no `unsafe-eval`; [shell-dashboard](../packages/shell-dashboard/README.md)):

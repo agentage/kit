@@ -28,7 +28,7 @@ const USAGE = `usage: agentage-extension <build|app|up|down|token|types> [option
                lists the parts it does not run yet; with --push the record is
                dist/agentage-container.json
     --registry image registry and owner (default: ghcr.io/agentage)
-  app        the app part only: dist/app (index.js, app.json, hashed js and css)
+  app        the app part only: dist/app (index.js, app.json, hashed js, chunks and css)
   up         the release images on Docker: store, dev issuer, gateway on localhost:4280
   down       remove what up started; --keep-data keeps the store and db volumes
   token      a dev token: --scope <id>:<verb> [--issuer <url>]

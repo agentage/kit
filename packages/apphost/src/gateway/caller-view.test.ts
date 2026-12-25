@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cloudLog } from '../cloud-host.js';
-import { createCallerViews, isVisible, type Visibility, viewOf } from './caller-view.js';
+import { createCallerViews, isVisible, seenBy, type Visibility } from './caller-view.js';
 
 const seen = (id: string, ...hiddenTools: string[]): Visibility =>
   new Map([[id, { on: true, hiddenTools }]]);
@@ -39,6 +39,12 @@ describe('the kept view of one caller', () => {
     expect(await views('c2', fails)).toBeUndefined();
     now = 45_000;
     expect(await views('c1', async () => seen('beta'))).toEqual(seen('beta'));
+  });
+
+  it('is asked again at once when the failure cost no wait', async () => {
+    const views = createCallerViews(() => 0);
+    expect(await views('c1', async () => undefined, 0)).toBeUndefined();
+    expect(await views('c1', async () => seen('alpha'))).toEqual(seen('alpha'));
   });
 
   it('drops the oldest views over the total size, never a last good one below it', async () => {
@@ -82,7 +88,10 @@ describe('the answer of the view extension', () => {
     };
     const log = cloudLog('0.0.0', (line) => lines.push(line));
     const caller = { key: 'k', sub: () => undefined, tokenOf: token };
-    return { lines, got: viewOf({ sources: ['alpha'], view, log }, caller) };
+    return {
+      lines,
+      got: seenBy({ sources: ['alpha'], view, log }, caller).then(({ good }) => good),
+    };
   };
   const of = (sources: unknown) => ({ success: true, data: { sources } });
 
@@ -99,9 +108,9 @@ describe('the answer of the view extension', () => {
     ['another shape', of({ beta: { on: 'yes', hiddenTools: [] } })],
     ['65 ids', of(Object.fromEntries(many(65).map((id) => [id, ON])))],
     ['513 hidden tools', of({ beta: { on: true, hiddenTools: many(513) } })],
-  ])('is not used when it is %s: the static sources, one warn line', async (_name, answer) => {
+  ])('is not used when it is %s: there is no good view, one warn line', async (_name, answer) => {
     const { got, lines } = ask(answer);
-    expect(await got).toEqual(ALL);
+    expect(await got).toBeUndefined();
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain('mcp view not read');
     expect(lines[0]).not.toContain('tok');
@@ -110,14 +119,14 @@ describe('the answer of the view extension', () => {
   it('is taken at the limits', async () => {
     const ids = Object.fromEntries(many(63).map((id) => [id, ON]));
     const { got } = ask(of({ ...ids, beta: { on: true, hiddenTools: many(512) } }));
-    expect([...(await got).keys()]).toEqual(['beta']);
+    expect([...((await got) ?? []).keys()]).toEqual(['beta']);
   });
 
   it('is not asked for with no token: refused is quiet, a failed exchange is a warn line', async () => {
     const refused = ask(of({ beta: ON }), async () => undefined);
     expect([await refused.got, refused.lines]).toEqual([ALL, []]);
     const failed = ask(of({ beta: ON }), async () => Promise.reject(new Error('auth is down')));
-    expect(await failed.got).toEqual(ALL);
+    expect(await failed.got).toBeUndefined();
     expect(failed.lines.join('')).toContain('no_token');
   });
 });

@@ -19,6 +19,8 @@ export interface Session {
   user: SessionUser | null;
   // Signed in on a cloud host with the key shell.preferences; no key otherwise, never null.
   preferences?: string;
+  // An admin on a cloud host with the key shell.hosts; no key for anyone else.
+  hosts?: string[];
 }
 
 // Where the signed-in user comes from: the cli user on a machine, the auth session read on a cloud host.

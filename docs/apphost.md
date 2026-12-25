@@ -24,7 +24,9 @@ The bin `agentage-apphost-cloud` runs a cloud app host. It reads `installation.j
   - The optional key `shell.preferences` is the path of the preferences api on this host, such as `"/api/platform/preferences"`. The host sends it as `preferences` in `/shell/session` of a signed-in user, and the shell reads and writes there.
   - With no key, `/shell/session` has no `preferences`, and the shell uses `/api/platform/preferences`.
   - The path is `/api/<id>/<name>`: lowercase letters, digits, `-` and `_`, up to 128 characters. A scheme, a host, a dot, a query and a last slash are refused. The id is a remote, or a row with `expose.api: "public"`.
-  - A program before this key refuses the file. Set the key together with `program.version`, or after it.
+  - The optional key `shell.hosts` lists the hosts that an admin switches between, such as `["platform", "admin"]`: 2 to 8 host names, each one once, this host included.
+  - The host sends the list as `hosts` in `/shell/session` of a cookie session with the auth role `admin`. Anyone else gets no `hosts`. With no key nobody gets it, and the shell shows no switch.
+  - A program before one of these keys refuses the file. Set the key together with `program.version`, or after it.
   - A host with a shell and an app row with `expose.app: "public"` serves the shell page at `/{id}/*` to a signed-out visitor.
 - `primary` names the primary extension of the host. A host with a shell names at most one: the shell shows its app at `/` and `/<page>`, and its api part answers the files at `/` with the path kept. A root route of that api part (`ctx.rootRoute`, [parts.md](parts.md)) serves them. A host with no primary routes as before, and the local daemon takes no `primary`.
 
@@ -60,7 +62,7 @@ The optional key `access` keeps a host for one auth role. Example: `"access": { 
 - A role change shows within the cache time of a signed-in read (up to 270 s).
 - A bearer never carries a role here. On a host with `access`, a PAT, a desktop bearer or git Basic gets the 403 envelope.
 - Every cloud host with a sign-in service (`AGENTAGE_ISSUER`) serves `POST /shell/sign-out`, also with no `shell` key. `/shell/session` of a cookie session names it as `signOut`. A page of the host sends the POST from its own origin; a page of another origin gets 403. `/shell/events` needs the `shell` key.
-- On every cloud host, `/shell/session` of a cookie session names the user's own auth role as `user.role` (no key when the user has none, and never for a bearer). The dashboard shell shows the Platform and Admin switch by it. It is not an authorization input of the browser: `access` stays the gate.
+- On every cloud host, `/shell/session` of a cookie session names the user's own auth role as `user.role` (no key when the user has none, and never for a bearer). It is not an authorization input of the browser: `access` stays the gate.
 
 | Visitor                            | Page (GET or HEAD, Accept names `text/html`) | `/shell/session`                     | Any other route (api, mcp, `/shell/events`, app files) |
 | ---------------------------------- | -------------------------------------------- | ------------------------------------ | ------------------------------------------------------ |

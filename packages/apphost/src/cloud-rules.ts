@@ -1,6 +1,7 @@
 import { RESERVED_EXTENSION_IDS, ROOT_ROUTE_OWN } from '@agentage/extension/internal';
 import { type z } from 'zod';
 import {
+  ADMIN_ROLE,
   type CloudInstallation,
   CloudInstallationSchema,
   PREFERENCES_PATH,
@@ -76,9 +77,15 @@ const preferencesRefusals = ({ shell, extensions, remotes = [] }: CloudInstallat
   return [{ path: 'shell.preferences', message }];
 };
 
+// The switch shows the open host as selected, so the list holds it.
+const hostsRefusals = ({ host, shell }: CloudInstallation): Refusal[] =>
+  !shell?.hosts || shell.hosts.includes(host)
+    ? []
+    : [{ path: 'shell.hosts', message: `${host}, the name of this host, is missing` }];
+
 // The plain admin token opens every extension's admin routes: only an admin-only host may ask for it.
 const adminRefusals = (doc: CloudInstallation): Refusal[] =>
-  doc.access?.role === 'admin'
+  doc.access?.role === ADMIN_ROLE
     ? []
     : doc.extensions.flatMap((row, i) =>
         row.admin
@@ -168,6 +175,7 @@ const fileRefusals = (doc: CloudInstallation, folder?: string): Refusal[] => {
     ...pagesRefusals(doc),
     ...primaryRefusals(doc),
     ...preferencesRefusals(doc),
+    ...hostsRefusals(doc),
     ...adminRefusals(doc),
     ...remoteRefusals(doc),
     ...acceptRefusals(doc),

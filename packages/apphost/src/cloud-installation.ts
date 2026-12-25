@@ -8,7 +8,10 @@ import {
 
 // C2, the cloud form of installation.json: the one schema of the start and of --check.
 const NAME = /^[a-z][a-z0-9-]*$/;
+const HostNameSchema = z.string().max(63).regex(NAME);
 const IdSchema = z.string().max(EXTENSION_ID_MAX).regex(NAME);
+// The auth role of an admin: the one of `access.role`, and the one that gets `shell.hosts`.
+export const ADMIN_ROLE = 'admin';
 const MACHINE_ONLY = 'is for a machine only, not a cloud app host';
 
 // The JSON schema of a pipe shows its input only, so the pattern of the version is given by hand.
@@ -80,6 +83,13 @@ const ShellSchema = z.strictObject({
     .regex(PREFERENCES_PATH, { error: 'is a path of this host, /api/<id>/<name>' })
     .optional()
     .describe('The path on this host where the shell reads and writes the user preferences.'),
+  hosts: z
+    .array(HostNameSchema)
+    .min(2)
+    .max(8)
+    .refine((hosts) => new Set(hosts).size === hosts.length, { error: 'lists a host twice' })
+    .optional()
+    .describe('The hosts that an admin switches between in the shell, this host included.'),
 });
 
 const ProgramSchema = z.strictObject(
@@ -93,7 +103,7 @@ const ProgramSchema = z.strictObject(
 
 // Opt-in: only an account with this auth role gets the host; any other signed-in account goes to `else`.
 const AccessSchema = z.strictObject({
-  role: z.literal('admin').describe('The auth role that gets the host.'),
+  role: z.literal(ADMIN_ROLE).describe('The auth role that gets the host.'),
   else: z
     .url({ protocol: /^https$/, error: 'is an absolute https URL' })
     .meta({ description: 'The https page for any other signed-in user.', pattern: '^https://' }),
@@ -133,7 +143,7 @@ const AliasSchema = z.strictObject({
 });
 
 export const CloudInstallationSchema = z.strictObject({
-  host: z.string().max(63).regex(NAME).describe('The name of the host, equal to its folder.'),
+  host: HostNameSchema.describe('The name of the host, equal to its folder.'),
   core: z
     .string()
     .regex(/^https:\/\/[a-z0-9.-]+$/)

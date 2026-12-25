@@ -76,6 +76,41 @@ describe('the shell.preferences key', () => {
   });
 });
 
+describe('the shell.hosts key', () => {
+  const refusalsOf = (hosts: unknown) =>
+    checkInstallation({ ...BASE, shell: { package: '@agentage/shell-dashboard', hosts } }).refusals;
+  const NINE = ['h', ...Array.from({ length: 8 }, (_, i) => `a${i}`)];
+
+  it.each([[undefined], [['h', 'other']], [['other', 'h', 'a-1']], [NINE.slice(0, 8)]])(
+    'takes %j',
+    (hosts) => expect(refusalsOf(hosts)).toEqual([])
+  );
+
+  it.each([
+    [[]],
+    [['h']],
+    [NINE],
+    [['h', 'Other']],
+    [['h', 'other.test']],
+    [['h', 'evil/']],
+    [['h', 'x'.repeat(64)]],
+    [['h', 7]],
+    [7],
+    [null],
+  ])('refuses %j', (hosts) => {
+    expect(refusalsOf(hosts)).toEqual([expect.stringMatching(/^installation\.json shell\.hosts/)]);
+  });
+
+  it('refuses a duplicate and a list without this host', () => {
+    expect(refusalsOf(['h', 'other', 'h'])).toEqual([
+      'installation.json shell.hosts: lists a host twice',
+    ]);
+    expect(refusalsOf(['a', 'b'])).toEqual([
+      'installation.json shell.hosts: h, the name of this host, is missing',
+    ]);
+  });
+});
+
 describe('the gateway key', () => {
   const refusalsOf = (gateway: unknown) =>
     checkInstallation({ ...BASE, remotes: [{ id: 'far', origin: '{core}' }], gateway }).refusals;

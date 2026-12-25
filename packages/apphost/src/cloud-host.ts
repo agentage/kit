@@ -10,6 +10,7 @@ import { readCloudFiles } from './cloud-files.js';
 import { type CloudRows } from './cloud-installation.js';
 import { type ServiceIngest } from './cloud-ingest.js';
 import { remoteOf } from './cloud-remote.js';
+import { gatewayOf } from './gateway/gateway-route.js';
 import { createCloudSession } from './cloud-session.js';
 import { carriedShellDir } from './shell-package.js';
 import { entriesOf, startRuns } from './cloud-run.js';
@@ -84,8 +85,8 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     throw new Error(
       `${env.installationFile}: accepts needs AGENTAGE_EXCHANGE_ALL=1 and AGENTAGE_ISSUER`
     );
-  const gateway = files.installation.gateway;
-  if (gateway?.enabled && env.issuer === null)
+  const gateway = gatewayOf(files.installation);
+  if (gateway && env.issuer === null)
     throw new Error(`${env.installationFile}: gateway needs a sign-in service (AGENTAGE_ISSUER)`);
   const remote = remoteOf(files.installation, env);
   const entries = entriesOf(files);
@@ -138,7 +139,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     shell,
     access: installation.access,
     remote,
-    ...(gateway?.enabled && { sources: gateway.sources }),
+    gateway,
     fetcher: o.fetcher,
   };
 };

@@ -1,20 +1,18 @@
-import { type GatewayHandlerOptions, type Log } from '@agentage/extension/internal';
+import { type GatewayHandlerOptions } from '@agentage/extension/internal';
 import { type GatewayCaller } from './caller.js';
+import { type ViewDeps, viewOf } from './caller-view.js';
 import { GATEWAY_LIMITS } from './limits.js';
 import { type MergedTools, mergeTools } from './merge-tools.js';
 import { type PartFailureKind } from './part-answer.js';
 import { type PartClient, type PartFailure, type PartTarget } from './part-client.js';
 import { type SourceLists } from './source-lists.js';
-import { isVisible, resolveCall, type Visibility } from './visibility.js';
+import { isVisible, resolveCall } from './visibility.js';
 
-export interface GatewayDeps {
-  // The ids of the installation key `gateway`.
-  sources: readonly string[];
+export interface GatewayDeps extends ViewDeps {
   // Where the MCP endpoint of a source is now; undefined: nowhere.
   targetOf(id: string): PartTarget | undefined;
   lists: SourceLists;
   client: PartClient;
-  log: Log;
 }
 
 // no_access: auth gives this caller no token of the source.
@@ -26,11 +24,6 @@ type Result = Record<string, unknown>;
 type Outcome = { outcome: string; source?: string; result?: Result };
 
 const UNKNOWN_TOOL = -32602;
-
-// The one place that decides what a caller sees: now every tool of each source.
-const viewOf = async ({ sources }: GatewayDeps, _caller: GatewayCaller): Promise<Visibility> => ({
-  extensions: Object.fromEntries(sources.map((id) => [id, { inMcp: true, hiddenTools: [] }])),
-});
 
 const readTools = async (
   { lists, client, log }: GatewayDeps,
@@ -130,6 +123,7 @@ export const gatewayCalls = (
     const { outcome, source, result } = await callFor(deps, caller, [name, args, signal]);
     deps.log.event('mcp.gateway.call', {
       'gen_ai.tool.name': name.slice(0, GATEWAY_LIMITS.nameChars),
+      'agentage.sub': caller.sub() ?? null,
       'agentage.source': source ?? null,
       'agentage.outcome': outcome,
       'agentage.duration_ms': Math.round(performance.now() - start),

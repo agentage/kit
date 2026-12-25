@@ -12,7 +12,7 @@ import {
   type Started,
   upstream,
 } from '../test-support/cloud-start.js';
-import { exchangeAuth, ISSUER, jwtOf } from '../test-support/exchange-auth.js';
+import { exchangeAuth, ISSUER, jwtOf, xtOf } from '../test-support/exchange-auth.js';
 
 type Json = Record<string, unknown>;
 interface PartCall {
@@ -35,8 +35,8 @@ const OTHER = patOf('b');
 const toolsOf = (id: string) => [{ name: `${id}_a`, extra: 1 }, { name: `${id}_b` }];
 
 // A part with two tools; reply takes a tools/call over (undefined: it answered by itself).
-const partOf = async (id: string, reply?: Reply) => {
-  const up = await upstream(docOf(id, ['mcp']));
+const partOf = async (id: string, reply?: Reply, serves: 'api' | 'mcp' = 'mcp') => {
+  const up = await upstream(docOf(id, [serves]));
   const calls: PartCall[] = [];
   up.custom = (req, res) => {
     if (req.url !== `/mcp/${id}`) return false;
@@ -55,7 +55,7 @@ const partOf = async (id: string, reply?: Reply) => {
     return true;
   };
   const called = () => calls.filter((c) => c.method === 'tools/call');
-  return { id, up, calls, called };
+  return { id, serves, up, calls, called };
 };
 type Part = Awaited<ReturnType<typeof partOf>>;
 
@@ -67,7 +67,7 @@ const start = async (
   const auth = exchangeAuth(status);
   const lines: string[] = [];
   const rows: Rows = {
-    extensions: parts.map(({ id }) => ({ id, expose: { mcp: 'public' } })),
+    extensions: parts.map(({ id, serves }) => ({ id, expose: { [serves]: 'public' } })),
     upstreams: parts.map(({ id, up }) => ({ id, address: up.address })),
     ...(gateway && { gateway }),
   };
@@ -182,6 +182,7 @@ describe('a call', () => {
     expect(events()).toEqual([
       expect.objectContaining({
         'gen_ai.tool.name': 'beta_a',
+        'agentage.sub': 'u1',
         'agentage.source': 'beta',
         'agentage.outcome': 'ok',
         'agentage.bytes_in': 14,
@@ -265,6 +266,89 @@ describe('a call', () => {
     req.destroy();
     await vi.waitFor(() => expect(closed).toHaveBeenCalled());
     await vi.waitFor(() => expect(events()[0]?.['agentage.outcome']).toBe('aborted'));
+  });
+});
+
+describe('the view of a caller', () => {
+  type Sources = Partial<Record<string, { on: boolean; hiddenTools: string[] }>>;
+  const ON = { on: true, hiddenTools: [] };
+  // eye answers the view; `see` gets the credential that auth swapped for the token it was sent.
+  const startWithView = async (
+    see: (credential: string) => Sources | undefined,
+    status?: Parameters<typeof exchangeAuth>[0]
+  ) => {
+    const [alpha, beta] = await pair();
+    const eye = await partOf('eye', undefined, 'api');
+    const parts = [alpha, beta, eye];
+    const gateway = { enabled: true, sources: ['alpha'], view: 'eye' };
+    const started = await start(parts, status, gateway);
+    const asked: IncomingMessage['headers'][] = [];
+    eye.up.custom = (req, res) => {
+      if (req.url !== '/api/eye/gateway/view') return false;
+      asked.push(req.headers);
+      const payload = req.headers.authorization?.split('.')[1] ?? '';
+      const { jti } = JSON.parse(Buffer.from(payload, 'base64url').toString()) as { jti: string };
+      const call = started.auth.calls[Number(jti.slice(3)) - 1];
+      const sources = see(call?.authorization ?? '');
+      res.writeHead(sources ? 200 : 500, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ success: true, data: { sources } }));
+      return true;
+    };
+    return { ...started, alpha, beta, asked };
+  };
+
+  it('serves what is on, also an id that sources does not name; the rest is unknown', async () => {
+    const view = {
+      alpha: { on: false, hiddenTools: [] },
+      beta: { on: true, hiddenTools: ['beta_b'] },
+    };
+    const { names, ask, alpha, beta, asked } = await startWithView(() => view);
+    expect(await names()).toEqual(['beta_a']);
+    const unknown = async (name: string) => (await ask('tools/call', { name })).error;
+    for (const name of ['beta_b', 'beta_none', 'alpha_a'])
+      expect(await unknown(name)).toEqual({ code: -32602, message: `Tool ${name} not found` });
+    expect([alpha.calls.length, beta.called().length]).toEqual([0, 0]);
+    expect((await ask('tools/call', { name: 'beta_a' })).result).toMatchObject({ from: 'beta' });
+    expect(asked).toHaveLength(1);
+    expect(JSON.stringify(asked)).not.toContain(PAT.slice(4));
+    expect(asked[0]?.authorization).toBe(`Bearer ${xtOf('eye', 2)}`);
+  });
+
+  it('is never that of another caller', async () => {
+    const { names, ask, beta } = await startWithView((credential) =>
+      credential.includes(OTHER) ? { alpha: ON } : { beta: ON }
+    );
+    const [mine, others] = await Promise.all([names(), names(OTHER)]);
+    expect([mine, others]).toEqual([
+      ['beta_a', 'beta_b'],
+      ['alpha_a', 'alpha_b'],
+    ]);
+    const other = { authorization: `Bearer ${OTHER}` };
+    expect((await ask('tools/call', { name: 'beta_a' }, other)).error).toBeDefined();
+    expect(beta.called()).toHaveLength(0);
+  });
+
+  it('is every tool of sources when auth refuses the view (403) or it fails', async () => {
+    const refused = await startWithView(
+      () => ({ beta: ON }),
+      (_input, id) => (id === 'eye' ? 403 : 201)
+    );
+    expect(await refused.names()).toEqual(['alpha_a', 'alpha_b']);
+    expect(refused.asked).toHaveLength(0);
+    await host?.stop();
+    const failing = await startWithView(() => undefined);
+    expect(await failing.names()).toEqual(['alpha_a', 'alpha_b']);
+    expect(failing.lines.join('')).toContain('"reason":"no_answer"');
+    expect(failing.lines.join('')).not.toContain(PAT.slice(4));
+  });
+
+  it('opens no source that auth refuses', async () => {
+    const { names, beta } = await startWithView(
+      () => ({ alpha: ON, beta: ON }),
+      (_input, id) => (id === 'beta' ? 403 : 201)
+    );
+    expect(await names()).toEqual(['alpha_a', 'alpha_b']);
+    expect(beta.calls).toHaveLength(0);
   });
 });
 

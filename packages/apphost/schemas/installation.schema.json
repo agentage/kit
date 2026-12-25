@@ -255,7 +255,7 @@
           "description": "The ids whose tools `/mcp` lists. Each one is a row or a remote."
         },
         "view": {
-          "description": "Reserved: the program accepts and ignores it.",
+          "description": "The row whose api answers which sources and tools a caller sees.",
           "type": "string",
           "maxLength": 48,
           "pattern": "^[a-z][a-z0-9-]*$"

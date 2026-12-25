@@ -45,6 +45,11 @@ describe('the gateway key', () => {
       { enabled: true, sources: ['b'] },
       [/sources\[0\]: b is no row and no remote/],
     ],
+    [
+      'a view that is a remote',
+      { enabled: true, sources: ['a'], view: 'far' },
+      [/gateway\.view: far is no row of this host/],
+    ],
     ['an id twice', { enabled: true, sources: ['a', 'a'] }, [/sources\[1\]: a is listed twice/]],
   ])('%s', (_name, value, expected: RegExp[]) => {
     const refusals = refusalsOf(value);

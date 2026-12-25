@@ -98,11 +98,17 @@ It gives `[{ path, read }]`, each path once. `read` is true when a tool call of 
 `createAgentRoutes(deps)` (`@agentage/extension/internal`) gives an express router with the `/agent` paths of the daemon ([daemon.md](daemon.md)), for a service with its own runs.
 The bodies, status codes, error codes and event stream are the same. The app that mounts the router must end with the kit's `errorHandler`.
 
-- `agents` gives the rows and one agent by name. `runner` gives the events of a run. `engine` gives `meta.engine`.
+- `agents` gives the rows and one agent by name. `runner` gives the events of a live run. `engine` gives `meta.engine`.
 - `callerOf(req)` names the caller, or throws a refusal. `runsOf(caller)` gives the store and the notes that this caller may read. Each read, stream, answer and cancel asks it first.
 - `start(ask)` starts the run and resolves when the store has its first event. It must keep the runs of one `Idempotency-Key` apart for each caller.
 - `refuseStart(ask)` runs before each start. A result `{ status, code, message, retryAfter? }` is the answer, and `start` is not called.
 - `guard` is a request handler before each path of one extension.
+
+`createAgentRuns(deps)` (same import) gives the `runner` and the `start` that the routes need, and a `stop` for the shutdown. It writes each record to the store that `runsOf(caller)` gives; give the routes the same function.
+
+- `engineOf` is asked once for each run. The engine makes and removes the folder that `workDirOf(run)` names; `idle()` lets `stop` wait for that.
+- `keyScopeOf(caller)` separates the `Idempotency-Key` values of the callers. Keys are kept in this process for 10 minutes.
+- `historyOf(caller)` gives and keeps the turns of a session. `maxSeconds` can lower the `seconds` of a run, for example to the life of a token.
 
 ### The `data` rule
 

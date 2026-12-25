@@ -62,8 +62,9 @@ export const runRoutes = (router: Router, agents: AgentsPort, runs: RunsOfReques
   });
   router.get(`${at}/:run/events`, async (req, res) => {
     const { 'last-event-id': after } = parse(EventsHeadersSchema, req.headers);
-    const { run } = await recordOf(req);
-    await streamRun(runs.runner, run, res, after);
+    const reads = runs.readsOf(req);
+    const { run } = await recordOf(req, reads);
+    await streamRun({ runner: runs.runner, store: reads.store }, run, res, after);
   });
   router.post(`${at}/:run/input`, express.json({ limit: BODY_LIMIT }), async (req, res) => {
     const { request, value } = parse(AnswerSchema, req.body);

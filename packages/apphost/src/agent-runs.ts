@@ -1,22 +1,11 @@
+import { agentToolNames, type RunStore } from '@agentage/extension/agents';
 import {
-  type AgentDefinition,
-  type AgentRunner,
-  agentToolNames,
-  createRunner,
-  newRunId,
-  type RunHandle,
-  type RunSpec,
-  type RunStore,
-} from '@agentage/extension/agents';
-import {
-  type AgentRef,
+  type AgentRuns as SharedRuns,
+  createAgentRuns as createSharedRuns,
   type EngineState,
   mcpPathOf,
-  noteOf,
   refuse,
   type RunNotes,
-  type StartedRun,
-  type StartRun,
 } from '@agentage/extension/internal';
 import { type HostEngine, hostEngine } from './agent-engine.js';
 import { readAgent } from './agent-lookup.js';
@@ -26,18 +15,16 @@ import { hostSdk, type LoadSdk } from './agent/copilot-sdk.js';
 import { createRunHistory, questionOf } from './agent/run-history.js';
 import { createFileRunStore } from './agent/run-store.file.js';
 import { type Entries } from './entries.js';
-import { recentKeys } from './recent-keys.js';
 import { stopsNow } from './stopping.js';
 import { type SupervisorDeps } from './supervisor.js';
 
-export interface AgentRuns {
-  runner: AgentRunner;
+// The id of the app whose page asks; undefined for every other client.
+type App = string | undefined;
+
+export interface AgentRuns extends SharedRuns<App> {
   store: RunStore;
   notes: RunNotes;
-  start(ref: AgentRef, body: StartRun, key?: string): Promise<StartedRun>;
   engine(): Promise<EngineState>;
-  // Cancels each run that has not ended, and waits for its engine and its work folder.
-  stop(): Promise<void>;
 }
 
 export interface AgentRunsDeps {
@@ -50,43 +37,6 @@ export interface AgentRunsDeps {
   // Gives the Copilot SDK; by default hostSdk of the config folder.
   load?: LoadSdk;
 }
-
-const specOf = (
-  { deps }: AgentRunsDeps,
-  agent: AgentDefinition,
-  { input, session }: StartRun,
-  own: Pick<RunSpec, 'model' | 'workDir' | 'history'>
-): RunSpec => {
-  const { id } = agent.extension;
-  const url = new URL(mcpPathOf(id), deps.origin()).href;
-  return {
-    agent,
-    input,
-    ...(session && { session }),
-    tools: { kind: 'mcp', url, allow: agentToolNames(id, agent) },
-    limits: agent.limits,
-    ...own,
-  };
-};
-
-// The runs that start or have not ended, so a stop of the daemon ends each one.
-const liveRuns = () => {
-  const starting = new Set<Promise<unknown>>();
-  const live = new Set<RunHandle>();
-  const track = <T>(run: Promise<T>): Promise<T> => {
-    starting.add(run);
-    return run.finally(() => starting.delete(run));
-  };
-  const keep = (handle: RunHandle): void => {
-    live.add(handle);
-    void handle.done.finally(() => live.delete(handle));
-  };
-  const stop = async (): Promise<void> => {
-    await Promise.allSettled(starting);
-    await Promise.all([...live].map((handle) => handle.cancel()));
-  };
-  return { track, keep, stop };
-};
 
 const stateOf = async ({ provider, problem }: HostEngine): Promise<EngineState> => {
   const reason = await problem();
@@ -104,61 +54,38 @@ const engineFor = ({ deps, hostToken, env = process.env, load }: AgentRunsDeps) 
   return { host, engine: withWorkDir(host.engine, log, configDir) };
 };
 
-// One runner for the daemon; the records of its runs are in <config>/runs.
+// The runs of the one user of the daemon; their records are in <config>/runs.
 export const createAgentRuns = (at: AgentRunsDeps): AgentRuns => {
   const { deps, entries, notes } = at;
   const { configDir, stopping } = deps;
   const { host, engine } = engineFor(at);
   const store = createFileRunStore({ dir: configDir, notes });
-  const runner = createRunner({ engine, store });
   const past = createRunHistory(configDir, store);
-  const live = liveRuns();
-  const once = recentKeys<Omit<StartedRun, 'status'>>();
-
-  // A run that started goes on: a full disk costs the next question its history.
-  const remember = (id: string, { session, input }: StartRun): Promise<void> =>
-    past
-      .keep(id, session, questionOf(input))
-      .catch((err: Error) => deps.log.warn('a turn was not kept', { reason: err.message }));
-
-  const readyAgent = async (ref: AgentRef): Promise<AgentDefinition> => {
-    const agent = await readAgent(entries, ref);
-    const problem = await host.problem();
-    if (problem !== undefined) throw refuse('ENGINE_UNAVAILABLE', problem);
-    return agent;
-  };
-
-  const handleOf = async (id: string, spec: RunSpec): Promise<RunHandle> => {
-    try {
-      return (await runner.start(spec, id)).handle;
-    } catch (err) {
-      notes.delete(id);
-      throw err;
-    }
-  };
-
-  const begin = async (ref: AgentRef, body: StartRun) => {
-    const agent = await readyAgent(ref);
-    const { session = null } = body;
-    const name = `${ref.id}/${ref.name}`;
-    const model = host.modelOf(agent);
-    const history = await past.turnsOf({ session, agent: name, provider: model.provider });
-    if (stopping.signal.aborted) throw stopsNow();
-    const id = newRunId();
-    const own = { model, workDir: workDirOf(configDir, id), history };
-    // Before the start: the store writes the note with the first event.
-    notes.set(id, noteOf(body));
-    live.keep(await handleOf(id, specOf(at, agent, body, own)));
-    await remember(id, body);
-    return { id, agent: name, version: agent.extension.version, session };
-  };
-
-  const start: AgentRuns['start'] = async (ref, body, key) => {
-    const make = () => live.track(begin(ref, body));
-    const { session, ...run } = await (key ? once(`${ref.id}/${ref.name} ${key}`, make) : make());
-    return { ...run, status: (await store.read(run.id))?.status ?? 'queued', session };
-  };
-
-  const stop = () => live.stop().then(engine.idle);
-  return { runner, store, notes, start, engine: () => stateOf(host), stop };
+  const runs = createSharedRuns<App>({
+    agentOf: (ref) => readAgent(entries, ref),
+    engineOf: async (agent) => {
+      const problem = await host.problem();
+      if (problem !== undefined) throw refuse('ENGINE_UNAVAILABLE', problem);
+      return { engine, model: host.modelOf(agent) };
+    },
+    toolsOf: (agent) => {
+      const { id } = agent.extension;
+      const url = new URL(mcpPathOf(id), deps.origin()).href;
+      return { kind: 'mcp', url, allow: agentToolNames(id, agent) };
+    },
+    workDirOf: (run) => workDirOf(configDir, run),
+    idle: engine.idle,
+    runsOf: () => ({ store, notes }),
+    // A page and the cli are the same user, so they share a key.
+    keyScopeOf: () => '',
+    historyOf: () => ({
+      turnsOf: past.turnsOf,
+      keep: (run, { session, input }) => past.keep(run, session, questionOf(input)),
+    }),
+    assertOpen: () => {
+      if (stopping.signal.aborted) throw stopsNow();
+    },
+    log: deps.log,
+  });
+  return { ...runs, store, notes, engine: () => stateOf(host) };
 };

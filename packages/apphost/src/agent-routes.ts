@@ -27,6 +27,6 @@ export const agentRoutes = (entries: Entries, runs: AgentRuns): Router =>
     engine: runs.engine,
     callerOf: appOf,
     runsOf: (app) => runsOfApp(runs, app),
-    start: ({ ref, body, key }) => runs.start(ref, body, key),
+    start: runs.start,
     guard: ownAppOnly,
   });

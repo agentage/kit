@@ -10,6 +10,13 @@ export {
   type StartAsk,
   type StartedRun,
 } from '../agents/agent-routes.types.js';
+export { createAgentRuns } from '../agents/agent-runs.js';
+export {
+  type AgentRuns,
+  type AgentRunsDeps,
+  type RunEngine,
+  type RunHistory,
+} from '../agents/agent-runs.types.js';
 export { noteOf, type RunNote, type RunNotes, type RunReads } from '../agents/agent-run-rows.js';
 export { RUN_TRIGGERS, type AgentRef, type StartRun } from '../agents/agent-run.schema.js';
 export { type AgentRow } from '../agents/agent-row.schema.js';

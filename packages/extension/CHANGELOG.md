@@ -2,6 +2,11 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.20
+
+- The app build puts code that an app loads with `import()` in its own `chunk-<hash>.js`, so a page loads it only when the app asks for it. The host serves a chunk with the immutable cache header. An app with no `import()` builds to the same files as before (`docs/tool.md`, "The app bundle").
+- An app that loads `src/app/index.tsx` itself with `import()` is a build error.
+
 ## 0.30.19
 
 - `/mcp/<id>` and `/connector/<id>` refuse a batch with more than 8 `tools/call` messages, or with two requests of one id: a 400 with the JSON-RPC error -32600, and no call of it runs (`docs/parts.md`, "Limits of an MCP request").

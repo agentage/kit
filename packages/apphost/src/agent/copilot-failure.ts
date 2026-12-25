@@ -21,6 +21,10 @@ export const thrownFailure = (err: unknown): CopilotFailure => {
   return { text: String(err), facts: { errorCode: code, ...(Object(data) as object) } };
 };
 
+// The runtime found no usable account and sent no request to a model.
+export const isNoAccount = (failure?: CopilotFailure): boolean =>
+  failure?.facts.errorCode === 'no_account';
+
 // Every value that this host gave to the child and that no message may repeat.
 export const secretsOf = ({ model, tools }: RunSpec, env: Env): string[] => {
   const headers = tools.kind === 'mcp' ? Object.values(tools.headers ?? {}) : [];

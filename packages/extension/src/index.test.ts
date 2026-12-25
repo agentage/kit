@@ -145,6 +145,7 @@ describe('public surface', () => {
       'RunnerError',
       'UsageSchema',
       'agentToolNames',
+      'createDirectEngine',
       'createFakeEngine',
       'createMemoryRunStore',
       'createRunner',

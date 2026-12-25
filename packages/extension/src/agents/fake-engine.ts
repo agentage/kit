@@ -15,7 +15,7 @@ export interface FakeEngineOptions {
 
 type Emit = (event: EngineEvent) => void;
 
-const textOf = (value: unknown): string =>
+export const textOf = (value: unknown): string =>
   typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
 
 const callOnce = async (tool: string, args: unknown, emit: Emit, options: FakeEngineOptions) => {

@@ -68,6 +68,8 @@ The default of `limits` is `{ turns: 12, seconds: 120, credits: 20 }`. A tool na
 ### Run an agent
 
 `@agentage/extension/agents` is the runner library of a host: `createRunner({ engine, store })`, an in-memory store and a fake engine.
+`createDirectEngine({ beforeCall?, afterCall?, fetch? })` is an engine for a model endpoint with the chat-completions wire format. It takes tools of kind `handlers` only.
+A `beforeCall` that throws stops the run before the request. `afterCall` follows each request and gets its tokens. The engine reports no credits, so only turns and seconds limit its runs.
 `runner.start(spec, run?)` gives the run id and a handle; `newRunId()` makes an id before the start. `runner.subscribe(run, listener, after)` gives the events with a `seq` over `after`.
 Each event has `type`, `seq` (from 1) and `at` (ISO time). A run has exactly one final event, and no event follows it.
 

@@ -8,6 +8,8 @@ The detail of a name is on the page of its program: [part-image.md](part-image.m
 
 `npm run docs` writes the names from the source, and the test of the scripts fails when a name has no meaning. `agentage extension up` also reads `AGENTAGE_SECRET_<NAME>`, the value of one declared secret for the local stack.
 
+The acceptance script of the template (`npm run accept`, [template/docs/run-locally.md](../template/docs/run-locally.md)) reads `AGENTAGE_BIN` and `AGENTAGE_DAEMON_PORT`, and it sets `AGENTAGE_CONFIG_DIR` and `AGENTAGE_DAEMON_PORT` for the cli that it starts. The cli reads these two names, not a package of the kit, so the table below does not list them.
+
 <!-- generated env-names: npm run docs -->
 
 | Name                              | Package                  | Set by         | Meaning                                                                                             |

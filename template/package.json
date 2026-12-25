@@ -68,7 +68,8 @@
     "check": "agentage extension check",
     "fix": "npm run format && npm run lint:fix && npm run build && npm run check -- --write",
     "verify": "npm run format:check && npm run lint && npm run type-check && npm run test:coverage && npm run build && npm run check",
-    "prepublishOnly": "npm run verify"
+    "prepublishOnly": "npm run verify",
+    "accept": "node scripts/accept.mjs"
   },
   "dependencies": {
     "@agentage/extension": "^0.30.0",

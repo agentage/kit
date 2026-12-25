@@ -37,11 +37,27 @@ The seven rules:
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `manifest` | the `agentage` block is valid; a problem here stops the later rules                                                                                              |
 | `entries`  | `npm run build` ran (`dist/` exists); each part is built and exports only `create`; no export holds part code                                                    |
-| `surface`  | the committed `openapi.json` and `{id}.mcpc.json` equal what the code serves                                                                                     |
+| `surface`  | the committed `openapi.json` and `{id}.mcpc.json` equal what the code serves; each agent file fits them (below)                                                  |
 | `stack`    | dependency ranges fit express 5, zod 4, `@modelcontextprotocol/server` 2 and the kit range in `engines.agentage`; an older kit minor from `0.12` up is a warning |
 | `store`    | migrations apply on a real postgres; `check` skips it without Docker                                                                                             |
 | `sealing`  | no `process`, no `listen()`, no absolute agentage URL; a part imports only its own folder and `src/lib` (type-only imports are exempt)                           |
 | `data`     | the migration SQL and the manifest, read as text (below)                                                                                                         |
+
+### Agent files
+
+An agent file is `src/agents/<name>.agent.md`: YAML front matter, then the prompt. The kit checks these files; it does not run them.
+
+The `surface` rule refuses an agent file when:
+
+- a tool is not in the committed `{id}.mcpc.json`;
+- a tool has no `readOnlyHint: true` in its annotations, and the file has no `writes` key or has `writes: none`;
+- a limit is over 50 turns, 600 seconds or 100 credits;
+- `name` is not the file name, or two files have the same `name`;
+- the front matter has an unknown key;
+- a value is not on one line: write a list as `[a, b]` and a map as `{ a: 1 }`.
+
+`name`, `title`, `description` and `tools` are required. `model` is `fast`, `balanced` (default) or `strong`.
+The default of `limits` is `{ turns: 12, seconds: 120, credits: 20 }`. A tool name has no `{id}_` prefix.
 
 ### The `data` rule
 

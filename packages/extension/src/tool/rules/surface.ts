@@ -10,6 +10,7 @@ import { canonical, type McpSnapshot } from '../../mcp/snapshot.js';
 import { prefixed, type McpContext, type ToolEntry } from '../../mcp/tools.js';
 import { type CheckInput, type CheckRule, type Finding } from '../check.js';
 import { registeredRoutes, registeredTools } from '../record-extras.js';
+import { agentFindings } from './agents.js';
 
 type Json = Record<string, unknown>;
 type Route = { path: unknown; stack: { method?: string }[] };
@@ -145,12 +146,13 @@ const mcpSurface = async ({ dir, pkg }: CheckInput): Promise<Finding[]> => {
   return diff.length > 0 ? [{ file, problem }] : [];
 };
 
-// The committed contracts equal what the code serves; entries names a part that does not load.
+// The committed contracts equal what the code serves, and agent files fit them; entries names a part that does not load.
 export const surface: CheckRule = {
   name: 'surface',
   run: async (input) => {
     const { code } = normalizeParts(input.pkg.agentage.parts);
     const api = code.api ? await apiSurface(input) : [];
-    return [...api, ...(code.mcp ? await mcpSurface(input) : [])];
+    const mcp = code.mcp ? await mcpSurface(input) : [];
+    return [...api, ...mcp, ...(await agentFindings(input))];
   },
 };

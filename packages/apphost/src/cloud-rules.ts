@@ -113,6 +113,28 @@ const gatewayRefusals = ({ gateway, extensions, remotes = [] }: CloudInstallatio
     : sources;
 };
 
+// An alias leads to a row, and one origin names one address for a path and for a target.
+const aliasRefusals = ({ aliases = [], extensions }: CloudInstallation): Refusal[] =>
+  aliases.flatMap(({ origin, path, to }, i) => {
+    const before = aliases.slice(0, i).filter((a) => a.origin === origin);
+    const out: Refusal[] = [];
+    const add = (fails: boolean, key: string, message: string) =>
+      fails && out.push({ path: `aliases[${i}].${key}`, message });
+    const twice = `is listed twice for ${origin}`;
+    add(
+      before.some((a) => a.path === path),
+      'path',
+      `${path} ${twice}`
+    );
+    add(
+      before.some((a) => a.to === to),
+      'to',
+      `${to} ${twice}`
+    );
+    add(!extensions.some(({ id }) => to === `/mcp/${id}`), 'to', `${to} is no row of this host`);
+    return out;
+  });
+
 const pathOf = (path: PropertyKey[]) =>
   path
     .map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`))
@@ -138,6 +160,7 @@ const fileRefusals = (doc: CloudInstallation, folder?: string): Refusal[] => {
     ...remoteRefusals(doc),
     ...acceptRefusals(doc),
     ...gatewayRefusals(doc),
+    ...aliasRefusals(doc),
   ];
 };
 

@@ -63,6 +63,10 @@
 | `gateway.enabled`            | boolean                                       | required | `true`: the host serves `/mcp`. `false`: as with no key.                                |
 | `gateway.sources`            | list (1 to 16) of string up to 32 characters  | required | The ids whose tools `/mcp` lists. Each one is a row or a remote.                        |
 | `gateway.view`               | string up to 32 characters                    |          | The row whose api answers which sources and tools a caller sees.                        |
+| `aliases`                    | list (up to 8) of object                      |          | Other public addresses of an MCP part, each one a complete OAuth resource.              |
+| `aliases[].origin`           | string                                        | required | The https origin of the other address.                                                  |
+| `aliases[].path`             | string                                        | required | The path that clients call on that origin.                                              |
+| `aliases[].to`               | string                                        | required | The path on this host that the edge sends it to: `/mcp/<id>` of a row.                  |
 | `access`                     | object                                        |          | Keeps the host for one auth role.                                                       |
 | `access.role`                | `admin`                                       | required | The auth role that gets the host.                                                       |
 | `access.else`                | string                                        | required | The https page for any other signed-in user.                                            |
@@ -82,6 +86,7 @@ The start refuses a file that breaks one of these rules. `agentage-apphost-cloud
 | `remotes`    | An id is listed once and is no row, no `primary` and no reserved id.                                                                                                                                                                                                   |
 | `accepts`    | An id is listed once and is a row.                                                                                                                                                                                                                                     |
 | `gateway`    | An id in `sources` is listed once and is a row or a remote. The `view` is a row.                                                                                                                                                                                       |
+| `aliases`    | The `to` is `/mcp/<id>` of a row. One `origin` lists a `path` and a `to` once. The start refuses the origin of the host itself.                                                                                                                                        |
 | `admin`      | The host has `access.role`.                                                                                                                                                                                                                                            |
 
 The rules are in `cloud-rules.ts` of `packages/apphost/src`. The two `shell` rules are in `cloud-page.ts` (`servedShell`), which the start and `--check` both call.

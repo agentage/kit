@@ -55,6 +55,8 @@ export interface Rows {
   accepts?: string[];
   // The merged MCP endpoint.
   gateway?: { enabled: boolean; sources: string[]; view?: string };
+  // Other public addresses of an MCP part.
+  aliases?: { origin: string; path: string; to: string }[];
 }
 
 // The two mounted files in a temp folder, and the env of a cloud host on port 0.
@@ -69,8 +71,18 @@ export const cloudEnv = async (rows: Rows, extra: Record<string, string> = {}) =
   const remotes = rows.remotes && { remotes: rows.remotes.map((id) => ({ id, origin: '{core}' })) };
   const accepts = rows.accepts && { accepts: rows.accepts };
   const gateway = rows.gateway && { gateway: rows.gateway };
+  const aliases = rows.aliases && { aliases: rows.aliases };
   const program = { version: PROGRAM_VERSION };
-  const keys = { ...shell, ...primary, ...access, extensions, ...remotes, ...accepts, ...gateway };
+  const keys = {
+    ...shell,
+    ...primary,
+    ...access,
+    extensions,
+    ...remotes,
+    ...accepts,
+    ...gateway,
+    ...aliases,
+  };
   await writeFile(installationFile, json({ host: 'site', program, ...keys }));
   const listed = rows.upstreams.map((u) => ({ ...u, service: u.id }));
   await writeFile(upstreamsFile, json(listed));

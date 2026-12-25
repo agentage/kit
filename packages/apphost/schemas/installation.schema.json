@@ -267,6 +267,37 @@
       ],
       "additionalProperties": false
     },
+    "aliases": {
+      "description": "Other public addresses of an MCP part, each one a complete OAuth resource.",
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "pattern": "^https:\\/\\/[a-z0-9.-]+$",
+            "description": "The https origin of the other address."
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^(\\/[a-z0-9_-]+)+$",
+            "description": "The path that clients call on that origin."
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\/mcp\\/[a-z][a-z0-9-]*$",
+            "description": "The path on this host that the edge sends it to: `/mcp/<id>` of a row."
+          }
+        },
+        "required": [
+          "origin",
+          "path",
+          "to"
+        ],
+        "additionalProperties": false
+      }
+    },
     "access": {
       "description": "Keeps the host for one auth role.",
       "type": "object",

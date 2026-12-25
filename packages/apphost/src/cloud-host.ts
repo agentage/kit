@@ -7,6 +7,7 @@ import {
   type Log,
   listen,
 } from '@agentage/extension/internal';
+import { aliasesOf } from './cloud-alias.js';
 import { cloudApp } from './cloud-app.js';
 import { ROUTER_PART } from './cloud-health.js';
 import { type Drain, drainOf } from './cloud-drain.js';
@@ -98,6 +99,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   if (gateway && env.issuer === null)
     throw new Error(`${env.installationFile}: gateway needs a sign-in service (AGENTAGE_ISSUER)`);
   const remote = remoteOf(files.installation, env);
+  const aliases = aliasesOf(files.installation, env);
   const entries = entriesOf(files);
   // The discovery is made below; the feed reads it only once a page connects.
   const events = shellEvents(HEARTBEAT_MS, () => discovery.current().document);
@@ -152,6 +154,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     access: installation.access,
     remote,
     gateway,
+    aliases,
     fetcher: o.fetcher,
   };
 };

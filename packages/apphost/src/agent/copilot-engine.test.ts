@@ -1,6 +1,6 @@
 import { createMemoryRunStore, createRunner, type EngineEvent } from '@agentage/extension/agents';
 import { afterEach, expect, it, vi } from 'vitest';
-import { copilotSpec } from '../test-support/copilot-run.js';
+import { copilotSpec, type SdkSeen, talkingSdk } from '../test-support/copilot-run.js';
 import { createCopilotEngine } from './copilot-engine.js';
 import { type CopilotEvent } from './copilot-sdk.types.js';
 
@@ -133,4 +133,14 @@ it.each([
   const err = Object.assign(new Error(message), { code });
   const engine = createCopilotEngine({ load: () => Promise.reject(err) });
   await expect(engine.start(copilotSpec(), () => undefined)).rejects.toBe(err);
+});
+
+it('goes on without the earlier turns when the SDK refuses them, and logs no text', async () => {
+  const seen: SdkSeen = { importFails: new Error('no import of secret question') };
+  const warn = vi.fn();
+  const engine = createCopilotEngine({ load: talkingSdk(seen), env: {}, log: { warn } });
+  const history = [{ question: 'secret question', answer: 'secret answer' }];
+  const { done } = await engine.start(copilotSpec({ history }), () => undefined);
+  expect(await done).toMatchObject({ status: 'completed' });
+  expect(warn.mock.calls).toEqual([['a run goes on without its earlier turns']]);
 });

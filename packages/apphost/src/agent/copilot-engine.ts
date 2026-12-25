@@ -19,7 +19,11 @@ import {
 } from './copilot-failure.js';
 import { copilotOptionsOf, type Env } from './copilot-options.js';
 import { loadSdk, type LoadSdk } from './copilot-sdk.js';
-import { type CopilotClient, type ImportedMessage } from './copilot-sdk.types.js';
+import {
+  type CopilotClient,
+  type CopilotSession,
+  type ImportedMessage,
+} from './copilot-sdk.types.js';
 import { questionOf } from './run-history.js';
 
 const STOP_MS = 5_000;
@@ -138,8 +142,7 @@ class CopilotRun implements RunHandle {
     const { input, limits, history = [] } = this.spec;
     const session = await this.#client.createSession(config);
     // Before the listener: the runtime sends an event for each imported message.
-    if (history.length > 0)
-      await session.rpc.history.importConversation({ events: importedOf(history) });
+    if (history.length > 0) await this.#importTurns(session, history);
     session.on((event) => {
       const [state, events] = mapCopilotEvent(this.#state, event);
       this.#state = state;
@@ -147,6 +150,13 @@ class CopilotRun implements RunHandle {
     });
     const prompt = questionOf(input);
     await session.sendAndWait({ prompt }, limits.seconds * 1000 + MARGIN_MS);
+  }
+
+  // The SDK error is not logged: it can repeat the text of the user.
+  #importTurns(session: CopilotSession, history: Turn[]): Promise<void> {
+    return session.rpc.history
+      .importConversation({ events: importedOf(history) })
+      .catch(() => this.setup.log?.warn('a run goes on without its earlier turns'));
   }
 
   #stop(): Promise<void> {

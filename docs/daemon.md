@@ -237,7 +237,7 @@ The daemon runs the agents of its extensions with one runner ([tool.md](tool.md#
 
 The body of a start is `{ input, session?, stream?, trigger? }`, for example `{ "input": { "question": "ping" }, "stream": true }`. The same `Idempotency-Key` within 10 minutes gives the same run of that agent. `trigger` is `manual` (the default) or `api`.
 
-Runs of one agent with the same `session` form one conversation. `session` is a string of the client, 200 characters at most.
+Runs of one agent with the same `session` form one conversation. `session` is a string of the client, 200 characters at most. A session id must be unique for one conversation and hard to guess, because a caller that knows it gets the earlier turns of that conversation.
 
 - A run gets the question and the answer of the earlier runs of its session that completed, oldest first. It does not get their tool results.
 - The limit is the last 6 turns and 8,000 characters. The oldest turns go first. A newest turn over the limit is cut and ends with `[cut]`.

@@ -138,6 +138,15 @@ export const createAgentRuns = (at: AgentRunsDeps): AgentRuns => {
     return agent;
   };
 
+  const handleOf = async (id: string, spec: RunSpec): Promise<RunHandle> => {
+    try {
+      return (await runner.start(spec, id)).handle;
+    } catch (err) {
+      notes.delete(id);
+      throw err;
+    }
+  };
+
   const begin = async (ref: AgentRef, body: StartRun) => {
     const agent = await readyAgent(ref);
     const { session = null } = body;
@@ -149,7 +158,7 @@ export const createAgentRuns = (at: AgentRunsDeps): AgentRuns => {
     const own = { model, workDir: workDirOf(configDir, id), history };
     // Before the start: the store writes the note with the first event.
     notes.set(id, noteOf(body));
-    live.keep((await runner.start(specOf(at, agent, body, own), id)).handle);
+    live.keep(await handleOf(id, specOf(at, agent, body, own)));
     await remember(id, body);
     return { id, agent: name, version: agent.extension.version, session };
   };

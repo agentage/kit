@@ -8,7 +8,7 @@ import {
 import { type Log } from '@agentage/extension/internal';
 import { type AgentTools } from './agent-tools.js';
 import { createCopilotEngine } from './agent/copilot-engine.js';
-import { COPILOT_MODELS, type Env } from './agent/copilot-options.js';
+import { type Env, tierModel } from './agent/copilot-options.js';
 import { loadSdk, type LoadSdk } from './agent/copilot-sdk.js';
 import { type EngineSetting, engineSettingOf } from './agent/engine-setting.js';
 
@@ -66,6 +66,6 @@ export const hostEngine = (deps: HostEngineDeps): HostEngine => {
   const { provider, model, problem } = setting;
   if (problem !== undefined) deps.log.warn('no agent engine', { reason: problem });
   const modelOf = ({ model: tier }: AgentDefinition): RunSpec['model'] =>
-    model ?? { provider, name: COPILOT_MODELS[tier] ?? tier };
+    model ?? { provider, name: tierModel(tier) };
   return { ...engineOf(deps, setting), provider, modelOf };
 };

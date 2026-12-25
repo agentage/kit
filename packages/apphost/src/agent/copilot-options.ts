@@ -17,8 +17,8 @@ const BASE_ENV =
 const SIGN_IN_ENV =
   'HOME USERPROFILE APPDATA LOCALAPPDATA XDG_CONFIG_HOME XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS GH_CONFIG_DIR COPILOT_GITHUB_TOKEN GH_TOKEN GITHUB_TOKEN';
 
-const tierModel = (name: string) =>
-  Object.hasOwn(COPILOT_MODELS, name) ? COPILOT_MODELS[name] : name;
+export const tierModel = (name: string): string =>
+  (Object.hasOwn(COPILOT_MODELS, name) ? COPILOT_MODELS[name] : undefined) ?? name;
 
 const need = (ok: unknown, message: string): void => {
   if (!ok) throw new RunnerError('spec-invalid', `the Copilot engine: ${message}`);

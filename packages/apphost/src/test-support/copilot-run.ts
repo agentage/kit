@@ -31,6 +31,7 @@ export interface SdkSeen {
   // The number of children that were started, and that were told to stop.
   clients?: number;
   stopped?: number;
+  importFails?: Error;
 }
 
 // The event of the runtime when it finds no account.
@@ -69,6 +70,7 @@ export const talkingSdk = (
       let tell = (_event: CopilotEvent): void => undefined;
       Object.assign(seen, { session, imported: undefined });
       const importConversation = async ({ events }: { events: ImportedMessage[] }) => {
+        if (seen.importFails) throw seen.importFails;
         seen.imported = events;
         events.forEach((event) => tell({ ...event, timestamp: '' }));
       };

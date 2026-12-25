@@ -11,12 +11,14 @@ export interface SessionUser {
   role?: string;
 }
 
-// GET /shell/session on every host kind: four keys, always; a link the host has not is null.
+// GET /shell/session on every host kind: the first four keys, always; a link the host has not is null.
 export interface Session {
   host: { kind: HostKind };
   signIn: string | null;
   signOut: string | null;
   user: SessionUser | null;
+  // Signed in on a cloud host with the key shell.preferences; no key otherwise, never null.
+  preferences?: string;
 }
 
 // Where the signed-in user comes from: the cli user on a machine, the auth session read on a cloud host.

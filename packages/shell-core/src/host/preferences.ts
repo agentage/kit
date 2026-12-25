@@ -1,4 +1,5 @@
 import {
+  PREFERENCES_URL,
   putOne,
   readAll,
   type PreferenceDocument,
@@ -43,7 +44,8 @@ const EMPTY: PreferenceDocument = Object.freeze({});
 export const createPreferences = (
   fetchImpl: typeof fetch,
   // unavailable: a host with no preferences route; nothing is read and nothing is written.
-  first: 'pending' | 'unavailable' = 'pending'
+  first: 'pending' | 'unavailable' = 'pending',
+  base = PREFERENCES_URL
 ): PreferencesStore => {
   let snap: PreferencesSnapshot = { status: first, docs: new Map() };
   let loading: Promise<void> | null = null;
@@ -59,7 +61,8 @@ export const createPreferences = (
     set({ ...snap, docs });
   };
   const write = async (id: string, update: PreferenceUpdate, stored: StoredPreference | null) => {
-    const result = await putOne(fetchImpl, id, update(stored?.data ?? EMPTY), stored?.etag ?? null);
+    const data = update(stored?.data ?? EMPTY);
+    const result = await putOne(fetchImpl, base, id, data, stored?.etag ?? null);
     if (result.kind === 'saved') keep(id, result.stored);
     if (result.kind === 'changed') keep(id, result.current);
     return result;
@@ -69,7 +72,7 @@ export const createPreferences = (
     document: (id) => snap.docs.get(id)?.data ?? EMPTY,
     load: () => {
       if (snap.status !== 'pending') return Promise.resolve();
-      loading ??= readAll(fetchImpl).then((docs) =>
+      loading ??= readAll(fetchImpl, base).then((docs) =>
         set(docs ? { status: 'ready', docs } : { status: 'unavailable', docs: new Map() })
       );
       return loading;

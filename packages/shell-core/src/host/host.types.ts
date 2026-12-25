@@ -62,6 +62,8 @@ export interface Session {
   signIn?: string | null;
   // Signed in on a cloud app host: the path to POST to end the session. The daemon never sends it.
   signOut?: string | null;
+  // Signed in on a cloud app host: the path of the preferences api. An older program sends none.
+  preferences?: string;
 }
 
 // GET /shell/events (SSE): `extensions` and `session` say "fetch again"; `app` names the new build.

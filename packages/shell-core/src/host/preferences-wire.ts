@@ -1,8 +1,8 @@
-// The wire of the preferences of the user: routes of the extension platform on core, reached
-// same-origin through the host (a remote row). A failed call is a null, never a throw.
+// The wire of the preferences of the user, same-origin at the path that /shell/session names.
+// A failed call is a null, never a throw. This path is for a host that names none.
 export const PREFERENCES_URL = '/api/platform/preferences';
 // The api clamps a page at 200 and a user holds at most 100 documents: one page is all.
-const LIST_URL = `${PREFERENCES_URL}?limit=200`;
+const PAGE = '?limit=200';
 export const PREFERENCES_TIMEOUT_MS = 4_000;
 const JSON_ACCEPT = { Accept: 'application/json' };
 
@@ -54,9 +54,10 @@ const call = async (fetchImpl: typeof fetch, url: string, init: RequestInit, ms:
 // a time-out, or an answer that is not the list).
 export const readAll = async (
   fetchImpl: typeof fetch,
+  base: string,
   ms = PREFERENCES_TIMEOUT_MS
 ): Promise<Map<string, StoredPreference> | null> => {
-  const { status, body } = await call(fetchImpl, LIST_URL, { headers: JSON_ACCEPT }, ms);
+  const { status, body } = await call(fetchImpl, `${base}${PAGE}`, { headers: JSON_ACCEPT }, ms);
   if (status !== 200 || body['success'] !== true || !Array.isArray(body['data'])) return null;
   const items = body['data'].map(itemOf).filter((x) => x !== null);
   return new Map(items.map(({ extensionId, ...stored }) => [extensionId, stored]));
@@ -65,6 +66,7 @@ export const readAll = async (
 // If-Match on a known document, else If-None-Match: * (create only), so no write is blind.
 export const putOne = async (
   fetchImpl: typeof fetch,
+  base: string,
   id: string,
   data: PreferenceDocument,
   etag: string | null,
@@ -76,7 +78,7 @@ export const putOne = async (
     ...(etag ? { 'If-Match': etag } : { 'If-None-Match': '*' }),
   };
   const init = { method: 'PUT', headers, body: JSON.stringify({ data }) };
-  const url = `${PREFERENCES_URL}/${encodeURIComponent(id)}`;
+  const url = `${base}/${encodeURIComponent(id)}`;
   const { status, body } = await call(fetchImpl, url, init, ms);
   const stored = storedOf(body['data']);
   if ((status === 200 || status === 201) && stored) return { kind: 'saved', stored };

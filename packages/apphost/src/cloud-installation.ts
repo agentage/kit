@@ -62,6 +62,9 @@ const RemoteSchema = z.strictObject({
     .describe('The core host, as `AGENTAGE_CORE_URL` names it.'),
 });
 
+// No dot, percent sign, query or last slash: the shell adds `?limit=` and `/<id>` to it as text.
+export const PREFERENCES_PATH = /^\/api\/([a-z][a-z0-9-]*)(\/[a-z0-9_-]+)+$/;
+
 const ShellSchema = z.strictObject({
   package: PackageNameSchema.describe('A shell package that the program carries.'),
   version: z.never({ error: 'is gone: the program carries the shell version' }).optional(),
@@ -71,6 +74,12 @@ const ShellSchema = z.strictObject({
     .regex(/^\//)
     .optional()
     .describe('Reserved: the program accepts and ignores it.'),
+  preferences: z
+    .string()
+    .max(128)
+    .regex(PREFERENCES_PATH, { error: 'is a path of this host, /api/<id>/<name>' })
+    .optional()
+    .describe('The path on this host where the shell reads and writes the user preferences.'),
 });
 
 const ProgramSchema = z.strictObject(

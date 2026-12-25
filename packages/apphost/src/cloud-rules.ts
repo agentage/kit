@@ -3,6 +3,7 @@ import { type z } from 'zod';
 import {
   type CloudInstallation,
   CloudInstallationSchema,
+  PREFERENCES_PATH,
   type CloudRow,
 } from './cloud-installation.js';
 
@@ -63,6 +64,16 @@ const primaryRefusals = (doc: CloudInstallation): Refusal[] => {
     'a public pages part and the primary extension both answer /'
   );
   return out;
+};
+
+// The path leads to an api that this host answers: a remote, or a row with a public api.
+const preferencesRefusals = ({ shell, extensions, remotes = [] }: CloudInstallation): Refusal[] => {
+  const id = shell?.preferences && PREFERENCES_PATH.exec(shell.preferences)?.[1];
+  if (!id) return [];
+  const row = extensions.some((e) => e.id === id && e.expose?.api === 'public');
+  if (row || remotes.some((r) => r.id === id)) return [];
+  const message = `${id} is no remote and no row with a public api`;
+  return [{ path: 'shell.preferences', message }];
 };
 
 // The plain admin token opens every extension's admin routes: only an admin-only host may ask for it.
@@ -156,6 +167,7 @@ const fileRefusals = (doc: CloudInstallation, folder?: string): Refusal[] => {
     ...doc.extensions.flatMap(rowRefusals(doc, seen)),
     ...pagesRefusals(doc),
     ...primaryRefusals(doc),
+    ...preferencesRefusals(doc),
     ...adminRefusals(doc),
     ...remoteRefusals(doc),
     ...acceptRefusals(doc),

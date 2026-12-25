@@ -25,6 +25,8 @@ export interface SessionAccess {
   // Signed out: the checked sign-in link, back to this page. Signed in: the checked sign-out path.
   signIn?: string;
   signOut?: string;
+  // The checked path of the preferences api; none: the host names none.
+  preferences?: string;
   auth: ShellAuth;
 }
 
@@ -61,6 +63,7 @@ const linksOf = (session: Session | null, user: AppUser | null) => {
     base,
     signIn: base && returnHere(base, href),
     signOut: user ? safePath(session?.signOut, origin) : undefined,
+    preferences: user ? safePath(session?.preferences, origin) : undefined,
   };
 };
 

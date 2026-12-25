@@ -45,7 +45,7 @@ export interface Rows {
     admin?: boolean;
   }[];
   upstreams: { id: string; address: string }[];
-  shell?: { package: string };
+  shell?: { package: string; preferences?: string };
   // The primary extension (D3): its pages are at / and /<page>, its api part the files at /.
   primary?: string;
   access?: Record<string, unknown>;
@@ -134,7 +134,10 @@ export const startWithShell = async (
     'package.json': json({ name: SHELL_PACKAGE, version: SHELL_VERSION }),
     'dist/index.html': '<!doctype html><title>shell</title>',
   });
-  return startCloud(await cloudEnv({ ...rows, shell: SHELL_KEY }, extra), { shellDir, ...options });
+  return startCloud(await cloudEnv({ ...rows, shell: { ...SHELL_KEY, ...rows.shell } }, extra), {
+    shellDir,
+    ...options,
+  });
 };
 
 // An open shell feed (GET /shell/events): every chunk it got so far.

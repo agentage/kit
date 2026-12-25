@@ -43,6 +43,8 @@ export interface CloudSessionOptions {
   accepts?: ReadonlySet<string>;
   // The ids of revoked tokens (revoked-list.ts); none: a used token holds until its exchange token ends.
   revoked?: Pick<RevokedList, 'has'>;
+  // The installation key shell.preferences: the session of a signed-in user names it.
+  preferences?: string;
   log?: Log;
 }
 
@@ -50,7 +52,7 @@ export interface CloudSessionOptions {
 export const EXCHANGE_ALL_EARLY_MS = 120_000;
 
 export interface CloudSession {
-  // GET /shell/session: the four keys of Session, kind cloud.
+  // GET /shell/session: the keys of Session, kind cloud.
   answer(req: CloudRequest): Promise<Session>;
   // The upstream headers of `id`: no auth cookie; a PAT stays; a session or a desktop bearer becomes the token.
   headersFor(req: CloudRequest, id: string): Promise<IncomingHttpHeaders>;
@@ -103,11 +105,12 @@ const headersOf =
 interface Links {
   issuer: string | null;
   signIn: string | null;
+  preferences?: string | undefined;
 }
 
 // The user of the session needs no extension id: a host name is never one.
 const answerOf =
-  (identity: IdentityRead, { issuer, signIn }: Links) =>
+  (identity: IdentityRead, { issuer, signIn, preferences }: Links) =>
   async (req: CloudRequest): Promise<Session> => {
     const credential = credentialOf(req);
     const seen = credential && (await identity.seen(credential, addressOf(req)));
@@ -120,7 +123,7 @@ const answerOf =
       // Only a cookie session can sign out here; the desktop signs out on its own.
       signOut: issuer && credential && 'cookie' in credential ? CLOUD_SIGN_OUT : null,
     };
-    return sessionOf(source);
+    return { ...sessionOf(source), ...(user && preferences && { preferences }) };
   };
 
 // The cloud sign-in source of the session module (J.4.4): an identity read; an exchange per api id.
@@ -139,7 +142,7 @@ export const createCloudSession = (options: CloudSessionOptions): CloudSession =
     },
     ...(options.fetcher && { fetcher: options.fetcher }),
   });
-  const answer = answerOf(identity, { issuer, signIn });
+  const answer = answerOf(identity, { issuer, signIn, preferences: options.preferences });
   const swap = options.exchangeAll
     ? {
         swap: createSwap(

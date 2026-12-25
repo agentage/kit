@@ -45,9 +45,14 @@ const start = async (
   path: string,
   prefs: (url: string, init?: RequestInit) => Response | Promise<Response>,
   kind = 'cloud',
-  doc: Discovery = MANAGED
+  doc: Discovery = MANAGED,
+  preferences?: string
 ) => {
-  const host = fakeHost(structuredClone(doc), { user: { id: 'u1' }, host: { kind } });
+  const host = fakeHost(structuredClone(doc), {
+    user: { id: 'u1' },
+    host: { kind },
+    ...(preferences && { preferences }),
+  });
   host.modules.set('/app/probe/app-1.js', Probe);
   host.modules.set('/app/fixture/app-1.js', Fixture);
   host.modules.set('/app/throws/app-1.js', Switcher);
@@ -133,6 +138,26 @@ describe('the nav hides what the user switched off', () => {
     expect(navTitles()).toEqual(['Probe', 'Fixture', 'Throws']);
     expect(main().querySelector('[data-app="fixture"]')).not.toBeNull();
   });
+});
+
+describe('the path of the preferences', () => {
+  const asked = async (preferences?: string) => {
+    const host = await start('/fixture', () => listOf({}), 'cloud', MANAGED, preferences);
+    return host.calls.filter((url) => url.endsWith('?limit=200'));
+  };
+
+  it('is the one that the host names in the session', async () => {
+    expect(await asked('/api/account/prefs')).toEqual(['/api/account/prefs?limit=200']);
+  });
+
+  it.each([undefined, 'https://evil.test/api/x', '//evil.test/api/x'])(
+    'is the default with %s in the session',
+    async (path) => {
+      const read = vi.fn(() => listOf({}));
+      await start('/fixture', read, 'cloud', MANAGED, path);
+      expect(read).toHaveBeenCalledExactlyOnceWith(PREFS, expect.anything());
+    }
+  );
 });
 
 describe('preferences unavailable: everything visible, no error surface', () => {

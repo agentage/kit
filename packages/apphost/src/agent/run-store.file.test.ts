@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   createMemoryRunStore,
+  RUN_ID,
   type RunEvent,
   RunEventSchema,
   type RunStore,
@@ -130,6 +131,34 @@ describe('the file run store', () => {
     expect((await store.read(idOf(1)))?.events).toHaveLength(1);
     expect(store.brokenLines(idOf(1))).toBe(2);
     expect((await store.list({ limit: 9 })).runs).toHaveLength(1);
+  });
+
+  it('takes the run ids that the run.started event takes', async () => {
+    expect(RUN_ID.test(idOf(1))).toBe(true);
+    await put(fileStore(), 1, [started(1), completed]);
+    expect((await fileStore().read(idOf(1)))?.run).toMatch(RUN_ID);
+  });
+
+  it('skips a plain file that is named like a run', async () => {
+    const store = fileStore();
+    await put(store, 1, [started(1)]);
+    await writeFile(join(dir, 'runs', idOf(2)), 'stray');
+    expect((await store.list({ limit: 9 })).runs.map(({ run }) => run)).toEqual([idOf(1)]);
+  });
+
+  it('reads the events when run.json has another shape', async () => {
+    await put(fileStore(), 1, [started(1), completed]);
+    await put(fileStore(), 2, [started(2), completed]);
+    await writeFile(fileOf(1, 'run.json'), JSON.stringify({ endedAt: at }));
+    const { runs } = await fileStore().list({ limit: 9 });
+    expect(runs).toEqual([
+      expect.objectContaining({ run: idOf(2) }),
+      expect.objectContaining({ run: idOf(1), status: 'completed' }),
+    ]);
+  });
+
+  it('lists nothing before the first run', async () => {
+    expect(await fileStore().list({ limit: 1 })).toEqual({ runs: [] });
   });
 
   it('refuses a run id that could leave the folder', async () => {

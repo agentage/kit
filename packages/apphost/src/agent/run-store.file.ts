@@ -10,7 +10,7 @@ import {
   summaryOf,
 } from '@agentage/extension/agents';
 import { type Queue, serialQueue } from '../queue.js';
-import { isRunId, type RunFiles, runFiles } from './run-store.disk.js';
+import { isRunId, type RunFiles, runFiles, SummarySchema } from './run-store.disk.js';
 
 export interface FileRunStore extends RunStore {
   // The lines of the events file that the last read of this run skipped.
@@ -97,12 +97,8 @@ const readerFor = (files: RunFiles, mine: ReadonlySet<string>) => {
 
   // run.json is a cache, trusted only for an ended run or one of this process.
   const rowOf = async (run: string): Promise<RunSummary[]> => {
-    const cached = await files.readSummary(run);
-    if (cached && (cached.endedAt || mine.has(run))) {
-      const row = { ...cached };
-      delete row.ms;
-      return [row];
-    }
+    const cached = SummarySchema.safeParse(await files.readSummary(run)).data;
+    if (cached && (cached.endedAt || mine.has(run))) return [cached as RunSummary];
     const record = await read(run);
     return record ? [summaryOf(record)] : [];
   };

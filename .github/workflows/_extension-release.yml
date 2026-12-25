@@ -91,6 +91,24 @@ jobs:
           echo "release cli: $top from $best" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "bin=$best/node_modules/.bin/agentage" >> "$GITHUB_OUTPUT"
 
+      # As in _extension-ci.yml: same digests from Google's mirror; an image that fails here pulls as before.
+      - name: Docker Hub images from the mirror (own runner)
+        if: steps.hold.outputs.any == 'true' && runner.environment == 'self-hosted'
+        run: |
+          want=$(jq -r '.agentage.parts.store // empty' extensions/*/package.json | sort -u | sed 's/^/|/' | tr -d '\n')
+          names='(node|docker/dockerfile|postgres|clickhouse/clickhouse-server):[0-9a-z.-]*[0-9][0-9a-z.-]*(@sha256:[0-9a-f]{64})?'
+          images=$(grep -rhoE "$names" extensions/*/node_modules/@agentage/extension/dist --include='*.js' | sort -u | grep -E "^(node|docker$want)" || true)
+          for image in $images; do
+            name="${image%%@*}"; repo="${name%:*}"; tag="$name"; from="mirror.gcr.io/$repo"
+            [[ "$repo" == */* ]] || from="mirror.gcr.io/library/$repo"
+            if [ "$image" = "$name" ]; then from+=":${name##*:}"; else from+="@${image#*@}"; tag="$repo:pinned"; fi
+            for try in 1 2 3; do
+              if docker pull -q "$from" && docker tag "$from" "$tag"; then echo "$image from the mirror"; continue 2; fi
+              sleep $((try * 3))
+            done
+            echo "::warning::$image: no answer from the mirror, Docker Hub is next"
+          done
+
       # The list is the release's own plan (--dry-run); a plan that fails verifies every folder.
       - name: Verify the extensions that this run releases
         if: steps.hold.outputs.any == 'true'

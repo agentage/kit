@@ -8,8 +8,9 @@ import { tempConfigDir } from './test-support/daemon-harness.js';
 
 const log = { warn: vi.fn() } as never;
 const setup = async (start: AgentEngine['start']) => {
-  const workDir = workDirOf(await tempConfigDir(), 'run_1');
-  const { start: begin, idle } = withWorkDir({ start }, log);
+  const configDir = await tempConfigDir();
+  const workDir = workDirOf(configDir, 'run_1');
+  const { start: begin, idle } = withWorkDir({ start }, log, configDir);
   return { workDir, idle, run: () => begin(copilotSpec({ workDir }), () => undefined) };
 };
 
@@ -40,17 +41,20 @@ it('is removed when the engine does not start', async () => {
 });
 
 it('keeps a folder that is not in the work root of the host', async () => {
-  const workDir = join(await tempConfigDir(), 'notes');
-  const { start, idle } = withWorkDir({ start: () => Promise.reject(new Error('no')) }, log);
+  const configDir = await tempConfigDir();
+  const workDir = join(await tempConfigDir(), 'agents', 'work', 'notes');
+  const engine = { start: () => Promise.reject(new Error('no')) };
+  const { start, idle } = withWorkDir(engine, log, configDir);
   await expect(start(copilotSpec({ workDir }), () => undefined)).rejects.toThrow('no');
   await idle();
   expect(existsSync(workDir)).toBe(true);
 });
 
 it('removes nothing when the folder cannot be made', async () => {
-  const file = join(await tempConfigDir(), 'agents');
+  const configDir = await tempConfigDir();
+  const file = join(configDir, 'agents');
   writeFileSync(file, 'x');
-  const { start, idle } = withWorkDir({ start: vi.fn() }, log);
+  const { start, idle } = withWorkDir({ start: vi.fn() }, log, configDir);
   await expect(
     start(copilotSpec({ workDir: join(file, 'work', 'run_1') }), () => undefined)
   ).rejects.toThrow();

@@ -16,9 +16,9 @@ export const createRunner = (deps: RunnerDeps): AgentRunner => {
   const { engine, store, now = Date.now, id = newRunId, where = 'local' } = deps;
   const live = new Map<string, LiveRun>();
 
-  const start: AgentRunner['start'] = async (spec, given = id()) => {
+  const start: AgentRunner['start'] = async (spec, given) => {
     checkSpec(spec);
-    const run = new LiveRun(given, spec, { engine, store, now, where });
+    const run = new LiveRun(given ?? id(), spec, { engine, store, now, where });
     live.set(run.run, run);
     void run.handle.done.then(() => live.delete(run.run));
     try {

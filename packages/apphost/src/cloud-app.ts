@@ -85,7 +85,7 @@ export const cloudApp = (parts: CloudParts): Express => {
   app.use(recordRoutes(parts.discovery, parts.env.own, records));
   app.use(authMirror(parts.env.issuer, { fetcher: parts.fetcher }));
   const { gateway, env } = parts;
-  if (gateway) app.use(gatewayDocument(env.own, env.issuer));
+  if (gateway) app.use(gatewayDocument(env.own, env.issuer, gateway));
   if (parts.access) app.use(accessGate(parts.access, parts.session));
   shellRoutes(app, parts);
   app.use(streamRoutes(parts.discovery, parts.session.swap));

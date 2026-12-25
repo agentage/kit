@@ -126,6 +126,8 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
 - With `enabled: true`, the start refuses the key without a sign-in service (`AGENTAGE_ISSUER`). On a host with `access`, a bearer gets the 403 of that key on `/mcp` too.
 - The router calls a remote at `AGENTAGE_CORE_URL` + `/mcp/{id}`, with the same token, limits and headers as a row. The `accepts` key of core must name the id, else core answers 401 and the source is left out.
 - `POST` needs an `Authorization` header; a cookie is no credential here. None, or one that auth refuses, is a 401. Its `WWW-Authenticate` names `/.well-known/oauth-protected-resource/mcp`, which the router serves.
+  - With `"view": "mcps"` that document names the scopes `mcps:read`, `mcps:write` and `offline_access`. The sign-in service must give these to an OAuth client, else it refuses the sign-in. With another `view`, or none, the document names no scopes.
+  - The 401 names no scope, so a client asks the scopes of the document.
 - Each source gets only auth's 5 minute token of its own id, never the credential of the client. The router builds the headers to a source from zero.
 - `tools/list` merges the lists of the sources. A source that auth refuses for this caller, or that does not answer in 30 s, is left out. When no source answers, the list is an error.
 - `initialize` and `server/discover` give the instructions of the sources that are on for the caller, each under a `# <id>` line, in the order of the ids.

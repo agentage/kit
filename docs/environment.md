@@ -15,7 +15,7 @@ The detail of a name is on the page of its program: [part-image.md](part-image.m
 | `AGENTAGE_ACTOR_KEY_FILE`         | extension                | estate         | The file with the actor key that `runAs` of a worker needs. [part-image.md](part-image.md)          |
 | `AGENTAGE_AGENT_API_KEY`          | apphost                  | user           | The key of the model API, for the engine `own-key`. It is never logged or stored.                   |
 | `AGENTAGE_AGENT_BASE_URL`         | apphost                  | user           | The address of the model API, for the engines `own-key` and `local`.                                |
-| `AGENTAGE_AGENT_ENGINE`           | apphost, extension       | user           | The engine of agent runs, `copilot` by default. [daemon.md](daemon.md)                              |
+| `AGENTAGE_AGENT_ENGINE`           | apphost, extension       | user           | The engine of agent runs. The daemon runs `fake` and `fake-loop` so far. [daemon.md](daemon.md)     |
 | `AGENTAGE_AGENT_MODEL`            | apphost                  | user           | The model name, for the engines `own-key` and `local`.                                              |
 | `AGENTAGE_AUDIENCE`               | data, extension          | estate         | The host that a user token is valid for: one host, or `*.{domain}`.                                 |
 | `AGENTAGE_CLOCK_RATE`             | apphost, extension       | internal       | Tests only: how many times faster the clock of the worker runs, 1 to 3600.                          |

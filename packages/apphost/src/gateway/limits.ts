@@ -3,6 +3,8 @@ export const GATEWAY_LIMITS = {
   // A longer tool name is refused by common MCP clients.
   nameChars: 64,
   listMs: 30_000,
+  // From the end of a failed read of a list: each list would wait listMs for a silent source.
+  listRetryMs: 5_000,
   callMs: 120_000,
   // Of the read of the instructions of one source.
   instructionsMs: 3_000,

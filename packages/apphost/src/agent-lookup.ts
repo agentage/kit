@@ -7,8 +7,8 @@ import { type Entry } from './supervisor.js';
 
 export const agentEntryOf = (entries: Entries, id: string): Entry => {
   const entry = entries.get(id);
-  if (!entry) throw refuse('agent_not_found', `${id} is not installed`);
-  if (entry.install.enabled === false) throw refuse('agent_not_found', `${id} is disabled`);
+  if (!entry) throw refuse('AGENT_NOT_FOUND', `${id} is not installed`);
+  if (entry.install.enabled === false) throw refuse('AGENT_NOT_FOUND', `${id} is disabled`);
   return entry;
 };
 
@@ -26,10 +26,10 @@ export const readAgent = async (
 ): Promise<AgentDefinition> => {
   const dir = dirOf(agentEntryOf(entries, id));
   const pkg = await readManifest(dir).catch(() => {
-    throw refuse('agent_refused', `the manifest of ${id} cannot be read`);
+    throw refuse('AGENT_REFUSED', `the manifest of ${id} cannot be read`);
   });
   const found = await findAgent(dir, pkg, name);
-  if (!found) throw refuse('agent_not_found', `${id} has no agent ${name}`);
-  if (!found.agent) throw refuse('agent_refused', `${found.file}: ${found.error}`);
+  if (!found) throw refuse('AGENT_NOT_FOUND', `${id} has no agent ${name}`);
+  if (!found.agent) throw refuse('AGENT_REFUSED', `${found.file}: ${found.error}`);
   return { ...found.agent, extension: { id, version: pkg.version } };
 };

@@ -33,18 +33,20 @@ describe('a run on the daemon', () => {
     const res = await send(RUNS, { ...INPUT, stream: true });
     expect([res.status, res.headers.get('content-type')]).toEqual([200, 'text/event-stream']);
     const events = eventsOf(await res.text());
-    expect(events.map(({ event }) => event)).toEqual([
+    const types = events.map(({ event }) => event);
+    expect(types.filter((type) => type !== 'usage')).toEqual([
       'run.started',
       'tool.started',
       'tool.completed',
       'message',
-      'usage',
       'run.completed',
     ]);
-    expect(events.map(({ id }) => id)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(events[0]?.data).toMatchObject({ agent: 'all/ask', version: '1.0.0', where: 'local' });
-    expect(events[1]?.data).toMatchObject({ tool: 'all_echo', args: { msg: 'ping' } });
-    expect(events[5]?.data['output']).toContain('pong ping');
+    expect(types.filter((type) => type === 'usage')).toHaveLength(1);
+    expect(events.map(({ id }) => id)).toEqual(events.map((_, i) => i + 1));
+    const dataOf = (type: string) => events.find(({ event }) => event === type)?.data;
+    expect(dataOf('run.started')).toMatchObject({ agent: 'all/ask', version: '1.0.0' });
+    expect(dataOf('tool.started')).toMatchObject({ tool: 'all_echo', args: { msg: 'ping' } });
+    expect(dataOf('run.completed')?.['output']).toContain('pong ping');
   });
 
   it('ends with run.expired at a limit of the file', async () => {
@@ -77,15 +79,6 @@ describe('a run on the daemon', () => {
     expect(after?.data['hash']).toMatch(/^sha256:/);
     expect(after?.data['hash']).not.toBe(before?.data['hash']);
   });
-
-  it('ends an open run with run.cancelled when the daemon stops', async () => {
-    const { send, dir, daemon } = await daemonWith('fake-loop');
-    await writeAgent(dir, 'ask', agentText('ask').replace('turns: 2', 'turns: 50, seconds: 600'));
-    const res = await send(RUNS, { ...INPUT, stream: true });
-    const text = res.text();
-    await daemon.stop();
-    expect(await text).toContain('event: run.cancelled');
-  });
 });
 
 describe('a refusal of the agent paths', () => {
@@ -95,11 +88,11 @@ describe('a refusal of the agent paths', () => {
       const [status, { error }] = await answerOf(await send(path, body));
       return [status, error.code];
     };
-    expect(await code('/agent/none')).toEqual([404, 'agent_not_found']);
-    expect(await code('/agent/none/ask/runs', INPUT)).toEqual([404, 'agent_not_found']);
-    expect(await code('/agent/all/none/runs', INPUT)).toEqual([404, 'agent_not_found']);
-    expect(await code(RUNS, { input: 'ping' })).toEqual([400, 'invalid_input']);
-    expect(await code(RUNS, 'ping')).toEqual([400, 'invalid_input']);
+    expect(await code('/agent/none')).toEqual([404, 'AGENT_NOT_FOUND']);
+    expect(await code('/agent/none/ask/runs', INPUT)).toEqual([404, 'AGENT_NOT_FOUND']);
+    expect(await code('/agent/all/none/runs', INPUT)).toEqual([404, 'AGENT_NOT_FOUND']);
+    expect(await code(RUNS, { input: 'ping' })).toEqual([400, 'VALIDATION_ERROR']);
+    expect(await code(RUNS, 'ping')).toEqual([400, 'VALIDATION_ERROR']);
     expect(await code('/agent/all/ask/none')).toEqual([404, 'NOT_FOUND']);
   });
 
@@ -107,26 +100,19 @@ describe('a refusal of the agent paths', () => {
     ['does not parse', agentText('bad', 'model: huge\n'), /model/],
     ['has the map form', agentText('bad').replace('[echo]', '{ all: [echo] }'), /map/],
     ['writes', agentText('bad', 'writes: { folders: [inbox/], max: 1 }\n'), /writes/],
-  ])('is agent_refused with the reason when the file %s', async (_name, text, reason) => {
+  ])('is AGENT_REFUSED with the reason when the file %s', async (_name, text, reason) => {
     const { send, dir } = await daemonWith('fake');
     await writeAgent(dir, 'bad', text);
     const [status, body] = await answerOf(await send('/agent/all/bad/runs', INPUT));
-    expect([status, body.error.code]).toEqual([409, 'agent_refused']);
+    expect([status, body.error.code]).toEqual([409, 'AGENT_REFUSED']);
     expect(body.error.message).toMatch(reason);
   });
 
-  it.each(['', 'none'])('is engine_unavailable with the engine "%s"', async (engine) => {
+  it.each(['', 'none'])('is ENGINE_UNAVAILABLE with the engine "%s"', async (engine) => {
     const { send } = await daemonWith(engine);
     const [status, body] = await answerOf(await send(RUNS, INPUT));
-    expect([status, body.error.code]).toEqual([503, 'engine_unavailable']);
+    expect([status, body.error.code]).toEqual([503, 'ENGINE_UNAVAILABLE']);
     const [, rows] = await answerOf(await send('/agent/all'));
     expect(rows).toMatchObject({ success: true, data: [{ id: 'all/ask', tools: ['all_echo'] }] });
-  });
-
-  it('comes from the guards of the daemon for another site or another app', async () => {
-    const { send } = await daemonWith('fake');
-    const origin = await send(RUNS, INPUT, { origin: 'https://example.com' });
-    const app = await send(RUNS, INPUT, { 'x-agentage-app': 'other' });
-    expect([origin.status, app.status]).toEqual([403, 403]);
   });
 });

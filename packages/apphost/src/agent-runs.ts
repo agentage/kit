@@ -93,7 +93,7 @@ export const createAgentRuns = (at: AgentRunsDeps): AgentRuns => {
 
   const begin = async (ref: AgentRef, body: StartRun) => {
     const agent = await readAgent(entries, ref);
-    if (!host) throw refuse('engine_unavailable', 'This daemon has no engine to run agents');
+    if (!host) throw refuse('ENGINE_UNAVAILABLE', 'This daemon has no engine to run agents');
     if (signal.aborted) throw stopsNow();
     const { run, handle } = await runner.start(specOf(at, agent, body, host.model));
     await live.keep(handle);

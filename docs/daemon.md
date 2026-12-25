@@ -240,10 +240,10 @@ An event stream is `text/event-stream`. Each message has `id: <seq>`, `event: <t
 
 | Status | Code                 | When                                                                                    |
 | ------ | -------------------- | --------------------------------------------------------------------------------------- |
-| 400    | `invalid_input`      | the path, a header or the body is not valid, or a limit of the file is over the maximum |
-| 404    | `agent_not_found`    | the extension is not installed or is disabled, or it has no such agent                  |
-| 409    | `agent_refused`      | the file does not parse, has the map form of `tools`, or has a write scope              |
-| 503    | `engine_unavailable` | the daemon has no engine                                                                |
+| 400    | `VALIDATION_ERROR`   | the path, a header or the body is not valid, or a limit of the file is over the maximum |
+| 404    | `AGENT_NOT_FOUND`    | the extension is not installed or is disabled, or it has no such agent                  |
+| 409    | `AGENT_REFUSED`      | the file does not parse, has the map form of `tools`, or has a write scope              |
+| 503    | `ENGINE_UNAVAILABLE` | the daemon has no engine                                                                |
 
 ## Shared values and databases
 

@@ -22,6 +22,17 @@ for (const width of [1280, 400]) {
       expect(new URL(page.url()).pathname).toBe('/platform/1');
     });
 
+    test('the page title is the only h1, also while the right panel is full', async ({ page }) => {
+      await page.goto('/fixture.html?tab=history');
+      const h1 = page.getByRole('heading', { level: 1 });
+      await expect(h1).toHaveCount(1);
+      await expect(h1).toHaveAccessibleName('Overview');
+      await page.getByRole('button', { name: 'Expand', exact: true }).click();
+      await expect(page.locator('.app.r-full')).toHaveCount(1);
+      await expect(h1).toHaveCount(1);
+      await expect(h1).toHaveAccessibleName('Overview');
+    });
+
     test('the right panel closes with its Hide button; axe 0 while open', async ({ page }) => {
       await page.goto('/fixture.html?tab=history');
       const panel = page.getByRole('complementary', { name: 'Right panel' });

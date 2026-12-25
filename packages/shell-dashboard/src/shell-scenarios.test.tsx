@@ -61,7 +61,8 @@ describe('the shell with no extension', () => {
     expect(document.querySelector('[data-shell-area="apps"]')?.textContent).toContain(
       'No extensions installed'
     );
-    expect(document.querySelector('[data-shell-area="title"]')?.textContent).toBe('Welcome');
+    const h1 = [...document.querySelectorAll('h1')];
+    expect(h1.map((h) => [h.dataset.shellArea, h.textContent])).toEqual([['title', 'Welcome']]);
     expect(document.querySelector('[data-shell-area="title"] button')).toBeNull();
     expect(document.querySelector('[data-region="lead"]')?.getAttribute('data-region')).toBe(
       'lead'

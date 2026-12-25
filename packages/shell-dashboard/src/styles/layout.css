@@ -423,12 +423,17 @@ aside.insp > .rz-v {
 .navshow + .sidetog + .lead:empty {
   display: none;
 }
+.chead .ttl-wrap {
+  display: flex;
+  margin: 0;
+  font: inherit;
+}
 /* Crumbs and title read as one line: one size and font; crumbs muted, the current page foreground. */
 .chead .ttl {
   display: flex;
   flex: none;
   gap: 4px;
-  margin-left: 0;
+  margin: 0;
   padding: 0 6px 0 8px;
   height: var(--ib);
   border-radius: var(--row-r);

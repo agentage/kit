@@ -47,6 +47,9 @@ in `docs/build-an-extension.md` lists what goes where and has the grid of the th
 Each box of the grid carries its name: `data-region` or `data-api` for a box the app fills,
 `data-shell-area` for a shell area. Tests, the grid checks and the grid picture read them.
 
+The `title` box is the only `h1` of the shell: the current page, else the app. An app needs no `h1`
+of its own.
+
 The grid rules (`src/styles/layout.css`): each panel has one header row and one body. Every area box
 spans from the panel's inner edge to the next box, with one gap (`--ib-gap`) in a row. The header
 boxes are one control high (`--ib`), on the same band in all three panels. The first and last box of

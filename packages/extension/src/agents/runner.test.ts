@@ -179,6 +179,13 @@ describe('the runner', () => {
     expect((await read())?.usage).toEqual(usage);
   });
 
+  it('a turn count that is not a number fails the run as engine, it does not expire', async () => {
+    const usage = { type: 'usage', ...NO_USAGE, turns: '4' } as unknown as EngineEvent;
+    const engine = scripted((emit) => (emit(usage), forever));
+    const { handle } = await run(engine);
+    expect(await handle.done).toMatchObject({ status: 'failed', error: 'engine' });
+  });
+
   it('keeps only the usage keys of the contract in the result of an engine', async () => {
     const usage = { ...NO_USAGE, extra: 1 };
     const { handle } = await run(scripted(() => ({ status: 'completed', output: 'x', usage })));

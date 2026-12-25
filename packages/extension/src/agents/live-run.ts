@@ -115,7 +115,7 @@ export class LiveRun {
     try {
       // The turn over the limit is stopped at its start, so no event counts it.
       const { turns } = this.spec.limits;
-      const over = body.type === 'usage' && body.turns > turns;
+      const over = body.type === 'usage' && typeof body.turns === 'number' && body.turns > turns;
       const event = this.#push(over ? { ...body, turns } : body);
       if (event.type === 'input.required') this.#requests.add(event.request);
       if (event.type === 'usage') this.#count(event, over);

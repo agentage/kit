@@ -8,6 +8,10 @@ export const MEANINGS = {
     'estate',
     'The file with the actor key that `runAs` of a worker needs. [part-image.md](part-image.md)'
   ),
+  AGENTAGE_AGENT_ENGINE: row(
+    internal,
+    'Tests only: `fake` or `fake-loop` runs agents with no model. [tool.md](tool.md)'
+  ),
   AGENTAGE_AUDIENCE: row(
     'estate',
     'The host that a user token is valid for: one host, or `*.{domain}`.'

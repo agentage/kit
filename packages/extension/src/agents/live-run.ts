@@ -1,0 +1,182 @@
+import { messageOf } from '../log/log.js';
+import {
+  type EngineEvent,
+  type FinalBody,
+  isEngineEvent,
+  type RunEvent,
+  type RunEventBody,
+  RunEventSchema,
+  type Usage,
+} from './run-event.schema.js';
+import { NO_USAGE } from './run-record.js';
+import { RunnerError } from './runner-error.js';
+import {
+  type AgentEngine,
+  type RunHandle,
+  type RunResult,
+  type RunSpec,
+  type RunStatus,
+  type RunStore,
+} from './runner.types.js';
+
+export interface LiveRunDeps {
+  engine: AgentEngine;
+  store: RunStore;
+  now: () => number;
+  where: 'local' | 'cloud';
+}
+
+type Listener = (event: RunEvent) => void;
+
+const finalOf = ({ status, output, usage, error, message = '' }: RunResult): FinalBody => {
+  if (status === 'completed') return { type: 'run.completed', output: output ?? null, usage };
+  if (status === 'cancelled') return { type: 'run.cancelled', usage };
+  return { type: 'run.failed', error: error ?? 'engine', message, usage };
+};
+
+const resultOf = ({ type, ...rest }: FinalBody): RunResult => ({
+  status: type.slice('run.'.length) as RunStatus,
+  ...rest,
+});
+
+export class LiveRun {
+  readonly handle: RunHandle;
+  readonly #events: RunEvent[] = [];
+  readonly #listeners = new Set<Listener>();
+  readonly #requests = new Set<string>();
+  readonly #settle: (result: RunResult) => void;
+  #seq = 0;
+  #ended = false;
+  #usage: Usage = NO_USAGE;
+  #tail: Promise<void> = Promise.resolve();
+  #timer?: NodeJS.Timeout;
+  #engine?: Promise<RunHandle>;
+
+  constructor(
+    readonly run: string,
+    private readonly spec: RunSpec,
+    private readonly deps: LiveRunDeps
+  ) {
+    const { promise, resolve } = Promise.withResolvers<RunResult>();
+    this.#settle = resolve;
+    this.handle = {
+      done: promise,
+      answer: (request, value) => this.#answer(request, value),
+      cancel: async () => {
+        this.#end({ type: 'run.cancelled', usage: this.#usage });
+        await promise;
+      },
+    };
+  }
+
+  // Resolves when the store has run.started, so a read that follows finds the run.
+  async start(): Promise<void> {
+    const { agent, model, limits } = this.spec;
+    const stored = this.#push({
+      type: 'run.started',
+      run: this.run,
+      agent: `${agent.extension.id}/${agent.name}`,
+      version: agent.extension.version,
+      hash: agent.hash,
+      where: this.deps.where,
+      model: { provider: model.provider, name: model.name },
+    });
+    this.#timer = setTimeout(() => this.#expire('seconds'), limits.seconds * 1000);
+    await stored;
+    void this.#drive();
+  }
+
+  subscribe(listener: Listener, after: number): () => void {
+    this.#events.filter(({ seq }) => seq > after).forEach(listener);
+    this.#listeners.add(listener);
+    return () => void this.#listeners.delete(listener);
+  }
+
+  async #drive(): Promise<void> {
+    if (this.#ended) return;
+    try {
+      // Set before the engine runs, so a limit that its first event breaks can cancel it.
+      this.#engine = Promise.resolve().then(() =>
+        this.deps.engine.start(this.spec, (event) => this.#emit(event))
+      );
+      this.#end(finalOf(await (await this.#engine).done));
+    } catch (err) {
+      this.#fail('engine', err);
+    }
+  }
+
+  #emit(body: EngineEvent): void {
+    if (this.#ended) return;
+    if (!isEngineEvent(body)) return this.#fail('engine', `an engine cannot emit ${body.type}`);
+    try {
+      void this.#push(body);
+    } catch (err) {
+      return this.#fail('engine', err);
+    }
+    if (body.type === 'input.required') this.#requests.add(body.request);
+    if (body.type === 'usage') this.#count(body);
+  }
+
+  #count({ type: _type, ...usage }: Extract<EngineEvent, { type: 'usage' }>): void {
+    this.#usage = usage;
+    const { limits } = this.spec;
+    if (usage.turns > limits.turns) this.#expire('turns');
+    else if (usage.credits > limits.credits) this.#expire('credits');
+  }
+
+  #expire(limit: 'turns' | 'seconds' | 'credits'): void {
+    this.#end({ type: 'run.expired', limit, usage: this.#usage });
+  }
+
+  #fail(error: 'engine' | 'internal', err: unknown): void {
+    this.#end({ type: 'run.failed', error, message: messageOf(err), usage: this.#usage });
+  }
+
+  #end(final: FinalBody): void {
+    if (this.#ended) return;
+    this.#ended = true;
+    clearTimeout(this.#timer);
+    // Not awaited: an engine that does not stop cannot hold the end of the run.
+    void this.#engine?.then((engine) => engine.cancel()).catch(() => undefined);
+    this.#pushFinal(final);
+  }
+
+  #pushFinal(final: FinalBody): void {
+    try {
+      void this.#push(final).then(() => this.#settle(resultOf(final)));
+    } catch (err) {
+      // The engine gave a result that is not in the contract; the last usage event was checked.
+      const message = messageOf(err);
+      this.#pushFinal({ type: 'run.failed', error: 'engine', message, usage: this.#usage });
+    }
+  }
+
+  // seq in the order of the calls, the store in the order of seq, listeners after the store.
+  #push(body: RunEventBody): Promise<void> {
+    const at = new Date(this.deps.now()).toISOString();
+    const event = RunEventSchema.parse({ ...body, seq: this.#seq + 1, at });
+    this.#seq = event.seq;
+    this.#tail = this.#tail
+      .then(() => this.deps.store.append(this.run, event))
+      .catch((err: unknown) => this.#fail('internal', err))
+      .then(() => this.#publish(event));
+    return this.#tail;
+  }
+
+  #publish(event: RunEvent): void {
+    this.#events.push(event);
+    for (const listener of this.#listeners) {
+      try {
+        listener(event);
+      } catch {
+        this.#listeners.delete(listener);
+      }
+    }
+  }
+
+  async #answer(request: string, value: string): Promise<void> {
+    if (this.#ended || !this.#requests.delete(request))
+      throw new RunnerError('request-unknown', `the run does not wait for ${request}`);
+    await (await this.#engine)?.answer(request, value);
+  }
+}

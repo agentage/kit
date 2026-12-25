@@ -144,7 +144,12 @@ An id must be a row of the host and is listed once (the start and `--check` refu
 - Service ingest: a row may carry `serviceIngest`, a list of api paths below `/api/{id}` (for example `["/events"]`, at most 4).
   - A `POST` to one of them with a Bearer token whose subject starts with `svc_` (not an `xt_` token) passes as sent, with no exchange, because auth refuses a service token.
   - The router does not verify it: the extension does, as with the exchange off. Every other path, method or credential of the row is exchanged as above.
-- Revoke: a revoked PAT still passes the router for at most 180 s (the reuse span), but the part refuses it within 60 s: auth signs the PAT's id into the token (claim `pat`) and the part checks that id against the revoked list. An opaque Memory PAT has no such id: its last token ends at most 300 s after the revoke.
+- Revoke: the router reads auth's public revoked list (`{AGENTAGE_ISSUER}/.well-known/agentage-revoked`) at start and every 30 s, with this flag on or off.
+  - A credential whose `jti` is on the list gets the 401 of a refused credential on every path where the router swaps it, `/mcp` too. Its kept tokens are dropped. This also covers a `public` tool, whose part checks no token.
+  - The router reads the `jti` from the unverified token: it only refuses. A session cookie is not checked against the list.
+  - A list that cannot be read is a warn line `revoked list not read`. The router serves reads and writes on with the last good list. A used token then holds for at most 180 s (the reuse span), and the part refuses a write when its own list is stale.
+  - The part checks too: auth signs the PAT's id into the token (claim `pat`), so the part refuses it within 60 s.
+  - An opaque Memory PAT has no such id: it passes the router for at most 180 s and its last token ends at most 300 s after the revoke.
 - Rate: each active credential and id costs one exchange per 180 s, a cookie user also one admin probe per 240 s. Auth allows 3000 exchanges per 15 minutes per router address; that is about 600 active PAT or MCP credentials, or about 340 active browser users, per host. The router's own limit is 30 misses a minute per client address.
 - Limits of the router (flag on): a client address is the whole /64 for IPv6; a port or brackets are dropped. The client address is the last `X-Forwarded-For` entry, so the edge must append it; a client cannot forge it.
   - A cookie is read as one session token cookie only (`__Secure-better-auth.session_token`, then `__Host-`, then the plain name); other cookies never change the cache key and never go to auth.

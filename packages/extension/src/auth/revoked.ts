@@ -12,19 +12,24 @@ const RevokedSchema = z.object({
   generatedAt: z.string(),
 });
 
-const readList = async (url: string) => {
-  const res = await kitFetch(url, { signal: AbortSignal.timeout(5000) });
+const readList = async (url: string, fetcher?: typeof fetch) => {
+  const res = await kitFetch(url, { signal: AbortSignal.timeout(5000) }, fetcher);
   if (!res.ok) throw new Error(`the issuer answered ${res.status}`);
   return new Set(RevokedSchema.parse(await res.json()).revoked.map((entry) => entry.jti));
 };
 
 // Read every 30 s so a revoke holds within 60 s; a list over 5 min old refuses write and admin.
-export const createRevokedList = (issuer: string, log: Log, now = Date.now) => {
+export const createRevokedList = (
+  issuer: string,
+  log: Log,
+  now = Date.now,
+  fetcher?: typeof fetch
+) => {
   let ids = new Set<string>();
   let readAt: number | undefined;
   const refresh = async () => {
     try {
-      ids = await retryOnce(() => readList(`${issuer}/.well-known/agentage-revoked`));
+      ids = await retryOnce(() => readList(`${issuer}/.well-known/agentage-revoked`, fetcher));
       readAt = now();
     } catch (err) {
       log.warn('revoked list not read', { reason: messageOf(err) });

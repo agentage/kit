@@ -15,12 +15,31 @@ export const jwtOf = (claims: object) => `${seg({ alg: 'EdDSA' })}.${seg(claims)
 export const xtOf = (extension: string, n: number) =>
   `aga_${jwtOf({ jti: `xt_${String(n).padStart(20, '0')}`, sub: 'u1', scope: `${extension}:write` })}`;
 
+export const REVOKED_READ = '/.well-known/agentage-revoked';
+
+export const revokedAnswer = (ids: string[] | null) => {
+  if (!ids) return new Response('down', { status: 503 });
+  const revoked = ids.map((jti) => ({ jti, exp: 4_000_000_000 }));
+  return Response.json({ revoked, generatedAt: new Date().toISOString() });
+};
+
 export const exchangeAuth = (status: (input: string, extension: string) => number = () => 201) => {
   const calls: ExchangeCall[] = [];
-  const state = { retryAfter: '', expiresAt: '', delayMs: 0 };
+  // revoked: the ids of the public list; null: it cannot be read. listReads counts its reads.
+  const state = {
+    retryAfter: '',
+    expiresAt: '',
+    delayMs: 0,
+    revoked: [] as string[] | null,
+    listReads: 0,
+  };
   const fetcher: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.hostname === '127.0.0.1') return fetch(input, init);
+    if (url.pathname === REVOKED_READ) {
+      state.listReads += 1;
+      return revokedAnswer(state.revoked);
+    }
     const headers = new Headers(init?.headers);
     const body = JSON.parse(String(init?.body)) as ExchangeCall['body'];
     const [authorization, cookie] = [headers.get('authorization'), headers.get('cookie')];

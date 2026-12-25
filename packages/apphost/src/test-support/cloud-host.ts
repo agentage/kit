@@ -3,6 +3,7 @@ import express from 'express';
 import { createLog, errorHandler, startOn, type TestServer } from '@agentage/extension/internal';
 import { withoutCredentials } from '../cloud-credentials.js';
 import { createCloudSession } from '../cloud-session.js';
+import { REVOKED_READ, revokedAnswer } from './exchange-auth.js';
 
 export const OWN = 'https://platform-host.next.agentage.io';
 export const ISSUER = 'https://auth.next.agentage.io';
@@ -82,6 +83,7 @@ export const fakeAuth = (
     if (target.hostname === '127.0.0.1') return fetch(input, init);
     if (auth.down) throw new TypeError('fetch failed');
     const url = target.pathname;
+    if (url === REVOKED_READ) return revokedAnswer([]);
     const body = typeof init?.body === 'string' ? init.body : '';
     auth.calls.push({ url, headers: new Headers(init?.headers), body });
     return answerOf(auth, url, body);

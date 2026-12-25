@@ -97,7 +97,8 @@ describe('the auth server metadata mirror', () => {
     host = await startCloud(await cloudEnv({ extensions: [], upstreams: [] }));
     expect((await host.call(AS_PATH)).status).toBe(503);
     await host.stop();
-    const fetcher = fakeFetch([reply(200, DOC)]);
+    // The host reads the revoked list first, at its start.
+    const fetcher = fakeFetch([reply(200, { revoked: [] }), reply(200, DOC)]);
     const env = await cloudEnv({ extensions: [], upstreams: [] }, { AGENTAGE_ISSUER: ISSUER });
     host = await startCloud(env, { fetcher });
     expect(JSON.parse((await host.call(AS_PATH)).body)).toEqual(DOC);

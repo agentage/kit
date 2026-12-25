@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.14.17
+
+- A cloud host takes the key `aliases`: another public address of an MCP part is a complete OAuth resource, with its own resource document and 401 (`docs/apphost.md`, "Another address of an MCP part").
+
 ## 0.14.16
 
 - The daemon runs the agents of an extension: `/agent/{id}` lists them, and the run paths start, stream, list, read, answer and cancel a run (`docs/daemon.md`). It needs `@agentage/extension` 0.30.18 or later.

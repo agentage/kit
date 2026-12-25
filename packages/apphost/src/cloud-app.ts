@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import { agcidMiddleware, errorHandler, type Log, notFound } from '@agentage/extension/internal';
 import { requestLine } from '@agentage/extension/internal';
 import { accessGate } from './cloud-access.js';
+import { agentRoutes } from './cloud-agent.js';
 import { type Alias, aliasRoutes } from './cloud-alias.js';
 import { authMirror } from './cloud-auth-mirror.js';
 import { type CloudDiscovery } from './cloud-discovery.js';
@@ -89,6 +90,7 @@ export const cloudApp = (parts: CloudParts): Express => {
   if (parts.access) app.use(accessGate(parts.access, parts.session));
   shellRoutes(app, parts);
   app.use(streamRoutes(parts.discovery, parts.session.swap));
+  app.use(agentRoutes(parts.discovery, parts.session));
   if (parts.remote) app.use(remoteApi(parts.remote, parts.session, parts.fetcher));
   if (gateway) app.use(gatewayRoute({ ...parts, own: env.own, gateway }));
   // One store of coded static text (the shell files, the app parts' files) for the host.

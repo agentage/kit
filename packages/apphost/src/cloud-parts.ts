@@ -22,6 +22,14 @@ export const unavailableIf = ({ document }: Combined, id: string, part: RoutedPa
   throw fail('UNAVAILABLE', `${id} is ${entry.state}`, { retryAfter: 5 });
 };
 
+// The credential of an api part: its own token, or none for an anonymous request (the part decides).
+export const apiHeaders = (
+  session: CloudSession,
+  req: Parameters<RequestHandler>[0],
+  id: string
+): Promise<IncomingHttpHeaders> =>
+  session.swap ? session.swap(req, { id, part: 'api' }) : session.headersFor(req, id);
+
 // No credential to the app part; a token only for an /api path (a D82 well-known name gets none).
 const headersOf = async (
   session: CloudSession,
@@ -34,12 +42,12 @@ const headersOf = async (
     delete rest.authorization;
     return rest;
   }
-  const exchange = route.part === 'api' && req.path.startsWith('/api/');
-  // Exchange-all: /api and /mcp get only their own token; a well-known name and a site page get none.
-  const part = route.part === 'mcp' ? 'mcp' : exchange ? 'api' : undefined;
-  if (session.swap)
-    return part ? session.swap(req, { id: route.id, part }) : bareHeaders(req.headers);
-  return exchange ? session.headersFor(req, route.id) : req.headers;
+  if (route.part === 'api' && req.path.startsWith('/api/'))
+    return apiHeaders(session, req, route.id);
+  if (!session.swap) return req.headers;
+  // Exchange-all: /mcp gets only its own token; a well-known name and a site page get none.
+  if (route.part === 'mcp') return session.swap(req, { id: route.id, part: 'mcp' });
+  return bareHeaders(req.headers);
 };
 
 // The request line names the matched row's id (from the installation), never the path sent.

@@ -79,6 +79,15 @@ describe('a run on the daemon', () => {
     expect(after?.data['hash']).toMatch(/^sha256:/);
     expect(after?.data['hash']).not.toBe(before?.data['hash']);
   });
+
+  it('ends an open run with run.cancelled when the daemon stops', async () => {
+    const { send, dir, daemon } = await daemonWith('fake-loop');
+    await writeAgent(dir, 'ask', agentText('ask').replace('turns: 2', 'turns: 50, seconds: 600'));
+    const res = await send(RUNS, { ...INPUT, stream: true });
+    const text = res.text();
+    await daemon.stop();
+    expect(await text).toContain('event: run.cancelled');
+  });
 });
 
 describe('a refusal of the agent paths', () => {
@@ -114,5 +123,12 @@ describe('a refusal of the agent paths', () => {
     expect([status, body.error.code]).toEqual([503, 'ENGINE_UNAVAILABLE']);
     const [, rows] = await answerOf(await send('/agent/all'));
     expect(rows).toMatchObject({ success: true, data: [{ id: 'all/ask', tools: ['all_echo'] }] });
+  });
+
+  it('comes from the guards of the daemon for another site or another app', async () => {
+    const { send } = await daemonWith('fake');
+    const origin = await send(RUNS, INPUT, { origin: 'https://example.com' });
+    const app = await send(RUNS, INPUT, { 'x-agentage-app': 'other' });
+    expect([origin.status, app.status]).toEqual([403, 403]);
   });
 });

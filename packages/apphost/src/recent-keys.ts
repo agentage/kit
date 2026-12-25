@@ -12,7 +12,10 @@ export const recentKeys = <T>(now: () => number = Date.now) => {
     if (found) return found.result;
     const result = make();
     kept.set(key, { at: now(), result });
-    result.catch(() => kept.delete(key));
+    // A late failure must not drop a newer result of the same key.
+    result.catch(() => {
+      if (kept.get(key)?.result === result) kept.delete(key);
+    });
     return result;
   };
 };

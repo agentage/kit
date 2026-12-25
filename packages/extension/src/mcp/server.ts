@@ -5,6 +5,7 @@ import { wideFieldsOf, type Caller } from '../auth/token-check.js';
 import { currentAgcid } from '../agcid/current.js';
 import { fail, isFailure, type Failure } from '../envelope/envelope.js';
 import { type Log } from '../log/log.js';
+import { hinted, hintedList, type CacheHint, type ConnectorInfo } from './connector-info.js';
 import {
   isToolResult,
   nameOf,
@@ -17,6 +18,7 @@ interface ServerIdentity {
   id: string;
   version: string;
   bare?: boolean;
+  info?: ConnectorInfo | undefined;
 }
 
 const text = (value: string) => [{ type: 'text' as const, text: value }];
@@ -63,7 +65,14 @@ const resultOf = (entry: ToolEntry, value: unknown) => {
 };
 
 const callback =
-  (entry: ToolEntry, log: Log, tool: string, caller: Caller | null, authorization?: string) =>
+  (
+    entry: ToolEntry,
+    log: Log,
+    tool: string,
+    caller: Caller | null,
+    authorization?: string,
+    hint?: CacheHint
+  ) =>
   async (args: Record<string, unknown>) => {
     const start = performance.now();
     const ms = () => Math.round(performance.now() - start);
@@ -75,7 +84,8 @@ const callback =
       );
       const result = resultOf(entry, answer);
       log.mcp({ tool, ms: ms(), ...wideFieldsOf(caller) });
-      return result;
+      // A tool error is never kept.
+      return 'isError' in result ? result : hinted(result, hint);
     } catch (err) {
       // A 4xx is a rejection, not a failure: the row stays info.
       const error = isFailure(err) && err.status < 500 ? {} : { error: err };
@@ -130,19 +140,43 @@ const textOf = async (
   }
 };
 
+// The SDK builds tools/list itself and hints only the 2026 era: each era gets the hint here.
+const hintList = (server: McpServer, hint: CacheHint) => {
+  type Set = (method: string, handler: (...args: unknown[]) => unknown) => void;
+  const inner = server.server as unknown as { setRequestHandler: Set };
+  const set = inner.setRequestHandler.bind(inner);
+  inner.setRequestHandler = (method, handler) =>
+    set(
+      method,
+      method === 'tools/list'
+        ? async (...args) => hintedList((await handler(...args)) as object, hint)
+        : handler
+    );
+};
+
+const implementationOf = ({ id, version, info }: ServerIdentity) => ({
+  name: info?.name ?? `agentage-${id}`,
+  version,
+  ...(info?.title && { title: info.title }),
+  ...(info?.websiteUrl && { websiteUrl: info.websiteUrl }),
+});
+
 // One fresh server per request (stateless); serverInfo agentage-{id} at the package version.
 export const serverFactory =
   (identity: ServerIdentity, tools: ToolEntry[], log: Log, instructions?: Instructions) =>
   async (ctx?: McpRequestContext) => {
     const caller = callerOf(ctx);
-    const info = { name: `agentage-${identity.id}`, version: identity.version };
-    const server = new McpServer(info, { instructions: await textOf(instructions, ctx, log) });
+    const { list, result } = identity.info?.cache ?? {};
+    const server = new McpServer(implementationOf(identity), {
+      instructions: await textOf(instructions, ctx, log),
+    });
+    if (list) hintList(server, list);
     for (const entry of tools) {
       const tool = nameOf(identity.id, entry.name, identity.bare);
       server.registerTool(
         tool,
         configOf(entry.spec),
-        callback(entry, log, tool, caller, authorizationOf(ctx))
+        callback(entry, log, tool, caller, authorizationOf(ctx), result)
       );
     }
     return server;

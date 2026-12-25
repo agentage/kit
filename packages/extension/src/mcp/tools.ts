@@ -1,6 +1,7 @@
 import { type z } from 'zod';
 import { ACCESS, badAdmin, badScope, type Access, type Caller } from '../auth/token-check.js';
 import { type PartContext } from '../context/context.js';
+import { parseConnectorInfo, type ConnectorInfo } from './connector-info.js';
 
 type ObjectSchema = z.ZodObject;
 
@@ -86,6 +87,8 @@ export interface McpContext extends PartContext {
   readonly instructions: (instructions: Instructions) => void;
   // A tool of the connector profile at /connector/{id} (ChatGPT search and fetch), named as given.
   readonly connector: ToolRegistrar;
+  // The name, title, site, instructions and cache hints of /connector/{id}; unset, those of /mcp.
+  readonly connectorInfo: (info: ConnectorInfo) => void;
 }
 
 export interface ToolEntry {
@@ -112,13 +115,17 @@ const registrarOn =
 export const createToolRegistry = () => {
   const tools: ToolEntry[] = [];
   const connectors: ToolEntry[] = [];
-  const served: { instructions?: Instructions } = {};
+  const served: { instructions?: Instructions; connectorInfo?: ConnectorInfo } = {};
   const instructions = (value: Instructions) => {
     if (served.instructions !== undefined) throw new Error('instructions are set twice');
     served.instructions = value;
   };
+  const connectorInfo = (value: ConnectorInfo) => {
+    if (served.connectorInfo) throw new Error('connectorInfo is set twice');
+    served.connectorInfo = parseConnectorInfo(value);
+  };
   const [tool, connector] = [registrarOn(tools), registrarOn(connectors)];
-  return { tool, tools, instructions, served, connector, connectors };
+  return { tool, tools, instructions, served, connector, connectorInfo, connectors };
 };
 
 export const prefixed = (id: string, name: string): string => `${id}_${name}`;

@@ -99,8 +99,8 @@ export const startTestServer = async <C extends PartContext = PartContext>(
 export const startTestMcp = async (options: TestMcpOptions): Promise<TestMcp> => {
   const ctx = options.ctx ?? createTestContext();
   const registry = createToolRegistry();
-  const { tool, instructions, connector } = registry;
-  await options.create({ ...ctx, tool, instructions, connector });
+  const { tool, instructions, connector, connectorInfo } = registry;
+  await options.create({ ...ctx, tool, instructions, connector, connectorInfo });
   const pkg = testPackage(ctx, { mcp: true });
   const base = { pkg, build: TEST_BUILD, log: ctx.log, tools: registry.tools };
   const mcp = { ...base, listing: 'open' as const, ...registry.served };

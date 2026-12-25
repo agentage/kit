@@ -123,6 +123,28 @@ The security policy of a pages or api part allows no analytics provider. The man
 - Put the start code of the tag in a script file of the site. Inline code that a script adds in the browser has no hash, and an api part has no inline hashes at all.
 - The provider runs code in the page. Do not use the key on a page with a session without a review.
 
+### The connector profile
+
+The tools of `ctx.connector` answer at `/connector/<id>`. By default the server there has the name `agentage-<id>` and no instructions. `ctx.connectorInfo` sets its identity:
+
+```ts
+ctx.connectorInfo({
+  name: 'find-things',
+  title: 'Find things',
+  websiteUrl: `${ctx.extension.origin}/mcp`,
+  instructions: 'Use search to find a thing.',
+  cache: {
+    list: { ttlMs: 21_600_000, cacheScope: 'public' },
+    result: { ttlMs: 600_000, cacheScope: 'public' },
+  },
+});
+```
+
+- Only `name` is required. The version is the package version. `/mcp/<id>` does not change.
+- `cache.list` goes on the answer of `tools/list`, at the top level and in `_meta`. `cache.result` goes in the `_meta` of a tool result, never on a tool error.
+- `ttlMs` is at most 24 hours.
+- `cacheScope: 'public'` on `result` needs `scope: 'public'` on every connector tool. On `list` it needs an open `mcp.listing`. Else the part does not start.
+
 The ui part is a `widgets` map on [`@agentage/widget`](../packages/widget).
 
 Every extension, with or without an app part, can declare its look with `agentage.icon` and

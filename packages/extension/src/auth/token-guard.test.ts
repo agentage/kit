@@ -137,6 +137,8 @@ describe('token check on mcp tools', () => {
     expect(asked).toEqual([
       ['Bearer aga_x', 'admin'],
       ['Bearer aga_x', 'read'],
+      // An open list reads the token it is sent, to cut the list.
+      ['Bearer aga_x', 'read'],
     ]);
   });
 

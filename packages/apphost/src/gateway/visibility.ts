@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { type ToolOwners } from './merge-tools.js';
 
 // hiddenTools holds full listed names, {id}_{tool}.
 const ExtensionVisibilitySchema = z.object({
@@ -23,14 +22,4 @@ export const isVisible = (
   if (!Object.hasOwn(extensions, id)) return false;
   const row = ExtensionVisibilitySchema.safeParse(extensions[id]);
   return row.success && row.data.inMcp && !row.data.hiddenTools.includes(toolName);
-};
-
-// The extension that answers a tools/call; undefined is an unknown tool.
-export const resolveCall = (
-  owners: ToolOwners,
-  visibility: Visibility | undefined,
-  toolName: string
-): string | undefined => {
-  const id = owners.get(toolName);
-  return id !== undefined && isVisible(visibility, id, toolName) ? id : undefined;
 };

@@ -108,6 +108,7 @@ An id must be a row of the host and is listed once (the start and `--check` refu
 - `POST` needs an `Authorization` header; a cookie is no credential here. None, or one that auth refuses, is a 401. Its `WWW-Authenticate` names `/.well-known/oauth-protected-resource/mcp`, which the router serves.
 - Each source gets only auth's 5 minute token of its own id, never the credential of the client. The router builds the headers to a source from zero.
 - `tools/list` merges the lists of the sources. A source that auth refuses for this caller, or that does not answer in 30 s, is left out. When no source answers, the list is an error.
+- Each source gives only the tools that the token may call ([parts.md](parts.md) "Write the parts"), so a read token sees no write tool.
 - The router keeps the list of one source for one caller for at most 30 s. The key has the hash of the credential. No other caller gets that list.
 - `view` names a row with a public `api` part that decides what a caller sees. The router asks `GET /api/{view}/gateway/view` with auth's token of that row for the caller. The body is `{ "success": true, "data": { "sources": { "<id>": { "on": true, "hiddenTools": ["<tool>"] } } } }`.
   - An id that is absent or off is not listed. An id that is on is served also when `sources` does not name it, if it is a row or a remote of the host. Auth still decides who gets a token of it.
@@ -115,7 +116,7 @@ An id must be a row of the host and is listed once (the start and `--check` refu
   - The limits are 3 s, 64 ids, 512 hidden tools for one id and 256 KB. The router keeps a view for its caller for at most 30 s.
   - A read that fails, or an answer of another shape, is a warn line `mcp view not read`. The router then uses the last good view of that caller, or `sources` with all tools, and asks again after 5 s.
   - A credential that auth refuses for the `view` row gets `sources` with all tools.
-- `tools/call` goes to the source of the tool, one time, with a limit of 120 s and an answer of at most 4 MB. A failure is a result with `isError`. A tool that is not in the list of the caller is an unknown tool.
+- `tools/call` goes to the source of the tool, one time, with a limit of 120 s and an answer of at most 4 MB. A failure is a result with `isError`. A call to a tool that the source left off the list goes to the source too, which refuses it or answers that it is unknown.
 - A body over 1 MB is a 413. A batch with more than 8 calls is a 400.
 - Log: one event `mcp.gateway.call` per call, with the tool, the subject, the source, the outcome, the duration and the sizes. It has no arguments and no token.
 

@@ -78,6 +78,13 @@ const isOpening = (body: unknown): boolean =>
 const openingAccess = (options: McpAppOptions, body: unknown): Access[] =>
   typeof options.instructions === 'function' && isOpening(body) ? ['optional'] : [];
 
+// An open list needs no token: a good one only cuts the list, a bad one counts as none.
+const listCaller = async (options: McpAppOptions, req: Request, at: string) => {
+  const authorization = req.get('authorization');
+  if (!options.tokenCheck || !authorization) return null;
+  return options.tokenCheck(authorization, 'read', at).catch(() => null);
+};
+
 // Tokens off: calls stay anonymous and a closed listing refuses every tools/list (nothing can verify).
 const guard = async (options: McpAppOptions, req: Request, body: unknown, at: string) => {
   const listing = options.listing === 'token' && isListing(body) ? (['read'] as Access[]) : [];
@@ -86,13 +93,16 @@ const guard = async (options: McpAppOptions, req: Request, body: unknown, at: st
     if (listing.length > 0) throw fail('UNAUTHORIZED', 'tools/list needs a token');
     return null;
   }
-  if (needed.length === 0) return null;
-  const caller: Caller | null = await options.tokenCheck(
-    req.get('authorization'),
-    strongest(needed),
-    at,
-    isWideCall(options, body, needed)
-  );
+  if (needed.length === 0 && !isListing(body)) return null;
+  const caller: Caller | null =
+    needed.length === 0
+      ? await listCaller(options, req, at)
+      : await options.tokenCheck(
+          req.get('authorization'),
+          strongest(needed),
+          at,
+          isWideCall(options, body, needed)
+        );
   setCaller(req, caller);
   return caller;
 };

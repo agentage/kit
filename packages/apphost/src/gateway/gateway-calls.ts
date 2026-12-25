@@ -6,7 +6,7 @@ import { type MergedTools, mergeTools } from './merge-tools.js';
 import { type PartFailureKind } from './part-answer.js';
 import { type PartClient, type PartFailure, type PartTarget } from './part-client.js';
 import { type SourceLists } from './source-lists.js';
-import { isVisible, resolveCall } from './visibility.js';
+import { isVisible } from './visibility.js';
 
 export interface GatewayDeps extends ViewDeps {
   // Where the MCP endpoint of a source is now; undefined: nowhere.
@@ -87,7 +87,11 @@ const outcomeOf = (id: string, failure: PartFailure): Outcome => {
   return { outcome: kind, result: failedWith(failure.error.message) };
 };
 
-// Each listed name starts with the id of its source and an id has no "_", so one list is enough.
+const isOwnName = (id: string, name: string): boolean =>
+  name.startsWith(`${id}_`) && name.length <= GATEWAY_LIMITS.nameChars;
+
+// Each tool name starts with the id of its source and an id has no "_". The part leaves out a tool
+// that the token may not call, so the part, not its list, answers for a name that is not listed.
 const callFor = async (
   deps: GatewayDeps,
   caller: GatewayCaller,
@@ -95,15 +99,13 @@ const callFor = async (
 ): Promise<Outcome> => {
   const [id = ''] = name.split('_', 1);
   const view = await viewOf(deps, caller);
-  if (!isVisible(view, id, name)) return { outcome: 'unknown_tool' };
+  if (!isOwnName(id, name) || !isVisible(view, id, name)) return { outcome: 'unknown_tool' };
   const from = await sourceOf(deps, caller, id);
   if (!from.ok && from.miss === 'no_access') return { outcome: from.miss, source: id };
   if (!from.ok) {
     const result = failedWith(`${id} is not available now. The call was not sent.`);
     return { outcome: from.miss, source: id, result };
   }
-  if (resolveCall(from.tools.owners, view, name) !== id)
-    return { outcome: 'unknown_tool', source: id };
   const answer = await deps.client.callTool(from.target, from.token, name, args, signal);
   if (!answer.ok) return { source: id, ...outcomeOf(id, answer) };
   const outcome = answer.value['isError'] === true ? 'tool_error' : 'ok';

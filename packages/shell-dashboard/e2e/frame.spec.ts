@@ -16,3 +16,14 @@ for (const width of WIDTHS) {
     }
   });
 }
+
+test('the library rem scale has its documented sizes in the frame', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/fixture.html');
+  await page.locator('#nav').waitFor();
+  await expect(page.locator('html')).toHaveCSS('font-size', '16px');
+  await expect(page.locator('body')).toHaveCSS('font-size', '14px');
+  await expect(page.locator('.chead')).toHaveCSS('height', '36px');
+  const button = page.locator('.chead [data-slot="icon-button"]').first();
+  await expect(button).toHaveCSS('height', '28px');
+});

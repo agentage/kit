@@ -47,3 +47,9 @@ it('takes a link target with a fragment, angle brackets or a title', () => {
   const answer = '[a](a.md#heading) [b](<b c.md>) [d](d.md "The plan")';
   expect(sourcesOf(answer, []).map(({ path }) => path)).toEqual(['a.md', 'b c.md', 'd.md']);
 });
+
+it('takes a title in single quotes or parentheses, and a code span with spaces at its ends', () => {
+  const answer = '[e](e.md \'plan\') [f](f.md (plan)) [g](<g h.md> "t") ` i.md `';
+  const paths = ['e.md', 'f.md', 'g h.md', 'i.md'];
+  expect(sourcesOf(answer, []).map(({ path }) => path)).toEqual(paths);
+});

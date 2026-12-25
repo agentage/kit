@@ -6,10 +6,16 @@ export interface RunSource {
 }
 
 // A note path is the whole text of a code span, or a link target up to `.md` (a name can have a space).
-const NOTE_PATHS = /`([^`\n]+\.md)`|\]\(<?([^()\n<>#]+\.md)(?:#[^()\n>]*)?(?:\s+"[^<>\n]*")?>?\)/g;
+const TITLE = /(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?/.source;
+const NOTE_PATHS = new RegExp(
+  '`([^`\\n]+\\.md) *`|\\]\\(<?([^()\\n<>#]+\\.md)(?:#[^()\\n>]*)?>?' + TITLE + '\\)',
+  'g'
+);
 
 const citedIn = (output: string): Set<string> => {
-  const found = [...output.matchAll(NOTE_PATHS)].map(([, code, link]) => code ?? link ?? '');
+  const found = [...output.matchAll(NOTE_PATHS)].map(([, code, link]) =>
+    (code ?? link ?? '').trim()
+  );
   return new Set(found.filter((path) => !path.includes('://')));
 };
 

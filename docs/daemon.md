@@ -222,7 +222,7 @@ placed from outside the seal is followed. The network is open.
 
 ## Agent runs
 
-The daemon runs the agents of its extensions with one runner ([tool.md](tool.md#run-an-agent)). These paths have the same guard as the other daemon paths and need no token. A cloud app host does not have them.
+The daemon runs the agents of its extensions with one runner ([tool.md](tool.md#run-an-agent)). These paths have the same guard as the other daemon paths and need no token. A cloud app host runs no agents: it forwards these paths, but not `/agent/_runs`, to the extension ([apphost.md](apphost.md#agent-paths-agentid)).
 
 | Path                                        | Answer                                                                                            |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |

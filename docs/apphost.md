@@ -36,7 +36,7 @@ The router writes one request line per call as extension `host`, part `router`. 
 
 It sends its `agcid` upstream, so the upstream rows carry the same id. Env: `AGENTAGE_URL` is required; `AGENTAGE_CORE_URL` is optional and read only for remote api rows (a value that is set must still be an https origin).
 
-The route of the line is `/api/{id}/*` or `/mcp/{id}/*` for an id of a row. A path of a pages host that no row of `/api`, `/mcp` or `/app` takes has the route `/*`, and its `/.well-known/` names have `/.well-known/*`.
+The route of the line is `/api/{id}/*`, `/mcp/{id}/*` or `/agent/{id}/*` for an id of a row. A path of a pages host that no row of `/api`, `/mcp` or `/app` takes has the route `/*`, and its `/.well-known/` names have `/.well-known/*`.
 
 `(unmatched)` is the route of every request that no row and no route answers: an `/api`, `/mcp` or `/app` path whose id is of no row (a caller id never reaches the line), and any other path on a host with no pages row.
 
@@ -51,6 +51,14 @@ A row whose manifest has `agentage.app.pages` (even an empty list) has a closed 
 For a path of that row outside the set, the host answers the same shell page with status 404 (the docs shell draws "Not found"; the dashboard shell has no such rule), for GET and HEAD and any Accept, with the same headers. The path is not echoed. A trailing slash and the query do not change the answer.
 
 Api routes, `/app/*`, `/shell/*` and the files of the app (`/llms.txt`, `.md` mirrors, `robots.txt`, `sitemap.xml`) answer before the page rule and are not page paths. A row with no `pages` key keeps every path as a page.
+
+### Agent paths (`/agent/{id}`)
+
+The router forwards `/agent/{id}` and every path below it to the public api part of `{id}`, with the method, the path, the query and the body as sent. The part answers the run paths of [daemon.md](daemon.md#agent-runs).
+
+- The credential, the page check of a cookie and each refusal are those of `/api/{id}/*`, the two token passes included. A request with no credential goes on with none, and the part decides.
+- An event stream passes as it comes, with no answer timeout. A client that leaves closes the request to the part.
+- An id of no row, a row with no public api part and `/agent/_runs` are not agent paths: the host answers them as any other unknown path, on most hosts with the 404 `NOT_FOUND`. A remote row has no agent paths here.
 
 ### Access by role (`access`)
 
@@ -164,7 +172,7 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
 
 `AGENTAGE_EXCHANGE_ALL=1` turns it on; unset or `0` keeps today's rules (only a session cookie or a desktop bearer on `/api/{id}/*` is exchanged, a PAT and git Basic pass as sent). Any other value refuses the start. With it on, the router forwards to a part only `Authorization: Bearer aga_<xt>`: auth's 5 minute token (`jti` `xt_`) of that one id, from `POST /account/extension-token`.
 
-- Paths: `/api/{id}/*` and `/files/{id}/*` (api), `/mcp/{id}` and `/connector/{id}` (mcp). Inputs: the session cookie (on `/api` only), a session JWT, a JWT PAT, an opaque Memory PAT, an OAuth bearer, git Basic (the password). `/app/{id}/*`, the site, `/.well-known/*` and the records get no cookie and no Authorization.
+- Paths: `/api/{id}/*`, `/agent/{id}/*` and `/files/{id}/*` (api), `/mcp/{id}` and `/connector/{id}` (mcp). Inputs: the session cookie (on `/api` and `/agent` only), a session JWT, a JWT PAT, an opaque Memory PAT, an OAuth bearer, git Basic (the password). `/app/{id}/*`, the site, `/.well-known/*` and the records get no cookie and no Authorization.
 - A sent `Authorization` is the credential. One the router cannot read, or an `aga_` token with an `xt_` `jti` (a replayed exchange token, also as a git password), is a 401 without a call to auth, except the two passes below.
 - Plain admin pass: on `/api/{id}/*` of a host with sign-in, a `Bearer` token with an `xt_` `jti` and the `scope` claim exactly `admin` goes to the part as sent, with no call to auth.
   - It is the token an extension of the admin host forwards ([build-an-extension.md](build-an-extension.md) "The plain admin scope").

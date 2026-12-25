@@ -1,4 +1,6 @@
 import { type RunSpec } from '@agentage/extension/agents';
+import { type CopilotEvent } from '../agent/copilot-sdk.types.js';
+import { type LoadSdk } from '../agent/copilot-sdk.js';
 
 export const copilotSpec = (over: object = {}): RunSpec => {
   const spec: object = {
@@ -14,4 +16,34 @@ export const copilotSpec = (over: object = {}): RunSpec => {
     ...over,
   };
   return spec as RunSpec;
+};
+
+export const missingSdk: LoadSdk = () => {
+  const err = new Error("Cannot find package '@microsoft/copilot-sdk' imported from x");
+  return Promise.reject(Object.assign(err, { code: 'ERR_MODULE_NOT_FOUND' }));
+};
+
+export interface SdkSeen {
+  runtime?: { baseDirectory: string };
+  session?: { model: string };
+}
+
+// An SDK whose run says `text`; it settles when `turn` does and stops when `stopped` does.
+export const talkingSdk = (
+  seen: SdkSeen,
+  { turn = Promise.resolve(), stopped = Promise.resolve() }: Record<string, Promise<void>> = {}
+): LoadSdk => {
+  const said = { type: 'assistant.message', timestamp: '', data: { content: 'pong' } };
+  const CopilotClient = class {
+    createSession = async (session: object) => {
+      let tell = (_event: CopilotEvent): void => undefined;
+      Object.assign(seen, { session });
+      const on = (listener: typeof tell) => ((tell = listener), () => undefined);
+      return { on, sendAndWait: async () => (tell(said), turn) };
+    };
+    stop = () => stopped;
+    forceStop = async () => undefined;
+  };
+  const forSpawnedStdio = (runtime: object) => Object.assign(seen, { runtime });
+  return async () => ({ CopilotClient, RuntimeConnection: { forSpawnedStdio } });
 };

@@ -5,7 +5,7 @@ import { createFakeEngine } from './fake-engine.js';
 import { createMemoryRunStore } from './memory-run-store.js';
 import { type EngineEvent, type RunEvent, RunEventSchema } from './run-event.schema.js';
 import { NO_USAGE } from './run-record.js';
-import { createRunner } from './runner.js';
+import { createRunner, newRunId } from './runner.js';
 import { type AgentEngine, type RunResult, type RunSpec } from './runner.types.js';
 
 const FILE = '---\nname: ask\ntitle: Ask\ndescription: Asks\ntools: [echo]\n---\nEcho.\n';
@@ -171,6 +171,14 @@ describe('the runner', () => {
     const model = { provider: 'none' as never, name: 'x' };
     await expect(runner.start(spec({ model }))).rejects.toThrow();
     expect(runner.handle(id)).toBeUndefined();
+  });
+
+  it('takes the id of the host', async () => {
+    const store = createMemoryRunStore();
+    const { start } = createRunner({ engine: createFakeEngine({ callTool }), store });
+    const id = newRunId();
+    expect((await start(spec(), id)).run).toBe(id);
+    expect((await store.read(id))?.run).toBe(id);
   });
 
   it('a store that fails ends the run as internal', async () => {

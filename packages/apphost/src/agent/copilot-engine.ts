@@ -8,28 +8,18 @@ import {
 } from '@agentage/extension/agents';
 import { COPILOT_START, mapCopilotEvent } from './copilot-events.js';
 import { copilotOptionsOf, type Env } from './copilot-options.js';
-import { type CopilotClient, type CopilotSdk } from './copilot-sdk.types.js';
+import { loadSdk, type LoadSdk } from './copilot-sdk.js';
+import { type CopilotClient } from './copilot-sdk.types.js';
 
-const PACKAGE: string = '@microsoft/copilot-sdk';
 const STOP_MS = 5_000;
 // The runner ends a run at its limit; the wait of the SDK must not end before it.
 const MARGIN_MS = 10_000;
 
 export interface CopilotEngineOptions {
   // Gives the SDK module; by default the package that is installed next to the app host.
-  load?: () => Promise<CopilotSdk>;
+  load?: LoadSdk;
   env?: Env;
 }
-
-const loadSdk = async (load: CopilotEngineOptions['load']): Promise<CopilotSdk> => {
-  try {
-    return await (load ? load() : (import(PACKAGE) as Promise<CopilotSdk>));
-  } catch (err) {
-    const { code, message = '' } = err as NodeJS.ErrnoException;
-    if (code !== 'ERR_MODULE_NOT_FOUND' || !message.includes(PACKAGE)) throw err;
-    throw new RunnerError('engine-unknown', `no Copilot SDK: npm install ${PACKAGE}@2.0.16`);
-  }
-};
 
 const stopClient = async (client: CopilotClient): Promise<void> => {
   const { promise: late, resolve } = Promise.withResolvers<boolean>();
@@ -42,9 +32,11 @@ const stopClient = async (client: CopilotClient): Promise<void> => {
 
 class CopilotRun implements RunHandle {
   readonly #result = Promise.withResolvers<RunResult>();
+  readonly #gone = Promise.withResolvers<void>();
   readonly done = this.#result.promise;
+  readonly stopped = this.#gone.promise;
   #state = COPILOT_START;
-  #stopped?: Promise<void>;
+  #stopping?: Promise<void>;
 
   constructor(
     private readonly client: CopilotClient,
@@ -88,7 +80,7 @@ class CopilotRun implements RunHandle {
   }
 
   #stop(): Promise<void> {
-    return (this.#stopped ??= stopClient(this.client));
+    return (this.#stopping ??= stopClient(this.client).then(this.#gone.resolve));
   }
 }
 

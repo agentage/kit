@@ -67,7 +67,7 @@ The default of `limits` is `{ turns: 12, seconds: 120, credits: 20 }`. A tool na
 ### Run an agent
 
 `@agentage/extension/agents` is the runner library of a host: `createRunner({ engine, store })`, an in-memory store and a fake engine.
-`runner.start(spec)` gives the run id and a handle; `runner.subscribe(run, listener, after)` gives the events with a `seq` over `after`.
+`runner.start(spec, run?)` gives the run id and a handle (`newRunId()` makes an id before the start); `runner.subscribe(run, listener, after)` gives the events with a `seq` over `after`.
 Each event has `type`, `seq` (from 1) and `at` (ISO time). A run has exactly one final event, and no event follows it.
 
 | Event            | Fields                                                                                |

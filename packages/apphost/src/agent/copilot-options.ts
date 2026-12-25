@@ -24,7 +24,7 @@ const need = (ok: unknown, message: string): void => {
   if (!ok) throw new RunnerError('spec-invalid', `the Copilot engine: ${message}`);
 };
 
-const isLoopback = (url: string): boolean =>
+export const isLoopback = (url: string): boolean =>
   URL.canParse(url) && isLoopbackName(new URL(url).hostname);
 
 const pick = (env: Env, names: string): Env =>

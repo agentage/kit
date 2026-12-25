@@ -12,6 +12,6 @@ export {
 } from './run-event.schema.js';
 export { nextStatus, recordOf, summaryOf } from './run-record.js';
 export { agentToolNames } from './package-agents.js';
-export { createRunner, type RunnerDeps } from './runner.js';
+export { createRunner, newRunId, type RunnerDeps } from './runner.js';
 export { RUNNER_ERRORS, RunnerError, type RunnerErrorReason } from './runner-error.js';
 export * from './runner.types.js';

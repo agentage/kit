@@ -35,6 +35,13 @@ describe('up secrets', () => {
     expect((await stat(`${folder}/smtp-pass`)).mode & 0o777).toBe(0o644);
   });
 
+  it('writes no file for an optional secret with no value', async () => {
+    const dir = await tempPackage({});
+    const pkg = { ...PKG, agentageOptionalSecrets: ['github-read', 'smtp-pass'] };
+    const out = await writeUpSecrets(dir, pkg, { AGENTAGE_SECRET_SMTP_PASS: 'pw' });
+    expect(Object.keys(out ?? {})).toEqual(['smtp-pass']);
+  });
+
   it('refuses a missing value by name and a broken secrets.json without quoting it', async () => {
     const dir = await tempPackage({ '.agentage/secrets.json': json({ 'smtp-pass': 'pw' }) });
     await expect(writeUpSecrets(dir, PKG, {})).rejects.toThrow(

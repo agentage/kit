@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
-import { mountedIn, unmountedIn } from '../manifest/parts.js';
+import { mountedIn, requiredIn, unmountedIn } from '../manifest/parts.js';
 import { camelName, type ImagePartKind as Part } from '../manifest/primitives.schema.js';
 
 // Empty on purpose: `declare module '@agentage/extension' { interface Secrets { githubRead: string } }` adds names.
@@ -21,7 +21,7 @@ export const readSecretFile = (file: string, refused: string): Promise<string> =
 
 const refusal = (part: Part) => (name: string) => `${part} refused to start: secret ${name}`;
 
-// Each name the part mounts, from value(name); an empty value stops the part, named, never valued.
+// From value(name); an empty value stops the part (named, never valued) or, if optional, is undefined.
 export const secretsFrom = async (
   pkg: ExtensionPackage,
   part: Part,
@@ -30,10 +30,11 @@ export const secretsFrom = async (
   const refused = refusal(part);
   const read = mountedIn(pkg, part).map(async (name) => [name, await value(name)] as const);
   const pairs = await Promise.all(read);
-  const missing = pairs.find(([, value]) => value === '');
+  const required = requiredIn(pkg, part);
+  const missing = pairs.find(([name, value]) => value === '' && required.includes(name));
   if (missing) throw new Error(`${refused(missing[0])} has no value`);
-  const secrets: Record<string, string> = Object.fromEntries(
-    pairs.map(([name, value]) => [camelName(name), value])
+  const secrets = Object.fromEntries(
+    pairs.map(([name, value]) => [camelName(name), value || undefined])
   );
   return Object.freeze(withAbsent(secrets, part, pkg));
 };
@@ -43,7 +44,11 @@ export const readSecrets = (pkg: ExtensionPackage, part: Part, dir: string) =>
   secretsFrom(pkg, part, (name) => readSecretFile(join(dir, name), refusal(part)(name)));
 
 // A secret of other parts throws on read, never reads empty; spread and keys skip it.
-export const withAbsent = (values: Record<string, string>, part: Part, pkg?: ExtensionPackage) => {
+export const withAbsent = <T extends Record<string, string | undefined>>(
+  values: T,
+  part: Part,
+  pkg?: ExtensionPackage
+): T => {
   for (const name of unmountedIn(pkg, part))
     Object.defineProperty(values, camelName(name), {
       enumerable: false,

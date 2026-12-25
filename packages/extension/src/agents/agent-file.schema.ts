@@ -39,6 +39,8 @@ export const AgentFrontMatterSchema = z.strictObject({
   model: z.enum(MODEL_TIERS).default('balanced'),
   limits: LimitsSchema.prefault({}),
   cite: z.boolean().default(false),
+  // May run on a cloud app host; false: only on the machine of the user.
+  cloud: z.boolean().default(false),
   surface: SurfaceSchema.prefault({}),
   writes: z
     .union([z.literal('none'), WritesSchema], {

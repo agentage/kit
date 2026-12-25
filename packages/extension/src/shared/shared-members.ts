@@ -80,15 +80,20 @@ const settingOf =
     return present('setting', key, ownKey(input.values?.settings, key) ?? fallback);
   };
 
-const ownSecret = (input: MembersInput, key: string, bare: string): string => {
+const ownSecret = (input: MembersInput, key: string, bare: string): string | undefined => {
   const a = input.agentage;
   if (a && !ownSecretNames(a).includes(bare)) throw undeclared('secret', key, bare, false);
-  return present('secret', key, ownKey(input.secrets as Record<string, string>, camelName(bare)));
+  const values = (input.secrets ?? {}) as Record<string, string | undefined>;
+  const name = camelName(bare);
+  const value = ownKey(values, name);
+  // A host sets the key of an optional secret with no value to undefined.
+  if (value === undefined && Object.hasOwn(values, name)) return undefined;
+  return present('secret', key, value);
 };
 
 const secretOf =
   (input: MembersInput) =>
-  (key: string): string => {
+  (key: string): string | undefined => {
     const { owner, key: bare } = parsed('secret', key);
     if (owner === input.id) return ownSecret(input, key, bare);
     if (!listed(input, 'secret', key)) throw undeclared('secret', key, key, owner !== SHARED_OWNER);
@@ -116,6 +121,6 @@ export const sharedMembers = (input: MembersInput): Shared => ({
   settings: input.settings,
   secrets: input.secrets,
   setting: settingOf(input),
-  secret: secretOf(input),
+  secret: secretOf(input) as Shared['secret'],
   db: dbOf(input) as Shared['db'],
 });

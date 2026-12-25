@@ -129,6 +129,12 @@ warning; below the floor or above the running kit it is a problem:
 - **Secrets.** A part that a secret does not name starts without it, and a read of
   `ctx.secrets.<name>` there throws. A test takes the view of one part with
   `createTestContext({ extension: { part: 'worker' } })`.
+- **Optional secrets.** `agentageOptionalSecrets` is a key of `package.json` beside `agentage`, not in it:
+  `"agentageOptionalSecrets": ["smtp-pass"]`. Each name is also in `agentage.secrets` and is not `shared.<name>`.
+  With no value, the part starts and `ctx.secrets.smtpPass` and `ctx.secret('<id>.smtp-pass')` give `undefined`.
+  Run `agentage extension types`, so that the types say `string | undefined`.
+  An extension that reads another's optional secret through `uses` gets `NO_VALUE` when it has no value.
+  A host with an older kit ignores the key and requires the value.
 - **Sharing** is declared in the manifest only, with no grants in the installation file. An owner marks a
   setting, a secret or a database with `share`, and a reader lists it in `uses`. A setting or a
   secret named `shared.<name>` is one value for every extension that declares it.

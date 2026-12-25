@@ -1,7 +1,7 @@
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type ExtensionPackage } from '../../manifest/manifest.schema.js';
-import { hasStore, secretNames } from '../../manifest/parts.js';
+import { hasStore, secretNames, optionalSecretNames } from '../../manifest/parts.js';
 import { readJsonIfExists } from '../../manifest/read-manifest.js';
 import { type Env } from '../../runtime/build-info.js';
 import { clickhouseUrl, STORE_URL_SECRET } from './compose.js';
@@ -22,9 +22,10 @@ const fileValues = (dir: string) =>
     }
   );
 
-const valueOf = (name: string, env: Env, file: Record<string, unknown>): string => {
+const valueOf = (name: string, env: Env, file: Record<string, unknown>, optional: boolean) => {
   const value = env[secretEnvName(name)] || file[name];
   if (typeof value === 'string' && value !== '') return value;
+  if (optional) return '';
   throw new Error(
     `up stopped: secret ${name} has no value: set ${secretEnvName(name)} or "${name}" in ${FILE}`
   );
@@ -35,11 +36,14 @@ export const writeUpSecrets = async (dir: string, pkg: ExtensionPackage, env: En
   const names = secretNames(pkg);
   if (names.length === 0) return undefined;
   const file = await fileValues(dir);
-  const files = names.map((name) => ({
-    name,
-    path: join(dir, LOCAL_DIR, 'secrets', name),
-    value: valueOf(name, env, file),
-  }));
+  const optional = optionalSecretNames(pkg);
+  const files = names
+    .map((name) => ({
+      name,
+      path: join(dir, LOCAL_DIR, 'secrets', name),
+      value: valueOf(name, env, file, optional.includes(name)),
+    }))
+    .filter(({ value }) => value !== '');
   await mkdir(join(dir, LOCAL_DIR, 'secrets'), { recursive: true, mode: 0o700 });
   // 0644 in a 0700 folder: the part's node user reads the bind mount; chmod fixes an older file.
   for (const { path, value } of files)

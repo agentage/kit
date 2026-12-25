@@ -78,6 +78,13 @@ export const mountedIn = (pkg: ExtensionPackage, part: ImagePartKind, names = se
   return names.filter((n) => part !== 'ui' && (scoped.get(n)?.includes(part) ?? true));
 };
 
+export const optionalSecretNames = (pkg: ExtensionPackage | undefined): string[] =>
+  pkg?.agentageOptionalSecrets ?? [];
+
+// The mounted names with no value of which the part does not start.
+export const requiredIn = (pkg: ExtensionPackage, part: ImagePartKind): string[] =>
+  mountedIn(pkg, part).filter((n) => !optionalSecretNames(pkg).includes(n));
+
 export const unmountedIn = (pkg: ExtensionPackage | undefined, part: ImagePartKind): string[] =>
   pkg ? secretNames(pkg).filter((n) => !mountedIn(pkg, part).includes(n)) : [];
 

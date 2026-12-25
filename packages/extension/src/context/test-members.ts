@@ -1,5 +1,6 @@
 import { PackageSchema } from '../manifest/manifest.schema.js';
-import { type ImagePartKind } from '../manifest/primitives.schema.js';
+import { optionalSecretNames } from '../manifest/parts.js';
+import { camelName, type ImagePartKind } from '../manifest/primitives.schema.js';
 import { sharedMembers, type SharedValues } from '../shared/shared-members.js';
 import { settingDefaults, type SettingValue } from './context.js';
 import { packageManifest } from './package-extension.js';
@@ -29,7 +30,8 @@ export const testMembers = (
     options.manifest !== undefined || pkg?.agentage.id === id ? pkg?.agentage : undefined;
   const defaults = pkg && agentage ? settingDefaults(pkg) : {};
   const dbs = testDatabases(id, agentage, options.databases);
-  const given = { ...options.secrets };
+  const optional = optionalSecretNames(agentage && pkg).map((n) => [camelName(n), undefined]);
+  const given = { ...Object.fromEntries(optional), ...options.secrets };
   const secrets = Object.freeze(part === 'cli' ? given : withAbsent(given, part, pkg));
   const input = {
     id,

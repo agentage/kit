@@ -790,6 +790,15 @@
       ],
       "additionalProperties": false,
       "description": "The extension manifest."
+    },
+    "agentageOptionalSecrets": {
+      "description": "Names in `agentage.secrets` that a host may leave with no value.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 48,
+        "pattern": "^[a-z][a-z0-9-]*$"
+      }
     }
   },
   "required": [

@@ -361,6 +361,11 @@
                   "description": "The agent file has a write scope.",
                   "type": "boolean"
                 },
+                "cloud": {
+                  "default": false,
+                  "description": "The agent may run on a cloud app host.",
+                  "type": "boolean"
+                },
                 "surface": {
                   "type": "object",
                   "properties": {

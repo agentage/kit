@@ -52,6 +52,7 @@ describe('agentRowsOf: the agents of an installed or linked package', () => {
         tools: ['notes_search'],
         model: 'balanced',
         writes: false,
+        cloud: false,
         surface: { cli: true, panel: false, tool: false },
         hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) as string,
       },
@@ -77,6 +78,11 @@ describe('agentRowsOf: the agents of an installed or linked package', () => {
     );
     await write('ask', scoped);
     expect((await agentRowsOf(entry()))[0]?.writes).toBe(true);
+  });
+
+  it('passes cloud: true into the row', async () => {
+    await write('ask', agent('ask', 'P.').replace('tools:', 'cloud: true\ntools:'));
+    expect((await agentRowsOf(entry()))[0]?.cloud).toBe(true);
   });
 
   it('is empty with the key off, a disabled row, no folder or a broken manifest', async () => {

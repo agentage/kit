@@ -121,6 +121,31 @@ jobs:
       - name: Install
         run: npm ci
 
+      # The slots are new for each job and share one address: Docker Hub answers 429 to its anonymous pulls.
+      # Same digests from Google's mirror under the plain names; an image that fails here pulls as before.
+      - &mirror
+        name: Docker Hub images from the mirror (own runner)
+        if: runner.environment == 'self-hosted'
+        env:
+          STORE: ${{ matrix.store || 'none' }}
+        run: |
+          command -v docker >/dev/null || exit 0
+          want="$STORE"; [ "$GITHUB_JOB" = verify ] || want="node|docker|traefik|$STORE"
+          # The names are the ones in the installed kit; the store tests also run clickhouse by its tag.
+          names='(node|docker/dockerfile|traefik|postgres|clickhouse/clickhouse-server):[0-9a-z.-]*[0-9][0-9a-z.-]*(@sha256:[0-9a-f]{64})?'
+          images=$(grep -rhoE "$names" node_modules/@agentage/extension/dist --include='*.js' | sort -u | grep -E "^($want)" || true)
+          if [ "$GITHUB_JOB $STORE" = 'verify clickhouse' ]; then images+=$'\n'clickhouse/clickhouse-server:26.8; fi
+          for image in $images; do
+            name="${image%%@*}"; repo="${name%:*}"; tag="$name"; from="mirror.gcr.io/$repo"
+            [[ "$repo" == */* ]] || from="mirror.gcr.io/library/$repo"
+            if [ "$image" = "$name" ]; then from+=":${name##*:}"; else from+="@${image#*@}"; tag="$repo:pinned"; fi
+            for try in 1 2 3; do
+              if docker pull -q "$from" && docker tag "$from" "$tag"; then echo "$image from the mirror"; continue 2; fi
+              sleep $((try * 3))
+            done
+            echo "::warning::$image: no answer from the mirror, Docker Hub is next"
+          done
+
       # The store tests (src/**/*clickhouse.test.ts) skip without CLICKHOUSE_URL; CI runs them on a real store.
       # With no flag, CREATE USER by CLICKHOUSE_USER is refused (code 497); a test needs it for a limited login.
       - name: ClickHouse for the store tests (the estate's store user, never default)
@@ -222,6 +247,8 @@ jobs:
         run: |
           jq -r '.agentage.secrets // [] | .[] | (.name? // .) | "AGENTAGE_SECRET_\(ascii_upcase | gsub("-"; "_"))=off"' \
             package.json | tee -a "$GITHUB_ENV"
+
+      - *mirror
 
       # The cli and its kit come from this extension's lockfile: a cli or kit patch needs a commit here.
       # READ_TOKEN is empty unless the id is in read-token-ids; fork and Dependabot runs fall back to the job token.

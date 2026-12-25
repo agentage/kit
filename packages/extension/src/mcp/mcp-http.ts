@@ -35,6 +35,9 @@ const BATCH_CALLS = 8;
 export const callsIn = (body: unknown): number =>
   messagesOf(body).filter((message) => message?.method === 'tools/call').length;
 
+export const hasList = (body: unknown): boolean =>
+  messagesOf(body).some((message) => message?.method === 'tools/list');
+
 const OPENING = new Set(['initialize', 'server/discover']);
 export const isOpening = (body: unknown): boolean =>
   messagesOf(body).some((message) => OPENING.has(String(message?.method)));

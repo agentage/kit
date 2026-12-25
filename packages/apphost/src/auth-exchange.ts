@@ -64,6 +64,11 @@ export interface ExchangeOptions {
   minted?: (token: string, id: string, input: string) => void;
 }
 
+// Of one request that asks for more than one id: all its calls cost one hit of the address limit.
+export interface Toll {
+  paid?: boolean;
+}
+
 export interface Exchange {
   (
     credential: Credential,
@@ -74,7 +79,7 @@ export interface Exchange {
   // The same, but a refusal says which: null signed out (401), false refused (403 or 400).
   // `missed` is called when a level is not in the store and auth is asked (Server-Timing).
   outcome(
-    ...call: [...Parameters<Exchange>, input?: string, missed?: () => void]
+    ...call: [...Parameters<Exchange>, input?: string, missed?: () => void, toll?: Toll]
   ): Promise<Outcome>;
   // Every id and access of one credential, also in flight: a signed-out cookie keeps no token.
   forget(credential: Credential): void;
@@ -184,11 +189,11 @@ const levelsOf =
 export const createExchange = (options: ExchangeOptions): Exchange => {
   const allow = options.allow ?? (() => true);
   const cache = cacheOf(options);
-  const outcome: Exchange['outcome'] = (credential, id, access, address = '', input, missed) => {
-    let paid: boolean | undefined;
+  const outcome: Exchange['outcome'] = (...call) => {
+    const [credential, id, access, address = '', input, missed, toll = {}] = call;
     const pay = (hash: string): Settle => {
       missed?.();
-      if (!(paid ??= allow(address))) throw fail('RATE_LIMITED', 'too many sign-in checks');
+      if (!(toll.paid ??= allow(address))) throw fail('RATE_LIMITED', 'too many sign-in checks');
       const wait = cache.budget?.wait(address, hash);
       if (wait)
         throw Object.assign(fail('RATE_LIMITED', 'too many sign-in checks', { retryAfter: wait }), {

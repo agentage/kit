@@ -8,12 +8,14 @@ import {
   type JSONRPCRequest,
   type ServerContext,
 } from '@modelcontextprotocol/server';
+import { type Failure, isFailure } from '../envelope/envelope.js';
 import { type Log, messageOf } from '../log/log.js';
 import { GatewayServer, invalidParams } from './gateway-server.js';
 import {
   batchRefusal,
   BODY_TOO_LARGE,
   callsIn,
+  hasList,
   isOpening,
   MCP_CORS,
   METHOD_NOT_ALLOWED,
@@ -37,6 +39,7 @@ export interface GatewayHandlerOptions {
   // The callbacks get the request for its headers and signal; its body is read already.
   // Only for an opening message; undefined: none. A throw opens the server with none.
   instructions?: (request: Request) => Promise<string | undefined>;
+  // A RATE_LIMITED failure rejects the handler, so the client gets its 429 and no list.
   list: (request: Request) => Promise<readonly GatewayListedTool[]>;
   // undefined: no such tool.
   call: (
@@ -78,10 +81,13 @@ const callParams = ({ params }: JSONRPCRequest) => {
   throw invalidParams('Invalid tools/call request');
 };
 
+const isLimit = (err: unknown): err is Failure => isFailure(err) && err.code === 'RATE_LIMITED';
+
 const listTools = async ({ list, log }: GatewayHandlerOptions, request: Request) => {
   try {
     return { tools: [...(await list(request))] as { name: string; inputSchema: never }[] };
   } catch (err) {
+    if (isLimit(err)) throw new ProtocolError(ProtocolErrorCode.InternalError, err.message);
     if (!request.signal.aborted) log.error(err, 'tools/list');
     throw new ProtocolError(ProtocolErrorCode.InternalError, 'Internal error');
   }
@@ -153,6 +159,26 @@ const readBody = async (log: Log, request: Request) => {
   }
 };
 
+// The SDK can answer 200 before the list is read, so the answer waits for its end.
+const listAnswer = async (
+  options: GatewayHandlerOptions,
+  fetch: (options: GatewayHandlerOptions) => Promise<Response>
+): Promise<Response> => {
+  let limit: Failure | undefined;
+  const list = async (request: Request) => {
+    try {
+      return await options.list(request);
+    } catch (err) {
+      if (isLimit(err)) limit = err;
+      throw err;
+    }
+  };
+  const answer = await fetch({ ...options, list });
+  const text = await answer.text();
+  if (limit) throw limit;
+  return new Response(text || null, { status: answer.status, headers: answer.headers });
+};
+
 const serve = async (options: GatewayHandlerOptions, request: Request): Promise<Response> => {
   if (request.method === 'OPTIONS') return preflight();
   if (request.method !== 'POST')
@@ -167,11 +193,13 @@ const serve = async (options: GatewayHandlerOptions, request: Request): Promise<
   if (refused) return Response.json(refused, { status: 400 });
   const instructions = isOpening(body) ? await textOf(options, request) : undefined;
   const calls = callsIn(body) > 0;
-  const handler = createMcpHandler(() => serverOf(options, request, { calls, instructions }), {
-    legacy: 'stateless',
-    onerror: (err) => options.log.warn('mcp request refused', { reason: err.message }),
-  });
-  return handler.fetch(request, { parsedBody: body });
+  const answerOf = (own: GatewayHandlerOptions) =>
+    createMcpHandler(() => serverOf(own, request, { calls, instructions }), {
+      legacy: 'stateless',
+      onerror: (err) => options.log.warn('mcp request refused', { reason: err.message }),
+    }).fetch(request, { parsedBody: body });
+  // In a batch with a call, a 429 for all would hide that the call ran.
+  return hasList(body) && !calls ? listAnswer(options, answerOf) : answerOf(options);
 };
 
 // One merged MCP endpoint over two callbacks, for both protocol eras: stateless, POST only, no auth.

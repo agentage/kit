@@ -1,7 +1,7 @@
 import { type IncomingHttpHeaders } from 'node:http';
 import { fail, type Log } from '@agentage/extension/internal';
 import { type Access, type Outcome } from './auth-answer.js';
-import { type Exchange } from './auth-exchange.js';
+import { type Exchange, type Toll } from './auth-exchange.js';
 import { addressOf, type CloudRequest, type Credential } from './cloud-credentials.js';
 import { foreignPage, tokenCookie } from './cloud-credentials.js';
 import { claimsOf, type ServiceIngest, serviceTokenOf } from './cloud-ingest.js';
@@ -11,12 +11,12 @@ import { clock, mark } from './server-timing.js';
 // AGENTAGE_EXCHANGE_ALL=1: every credential on a part path becomes a 5 min token of that one id (a service ingest, a plain admin xt_, an xt_ of an accepted id pass).
 export type SwapPart = 'api' | 'mcp' | 'connector' | 'files';
 export type InputKind = 'cookie' | 'session-jwt' | 'bearer' | 'pat' | 'basic';
-export type SwapTarget = { id: string; part: SwapPart };
+export type SwapTarget = { id: string; part: SwapPart; toll?: Toll };
 export type Swap = (req: CloudRequest, target: SwapTarget) => Promise<IncomingHttpHeaders>;
 type Presented = { credential: Credential; kind: InputKind } | null;
 
 // The part's own CORS (kit PUBLIC_CORS): a browser client can read a refusal the router made.
-const CORS = {
+export const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Expose-Headers': 'agcid, ETag, Retry-After, RateLimit, WWW-Authenticate',
 };
@@ -144,7 +144,8 @@ export const createSwap =
     const since = clock();
     let miss = false;
     const missed = () => void (miss = true);
-    const call = exchange.outcome(credential, target.id, levels, addressOf(req), kind, missed);
+    const from = addressOf(req);
+    const call = exchange.outcome(credential, target.id, levels, from, kind, missed, target.toll);
     const outcome = await call.catch((err: unknown) => Promise.reject(limitedTo(err)));
     mark(req, 'exchange', since, miss);
     if (!outcome) throw refusal(outcome, own, target);

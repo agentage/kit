@@ -13,7 +13,7 @@ import { type CloudInstallation } from '../cloud-installation.js';
 import { OPEN, ROOT_RESOURCE } from '../cloud-records.js';
 import { type Remote } from '../cloud-remote.js';
 import { type CloudSession } from '../cloud-session.js';
-import { bareHeaders } from '../cloud-swap.js';
+import { bareHeaders, CORS } from '../cloud-swap.js';
 import { readDocument } from '../document-read.js';
 import { PROGRAM_VERSION } from '../program-version.js';
 import { partRoute } from '../route-of.js';
@@ -123,7 +123,8 @@ export const gatewayRoute = (o: GatewayRouteOptions): RequestHandler => {
   return async (req, res, next) => {
     if (req.path !== MCP_PATH) return next();
     res.locals['route'] = MCP_PATH;
-    res.set('Cache-Control', 'no-store');
+    // Also for a refusal before the handler: a browser client reads each one.
+    res.set({ ...CORS, 'Cache-Control': 'no-store' });
     const gone = new AbortController();
     res.on('close', () => void (res.writableFinished || gone.abort()));
     const caller = callerOf(o.session, origin, req);

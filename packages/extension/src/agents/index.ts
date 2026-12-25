@@ -15,3 +15,4 @@ export { agentToolNames } from './package-agents.js';
 export { createRunner, newRunId, type RunnerDeps } from './runner.js';
 export { RUNNER_ERRORS, RunnerError, type RunnerErrorReason } from './runner-error.js';
 export * from './runner.types.js';
+export { type RunSource, sourcesOf } from './sources.js';

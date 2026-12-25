@@ -87,6 +87,9 @@ Each event has `type`, `seq` (from 1) and `at` (ISO time). A run has exactly one
 The runner enforces the limits, not the engine. A run may use all of a limit: it expires on the first `usage` over it.
 An engine sends `usage` when a turn starts, with that turn counted. A limit of 12 turns gives 12 turns, and the run expires at the start of turn 13. The last `usage` event and the final `usage` then say 12 turns, because the run did not do turn 13. The seconds also count while a run waits for input.
 
+`sourcesOf(output, events)` checks the notes that an answer names; it calls no model. It takes each path that ends with `.md` in a code span or as the target of a Markdown link, but no web address.
+It gives `[{ path, read }]`, each path once. `read` is true when a tool call of the run that succeeded got exactly this path as a top-level string argument. A note that the run saw only in a search result is not read.
+
 ### The `data` rule
 
 The rule reads `migrations/*.sql` and `migrations/postgres/<name>/*.sql` (postgres), and `migrations/sqlite/<name>/*.sql` (SQLite), as text.

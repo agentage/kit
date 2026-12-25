@@ -1,4 +1,9 @@
-import { type RunRecord, type RunStore, type RunSummary } from '@agentage/extension/agents';
+import {
+  type RunRecord,
+  type RunStore,
+  type RunSummary,
+  sourcesOf,
+} from '@agentage/extension/agents';
 import { refuse } from './agent-refusal.js';
 import {
   type HostRunsQuery,
@@ -57,7 +62,7 @@ export const recordFor = async (
   return record;
 };
 
-export const detailOf = (notes: RunNotes, record: RunRecord) => {
+export const detailOf = (notes: RunNotes, record: RunRecord, cite: boolean) => {
   const steps = stepsOf(record);
   const { output, error, message, limit } = record;
   return {
@@ -66,6 +71,7 @@ export const detailOf = (notes: RunNotes, record: RunRecord) => {
     ...(error && { error, message }),
     ...(limit && { limit }),
     ...(steps.length > 0 && { steps }),
+    ...(cite && typeof output === 'string' && { sources: sourcesOf(output, record.events) }),
   };
 };
 

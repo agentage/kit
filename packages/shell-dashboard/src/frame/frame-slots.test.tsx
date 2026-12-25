@@ -55,7 +55,7 @@ afterEach(() => {
 describe('Frame slots', () => {
   it('the title is plain text with no pages; with pages it opens a page menu', async () => {
     const { el } = await mount();
-    expect(el.querySelector('span.ttl')?.textContent).toBe('Memory');
+    expect(el.querySelector('h1.ttl')?.textContent).toBe('Memory');
     act(() => root?.unmount());
     const pages = [
       { title: 'Files', href: '/memory', current: true },

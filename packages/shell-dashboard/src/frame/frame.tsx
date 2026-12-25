@@ -23,6 +23,7 @@ import { useNarrow } from './use-narrow.js';
 import { focusSoon } from './focus.js';
 import { initHost } from './host-state.js';
 import type { HostName } from './host-title.js';
+import { FullTitle } from './title-menu.js';
 import { useLeadWatch } from './use-lead-watch.js';
 import { FIRST_SECTION } from '../settings/settings-sections.js';
 import { useRightPanel } from './use-right-panel.js';
@@ -78,6 +79,7 @@ export const Frame = (p: FrameProps) => {
   const locked = p.access === 'out';
   const right = useRightPanel({ tab: p.tab, setTab: p.setTab, seed: x.tab, typed, app });
   const { tabs } = right;
+  const full = tabs.open && !locked && tabs.mode === 'full';
   const side = useSidePane();
   const [bottomOpen, setBottomOpen] = useBottomOpen(app ?? '');
   const narrow = useNarrow(p.view, () => tabs.open && tabs.closePanel(false));
@@ -101,7 +103,7 @@ export const Frame = (p: FrameProps) => {
         className={cn(
           'app',
           tabs.open && !locked && 'r-open',
-          tabs.open && !locked && tabs.mode === 'full' && 'r-full',
+          full && 'r-full',
           narrow && 'narrow'
         )}
         data-popups={count || undefined}
@@ -127,6 +129,7 @@ export const Frame = (p: FrameProps) => {
           platform={p.view.platform}
           host={p.hostTitle}
         />
+        {full && <FullTitle view={p.view} title={p.title} pages={p.pages ?? []} />}
         <div className="center panel">
           <CenterHeader
             title={p.title}
@@ -147,7 +150,6 @@ export const Frame = (p: FrameProps) => {
             onShortcuts={() => popups.open(KEYS)}
             notify={p.notify}
           />
-          <h1 className="sr-only">{p.title}</h1>
           <div className="split">
             <SidePane regionRef={p.regionRef} side={side} />
             <main

@@ -44,4 +44,4 @@ An operator lists the extension; these touches are outside this repo.
 - `apphosts` `<host>/installation.json`: a row `{ "id": "{id}", "version", "store", "expose": { "api": "public" } }`.
 - `apphosts` `build.json`: `sources.{id}`, `parts.<host>.{id}`, `stores.<host>.{id}`, and `secrets` when needed.
 - `e2e` `extensions.json`: `{ "id": "{id}", "token": "GATE_TOKENS", "targets": ["docker", "next"] }`.
-- Owner: the `GATE_TOKENS` entry for `{id}`, and the id in `EXTENSION_IDS` of the auth service.
+- Owner: the `GATE_TOKENS` entry for `{id}`. Auth accepts the id by its form (lowercase, max 32 characters, no reserved name); no PR in auth is needed. Only an id that a gateway token must open is added to `GATEWAY_SOURCES` in `agentage/auth`.

@@ -79,11 +79,26 @@ A row of a host with `access.role` `admin` may carry `"admin": true`. For that r
 - A PAT, a session JWT, an OAuth bearer and every row without the flag are exchanged as before.
 - The cache key holds the level, so the plain token of one row never reaches another row.
 
+### Keys for ids and addresses beyond one row
+
+Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`. With none of them, the host answers as if they did not exist.
+
+| Key       | On which host                    | What it adds                                         |
+| --------- | -------------------------------- | ---------------------------------------------------- |
+| `remotes` | The host that sends to core      | `/api/{id}/*` of an id that runs on core             |
+| `accepts` | Core, the host that receives     | The pass for the exchange tokens of the ids it names |
+| `gateway` | The host that clients call       | `/mcp`, one MCP server for the tools of many ids     |
+| `aliases` | The host that serves `/mcp/{id}` | One more public address of `/mcp/{id}`               |
+
+- The limits and the rules of each key are in [installation.md](installation.md). The start and `--check` refuse a file that breaks a rule. What only the start refuses is named below.
+- An older program refuses a key it does not know, and a `program.version` that is not its own. Release the program first, then write `program.version` and the key in one change.
+
 ### Remote rows (`remotes`)
 
-`"remotes": [{ "id": "platform", "origin": "{core}" }]` lists ids whose api runs on core, not on this host (at most 8). The router forwards `/api/{id}/*` of such an id to `AGENTAGE_CORE_URL` with the same path and query. The browser calls only its own host. When `gateway` names the id, its tools are at `/mcp` too (below).
+`"remotes": [{ "id": "platform", "origin": "{core}" }]` lists ids whose api runs on core, not on this host. The router forwards `/api/{id}/*` of such an id to `AGENTAGE_CORE_URL` with the same path and query. The browser calls only its own host. When `gateway` names the id, its tools are at `/mcp` too (below).
 
-- A remote row runs nothing here: it is no row of the host document, and `/mcp/{id}`, `/app/{id}/*` and `/files/{id}` of it stay a 404. The start and `--check` refuse a remote id that is also a row or the primary, a reserved id and an id listed twice. The start refuses remotes with no `AGENTAGE_CORE_URL` or with `AGENTAGE_CORE_URL` equal to `AGENTAGE_URL`. `origin` takes only `{core}`.
+- A remote row runs nothing here: it is no row of the host document, and `/mcp/{id}`, `/app/{id}/*` and `/files/{id}` of it stay a 404.
+- The start refuses the key with no `AGENTAGE_CORE_URL`, or with `AGENTAGE_CORE_URL` equal to `AGENTAGE_URL`. `origin` takes only `{core}`.
 - The credential follows the exchange-all rules on every host, also with the exchange off: a session cookie (on a page of this host only: a foreign page is a 403), a session JWT, a PAT or an OAuth bearer becomes auth's 5 minute token of that id (`Bearer aga_<xt>`).
   - A cookie asks `admin`, then `write`. No credential goes with none, and core decides (a public route). A refusal answers as on a local row. Core passes that token to its part only when its `accepts` key names the id (below).
 - Sent to core: the token, the body, `accept`, `content-type`, `if-match`, `if-none-match`, `cache-control`, the router's `agcid` and `x-agentage-cli-version` in its short form (such as `1.2.3`). Nothing else: no cookie, no `Origin`, no client address, no other `x-agentage-*` header.
@@ -94,16 +109,15 @@ A row of a host with `access.role` `admin` may carry `"admin": true`. For that r
 
 `"accepts": ["platform", "market", "cloud"]` on the receiving host (core) grants the exchange token pass for these ids: the token another host's remote row or `/mcp` forwards, on `/api/{id}/*` and `/mcp/{id}`. The default is closed: with no key or an empty list, every `xt_` token but the plain admin pass is a 401 with no call to auth, as before.
 
-An id must be a row of the host and is listed once (the start and `--check` refuse it otherwise); the start also refuses the key without `AGENTAGE_EXCHANGE_ALL=1` or without a sign-in service (`AGENTAGE_ISSUER`). The forwarding host gets `remotes`, the receiving host `accepts`: a peer asks, the host config grants.
-
+- The start refuses the key without `AGENTAGE_EXCHANGE_ALL=1` or without a sign-in service (`AGENTAGE_ISSUER`).
 - The threat it stops: an exchange token that leaked from a part (any host that runs the same id, for example a test host) replayed on core for its last 300 s. Only the ids core grants take it, and never an actor token, which auth mints for a worker that runs untrusted code and is for the data service only.
-- An older program refuses the key (the schema is strict) and refuses an installation whose `program.version` is not its own: release the program first, then write `program.version` and `accepts` in one change.
 
 ### One MCP endpoint for many ids (`gateway`)
 
 `"gateway": { "enabled": true, "sources": ["memory"] }` turns on `/mcp`: one MCP server with the tools of every source. With no key, or with `enabled: false`, `/mcp` is a 404. `/mcp/{id}` does not change.
 
-- A source is a row or a remote of the host. A row needs a public `mcp` part. The start refuses the key without a sign-in service (`AGENTAGE_ISSUER`). On a host with `access`, a bearer gets the 403 of that key on `/mcp` too.
+- A source is a row or a remote of the host. A row needs a public `mcp` part, else it is left out.
+- With `enabled: true`, the start refuses the key without a sign-in service (`AGENTAGE_ISSUER`). On a host with `access`, a bearer gets the 403 of that key on `/mcp` too.
 - The router calls a remote at `AGENTAGE_CORE_URL` + `/mcp/{id}`, with the same token, limits and headers as a row. The `accepts` key of core must name the id, else core answers 401 and the source is left out.
 - `POST` needs an `Authorization` header; a cookie is no credential here. None, or one that auth refuses, is a 401. Its `WWW-Authenticate` names `/.well-known/oauth-protected-resource/mcp`, which the router serves.
 - Each source gets only auth's 5 minute token of its own id, never the credential of the client. The router builds the headers to a source from zero.
@@ -116,21 +130,22 @@ An id must be a row of the host and is listed once (the start and `--check` refu
   - The limits are 3 s, 64 ids, 512 hidden tools for one id and 256 KB. The router keeps a view for its caller for at most 30 s.
   - A read that fails, or an answer of another shape, is a warn line `mcp view not read`. The router then uses the last good view of that caller, or `sources` with all tools, and asks again after 5 s.
   - A credential that auth refuses for the `view` row gets `sources` with all tools.
-- `tools/call` goes to the source of the tool, one time, with a limit of 120 s and an answer of at most 4 MB. A failure is a result with `isError`. A call to a tool that the source left off the list goes to the source too, which refuses it or answers that it is unknown.
+- `tools/call` goes to the source of the tool, one time, with a limit of 120 s and an answer of at most 4 MB. A failure is a result with `isError`.
+  - With no kept list of that source, the router reads the list first (30 s at most). When that read fails, the call is not sent and the result says so.
+  - A call to a tool that the source left off the list goes to the source too, which refuses it or answers that it is unknown.
 - A body over 1 MB is a 413. A batch with more than 8 calls is a 400.
 - Log: one event `mcp.gateway.call` per call, with the tool, the subject, the source, the outcome, the duration and the sizes. It has no arguments and no token.
 
 ### Another address of an MCP part (`aliases`)
 
-`"aliases": [{ "origin": "https://old.example.com", "path": "/mcp", "to": "/mcp/probe" }]` makes another public address of `/mcp/{id}` a complete OAuth resource (at most 8). An MCP client refuses a resource document that names another address than the one it called (RFC 9728).
+`"aliases": [{ "origin": "https://old.example.com", "path": "/mcp", "to": "/mcp/probe" }]` makes another public address of `/mcp/{id}` a complete OAuth resource. An MCP client refuses a resource document that names another address than the one it called (RFC 9728).
 
 - A request came through an alias when its `X-Forwarded-Host` equals the host of a configured `origin`. The header is only compared: every URL in an answer comes from the key.
 - Each 401 of such a request on `to`, or on a path under it, names `<origin>/.well-known/oauth-protected-resource<path>`. This is so for a refusal of the router and for one of the part. A 403 does not change.
 - `GET /.well-known/oauth-protected-resource<path>` of such a request is the document of the part with `resource` set to `<origin><path>`. A part that is not public is a 404, and one that does not answer is a 503.
 - A request without that header, or with another value, is answered as with no key.
 - The edge needs two rows for the alias host: `path` rewritten to `to`, and the document path with no rewrite. Both send the `Host` of this host and the alias host as `X-Forwarded-Host`.
-- The start and `--check` refuse a `to` that is no row, and a `path` or a `to` listed twice for one origin. The start also refuses the origin of this host.
-- An older program refuses the key: release the program first, then write `program.version` and `aliases` in one change.
+- The start refuses the origin of this host.
 
 ## Exchange of every credential (`AGENTAGE_EXCHANGE_ALL`)
 

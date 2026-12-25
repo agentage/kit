@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type AgentDaemon,
@@ -122,6 +124,19 @@ describe('one run', () => {
     });
   });
 
+  it.each([
+    ['fake', {}, 'failed', { error: 'tool', message: expect.stringMatching(/./) }],
+    ['fake-loop', { question: 'ping' }, 'expired', { limit: 'turns' }],
+  ])('on the engine %s says why it ended; a list does not', async (engine, input, status, why) => {
+    await daemonWith(engine);
+    const res = await d.send(RUNS, { input, stream: true });
+    const run = String(eventsOf(await res.text())[0]?.data['run']);
+    expect((await read(`${RUNS}/${run}`)).data).toMatchObject({ id: run, status, ...why });
+    const [row] = (await read(RUNS)).data;
+    expect(row).toMatchObject({ id: run, status });
+    for (const key of Object.keys(why)) expect(row).not.toHaveProperty(key);
+  });
+
   it('ends its stream with run.cancelled; a second cancel changes nothing', async () => {
     await daemonWith('fake-loop');
     await writeAgent(d.dir, 'ask', agentText('ask').replace('turns: 2', 'turns: 50'));
@@ -131,6 +146,32 @@ describe('one run', () => {
     expect(await cancel()).toMatchObject({ data: { status: 'cancelled' } });
     expect(eventsOf(await events.text()).at(-1)?.event).toBe('run.cancelled');
     expect(await cancel()).toMatchObject({ data: { status: 'cancelled' } });
+  });
+
+  it('names the notes of its answer and which ones it read, with cite on', async () => {
+    await daemonWith('fake');
+    const run = 'run_00000000000a';
+    const usage = { turns: 1, toolCalls: 1, toolErrors: 0, tokensIn: 0, tokensOut: 0, credits: 0 };
+    const model = { provider: 'fake', name: 'fake' };
+    const of = { run, agent: 'all/ask', version: '1.0.0', hash: 'h', where: 'local', model };
+    const events = [
+      { type: 'run.started', ...of },
+      { type: 'tool.started', call: 'c1', tool: 'all_echo', args: { msg: 'a.md' } },
+      { type: 'tool.completed', call: 'c1', ok: true, ms: 1 },
+      { type: 'run.completed', output: 'From `a.md` and `b.md`', usage },
+    ].map((body, i) => JSON.stringify({ ...body, seq: i + 1, at: '2026-01-01T00:00:00.000Z' }));
+    await mkdir(join(d.configDir, 'runs', run), { recursive: true });
+    await writeFile(join(d.configDir, 'runs', run, 'events.jsonl'), events.join('\n'));
+    const detail = async () => (await read(`${RUNS}/${run}`)).data;
+    expect(await detail()).not.toHaveProperty('sources');
+    await writeAgent(d.dir, 'ask', agentText('ask', 'cite: true\n'));
+    const sources = [
+      { path: 'a.md', read: true },
+      { path: 'b.md', read: false },
+    ];
+    expect(await detail()).toMatchObject({ id: run, sources });
+    await writeAgent(d.dir, 'ask', 'broken');
+    expect(await detail()).not.toHaveProperty('sources');
   });
 
   it('is not found under another agent or with another id', async () => {

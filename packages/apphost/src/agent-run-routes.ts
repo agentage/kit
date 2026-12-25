@@ -4,6 +4,7 @@ import { findAgentFile } from './agent-lookup.js';
 import { refuse } from './agent-refusal.js';
 import {
   AgentParamsSchema,
+  type AgentRef,
   AnswerSchema,
   EventsHeadersSchema,
   HostRunsSchema,
@@ -34,6 +35,13 @@ const listOf =
     res.json(ok(rows, meta));
   };
 
+// The file as it is now; a run stays readable when its agent is gone.
+const citesNow = (entries: Entries, ref: AgentRef): Promise<boolean> =>
+  findAgentFile(entries, ref).then(
+    ({ found }) => found.agent?.cite ?? false,
+    () => false
+  );
+
 // The reads and the two controls of one run.
 export const runRoutes = (router: Router, entries: Entries, runs: AgentRuns): void => {
   const at = '/agent/:id/:name/runs';
@@ -44,7 +52,9 @@ export const runRoutes = (router: Router, entries: Entries, runs: AgentRuns): vo
   };
   router.get(at, listOf(entries, runs));
   router.get(`${at}/:run`, async (req, res) => {
-    res.json(ok(detailOf(runs.notes, await recordOf(req))));
+    const record = await recordOf(req);
+    const cite = await citesNow(entries, parse(AgentParamsSchema, req.params));
+    res.json(ok(detailOf(runs.notes, record, cite)));
   });
   router.get(`${at}/:run/events`, async (req, res) => {
     const { 'last-event-id': after } = parse(EventsHeadersSchema, req.headers);

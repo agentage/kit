@@ -153,6 +153,7 @@ describe('public surface', () => {
       'newRunId',
       'nextStatus',
       'recordOf',
+      'sourcesOf',
       'summaryOf',
     ]);
   });

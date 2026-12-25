@@ -127,6 +127,10 @@ The security policy of a pages or api part allows no analytics provider. The man
 - Put the start code of the tag in a script file of the site. Inline code that a script adds in the browser has no hash, and an api part has no inline hashes at all.
 - The provider runs code in the page. Do not use the key on a page with a session without a review.
 
+### Limits of an MCP request
+
+`/mcp/<id>` and `/connector/<id>` take a batch of at most 8 `tools/call` messages. A bigger one is a 400 with the JSON-RPC error -32600, and no call of it runs.
+
 ### The connector profile
 
 The tools of `ctx.connector` answer at `/connector/<id>`. By default the server there has the name `agentage-<id>` and no instructions. `ctx.connectorInfo` sets its identity:

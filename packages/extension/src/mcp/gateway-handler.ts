@@ -11,8 +11,10 @@ import {
 import { type Log, messageOf } from '../log/log.js';
 import {
   BODY_TOO_LARGE,
+  callsIn,
+  isOpening,
+  isOverBatch,
   MCP_CORS,
-  messagesOf,
   METHOD_NOT_ALLOWED,
   PARSE_ERROR,
   parsed,
@@ -29,10 +31,12 @@ export interface GatewayListedTool {
 export type GatewayToolResult = Record<string, unknown>;
 
 export interface GatewayHandlerOptions {
-  info: { name: string; version: string; instructions?: string };
+  info: { name: string; version: string };
   // Gets the refused requests (warn) and what a callback threw (error).
   log: Log;
   // The callbacks get the request for its headers and signal; its body is read already.
+  // Only for an opening message; undefined: none. A throw opens the server with none.
+  instructions?: (request: Request) => Promise<string | undefined>;
   list: (request: Request) => Promise<readonly GatewayListedTool[]>;
   // undefined: no such tool.
   call: (
@@ -43,12 +47,9 @@ export interface GatewayHandlerOptions {
   ) => Promise<GatewayToolResult | undefined>;
 }
 
-type GatewayHandler = (request: Request) => Promise<Response>;
-
 const BODY_BYTES = 1024 * 1024;
-// The calls of one 2025 batch run at the same time.
-const BATCH_CALLS = 8;
-const LOGGED_NAME = 64;
+// Of a tool name of a client, in a log line and in an answer.
+const NAME_CHARS = 64;
 const LISTEN = 'subscriptions/listen';
 
 const CORS_HEADERS = {
@@ -71,10 +72,12 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const methodNotFound = () =>
   new ProtocolError(ProtocolErrorCode.MethodNotFound, 'Method not found');
 
+const invalidParams = (text: string) => new ProtocolError(ProtocolErrorCode.InvalidParams, text);
+
 const callParams = ({ params }: JSONRPCRequest) => {
   const { name, arguments: args = {} } = (params ?? {}) as Record<string, unknown>;
   if (typeof name === 'string' && isObject(args)) return { name, args };
-  throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Invalid tools/call request');
+  throw invalidParams('Invalid tools/call request');
 };
 
 const listTools = async ({ list, log }: GatewayHandlerOptions, request: Request) => {
@@ -97,23 +100,47 @@ const callTool = async (
   try {
     result = await call(request, name, args, signal);
   } catch (err) {
-    if (!signal.aborted) log.error(err, name.slice(0, LOGGED_NAME));
+    if (!signal.aborted) log.error(err, name.slice(0, NAME_CHARS));
     return { isError: true, content: [{ type: 'text', text: 'Internal error' }] };
   }
   if (result) return result;
-  throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${name} not found`);
+  throw invalidParams(`Tool ${name.slice(0, NAME_CHARS)} not found`);
 };
 
-const serverOf = (options: GatewayHandlerOptions, request: Request, calls: boolean): Server => {
-  const { name, version, instructions } = options.info;
-  const server = new Server(
-    { name, version },
-    {
-      capabilities: { tools: {} },
-      ...(instructions !== undefined && { instructions }),
-      cacheHints: { 'tools/list': { ttlMs: 0, cacheScope: 'private' } },
-    }
-  );
+const textOf = async ({ instructions, log }: GatewayHandlerOptions, request: Request) => {
+  try {
+    return await instructions?.(request);
+  } catch (err) {
+    if (!request.signal.aborted) log.error(err, 'instructions');
+    return undefined;
+  }
+};
+
+// The SDK answers params that fail its schema with -32603 and the text of the validator.
+// The callbacks throw a ProtocolError only, so any other error is a refusal of the params.
+class GatewayServer extends Server {
+  protected override _wrapHandler(...[method, handler]: Parameters<Server['_wrapHandler']>) {
+    const inner = super._wrapHandler(method, handler);
+    return async (...args: Parameters<typeof inner>) => {
+      try {
+        return await inner(...args);
+      } catch (err) {
+        throw err instanceof ProtocolError ? err : invalidParams(`Invalid params for ${method}`);
+      }
+    };
+  }
+}
+
+const serverOf = (
+  options: GatewayHandlerOptions,
+  request: Request,
+  { calls, instructions }: { calls: boolean; instructions: string | undefined }
+): Server => {
+  const server = new GatewayServer(options.info, {
+    capabilities: { tools: {} },
+    ...(instructions !== undefined && { instructions }),
+    cacheHints: { 'tools/list': { ttlMs: 0, cacheScope: 'private' } },
+  });
   server.setRequestHandler('tools/list', () => listTools(options, request));
   // A registered tools/call handler gets its result parsed, which drops fields the SDK does not know.
   // Only for a call: with a fallback, the SDK answers an unknown method of 2026 with 200, not 404.
@@ -152,9 +179,10 @@ const serve = async (options: GatewayHandlerOptions, request: Request): Promise<
   if (body === undefined) return Response.json(PARSE_ERROR, { status: 400 });
   if (isObject(body) && body['method'] === LISTEN && !(await isLegacyRequest(request, body)))
     return refuseListen(body);
-  const calls = messagesOf(body).filter((message) => message?.method === 'tools/call').length;
-  if (calls > BATCH_CALLS) return Response.json(TOO_MANY_CALLS, { status: 400 });
-  const handler = createMcpHandler(() => serverOf(options, request, calls > 0), {
+  if (isOverBatch(body)) return Response.json(TOO_MANY_CALLS, { status: 400 });
+  const instructions = isOpening(body) ? await textOf(options, request) : undefined;
+  const calls = callsIn(body) > 0;
+  const handler = createMcpHandler(() => serverOf(options, request, { calls, instructions }), {
     legacy: 'stateless',
     onerror: (err) => options.log.warn('mcp request refused', { reason: err.message }),
   });
@@ -163,8 +191,8 @@ const serve = async (options: GatewayHandlerOptions, request: Request): Promise<
 
 // One merged MCP endpoint over two callbacks, for both protocol eras: stateless, POST only, no auth.
 export const createGatewayHandler =
-  (options: GatewayHandlerOptions): GatewayHandler =>
-  async (request) => {
+  (options: GatewayHandlerOptions) =>
+  async (request: Request): Promise<Response> => {
     const answer = await serve(options, request);
     for (const [key, value] of Object.entries(CORS_HEADERS)) answer.headers.set(key, value);
     return answer;

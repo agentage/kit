@@ -1,23 +1,25 @@
 import { type GatewayHandlerOptions, type GatewayListedTool } from '@agentage/extension/internal';
 import { type GatewayCaller } from './caller.js';
-import { isVisible, type ViewDeps, viewOf } from './caller-view.js';
+import { isVisible, type ViewDeps, type Visibility, viewOf } from './caller-view.js';
 import { GATEWAY_LIMITS } from './limits.js';
 import { type PartFailureKind } from './part-answer.js';
 import { type PartClient, type PartFailure, type PartTarget } from './part-client.js';
-import { type SourceLists } from './source-lists.js';
+import { type KeptAnswers, type SourceLists } from './source-lists.js';
 
 export interface GatewayDeps extends ViewDeps {
   // Where the MCP endpoint of a source is now; undefined: nowhere.
   targetOf(id: string): PartTarget | undefined;
   lists: SourceLists;
+  // The instructions of the sources.
+  texts: KeptAnswers<string>;
   client: PartClient;
 }
 
 // no_access: auth gives this caller no token of the source.
 type Miss = 'no_access' | 'no_token' | 'not_served' | PartFailureKind | 'rpc_error';
-type Source =
-  | { ok: true; id: string; target: PartTarget; token: string; tools: GatewayListedTool[] }
-  | { ok: false; id: string; miss: Miss };
+type Missed = { ok: false; id: string; miss: Miss };
+type Opened = { ok: true; id: string; target: PartTarget; token: string };
+type Source = (Opened & { tools: GatewayListedTool[] }) | Missed;
 type Result = Record<string, unknown>;
 type Outcome = { outcome: string; source?: string; result?: Result };
 
@@ -43,28 +45,43 @@ const readTools = async (
   return answer;
 };
 
-const sourceOf = async (deps: GatewayDeps, caller: GatewayCaller, id: string): Promise<Source> => {
-  const missed = (miss: Miss): Source => {
-    if (miss !== 'no_access') deps.log.warn('mcp source left out', { extension: id, reason: miss });
-    return { ok: false, id, miss };
-  };
+const missed = ({ log }: GatewayDeps, id: string, miss: Miss): Missed => {
+  if (miss !== 'no_access') log.warn('mcp source left out', { extension: id, reason: miss });
+  return { ok: false, id, miss };
+};
+
+// Where a source is and the token of this caller for it.
+export const openSource = async (
+  deps: GatewayDeps,
+  caller: GatewayCaller,
+  id: string
+): Promise<Opened | Missed> => {
   const target = deps.targetOf(id);
-  if (!target) return missed('not_served');
+  if (!target) return missed(deps, id, 'not_served');
   const token = await caller.tokenOf(id).catch(() => null);
-  if (!token) return missed(token === null ? 'no_token' : 'no_access');
-  const answer = await readTools(deps, caller, target, token);
-  if (!answer.ok) return missed(answer.kind);
-  return { ok: true, id, target, token, tools: answer.value.tools };
+  if (!token) return missed(deps, id, token === null ? 'no_token' : 'no_access');
+  return { ok: true, id, target, token };
+};
+
+const sourceOf = async (deps: GatewayDeps, caller: GatewayCaller, id: string): Promise<Source> => {
+  const opened = await openSource(deps, caller, id);
+  if (!opened.ok) return opened;
+  const answer = await readTools(deps, caller, opened.target, opened.token);
+  if (!answer.ok) return missed(deps, id, answer.kind);
+  return { ...opened, tools: answer.value.tools };
 };
 
 // Code units, not localeCompare: the order must not depend on the locale of the host.
-const byId = (a: { id: string }, b: { id: string }) => Number(a.id > b.id) - Number(a.id < b.id);
+const byId = (a: string, b: string) => Number(a > b) - Number(a < b);
+
+// The order of the sources in every merged answer.
+export const idsOn = (view: Visibility): string[] =>
+  [...view].flatMap(([id, row]) => (row.on ? [id] : [])).sort(byId);
 
 const listFor = async (deps: GatewayDeps, caller: GatewayCaller) => {
   const view = await viewOf(deps, caller);
-  const on = [...view].filter(([, row]) => row.on);
-  const all = await Promise.all(on.map(([id]) => sourceOf(deps, caller, id)));
-  const read = all.filter((s) => s.ok).sort(byId);
+  const all = await Promise.all(idsOn(view).map((id) => sourceOf(deps, caller, id)));
+  const read = all.filter((s) => s.ok);
   // An outage must not look like an account with no tools.
   if (read.length === 0 && all.some((s) => !s.ok && s.miss !== 'no_access'))
     throw new Error('no source gave its tools');
@@ -81,8 +98,12 @@ const wordsOf = (id: string, kind: PartFailureKind): string => {
   return `${id} gave no answer. The call can still take effect.`;
 };
 
-const outcomeOf = (id: string, failure: PartFailure): Outcome => {
+const outcomeOf = (id: string, tool: string, failure: PartFailure): Outcome => {
   const { kind } = failure;
+  if (kind === 'refused' && failure.scope?.startsWith(`${id}:`)) {
+    const text = `This token cannot call ${tool}: it needs ${failure.scope}.`;
+    return { outcome: kind, result: failedWith(text) };
+  }
   if (kind !== 'rpc_error') return { outcome: kind, result: failedWith(wordsOf(id, kind)) };
   if (failure.error.code === UNKNOWN_TOOL) return { outcome: 'unknown_tool' };
   return { outcome: kind, result: failedWith(failure.error.message) };
@@ -108,7 +129,7 @@ const callFor = async (
     return { outcome: from.miss, source: id, result };
   }
   const answer = await deps.client.callTool(from.target, from.token, name, args, signal);
-  if (!answer.ok) return { source: id, ...outcomeOf(id, answer) };
+  if (!answer.ok) return { source: id, ...outcomeOf(id, name, answer) };
   const outcome = answer.value['isError'] === true ? 'tool_error' : 'ok';
   return { outcome, source: id, result: answer.value };
 };

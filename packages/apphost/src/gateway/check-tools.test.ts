@@ -57,6 +57,8 @@ it('the limits are those of the contract', () => {
     nameChars: 64,
     listMs: 30_000,
     callMs: 120_000,
+    instructionsMs: 3_000,
+    instructionsChars: 8_000,
     viewMs: 3_000,
     viewKeepMs: 30_000,
     viewRetryMs: 5_000,

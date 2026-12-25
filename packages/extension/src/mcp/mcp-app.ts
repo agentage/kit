@@ -9,7 +9,16 @@ import { fail } from '../envelope/envelope.js';
 import { declaredType, printable } from '../log/who.js';
 import { BODY_LIMIT, createPartApp, resourceDocAt, type PartAppBase } from '../server/app.js';
 import { type ConnectorInfo } from './connector-info.js';
-import { MCP_CORS, messagesOf, METHOD_NOT_ALLOWED, PARSE_ERROR, parsed } from './mcp-http.js';
+import {
+  isOpening,
+  isOverBatch,
+  MCP_CORS,
+  messagesOf,
+  METHOD_NOT_ALLOWED,
+  PARSE_ERROR,
+  parsed,
+  TOO_MANY_CALLS,
+} from './mcp-http.js';
 import { authInfoOf, serverFactory } from './server.js';
 import { nameOf, type Instructions, type ToolEntry } from './tools.js';
 
@@ -52,11 +61,6 @@ const isWideCall = (options: McpAppOptions, body: unknown, needed: Access[]): bo
   const wide = called.every((t) => t?.spec.scope === 'admin' && t.spec.admin !== 'own');
   return wide && called.length > 0 && called.length === needed.length;
 };
-
-const OPENING = new Set(['initialize', 'server/discover']);
-
-const isOpening = (body: unknown): boolean =>
-  messagesOf(body).some((message) => OPENING.has(String(message?.method)));
 
 // Instructions made per caller: the opening message reads a bearer when one is sent.
 const openingAccess = (options: McpAppOptions, body: unknown): Access[] =>
@@ -138,6 +142,7 @@ const handle =
     const message = parsed(body.toString('utf8'));
     // The SDK reads a body again when given none (a BOM, say): it must only run what guard read.
     if (message === undefined) return void res.status(400).json(PARSE_ERROR);
+    if (isOverBatch(message)) return void res.status(400).json(TOO_MANY_CALLS);
     const caller = await guard(options, req, message, at);
     markRow(options, req, res, message);
     const authInfo = authInfoOf(caller, isOpening(message), req.get('authorization'));

@@ -199,7 +199,8 @@ describe('a call', () => {
       const alpha = await partOf('alpha');
       const { ask, events } = await start([alpha]);
       const { error } = await ask('tools/call', { name });
-      expect(error).toEqual({ code: -32602, message: `Tool ${name} not found` });
+      const message = `Tool ${name.slice(0, 64)} not found`;
+      expect(error).toEqual({ code: -32602, message });
       expect(alpha.called()).toHaveLength(0);
       expect(String(events()[0]?.['gen_ai.tool.name']).length).toBeLessThanOrEqual(64);
     }
@@ -221,6 +222,21 @@ describe('a call', () => {
     const { error } = await ask('tools/call', { name });
     expect(error).toEqual({ code: -32602, message: `Tool ${name} not found` });
     expect(events().map((e) => e['agentage.outcome'])).toEqual(['refused', 'unknown_tool']);
+  });
+
+  it.each([
+    ['alpha:write', 'This token cannot call alpha_a: it needs alpha:write.'],
+    ['beta:write', 'alpha refused the call.'],
+    ['s3cr3t.internal', 'alpha refused the call.'],
+  ])('that the part refuses for the scope %s says so', async (scope, text) => {
+    const alpha = await partOf('alpha', (_call, res) => {
+      const challenge = `Bearer error="insufficient_scope", scope="${scope}"`;
+      return void res.writeHead(403, { 'www-authenticate': challenge }).end('s3cr3t');
+    });
+    const { ask, events } = await start([alpha]);
+    const { result } = await ask('tools/call', { name: 'alpha_a' });
+    expect(result).toEqual({ isError: true, content: [{ type: 'text', text }] });
+    expect(events()[0]?.['agentage.outcome']).toBe('refused');
   });
 
   const status =

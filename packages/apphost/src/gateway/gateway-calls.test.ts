@@ -3,7 +3,7 @@ import { cloudLog } from '../cloud-host.js';
 import { gatewayCalls } from './gateway-calls.js';
 import { type PartFailureKind } from './part-answer.js';
 import { type PartClient } from './part-client.js';
-import { createSourceLists } from './source-lists.js';
+import { createKeptAnswers, createSourceLists } from './source-lists.js';
 
 const TOOLS = [{ name: 'alpha_a' }, { name: 'beta_x' }];
 
@@ -18,7 +18,8 @@ const callsWith = (
     sources,
     targetOf: (id: string) => ({ id, url: 'http://part' }),
     lists: createSourceLists(),
-    client: { listTools, callTool },
+    texts: createKeptAnswers<string>(),
+    client: { listTools, callTool, instructionsOf: async () => ({ ok: true as const, value: '' }) },
     log: cloudLog('0.0.0', (line) => lines.push(line)),
   };
   const calls = gatewayCalls(deps, { key: 'k', sub: () => 'u1', tokenOf: async () => 'tok' });

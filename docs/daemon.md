@@ -224,12 +224,22 @@ placed from outside the seal is followed. The network is open.
 
 The daemon runs the agents of its extensions with one runner ([tool.md](tool.md#run-an-agent)). These paths have the same guard as the other daemon paths and need no token. A cloud app host does not have them.
 
-| Path                           | Answer                                                                                |
-| ------------------------------ | ------------------------------------------------------------------------------------- |
-| `GET /agent/{id}`              | the agent rows of one extension, as in the host document                              |
-| `POST /agent/{id}/{name}/runs` | 201 `{ id, agent, version, status, session }`; with `"stream": true` the event stream |
+| Path                                        | Answer                                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `GET /agent/{id}`                           | the agent rows of one extension, as in the host document                              |
+| `POST /agent/{id}/{name}/runs`              | 201 `{ id, agent, version, status, session }`; with `"stream": true` the event stream |
+| `GET /agent/_runs`                          | the runs of the host, newest first; the query is below                                |
+| `GET /agent/{id}/{name}/runs`               | the runs of one agent, newest first; `limit`, `cursor`                                |
+| `GET /agent/{id}/{name}/runs/{run}`         | the row of a run, with `output?` and `steps?: [{ call, tool, ok, ms }]`               |
+| `GET /agent/{id}/{name}/runs/{run}/events`  | the event stream of a run; `Last-Event-ID` continues it                               |
+| `POST /agent/{id}/{name}/runs/{run}/input`  | `{ id, status }`; the body `{ request, value }` answers an `input.required` event     |
+| `POST /agent/{id}/{name}/runs/{run}/cancel` | `{ id, status }`; no body; a run that has ended keeps its status                      |
 
-The body of a start is `{ input, session?, stream? }`, for example `{ "input": { "question": "ping" }, "stream": true }`. The same `Idempotency-Key` within 10 minutes gives the same run of that agent.
+The body of a start is `{ input, session?, stream?, trigger? }`, for example `{ "input": { "question": "ping" }, "stream": true }`. The same `Idempotency-Key` within 10 minutes gives the same run of that agent. `trigger` is `manual` (the default) or `api`.
+
+A row is `{ id, agent, version, status, trigger, where, model, startedAt, ms, usage, title? }`. `ms` of an open run is its time until now. `title` is the first 80 characters of the question; it stays on the machine.
+
+The query of `GET /agent/_runs` is `limit` (1 to 100, default 20), `cursor`, `status`, `agent` and `trigger`. A filter takes one value or a comma list, for example `status=failed,expired`. The `meta` of a list is `{ nextCursor, total }`: `nextCursor` is `null` on the last page, and `total` counts every match. A call with the app header of `useAppHost().api` gets the runs of that app only.
 
 An event stream is `text/event-stream`. Each message has `id: <seq>`, `event: <type>` and `data: <the event as JSON>`. The stream ends after the final event. A client that closes the stream does not cancel the run.
 
@@ -238,12 +248,14 @@ An event stream is `text/event-stream`. Each message has `id: <seq>`, `event: <t
 - The runs are in memory: a restart of the daemon loses them. A stop of the daemon cancels each open run.
 - The daemon has no engine of its own yet. `AGENTAGE_AGENT_ENGINE` sets one for tests ([environment.md](environment.md)).
 
-| Status | Code                 | When                                                                                    |
-| ------ | -------------------- | --------------------------------------------------------------------------------------- |
-| 400    | `VALIDATION_ERROR`   | the path, a header or the body is not valid, or a limit of the file is over the maximum |
-| 404    | `AGENT_NOT_FOUND`    | the extension is not installed or is disabled, or it has no such agent                  |
-| 409    | `AGENT_REFUSED`      | the file does not parse, has the map form of `tools`, or has a write scope              |
-| 503    | `ENGINE_UNAVAILABLE` | the daemon has no engine                                                                |
+| Status | Code                 | When                                                                                               |
+| ------ | -------------------- | -------------------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`   | the path, the query, a header or the body is not valid, or a limit of the file is over the maximum |
+| 404    | `AGENT_NOT_FOUND`    | the extension is not installed or is disabled, or it has no such agent                             |
+| 409    | `AGENT_REFUSED`      | the file does not parse, has the map form of `tools`, or has a write scope                         |
+| 404    | `RUN_NOT_FOUND`      | the agent has no such run                                                                          |
+| 409    | `REQUEST_NOT_OPEN`   | the run has ended or does not wait for this `request`                                              |
+| 503    | `ENGINE_UNAVAILABLE` | the daemon has no engine                                                                           |
 
 ## Shared values and databases
 

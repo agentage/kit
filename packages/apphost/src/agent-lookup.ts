@@ -19,17 +19,20 @@ const dirOf = ({ id, state, dir, install }: Entry): string => {
   return at;
 };
 
-// Read from the file at each run start: an edited prompt needs no restart.
-export const readAgent = async (
-  entries: Entries,
-  { id, name }: AgentRef
-): Promise<AgentDefinition> => {
+// The file of an agent, also one that cannot be used.
+export const findAgentFile = async (entries: Entries, { id, name }: AgentRef) => {
   const dir = dirOf(agentEntryOf(entries, id));
   const pkg = await readManifest(dir).catch(() => {
     throw refuse('AGENT_REFUSED', `the manifest of ${id} cannot be read`);
   });
   const found = await findAgent(dir, pkg, name);
   if (!found) throw refuse('AGENT_NOT_FOUND', `${id} has no agent ${name}`);
+  return { found, version: pkg.version };
+};
+
+// Read from the file at each run start: an edited prompt needs no restart.
+export const readAgent = async (entries: Entries, ref: AgentRef): Promise<AgentDefinition> => {
+  const { found, version } = await findAgentFile(entries, ref);
   if (!found.agent) throw refuse('AGENT_REFUSED', `${found.file}: ${found.error}`);
-  return { ...found.agent, extension: { id, version: pkg.version } };
+  return { ...found.agent, extension: { id: ref.id, version } };
 };

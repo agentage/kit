@@ -19,6 +19,7 @@ import { mcpPathOf } from '../mcp/mcp-app.js';
 import { MOUNTS, type PartMount, type RunnerInput } from '../runtime/part-mounts.js';
 import { createPartApp, type PartAppBase } from '../server/app.js';
 import { type HealthCheck } from '../health/health.js';
+import { type ToolEntry } from '../mcp/tools.js';
 import { appRowIn, mountAppBundle } from './app-bundle.js';
 import { type HostExtras, type HostOptions } from './host-extension.js';
 import { type HostStore } from './host-url-store.js';
@@ -84,7 +85,8 @@ const inputOf = async (
   h: Hosting,
   part: HostPartKind,
   base: PartAppBase,
-  reserved: Set<string>
+  reserved: Set<string>,
+  agentTools: ToolEntry[]
 ): Promise<RunnerInput> => {
   const ctx: PartContext = await contextOf(h, part, partChecks(base.checks ?? {}, reserved));
   const openapi = await readOpenapi(h.dir);
@@ -98,17 +100,19 @@ const inputOf = async (
     openapi,
     mcpPaths,
     openListing: !base.tokenCheck,
+    ...(!h.opts.localOnly && { agentTools }),
   };
 };
 
 // In order api, mcp, worker; a create that throws stops what the earlier ones started.
 const mountsOf = async (h: Hosting, parts: HostPartKind[], base: PartAppBase) => {
   const mounts: PartMount[] = [];
+  const agentTools: ToolEntry[] = [];
   // The host's own checks (store, token) stay refused names, as in a part image.
   const reserved = new Set(Object.keys(base.checks ?? {}));
   try {
     for (const part of parts)
-      mounts.push(await MOUNTS[part](await inputOf(h, part, base, reserved)));
+      mounts.push(await MOUNTS[part](await inputOf(h, part, base, reserved, agentTools)));
   } catch (err) {
     for (const m of mounts) void m.stop?.();
     throw err;

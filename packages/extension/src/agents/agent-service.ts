@@ -1,0 +1,148 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type Request, type RequestHandler } from 'express';
+import { decodeJwt } from 'jose';
+import { type AgentCaller, type ServeAgents } from '../api/agents-registry.js';
+import { runAsCaller } from '../auth/caller-scope.js';
+import { callerOf, setCaller, tokenIdOf, withJti, type TokenCheck } from '../auth/token-check.js';
+import { fail } from '../envelope/envelope.js';
+import { type Log } from '../log/log.js';
+import { type ExtensionPackage } from '../manifest/manifest.schema.js';
+import { boundTools } from '../mcp/bound-tools.js';
+import { type ToolEntry } from '../mcp/tools.js';
+import { refuse } from './agent-refusal.js';
+import { createAgentRoutes } from './agent-routes.js';
+import { type StartAsk } from './agent-routes.types.js';
+import { type AgentRef } from './agent-run.schema.js';
+import { type RunReads } from './agent-run-rows.js';
+import { createAgentRuns } from './agent-runs.js';
+import { agentRowOf, agentsOf, agentToolNames, findAgent } from './package-agents.js';
+import { type AgentDefinition } from './runner.types.js';
+
+interface AgentServiceInput {
+  dir: string;
+  pkg: ExtensionPackage;
+  log: Log;
+  tokenCheck: TokenCheck;
+  // Of the mcp part in this process, read at each start: its create runs after the one of the api.
+  tools: readonly ToolEntry[];
+  serve: ServeAgents;
+}
+
+// The run goes on after its request, so it takes the caller and the header with it.
+interface Asker {
+  caller: AgentCaller;
+  authorization: string;
+}
+
+const MAX_SECONDS = 240;
+const TOKEN_MARGIN = 20;
+const MIN_SECONDS = 10;
+
+const runAs = <T>({ caller, authorization }: Asker, fn: () => T): T =>
+  runAsCaller(caller, fn, authorization);
+
+// Only of a bearer that the guard verified.
+const secondsLeftOf = (authorization: string): number | undefined => {
+  const { exp } = decodeJwt(authorization.split(' ')[1] ?? '');
+  return exp === undefined ? undefined : Math.floor(exp - Date.now() / 1000);
+};
+
+const askerOf = (req: Request): Asker => {
+  const own = callerOf(req);
+  if (!own) throw fail('UNAUTHORIZED', 'Missing token');
+  const authorization = req.get('authorization') ?? '';
+  const caller = { ...own, secondsLeft: secondsLeftOf(authorization) };
+  return { caller: withJti(caller, tokenIdOf(own)), authorization };
+};
+
+const guardOf =
+  ({ pkg, tokenCheck }: AgentServiceInput): RequestHandler =>
+  async (req, res, next) => {
+    const { id } = pkg.agentage;
+    if (req.params['id'] !== id) throw refuse('AGENT_NOT_FOUND', 'no such extension here');
+    res.locals['route'] = `/agent/${id}/*`;
+    const access = ['GET', 'HEAD'].includes(req.method) ? 'read' : 'write';
+    setCaller(req, await tokenCheck(req.get('authorization'), access));
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  };
+
+const agentIn =
+  ({ dir, pkg }: AgentServiceInput) =>
+  async ({ id, name }: AgentRef): Promise<AgentDefinition> => {
+    const found = await findAgent(dir, pkg, name);
+    if (!found) throw refuse('AGENT_NOT_FOUND', `${id} has no agent ${name}`);
+    if (!found.agent) throw refuse('AGENT_REFUSED', `${found.file}: ${found.error}`);
+    return { ...found.agent, extension: { id, version: pkg.version } };
+  };
+
+// A cancel by a shutdown writes the end of a run with no request, so the store gets its caller here.
+const readsOf = ({ serve }: AgentServiceInput, asker: Asker): RunReads => {
+  const { store, notes } = runAs(asker, () => serve.runsOf(asker.caller));
+  return {
+    notes,
+    store: {
+      append: (run, event) => runAs(asker, () => store.append(run, event)),
+      read: (run) => runAs(asker, () => store.read(run)),
+      list: (query) => runAs(asker, () => store.list(query)),
+    },
+  };
+};
+
+const refusalOf = async (input: AgentServiceInput, ask: StartAsk<Asker>) => {
+  const { name, cloud } = await agentIn(input)(ask.ref);
+  const message = `the agent ${name} runs only on the machine of its user`;
+  if (!cloud) throw fail('CONFLICT', message, { code: 'AGENT_NOT_CLOUD' });
+  const { caller } = ask.caller;
+  if ((caller.secondsLeft ?? Infinity) < TOKEN_MARGIN + MIN_SECONDS)
+    throw fail('UNAUTHORIZED', 'the token ends too soon for a run', {
+      code: 'TOKEN_ENDS_SOON',
+      headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' },
+    });
+  return runAs(ask.caller, () => input.serve.refuseStart?.({ ...ask, caller }));
+};
+
+const secondsOf = ({ serve }: AgentServiceInput, agent: AgentDefinition, caller: AgentCaller) => {
+  const ofToken = Math.max(MIN_SECONDS, (caller.secondsLeft ?? Infinity) - TOKEN_MARGIN);
+  return Math.min(serve.maxSeconds?.(agent, caller) ?? MAX_SECONDS, MAX_SECONDS, ofToken);
+};
+
+const runsIn = (input: AgentServiceInput) => {
+  const { pkg, log, serve } = input;
+  const { id } = pkg.agentage;
+  return createAgentRuns<Asker>({
+    agentOf: agentIn(input),
+    engineOf: (agent, { caller }) => serve.engineOf(agent, caller),
+    toolsOf: (agent, { authorization }) => ({
+      kind: 'handlers',
+      tools: boundTools({ id, ...input }, agentToolNames(id, agent), authorization),
+    }),
+    workDirOf: (run) => join(tmpdir(), 'agentage-agents', run),
+    runsOf: (asker) => readsOf(input, asker),
+    ...(serve.historyOf && { historyOf: ({ caller }) => serve.historyOf!(caller) }),
+    keyScopeOf: ({ caller }) => caller.sub,
+    maxSeconds: (agent, { caller }) => secondsOf(input, agent, caller),
+    maxLive: serve.maxLive ?? 2,
+    where: 'cloud',
+    log,
+  });
+};
+
+export const createAgentService = (input: AgentServiceInput) => {
+  const { dir, pkg, serve } = input;
+  const runs = runsIn(input);
+  const rows = async (id: string) => (await agentsOf(dir, pkg)).map((a) => agentRowOf(id, a));
+  const routes = createAgentRoutes<Asker>({
+    agents: { rows, find: agentIn(input) },
+    runner: runs.runner,
+    engine: async (asker) => runAs(asker, () => serve.stateOf(asker.caller)),
+    callerOf: askerOf,
+    runsOf: (asker) => readsOf(input, asker),
+    start: (ask) => runAs(ask.caller, () => runs.start(ask)),
+    refuseStart: (ask) => refusalOf(input, ask),
+    guard: guardOf(input),
+    hostRuns: false,
+  });
+  return { routes, stop: runs.stop };
+};

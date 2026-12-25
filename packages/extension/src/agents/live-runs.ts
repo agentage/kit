@@ -36,5 +36,5 @@ export const liveRuns = () => {
     await Promise.allSettled(starting);
     await Promise.all([...live.keys()].map((run) => handle(run)?.cancel()));
   };
-  return { track, begin, stop, runner: { handle, subscribe } };
+  return { track, begin, stop, count: () => live.size, runner: { handle, subscribe } };
 };

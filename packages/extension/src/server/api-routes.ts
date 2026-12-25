@@ -1,6 +1,7 @@
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { isDownload } from '../api/download.js';
 import { inQuery } from '../api/openapi-doc.js';
+import { type ServeAgents } from '../api/agents-registry.js';
 import { type FilesEntry } from '../api/files-registry.js';
 import { createRouteRegistry, type ApiContext, type RouteEntry } from '../api/routes.js';
 import { type WellKnownEntry } from '../api/well-known.js';
@@ -94,7 +95,7 @@ const routesRouter = (ctx: PartContext, routes: RouteEntry[]): Router => {
   return router;
 };
 
-// What create(ctx) gave: its ctx.route routes, or the router it returned; exactly one (or ctx.files alone).
+// What create(ctx) gave: its ctx.route routes, or the router it returned; exactly one (or ctx.files or ctx.agents alone).
 const handlerFor = (ctx: PartContext, routes: RouteEntry[], returned: unknown, files: boolean) => {
   if (routes.length > 0 && returned)
     throw new Error('the api part registers ctx.route routes and returns a router: pick one');
@@ -109,6 +110,7 @@ interface MountedApi {
   documents: WellKnownEntry[];
   files?: FilesEntry;
   rootRoutes: RootRouteEntry[];
+  agents?: ServeAgents;
 }
 
 // Runs the api part's create(ctx) with ctx.route; the runtime and the test server mount alike.
@@ -116,9 +118,11 @@ export const mountApi = async (
   ctx: PartContext,
   create: (ctx: ApiContext) => unknown
 ): Promise<MountedApi> => {
+  const { agents, agentsServed, ...registry } = createRouteRegistry();
   const { route, routes, wellKnown, documents, files, filesServed, rootRoute, rootRoutes } =
-    createRouteRegistry();
-  const returned = await create({ ...ctx, route, wellKnown, rootRoute, files });
-  const router = handlerFor(ctx, routes, returned, filesServed.files !== undefined);
-  return { router, routes, documents, files: filesServed.files, rootRoutes };
+    registry;
+  const returned = await create({ ...ctx, route, wellKnown, rootRoute, files, agents });
+  const { options } = agentsServed;
+  const router = handlerFor(ctx, routes, returned, !!(filesServed.files ?? options));
+  return { router, routes, documents, files: filesServed.files, rootRoutes, agents: options };
 };

@@ -1,4 +1,5 @@
 import { fail } from '../envelope/envelope.js';
+import { refusedStart } from './agent-refusal.js';
 import { type StartAsk, type StartedRun } from './agent-routes.types.js';
 import { noteOf } from './agent-run-rows.js';
 import { type AgentRuns, type AgentRunsDeps } from './agent-runs.types.js';
@@ -24,7 +25,7 @@ const prepare = async <Caller>(deps: AgentRunsDeps<Caller>, ask: StartAsk<Caller
 
 // Turns the start of a request into a run that goes on by itself, with its record in the store.
 export const createAgentRuns = <Caller>(deps: AgentRunsDeps<Caller>): AgentRuns<Caller> => {
-  const { where, log } = deps;
+  const { where, log, maxLive = Infinity } = deps;
   const live = liveRuns();
   const once = recentKeys<Omit<StartedRun, 'status'>>();
   let stopped = false;
@@ -32,6 +33,9 @@ export const createAgentRuns = <Caller>(deps: AgentRunsDeps<Caller>): AgentRuns<
   const assertOpen = (): void => {
     deps.assertOpen?.();
     if (stopped) throw fail('UNAVAILABLE', 'the service stops', { retryAfter: 5 });
+    if (live.count() < maxLive) return;
+    const message = 'too many runs are live: try again';
+    throw refusedStart({ status: 429, code: 'TOO_MANY_RUNS', message, retryAfter: 10 });
   };
 
   const begin = async (ask: StartAsk<Caller>) => {

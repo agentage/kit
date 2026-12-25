@@ -16,7 +16,8 @@ export const streamRun = async (
   after = 0
 ): Promise<void> => {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-  res.flushHeaders();
+  // A proxy can hold the headers until the first bytes of the body.
+  res.write(': open\n\n');
   const send = (event: RunEvent) => {
     if (res.writableEnded || res.destroyed) return;
     res.write(frameOf(event));

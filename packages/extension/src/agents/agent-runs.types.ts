@@ -44,6 +44,8 @@ export interface AgentRunsDeps<Caller> {
   historyOf?(caller: Caller): RunHistory;
   // The most seconds that a run may have now; it only lowers the limit of the agent.
   maxSeconds?(agent: AgentDefinition, caller: Caller): number | undefined;
+  // The most runs that may be live in this process; a start over it is a 429.
+  maxLive?: number;
   // Asked right before each run starts; throws when the host lets none start any more.
   assertOpen?(): void;
   where?: 'local' | 'cloud';

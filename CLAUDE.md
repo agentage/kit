@@ -84,7 +84,8 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
   `package-agents.ts` reads the agents of a package folder (rule: `tool/rules/agents.ts`); the
   runner library, its three ports in `runner.types.ts`; exported as `@agentage/extension/agents`
   (no express import); `agent-routes.ts` (internal) the run paths, seam in `agent-routes.types.ts`;
-  `agent-runs.ts` (internal) the start of a run, seam in `agent-runs.types.ts`
+  `agent-runs.ts` (internal) the start of a run, seam in `agent-runs.types.ts`;
+  `agent-service.ts` (internal) both for `ctx.agents.serve` on a cloud host
 - `discovery/` the build record, the served discovery document, the committed `openapi.json`
 - `context/` ctx, settings from `AGENTAGE_SETTINGS`, `createTestContext` (parts and commands)
 - `server/` the kit app every part runs (`createPartApp`), errors, listen and shutdown

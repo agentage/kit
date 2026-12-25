@@ -1,3 +1,7 @@
+export type { StartRefusal } from './agent-refusal.js';
+export type { EngineState, StartAsk } from './agent-routes.types.js';
+export type { RunNote, RunNotes, RunReads } from './agent-run-rows.js';
+export type { RunEngine, RunHistory } from './agent-runs.types.js';
 export { createDirectEngine, type DirectEngineOptions } from './direct-engine.js';
 export { createFakeEngine, type FakeEngineOptions } from './fake-engine.js';
 export { AGENT_ENGINE_ENV, AGENT_ENGINES, engineFromEnv } from './engine-from-env.js';

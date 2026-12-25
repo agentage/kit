@@ -33,7 +33,13 @@ const SERVER: Record<keyof PartContext, true> = {
   egress: true,
   work: true,
 };
-const API: Only<ApiContext> = { route: true, rootRoute: true, wellKnown: true, files: true };
+const API: Only<ApiContext> = {
+  route: true,
+  rootRoute: true,
+  wellKnown: true,
+  files: true,
+  agents: true,
+};
 const MCP: Only<McpContext> = {
   tool: true,
   connector: true,

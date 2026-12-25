@@ -1,4 +1,4 @@
-import { createPartClient, localPartTarget, type PartResult } from './gateway/part-client.js';
+import { createPartClient, partTargetAt, type PartResult } from './gateway/part-client.js';
 import { isObject } from './gateway/part-answer.js';
 
 export interface AgentToolsDeps {
@@ -49,11 +49,11 @@ export const createAgentTools = ({ origin, hostToken }: AgentToolsDeps): AgentTo
     call: async (tool, args) => {
       const [id = ''] = tool.split('_', 1);
       const given = isObject(args) ? args : {};
-      const target = localPartTarget(id, origin());
+      const target = partTargetAt(id, origin());
       return resultOf(tool, await client.callTool(target, hostToken, tool, given));
     },
     learn: async (id) => {
-      const listed = await client.listTools(localPartTarget(id, origin()), hostToken);
+      const listed = await client.listTools(partTargetAt(id, origin()), hostToken);
       for (const tool of listed.ok ? listed.value : [])
         if (isObject(tool)) schemas.set(String(tool['name']), tool['inputSchema']);
     },

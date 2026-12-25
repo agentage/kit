@@ -89,7 +89,7 @@ describe('a run on the fake engine', () => {
   });
 
   it.each([
-    ['turns', { ...limits }, 4],
+    ['turns', { ...limits }, 3],
     ['seconds', { ...limits, turns: 50, seconds: 1 }, 9],
   ])('loop: expires on %s', async (limit, over, turns) => {
     vi.useFakeTimers();
@@ -141,6 +141,7 @@ describe('the runner', () => {
     ['rejects', () => Promise.reject(new Error('gone'))],
     ['emits a final event', (emit) => (emit({ type: 'run.expired' } as never), forever)],
     ['emits a bad event', (emit) => (emit({ type: 'message' } as never), forever)],
+    ['gives no usage', () => ({ status: 'cancelled' }) as RunResult],
     ['gives a bad result', () => ({ status: 'completed', usage: { ...NO_USAGE, turns: -1 } })],
   ])('an engine that %s fails the run', async (_name, script) => {
     const { handle, events } = await run(scripted(script));
@@ -153,6 +154,34 @@ describe('the runner', () => {
     const { handle } = await run(engine);
     const message = 'an engine ended with expired';
     expect(await handle.done).toMatchObject({ status: 'failed', error: 'engine', message });
+  });
+
+  it('a failed result with no message keeps an empty one', async () => {
+    const engine = scripted(() => ({ status: 'failed', error: 'model', usage: NO_USAGE }));
+    const { handle, read } = await run(engine);
+    const failed = { status: 'failed', error: 'model', message: '' };
+    expect(await handle.done).toMatchObject(failed);
+    expect(await read()).toMatchObject(failed);
+  });
+
+  it('does each turn of the limit and stops at the start of the next one', async () => {
+    const engine = scripted((emit) => {
+      for (const turns of [1, 2, 3]) emit({ type: 'usage', ...NO_USAGE, turns, tokensIn: turns });
+      emit({ type: 'message', text: 'third' });
+      emit({ type: 'usage', ...NO_USAGE, turns: 4, tokensIn: 9 });
+      return forever;
+    });
+    const { handle, events, read } = await run(engine);
+    const usage = { ...NO_USAGE, turns: 3, tokensIn: 9 };
+    expect(await handle.done).toEqual({ status: 'expired', limit: 'turns', usage });
+    expect(events.slice(-3).map(({ type }) => type)).toEqual(['message', 'usage', 'run.expired']);
+    expect((await read())?.usage).toEqual(usage);
+  });
+
+  it('keeps only the usage keys of the contract in the result of an engine', async () => {
+    const usage = { ...NO_USAGE, extra: 1 };
+    const { handle } = await run(scripted(() => ({ status: 'completed', output: 'x', usage })));
+    expect((await handle.done).usage).toEqual(NO_USAGE);
   });
 
   it('keeps only the usage keys of the contract in the result', async () => {

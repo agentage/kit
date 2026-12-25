@@ -7,8 +7,9 @@ import {
   type RunEventBody,
   RunEventSchema,
   type Usage,
+  UsageSchema,
 } from './run-event.schema.js';
-import { NO_USAGE } from './run-record.js';
+import { NO_USAGE, type UsageEvent, usageOf } from './run-record.js';
 import { RunnerError } from './runner-error.js';
 import {
   type AgentEngine,
@@ -27,9 +28,9 @@ export interface LiveRunDeps {
 }
 
 type Listener = (event: RunEvent) => void;
-type UsageEvent = Extract<RunEvent, { type: 'usage' }>;
 
-const finalOf = ({ status, output, usage, error, message = '' }: RunResult): FinalBody => {
+const finalOf = ({ status, output, error, message = '', ...rest }: RunResult): FinalBody => {
+  const usage = UsageSchema.parse(rest.usage);
   if (status === 'completed') return { type: 'run.completed', output: output ?? null, usage };
   if (status === 'cancelled') return { type: 'run.cancelled', usage };
   const text = status === 'failed' ? message : message || `an engine ended with ${status}`;
@@ -121,9 +122,11 @@ export class LiveRun {
   }
 
   // The parsed event: it has no keys that are not in the contract.
-  #count({ type: _type, seq: _seq, at: _at, ...usage }: UsageEvent): void {
-    this.#usage = usage;
+  #count(event: UsageEvent): void {
+    const usage = usageOf(event);
     const { limits } = this.spec;
+    // The turn over the limit is stopped at its start, so the run did not do it.
+    this.#usage = { ...usage, turns: Math.min(usage.turns, limits.turns) };
     if (usage.turns > limits.turns) this.#expire('turns');
     else if (usage.credits > limits.credits) this.#expire('credits');
   }

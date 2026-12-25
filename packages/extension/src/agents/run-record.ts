@@ -22,9 +22,9 @@ export const nextStatus = (status: RunStatus, event: RunEvent): RunStatus => {
   return event.type === 'usage' ? status : 'running';
 };
 
-type UsageEvent = Extract<RunEvent, { type: 'usage' }>;
+export type UsageEvent = Extract<RunEvent, { type: 'usage' }>;
 
-const usageOf = ({ type: _type, seq: _seq, at: _at, ...usage }: UsageEvent): Usage => usage;
+export const usageOf = ({ type: _type, seq: _seq, at: _at, ...usage }: UsageEvent): Usage => usage;
 
 const startOf = ({ type: _type, seq: _seq, at: startedAt, ...rest }: RunStarted) => ({
   ...rest,

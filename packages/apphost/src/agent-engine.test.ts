@@ -22,11 +22,11 @@ it('is undefined with no engine in the environment, and says nothing', () => {
   expect(warn).not.toHaveBeenCalled();
 });
 
-it('is undefined for an unknown engine, with one warning that names it', () => {
+it('is undefined for an unknown engine, with one warning that names the variable', () => {
   const { host, warn } = setup('nope');
   expect(host).toBeUndefined();
   expect(warn).toHaveBeenCalledExactlyOnceWith('no agent engine', {
-    reason: expect.stringContaining('nope'),
+    reason: expect.stringContaining('AGENTAGE_AGENT_ENGINE is not'),
   });
 });
 

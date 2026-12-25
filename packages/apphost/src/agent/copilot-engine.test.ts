@@ -74,6 +74,27 @@ it('a model error fails the run, and the key is not in the message', async () =>
   expect(sendAndWait).toHaveBeenCalledWith({ prompt: '{"a":1}' }, 70_000);
 });
 
+it('an error after a text fails the run, and a clean turn after it completes the run', async () => {
+  const failed = [
+    at('assistant.turn_start'),
+    at('assistant.message', { content: 'par' }),
+    at('session.error', { message: 'cut' }),
+  ];
+  const { done } = await setup(failed).start();
+  expect(await done).toMatchObject({ status: 'failed', error: 'model', message: 'cut' });
+  const again = await setup([...failed, ...RUN]).start();
+  expect(await again.done).toMatchObject({ status: 'completed', output: 'ping' });
+});
+
+it('a send that rejects fails the run with its text and stops the child', async () => {
+  const { start, stop, sendAndWait } = setup([]);
+  sendAndWait.mockRejectedValue(new Error('no answer in time'));
+  const result = await (await start()).done;
+  expect(result).toMatchObject({ status: 'failed', error: 'engine' });
+  expect(result.message).toContain('no answer in time');
+  expect(stop).toHaveBeenCalledOnce();
+});
+
 it('cancel stops the child one time, and kills it when it does not stop', async () => {
   vi.useFakeTimers();
   const { start, stop, forceStop } = setup([], never);
@@ -93,4 +114,20 @@ it('a start with no SDK package says how to install it', async () => {
   const load = () => Promise.reject(Object.assign(missing, { code: 'ERR_MODULE_NOT_FOUND' }));
   const start = createCopilotEngine({ load }).start(copilotSpec(), () => undefined);
   await expect(start).rejects.toThrow('npm install @microsoft/copilot-sdk@2.0.16');
+});
+
+it('a stop that rejects kills the child once', async () => {
+  const { start, stop, forceStop } = setup(RUN);
+  stop.mockRejectedValue(new Error('no stop'));
+  expect(await (await start()).done).toMatchObject({ status: 'completed' });
+  expect(forceStop).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['EACCES', "Cannot find package '@microsoft/copilot-sdk'"],
+  ['ERR_MODULE_NOT_FOUND', "Cannot find package 'koffi' imported from '@microsoft/copilot-sdk'"],
+])('a load error that is not an absent SDK is thrown as it is: %s', async (code, message) => {
+  const err = Object.assign(new Error(message), { code });
+  const engine = createCopilotEngine({ load: () => Promise.reject(err) });
+  await expect(engine.start(copilotSpec(), () => undefined)).rejects.toBe(err);
 });

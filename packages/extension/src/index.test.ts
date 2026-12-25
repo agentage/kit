@@ -136,6 +136,7 @@ describe('public surface', () => {
       'createRunner',
       'engineFromEnv',
       'isFinalEvent',
+      'newRunId',
       'nextStatus',
       'recordOf',
       'summaryOf',

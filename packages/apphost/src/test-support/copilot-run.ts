@@ -1,4 +1,5 @@
 import { type RunSpec } from '@agentage/extension/agents';
+import { type LoadSdk } from '../agent/copilot-sdk.js';
 
 export const copilotSpec = (over: object = {}): RunSpec => {
   const spec: object = {
@@ -14,4 +15,9 @@ export const copilotSpec = (over: object = {}): RunSpec => {
     ...over,
   };
   return spec as RunSpec;
+};
+
+export const missingSdk: LoadSdk = () => {
+  const err = new Error("Cannot find package '@microsoft/copilot-sdk' imported from x");
+  return Promise.reject(Object.assign(err, { code: 'ERR_MODULE_NOT_FOUND' }));
 };

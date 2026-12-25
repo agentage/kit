@@ -1,11 +1,8 @@
-import {
-  AGENT_ENGINE_ENV,
-  type AgentEngine,
-  engineFromEnv,
-  type RunSpec,
-} from '@agentage/extension/agents';
+import { type AgentEngine, engineFromEnv, type RunSpec } from '@agentage/extension/agents';
 import { type Log } from '@agentage/extension/internal';
 import { type AgentTools } from './agent-tools.js';
+import { type Env } from './agent/copilot-options.js';
+import { engineSettingOf } from './agent/engine-setting.js';
 
 export interface HostEngine {
   engine: AgentEngine;
@@ -20,18 +17,12 @@ const learned = (engine: AgentEngine, tools: AgentTools): AgentEngine => ({
   },
 });
 
-// Undefined: this daemon has no engine; a wrong name costs the runs, never the daemon.
-export const hostEngine = (
-  env: Record<string, string | undefined>,
-  tools: AgentTools,
-  log: Log
-): HostEngine | undefined => {
-  try {
-    const engine = engineFromEnv(env, { callTool: tools.call, argsOf: tools.argsOf });
-    const name = env[AGENT_ENGINE_ENV] ?? '';
-    return engine && { engine: learned(engine, tools), model: { provider: 'fake', name } };
-  } catch (err) {
-    log.warn('no agent engine', { reason: (err as Error).message });
-    return undefined;
-  }
+// Undefined: this daemon has no engine; a wrong setting costs the runs, never the daemon.
+export const hostEngine = (env: Env, tools: AgentTools, log: Log): HostEngine | undefined => {
+  const { model, problem } = engineSettingOf(env);
+  if (problem !== undefined) log.warn('no agent engine', { reason: problem });
+  // Only the test engines run in the daemon so far.
+  if (problem !== undefined || model?.provider !== 'fake') return undefined;
+  const engine = engineFromEnv(env, { callTool: tools.call, argsOf: tools.argsOf });
+  return engine && { engine: learned(engine, tools), model };
 };

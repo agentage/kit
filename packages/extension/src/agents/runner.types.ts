@@ -56,6 +56,8 @@ export interface RunHandle {
   answer(request: string, value: string): Promise<void>;
   cancel(): Promise<void>;
   done: Promise<RunResult>;
+  // Of an engine whose `done` can settle before it has stopped: it no longer writes to workDir.
+  stopped?: Promise<void>;
 }
 
 // A usage event at the start of each turn, with that turn counted, lets the runner stop in time.
@@ -93,7 +95,8 @@ export interface Subscription {
 }
 
 export interface AgentRunner {
-  start(spec: RunSpec): Promise<{ run: string; handle: RunHandle }>;
+  // A host that needs the id before the start, for a folder of the run, gives one of newRunId.
+  start(spec: RunSpec, run?: string): Promise<{ run: string; handle: RunHandle }>;
   // The handle of a run that has not ended in this process.
   handle(run: string): RunHandle | undefined;
   // The events with a seq over `after`, then each new one, in order.

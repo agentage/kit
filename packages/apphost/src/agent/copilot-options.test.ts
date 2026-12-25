@@ -36,7 +36,8 @@ it('copilot: the sign-in of the user, and a tier is a model name', () => {
   expect(runtime.env).toMatchObject({ HOME: '/home/u', GH_TOKEN: 'gh' });
   expect(session).not.toHaveProperty('inference');
   expect(session.model).toBe(COPILOT_MODELS.balanced);
-  expect(optionsOf({ ...SIGN_IN, name: 'other' }).session.model).toBe('other');
+  for (const name of ['other', 'constructor'])
+    expect(optionsOf({ ...SIGN_IN, name }).session.model).toBe(name);
 });
 
 it.each([OWN, LOCAL])('$provider: only its own endpoint, no sign-in', (model) => {

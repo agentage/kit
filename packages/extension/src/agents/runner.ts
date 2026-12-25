@@ -10,15 +10,15 @@ export interface RunnerDeps extends Pick<LiveRunDeps, 'engine' | 'store'> {
   where?: LiveRunDeps['where'];
 }
 
-const randomRunId = (): string => `run_${randomBytes(6).toString('hex')}`;
+export const newRunId = (): string => `run_${randomBytes(6).toString('hex')}`;
 
 export const createRunner = (deps: RunnerDeps): AgentRunner => {
-  const { engine, store, now = Date.now, id = randomRunId, where = 'local' } = deps;
+  const { engine, store, now = Date.now, id = newRunId, where = 'local' } = deps;
   const live = new Map<string, LiveRun>();
 
-  const start: AgentRunner['start'] = async (spec) => {
+  const start: AgentRunner['start'] = async (spec, given) => {
     checkSpec(spec);
-    const run = new LiveRun(id(), spec, { engine, store, now, where });
+    const run = new LiveRun(given ?? id(), spec, { engine, store, now, where });
     live.set(run.run, run);
     void run.handle.done.then(() => live.delete(run.run));
     try {

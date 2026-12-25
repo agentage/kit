@@ -56,3 +56,28 @@ in that folder, or find the holder with `docker ps`.
 <!-- /part:store -->
 
 The gateway logs nothing.
+
+## Acceptance
+
+`npm run accept` walks the flow of a user with the cli: it starts its own daemon, installs this
+folder in dev mode and lists it. It prints one `PASS` or `FAIL` line for each step and exits 0 only
+when every step passed. Build first:
+
+```bash
+npm ci
+npm run build
+npm run accept
+```
+
+With no `src/agents/*.agent.md` file it prints a `SKIP` line after these three steps. With agent
+files it also runs the first agent, reads the run, and checks that an endless run stops at its
+limit. These steps need a cli that has the `agent` command. They use test engines only, so they call
+no model.
+
+| Env variable           | Meaning                                     | Default                      |
+| ---------------------- | ------------------------------------------- | ---------------------------- |
+| `AGENTAGE_BIN`         | the cli to test with                        | `node_modules/.bin/agentage` |
+| `AGENTAGE_DAEMON_PORT` | the port of the own daemon; it must be free | `4299`                       |
+
+The script sets `AGENTAGE_CONFIG_DIR` to a temp folder, so it never uses your own daemon, and it
+stops its daemon at the end. It is not part of `npm run verify` or of CI.

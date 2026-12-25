@@ -2,6 +2,17 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.21
+
+- An agent file takes `cloud: true` for an agent that may run on a cloud app host; the default is `false` (`docs/tool.md`).
+- `agentageOptionalSecrets` in `package.json` names the secrets that a host may leave with no value: the part starts, and a read gives `undefined` (`docs/extension-package.md`).
+- `createDirectEngine` of `@agentage/extension/agents` runs agents against a chat-completions model endpoint with no child process (`docs/tool.md`, "Run an agent").
+- `@agentage/extension/internal` has `createAgentRoutes`: the `/agent` run paths of the daemon, for a service with its own runs (`docs/tool.md`, "Serve agent runs").
+- `ctx.agents.serve` in an `api` part serves the runs of the own agents at `/agent/<id>` on a cloud app host (`docs/tool.md`, "Serve the own agents").
+- The container image now ships the agent files of the extension.
+- `@agentage/extension/internal` has `createAgentRuns`: the start of agent runs, for a service that uses `createAgentRoutes` (`docs/tool.md`, "Serve agent runs").
+- The merged endpoint handler of `@agentage/extension/internal` passes a `RATE_LIMITED` failure of the tool list on to its caller.
+
 ## 0.30.20
 
 - The app build puts code that an app loads with `import()` in its own `chunk-<hash>.js`, so a page loads it only when the app asks for it. The host serves a chunk with the immutable cache header. An app with no `import()` builds to the same files as before (`docs/tool.md`, "The app bundle").

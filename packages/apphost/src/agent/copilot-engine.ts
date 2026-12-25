@@ -5,11 +5,13 @@ import {
   type RunHandle,
   type RunResult,
   type RunSpec,
+  type Turn,
 } from '@agentage/extension/agents';
 import { COPILOT_START, mapCopilotEvent } from './copilot-events.js';
 import { copilotOptionsOf, type Env } from './copilot-options.js';
 import { loadSdk, type LoadSdk } from './copilot-sdk.js';
-import { type CopilotClient } from './copilot-sdk.types.js';
+import { type CopilotClient, type ImportedMessage } from './copilot-sdk.types.js';
+import { questionOf } from './run-history.js';
 
 const STOP_MS = 5_000;
 // The runner ends a run at its limit; the wait of the SDK must not end before it.
@@ -29,6 +31,13 @@ const stopClient = async (client: CopilotClient): Promise<void> => {
   clearTimeout(timer);
   if (!ended) await client.forceStop().catch(() => undefined);
 };
+
+// Each text keeps its own role, so an old answer is never a part of the prompt or the instructions.
+const importedOf = (history: Turn[]): ImportedMessage[] =>
+  history.flatMap(({ question, answer }, at) => [
+    { type: 'user.message', data: { content: question } },
+    { type: 'assistant.message', data: { messageId: `history-${at + 1}`, content: answer } },
+  ]);
 
 class CopilotRun implements RunHandle {
   readonly #result = Promise.withResolvers<RunResult>();
@@ -68,14 +77,17 @@ class CopilotRun implements RunHandle {
   }
 
   async #send(config: object): Promise<undefined> {
+    const { input, limits, history = [] } = this.spec;
     const session = await this.client.createSession(config);
+    // Before the listener: the runtime sends an event for each imported message.
+    if (history.length > 0)
+      await session.rpc.history.importConversation({ events: importedOf(history) });
     session.on((event) => {
       const [state, events] = mapCopilotEvent(this.#state, event);
       this.#state = state;
       events.forEach(this.emit);
     });
-    const { input, limits } = this.spec;
-    const prompt = typeof input.question === 'string' ? input.question : JSON.stringify(input);
+    const prompt = questionOf(input);
     await session.sendAndWait({ prompt }, limits.seconds * 1000 + MARGIN_MS);
   }
 

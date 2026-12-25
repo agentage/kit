@@ -28,10 +28,18 @@ export type ToolBinding =
   | { kind: 'mcp'; url: string; headers?: Record<string, string>; allow: string[] }
   | { kind: 'handlers'; tools: BoundTool[] };
 
+// An earlier run of the same conversation: its question and its answer, no tool results.
+export interface Turn {
+  question: string;
+  answer: string;
+}
+
 export interface RunSpec {
   agent: AgentDefinition;
   input: Record<string, unknown>;
   session?: string;
+  // Oldest first; an engine without a memory of a session gives these to the model.
+  history?: Turn[];
   tools: ToolBinding;
   model: {
     provider: (typeof MODEL_PROVIDERS)[number];

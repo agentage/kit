@@ -237,6 +237,13 @@ The daemon runs the agents of its extensions with one runner ([tool.md](tool.md#
 
 The body of a start is `{ input, session?, stream?, trigger? }`, for example `{ "input": { "question": "ping" }, "stream": true }`. The same `Idempotency-Key` within 10 minutes gives the same run of that agent. `trigger` is `manual` (the default) or `api`.
 
+Runs of one agent with the same `session` form one conversation. `session` is a string of the client, 200 characters at most.
+
+- A run gets the question and the answer of the earlier runs of its session that completed, oldest first. It does not get their tool results.
+- The limit is the last 6 turns and 8,000 characters. The oldest turns go first. A newest turn over the limit is cut and ends with `[cut]`.
+- Another agent, or another provider of the engine, gets none of these turns. A session that no run has is a new conversation.
+- The turns come from the [run records](#run-records) on this machine, never from a session store of the SDK. The `fake` engines ignore them.
+
 A row is `{ id, agent, version, status, trigger, where, model, startedAt, ms, usage, title? }`. `ms` of an open run is its time until now. `title` is the first 80 characters of the question; it stays on the machine.
 
 The query of `GET /agent/_runs` is `limit` (1 to 100, default 20), `cursor`, `status`, `agent` and `trigger`. A filter takes one value or a comma list, for example `status=failed,expired`. The `meta` of a list is `{ nextCursor, total }`: `nextCursor` is `null` on the last page, and `total` counts every match. A call with the app header of `useAppHost().api` gets the runs of that app only.
@@ -399,6 +406,8 @@ The rules of each run (proof: `copilot-options.test.ts`):
 
 - Built-in tools and the GitHub MCP server are off: a run has only the tools in `allow`, from one MCP endpoint on this machine.
 - The prompt of the agent file replaces the system prompt. Telemetry is off, and the engine never turns on the session sync.
+- Earlier turns (`RunSpec.history`) go into the new session as user and assistant messages, before the prompt. The provider gets their text.
+- An old answer is never a part of the prompt or of the instructions of the agent: it keeps the role of an assistant message.
 - The child gets a short list of variables, not the env of the daemon. Only `copilot` gets the home folder and the GitHub tokens.
 - The runtime writes the full transcript to `workDir`: the host gives each run its own folder and removes it after the run.
 
@@ -407,7 +416,8 @@ The rules of each run (proof: `copilot-options.test.ts`):
 `createFileRunStore({ dir, notes? })` keeps the record of each agent run in files on the machine; the daemon
 uses its config folder as `dir`. Each run
 has a folder `<dir>/runs/<run id>/`: `events.jsonl` holds one event for each line, and `run.json`
-holds the summary for lists, with `title` and `trigger`. The events hold the text of the user, so only that user can read
+holds the summary for lists, with `title` and `trigger`. A run with a `session` also has `turn.json`:
+the session and the full question, for the next run of that session. The events hold the text of the user, so only that user can read
 them (folders 0700, files 0600). The store sends them nowhere. A run that did not end before its
 process stopped shows as `failed` with the error `internal`, and its files do not change. Records
 stay until the user deletes the folder.

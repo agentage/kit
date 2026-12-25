@@ -28,7 +28,10 @@ const setup = (events: CopilotEvent[], end: Promise<unknown> = Promise.resolve()
   const sendAndWait = vi.fn(async () => (events.forEach((event) => listener(event)), end));
   const on = (next: typeof listener) => ((listener = next), () => undefined);
   const CopilotClient = class {
-    createSession = async () => ({ on, sendAndWait });
+    createSession = async () => ({
+      ...{ on, sendAndWait },
+      rpc: { history: { importConversation: async () => undefined } },
+    });
     stop = stop;
     forceStop = forceStop;
   };

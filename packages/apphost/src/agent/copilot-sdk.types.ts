@@ -5,7 +5,13 @@ export interface CopilotEvent {
   data: Record<string, unknown>;
 }
 
+// A record of an earlier conversation; the runtime adds it to the session and runs no model.
+export type ImportedMessage =
+  | { type: 'user.message'; data: { content: string } }
+  | { type: 'assistant.message'; data: { messageId: string; content: string } };
+
 export interface CopilotSession {
+  rpc: { history: { importConversation(params: { events: ImportedMessage[] }): Promise<void> } };
   on(listener: (event: CopilotEvent) => void): () => void;
   sendAndWait(message: { prompt: string }, timeoutMs: number): Promise<unknown>;
 }

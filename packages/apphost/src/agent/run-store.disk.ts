@@ -36,6 +36,9 @@ export const SummarySchema = z.object({
 
 export const NoteSchema = z.object({ trigger: z.enum(RUN_TRIGGERS), title: text.optional() });
 
+// What a later run of the same session needs; not in run.json, whose note goes into the lists.
+export const TurnSchema = z.object({ session: text, question: text });
+
 const orElse =
   <T>(fallback: T) =>
   (err: unknown): T => {
@@ -56,6 +59,7 @@ export const runFiles = (dir: string) => {
   const root = join(dir, 'runs');
   const eventsFile = (run: string) => join(root, run, 'events.jsonl');
   const summaryFile = (run: string) => join(root, run, 'run.json');
+  const turnFile = (run: string) => join(root, run, 'turn.json');
 
   const ids = async (): Promise<string[]> => {
     const found = await readdir(root, { withFileTypes: true }).catch(orElse([]));
@@ -83,7 +87,13 @@ export const runFiles = (dir: string) => {
     return writeJsonFile(summaryFile(run), { ...row, ...(ms !== undefined && { ms }) }, 0o600);
   };
 
-  return { ids, readEvents, appendEvent, readSummary, writeSummary };
+  const readTurn = (run: string): Promise<unknown> =>
+    readJsonFile<unknown>(turnFile(run), undefined).catch(() => undefined);
+
+  const writeTurn = (run: string, turn: z.infer<typeof TurnSchema>): Promise<void> =>
+    writeJsonFile(turnFile(run), turn, 0o600);
+
+  return { ids, readEvents, appendEvent, readSummary, writeSummary, readTurn, writeTurn };
 };
 
 export type RunFiles = ReturnType<typeof runFiles>;

@@ -1,5 +1,5 @@
 import { type RunSpec } from '@agentage/extension/agents';
-import { type CopilotEvent } from '../agent/copilot-sdk.types.js';
+import { type CopilotEvent, type ImportedMessage } from '../agent/copilot-sdk.types.js';
 import { type LoadSdk } from '../agent/copilot-sdk.js';
 
 export const copilotSpec = (over: object = {}): RunSpec => {
@@ -26,6 +26,8 @@ export const missingSdk: LoadSdk = () => {
 export interface SdkSeen {
   runtime?: { baseDirectory: string };
   session?: { model: string };
+  // Of the last run: undefined when it was given no earlier turns.
+  imported?: ImportedMessage[];
 }
 
 // An SDK whose run says `text`; it settles when `turn` does and stops when `stopped` does.
@@ -37,9 +39,14 @@ export const talkingSdk = (
   const CopilotClient = class {
     createSession = async (session: object) => {
       let tell = (_event: CopilotEvent): void => undefined;
-      Object.assign(seen, { session });
+      Object.assign(seen, { session, imported: undefined });
+      const importConversation = async ({ events }: { events: ImportedMessage[] }) => {
+        seen.imported = events;
+        events.forEach((event) => tell({ ...event, timestamp: '' }));
+      };
       const on = (listener: typeof tell) => ((tell = listener), () => undefined);
-      return { on, sendAndWait: async () => (tell(said), turn) };
+      const rpc = { history: { importConversation } };
+      return { on, rpc, sendAndWait: async () => (tell(said), turn) };
     };
     stop = () => stopped;
     forceStop = async () => undefined;

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { RunnerError } from '@agentage/extension/agents';
@@ -31,7 +32,14 @@ export const loadSdk = async (load: LoadSdk = installed): Promise<CopilotSdk> =>
 // The package beside the app host, then the one in <config>/agents/sdk: a global cli has no other place.
 export const hostSdk = (configDir: string, first: LoadSdk = installed): LoadSdk => {
   const dir = join(configDir, 'agents', 'sdk');
-  const own: LoadSdk = async () => createRequire(join(dir, 'package.json'))(PACKAGE) as CopilotSdk;
+  const missing = () => sdkMissing(` --prefix "${dir}"`);
+  const own: LoadSdk = async () => {
+    const require = createRequire(join(dir, 'package.json'));
+    const sdk = require(PACKAGE) as CopilotSdk;
+    // A loaded module stays in memory after its folder is removed, but its runtime does not.
+    if (!existsSync(require.resolve(PACKAGE))) throw missing();
+    return sdk;
+  };
   return async () => {
     for (const load of [first, own])
       try {
@@ -39,6 +47,6 @@ export const hostSdk = (configDir: string, first: LoadSdk = installed): LoadSdk 
       } catch (err) {
         if (!isMissing(err)) throw err;
       }
-    throw sdkMissing(` --prefix "${dir}"`);
+    throw missing();
   };
 };

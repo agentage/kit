@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import cors from 'cors';
-import express, { type Express, type Request, type Response } from 'express';
+import express, { type Express, type Request, type RequestHandler, type Response } from 'express';
 import { createMcpHandler, type McpHttpHandler } from '@modelcontextprotocol/server';
 import { requestScope } from '../agcid/current.js';
 import { setCaller, strongest, type Access, type Caller } from '../auth/token-check.js';
@@ -10,14 +10,14 @@ import { declaredType, printable } from '../log/who.js';
 import { BODY_LIMIT, createPartApp, resourceDocAt, type PartAppBase } from '../server/app.js';
 import { type ConnectorInfo } from './connector-info.js';
 import {
+  batchRefusal,
+  BODY_TOO_LARGE,
   isOpening,
-  isOverBatch,
   MCP_CORS,
   messagesOf,
   METHOD_NOT_ALLOWED,
   PARSE_ERROR,
   parsed,
-  TOO_MANY_CALLS,
 } from './mcp-http.js';
 import { authInfoOf, serverFactory } from './server.js';
 import { nameOf, type Instructions, type ToolEntry } from './tools.js';
@@ -142,13 +142,24 @@ const handle =
     const message = parsed(body.toString('utf8'));
     // The SDK reads a body again when given none (a BOM, say): it must only run what guard read.
     if (message === undefined) return void res.status(400).json(PARSE_ERROR);
-    if (isOverBatch(message)) return void res.status(400).json(TOO_MANY_CALLS);
+    const refused = batchRefusal(message);
+    if (refused) return void res.status(400).json(refused);
     const caller = await guard(options, req, message, at);
     markRow(options, req, res, message);
     const authInfo = authInfoOf(caller, isOpening(message), req.get('authorization'));
     const answer = await handler.fetch(webRequest(req, body), { parsedBody: message, authInfo });
     await sendWebAnswer(answer, res, caller !== null);
   };
+
+// The exact bytes. A body over the limit gets a JSON-RPC error, as every refusal of this endpoint.
+const readRaw = (): RequestHandler => {
+  const raw = express.raw({ type: () => true, limit: BODY_LIMIT });
+  return (req, res, next) =>
+    raw(req, res, (err?: unknown) => {
+      if ((err as { type?: unknown } | undefined)?.type !== 'entity.too.large') return next(err);
+      res.status(413).json(BODY_TOO_LARGE);
+    });
+};
 
 const methodNotAllowed = (_req: Request, res: Response): void => {
   res.setHeader('Allow', 'POST');
@@ -164,7 +175,7 @@ export const mountMcp = (app: Express, options: McpAppOptions): void => {
     legacy: 'stateless',
     onerror: (err) => options.log.warn('mcp request refused', { reason: err.message }),
   });
-  const raw = express.raw({ type: () => true, limit: BODY_LIMIT });
+  const raw = readRaw();
   for (const path of options.paths ?? [MCP_PATH]) {
     app.use(path, cors(MCP_CORS));
     app.post(path, raw, handle(handler, options, path));

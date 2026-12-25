@@ -129,7 +129,7 @@ The security policy of a pages or api part allows no analytics provider. The man
 
 ### Limits of an MCP request
 
-`/mcp/<id>` and `/connector/<id>` take a batch of at most 8 `tools/call` messages. A bigger one is a 400 with the JSON-RPC error -32600, and no call of it runs.
+`/mcp/<id>` and `/connector/<id>` take a batch of at most 8 `tools/call` messages. A bigger one, or one with two requests of the same id, is a 400 with the JSON-RPC error -32600, and no call of it runs. A body over 1 MB is a 413 with the JSON-RPC error -32000.
 
 ### The connector profile
 

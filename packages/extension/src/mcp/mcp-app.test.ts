@@ -205,6 +205,21 @@ it('refuses a batch of more than 8 tool calls before any of them runs', async ()
       error: { code: -32600, message: 'Too many tools/call messages in one batch' },
     },
   ]);
+  const twins = await post(s.url, [...batchOf(1), ...batchOf(1)]);
+  expect([twins.status, await twins.json()]).toMatchObject([
+    400,
+    { id: null, error: { code: -32600, message: 'Two requests in one batch have the same id' } },
+  ]);
   const taken = await post(s.url, batchOf(8));
   expect([taken.status, (await taken.text()).match(/"result"/g)?.length]).toEqual([200, 8]);
+});
+
+it('refuses a body over 1 MB with a JSON-RPC error', async () => {
+  const s = await app('open');
+  const res = await post(s.url, { ...LIST, pad: 'x'.repeat(1024 * 1024) });
+  expect([res.status, await res.json()]).toEqual([
+    413,
+    { jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Request body too large' } },
+  ]);
+  expect(res.headers.get('access-control-allow-origin')).toBe('*');
 });

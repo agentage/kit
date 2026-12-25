@@ -22,6 +22,7 @@ export const parsed = (text: string): unknown => {
 };
 
 interface Message {
+  id?: unknown;
   method?: unknown;
   params?: { name?: unknown; clientInfo?: { name?: unknown } };
 }
@@ -33,7 +34,6 @@ export const messagesOf = (body: unknown) => [body].flat() as (Message | null)[]
 const BATCH_CALLS = 8;
 export const callsIn = (body: unknown): number =>
   messagesOf(body).filter((message) => message?.method === 'tools/call').length;
-export const isOverBatch = (body: unknown): boolean => callsIn(body) > BATCH_CALLS;
 
 const OPENING = new Set(['initialize', 'server/discover']);
 export const isOpening = (body: unknown): boolean =>
@@ -41,5 +41,18 @@ export const isOpening = (body: unknown): boolean =>
 
 export const PARSE_ERROR = refusal(-32700, 'Parse error');
 export const METHOD_NOT_ALLOWED = refusal(-32000, 'Method not allowed.');
-export const TOO_MANY_CALLS = refusal(-32600, 'Too many tools/call messages in one batch');
+const TOO_MANY_CALLS = refusal(-32600, 'Too many tools/call messages in one batch');
+const REPEATED_ID = refusal(-32600, 'Two requests in one batch have the same id');
 export const BODY_TOO_LARGE = refusal(-32000, 'Request body too large');
+
+// Two requests with one id: both would run, and the client would get one answer.
+const repeatsId = (body: unknown): boolean => {
+  const requests = messagesOf(body).filter((m) => m?.method !== undefined && m.id !== undefined);
+  return new Set(requests.map((m) => m?.id)).size < requests.length;
+};
+
+// The 400 of a batch that must not run; undefined: it may.
+export const batchRefusal = (body: unknown) => {
+  if (callsIn(body) > BATCH_CALLS) return TOO_MANY_CALLS;
+  return repeatsId(body) ? REPEATED_ID : undefined;
+};

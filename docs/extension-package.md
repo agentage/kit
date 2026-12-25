@@ -11,6 +11,8 @@ correlation id, the response envelope, the store pool, the scheduler and argumen
 `@agentage/extension/host` is the host and the daemon, `@agentage/extension/contracts` the wire
 schemas. The host document has the optional key `program { version, commit }`: a cloud
 app host fills it with its program; the daemon leaves it out.
+The contracts also hold what the local daemon writes and answers (`DaemonFileSchema`, `DaemonHealthSchema`,
+`DaemonExtensionRowSchema`, `DaemonReloadSchema`) and the discovery document of a site (`SiteDiscoverySchema`).
 The route `GET /api/{id}/caller` (the caller's own token facts) exists.
 The kit runs each api route (also the routes of a router the api part returns), mcp tool, mcp
 instructions function and the files owner check and files handler with the verified caller in a

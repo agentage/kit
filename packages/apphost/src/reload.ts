@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { type DaemonReload } from '@agentage/extension/contracts';
 import { fail, parse } from '@agentage/extension/internal';
 import { entryOf, type Entries } from './entries.js';
 import { confirmReload, markReload, swapBack, swapIn, unmarkReload } from './reload-marker.js';
@@ -17,7 +18,7 @@ const folderOf = (entry: Entry): string => {
   return dir;
 };
 
-const answer = (entry: Entry, refused?: string) => ({
+const answer = (entry: Entry, refused?: string): DaemonReload => ({
   id: entry.id,
   version: entry.version,
   state: entry.state,

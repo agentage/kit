@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { DAEMON_SERVICE } from '@agentage/extension/contracts';
 import { fail } from '@agentage/extension/internal';
 import { readJsonFile } from './json-file.js';
 
@@ -16,7 +17,7 @@ const answersAsDaemon = async (port: number, pid: number): Promise<boolean> => {
     signal: AbortSignal.timeout(1_000),
   });
   const body = (await res.json()) as { service?: unknown; pid?: unknown };
-  return body.service === 'agentage-daemon' && body.pid === pid;
+  return body.service === DAEMON_SERVICE && body.pid === pid;
 };
 
 // installation.json belongs to the daemon that runs on configDir; its own process may write it.

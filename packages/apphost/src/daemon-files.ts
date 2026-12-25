@@ -1,22 +1,15 @@
 import { rm, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { type DaemonFile } from '@agentage/extension/contracts';
 import { fail, ownerDatabaseDir } from '@agentage/extension/internal';
 import { readJsonFile, unreadableReason, withFileLock, writeJsonFile } from './json-file.js';
 
 const DAEMON_FILE = 'daemon.json';
-export const DAEMON_PROTOCOL = 1;
 
-interface DaemonFile {
-  pid: number;
-  port: number;
-  version: string;
-  protocol: number;
-  startedBy: string;
-  // D11: the cli sends it on /host/*; the file is 0600 and no child is granted it.
-  hostToken: string;
-}
+// D11: the cli sends the host token on /host/*; the file is 0600 and no child is granted it.
+type OwnFile = Required<DaemonFile>;
 
-export const writeDaemonFile = (configDir: string, file: DaemonFile): Promise<void> =>
+export const writeDaemonFile = (configDir: string, file: OwnFile): Promise<void> =>
   writeJsonFile(join(configDir, DAEMON_FILE), file, 0o600);
 
 export const removeDaemonFile = (configDir: string): Promise<void> =>

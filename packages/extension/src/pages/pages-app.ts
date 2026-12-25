@@ -64,6 +64,10 @@ export { NOT_FOUND_PAGE } from './not-found.js';
 const bytes = (body: string | Uint8Array) =>
   typeof body === 'string' ? body : Buffer.from(body.buffer, body.byteOffset, body.length);
 
+// The Next.js folder of files with a content hash in the name: a new content is a new path.
+const HASHED = '/_next/static/';
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+
 const serve =
   (site: PagesSite): RequestHandler =>
   (req, res, next) => {
@@ -78,7 +82,9 @@ const serve =
         entry.redirect + rest + (query < 0 ? '' : req.originalUrl.slice(query))
       );
     const { type, body } = typeof entry === 'object' && 'type' in entry ? entry : { body: entry };
-    res.type(type ?? typeOf(req.path)).setHeader('Cache-Control', 'no-cache');
+    res.type(type ?? typeOf(req.path));
+    // By the entry's own path: a /* page over the folder is no hashed file.
+    res.setHeader('Cache-Control', key.startsWith(HASHED) && !rest ? IMMUTABLE : 'no-cache');
     res.send(bytes(body));
   };
 

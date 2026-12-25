@@ -106,6 +106,8 @@ The pages part maps each path to a page:
   to the target URL.
 - A redirect target is an http(s) URL with a path and no query. Under a `/*` key it ends in `/`.
 - `"analytics": "ga4"` in the manifest opens the policy for Google Analytics 4 ("Analytics" below).
+- Every page and file answers `no-cache` with an `ETag`. A file under `/_next/static/` has a content hash
+  in its name, so it answers `public, max-age=31536000, immutable`.
 - Any other path answers status 404 with a not-found page, `no-store` and `noindex`, with no work in the extension.
   A site ships its own page as the key `/404` (a static export's `404.html` or `404/index.html`); else the kit's
   page says "Page not found" and links to `/`. `/404` and `/404.html` answer 404 too.

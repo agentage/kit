@@ -400,6 +400,9 @@ The rules of each run (proof: `copilot-options.test.ts`):
 - Built-in tools and the GitHub MCP server are off: a run has only the tools in `allow`, from one MCP endpoint on this machine.
 - The prompt of the agent file replaces the system prompt. Telemetry is off, and the engine never turns on the session sync.
 - The child gets a short list of variables, not the env of the daemon. Only `copilot` gets the home folder and the GitHub tokens.
+- A failed run has the text of the SDK and its codes, for example `(HTTP 401, authentication)`. A refused Copilot sign-in also gets a next step.
+- `no_account` means that the runtime found no usable account and sent no request to a model. It does not say why.
+- A token, a key or a header value in a message becomes `***`.
 - The runtime writes the full transcript to `workDir`: the host gives each run its own folder and removes it after the run.
 
 ## Run records

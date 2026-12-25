@@ -7,6 +7,7 @@ import {
   type RunSpec,
 } from '@agentage/extension/agents';
 import { COPILOT_START, mapCopilotEvent } from './copilot-events.js';
+import { failureText, secretsOf, thrownFailure } from './copilot-failure.js';
 import { copilotOptionsOf, type Env } from './copilot-options.js';
 import { loadSdk, type LoadSdk } from './copilot-sdk.js';
 import { type CopilotClient } from './copilot-sdk.types.js';
@@ -41,6 +42,7 @@ class CopilotRun implements RunHandle {
   constructor(
     private readonly client: CopilotClient,
     private readonly spec: RunSpec,
+    private readonly env: Env,
     private readonly emit: (event: EngineEvent) => void
   ) {}
 
@@ -56,14 +58,13 @@ class CopilotRun implements RunHandle {
 
   // The child is gone before the result, so the caller can remove the work folder.
   async drive(config: object): Promise<void> {
-    const failure = await this.#send(config).catch((err: unknown) => String(err));
+    const thrown = await this.#send(config).catch(thrownFailure);
     await this.#stop();
     const { output, error, usage } = this.#state;
-    if (failure === undefined && !error)
-      return this.#result.resolve({ status: 'completed', output, usage });
-    const { apiKey } = this.spec.model;
-    const text = error ?? failure ?? '';
-    const message = apiKey ? text.replaceAll(apiKey, '***') : text;
+    const failure = error ?? thrown;
+    if (!failure) return this.#result.resolve({ status: 'completed', output, usage });
+    const signIn = this.spec.model.provider === 'copilot';
+    const message = failureText(failure, { signIn, secrets: secretsOf(this.spec, this.env) });
     this.#result.resolve({ status: 'failed', error: error ? 'model' : 'engine', message, usage });
   }
 
@@ -87,10 +88,12 @@ class CopilotRun implements RunHandle {
 // The checks reject `start`; a failure after that is the result of the run.
 export const createCopilotEngine = ({ load, env }: CopilotEngineOptions = {}): AgentEngine => ({
   start: async (spec, emit) => {
-    const { client, runtime, session } = copilotOptionsOf(spec, env ?? process.env);
+    const from = env ?? process.env;
+    const { client, runtime, session } = copilotOptionsOf(spec, from);
     const { CopilotClient, RuntimeConnection } = await loadSdk(load);
     const connection = RuntimeConnection.forSpawnedStdio(runtime);
-    const run = new CopilotRun(new CopilotClient({ ...client, runtime: connection }), spec, emit);
+    const child = new CopilotClient({ ...client, runtime: connection });
+    const run = new CopilotRun(child, spec, from, emit);
     void run.drive(session);
     return run;
   },

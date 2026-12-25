@@ -51,12 +51,22 @@ export const gatewayOf = (installation: CloudInstallation): Gateway | undefined 
   return { sources, view, known: new Set([...extensions, ...remotes].map(({ id }) => id)) };
 };
 
-// The document a 401 of /mcp names. No scopes: auth does not offer the scopes of every source.
-export const gatewayDocument = (own: string, issuer: string | null): RequestHandler => {
+// auth gives an OAuth client these, by name only: its metadata does not list the first two.
+const GATEWAY_VIEW = 'mcps';
+const GATEWAY_SCOPES = [`${GATEWAY_VIEW}:read`, `${GATEWAY_VIEW}:write`, 'offline_access'];
+
+// The document a 401 of /mcp names. That 401 names no scope, so a client asks the ones here.
+// Only with the mcps view: its sign-in service knows the id, and another one would refuse the scopes.
+export const gatewayDocument = (
+  own: string,
+  issuer: string | null,
+  { view }: Pick<Gateway, 'view'>
+): RequestHandler => {
   const { origin } = new URL(own);
   const document = {
     resource: `${origin}${MCP_PATH}`,
     authorization_servers: [issuer],
+    ...(view === GATEWAY_VIEW && { scopes_supported: GATEWAY_SCOPES }),
     bearer_methods_supported: ['header'],
   };
   return (req, res, next) => {

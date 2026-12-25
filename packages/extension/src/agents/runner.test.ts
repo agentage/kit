@@ -54,10 +54,10 @@ describe('a run on the fake engine', () => {
     expect(callTool).toHaveBeenCalledWith('probe_echo', { msg: 'hi' });
     expect(events.map(({ type }) => type)).toEqual([
       'run.started',
+      'usage',
       'tool.started',
       'tool.completed',
       'message',
-      'usage',
       'run.completed',
     ]);
     expect(events.map(({ seq }) => seq)).toEqual([1, 2, 3, 4, 5, 6]);
@@ -78,6 +78,14 @@ describe('a run on the fake engine', () => {
     const { handle } = await run(engine, { limits: { ...limits, turns: 1 } });
     const usage = { turns: 1, toolErrors: 1 };
     expect(await handle.done).toMatchObject({ status: 'failed', error: 'tool', usage });
+  });
+
+  it('echo: arguments that cannot be made fail the run', async () => {
+    const argsOf = () => {
+      throw new Error('no args');
+    };
+    const { handle } = await run(createFakeEngine({ callTool, argsOf }));
+    expect(await handle.done).toMatchObject({ error: 'engine', message: 'no args' });
   });
 
   it.each([
@@ -138,6 +146,31 @@ describe('the runner', () => {
     const { handle, events } = await run(scripted(script));
     expect(await handle.done).toMatchObject({ status: 'failed', error: 'engine' });
     expect(events.map(({ type }) => type)).toEqual(['run.started', 'run.failed']);
+  });
+
+  it('an engine that ends with a status of the runner gives a message', async () => {
+    const engine = scripted(() => ({ status: 'expired', limit: 'turns', usage: NO_USAGE }));
+    const { handle } = await run(engine);
+    const message = 'an engine ended with expired';
+    expect(await handle.done).toMatchObject({ status: 'failed', error: 'engine', message });
+  });
+
+  it('keeps only the usage keys of the contract in the result', async () => {
+    const engine = scripted((emit) => {
+      emit({ type: 'usage', ...NO_USAGE, credits: 3, extra: 1 } as EngineEvent);
+      return forever;
+    });
+    const { handle } = await run(engine);
+    expect((await handle.done).usage).toEqual({ ...NO_USAGE, credits: 3 });
+  });
+
+  it('keeps no handle of a run that did not start', async () => {
+    const id = 'run_0123456789ab';
+    const store = createMemoryRunStore();
+    const runner = createRunner({ engine: scripted(() => forever), store, id: () => id });
+    const model = { provider: 'openai' as never, name: 'x' };
+    await expect(runner.start(spec({ model }))).rejects.toThrow();
+    expect(runner.handle(id)).toBeUndefined();
   });
 
   it('a store that fails ends the run as internal', async () => {

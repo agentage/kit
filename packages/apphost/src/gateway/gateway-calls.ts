@@ -112,7 +112,7 @@ const outcomeOf = (id: string, tool: string, failure: PartFailure): Outcome => {
 const isOwnName = (id: string, name: string): boolean =>
   name.startsWith(`${id}_`) && name.length <= GATEWAY_LIMITS.nameChars;
 
-// The part, not its list, answers for a name off the list: it lists only what the token may call.
+// No read of the list: the view has the switched-off tools, and the part answers for any other name.
 const callFor = async (
   deps: GatewayDeps,
   caller: GatewayCaller,
@@ -122,7 +122,7 @@ const callFor = async (
   const [id = ''] = name.split('_', 1);
   const view = await viewOf(deps, caller);
   if (!isOwnName(id, name) || !isVisible(view, id, name)) return { outcome: 'unknown_tool' };
-  const from = await sourceOf(deps, caller, id);
+  const from = await openSource(deps, caller, id);
   if (!from.ok && from.miss === 'no_access') return { outcome: from.miss, source: id };
   if (!from.ok) {
     const result = failedWith(`${id} is not available now. The call was not sent.`);

@@ -21,6 +21,34 @@ describe('exchange-all cache (EARLY_MS 120 s, D12b)', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it.each([
+    ['a session token', '', 60_000],
+    ['a personal token', 'aga_', 60_000],
+    ['a token that ends after the kept one', '', 900_000],
+  ])('a kept token of %s is not reused after the credential ends', async (_name, prefix, ends) => {
+    let clock = 1;
+    const { calls, fetcher, state } = exchangeAuth();
+    state.expiresAt = new Date(300_000).toISOString();
+    const options = { issuer: ISSUER, fetcher, now: () => clock, earlyMs: 120_000 };
+    const exchange = createExchange(options);
+    const credential = { authorization: `Bearer ${prefix}${jwtOf({ exp: ends / 1000 })}` };
+    const last = Math.min(ends, 180_000);
+    for (clock of [1, last - 1, last]) await exchange.outcome(credential, 'ext', 'held');
+    expect(calls).toHaveLength(2);
+  });
+
+  it('an exp of 0 or of no number keeps no token for ever', async () => {
+    let clock = 1;
+    const { calls, fetcher, state } = exchangeAuth();
+    state.expiresAt = new Date(300_000).toISOString();
+    const exchange = createExchange({ issuer: ISSUER, fetcher, now: () => clock });
+    for (const [n, exp] of [0, 'soon'].entries()) {
+      const credential = { authorization: `Bearer ${jwtOf({ exp })}` };
+      for (clock of [1, 300_000]) await exchange.outcome(credential, 'ext', 'held');
+      expect(calls).toHaveLength((n + 1) * 2);
+    }
+  });
+
   it('held sends no access; a refusal says 401 (null) or 403 (false); each mint is logged by kind', async () => {
     const minted: string[] = [];
     const auth = exchangeAuth((input) =>

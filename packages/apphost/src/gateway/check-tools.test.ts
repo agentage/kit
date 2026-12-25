@@ -65,5 +65,6 @@ it('the limits are those of the contract', () => {
     viewSources: 64,
     viewHiddenTools: 512,
     answerBytes: 4_194_304,
+    keptBytes: 33_554_432,
   });
 });

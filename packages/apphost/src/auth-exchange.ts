@@ -9,6 +9,7 @@ import {
 } from './auth-answer.js';
 import { type AddressLimit, type Budget, type Settle } from './exchange-budget.js';
 import { type Credential, tokenValue } from './cloud-credentials.js';
+import { claimsOf } from './cloud-ingest.js';
 
 const EARLY_MS = 30_000;
 const SIGNED_OUT_MS = 30_000;
@@ -34,8 +35,16 @@ export const hashOf = (credential: Credential) =>
 
 export const keyOf = (credential: Credential, id: string) => `${hashOf(credential)}:${id}`;
 
-const untilOf = (data: Outcome, now: number, early: number) => {
-  if (data) return Date.parse(data.expiresAt) - early;
+// The end of a JWT credential, not verified: it only makes a kept token end earlier.
+const endOf = (credential: Credential): number => {
+  if ('cookie' in credential) return Infinity;
+  const { exp } = claimsOf(credential.authorization.replace(/^Bearer /, ''));
+  return typeof exp === 'number' ? exp * 1000 : Infinity;
+};
+
+const untilOf = (data: Outcome, now: number, early: number, end: number) => {
+  // Never 0, which says in flight.
+  if (data) return Math.max(Math.min(Date.parse(data.expiresAt) - early, end), 1);
   return now + (data === false ? REFUSED_MS : SIGNED_OUT_MS);
 };
 
@@ -106,12 +115,12 @@ const cacheOf = (options: ExchangeOptions): Cache => ({
 });
 
 // A failed exchange leaves no entry: the next call asks auth again.
-const settle = async (cache: Cache, key: string, entry: Entry): Promise<Outcome> => {
+const settle = async (cache: Cache, key: string, entry: Entry, end: number): Promise<Outcome> => {
   const data = await entry.data.catch((err: unknown) => {
     cache.entries.delete(key);
     throw err;
   });
-  entry.until = untilOf(data, cache.now(), cache.early);
+  entry.until = untilOf(data, cache.now(), cache.early, end);
   return data;
 };
 
@@ -145,7 +154,7 @@ const oneOf =
     makeRoom(cache);
     const entry: Entry = { data: askAuth(cache.ask, credential, id, access), until: 0 };
     cache.entries.set(key, entry);
-    const data = await settle(cache, key, entry).catch((err: unknown) => {
+    const data = await settle(cache, key, entry, endOf(credential)).catch((err: unknown) => {
       done('failed');
       throw err;
     });

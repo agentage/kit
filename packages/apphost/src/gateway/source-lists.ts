@@ -7,6 +7,8 @@ const MAX_KEPT = 1000;
 interface Kept<T> {
   until: number;
   answer: Promise<PartResult<T>>;
+  // 0 while it is read.
+  bytes: number;
 }
 
 // caller: the hash of a credential. read: asks the part with the token of that caller.
@@ -23,13 +25,29 @@ export type SourceLists = (
 ) => Promise<PartResult<CheckedTools>>;
 
 // The answer of one source for one caller, kept listMs; a failed read is not kept.
-export const createKeptAnswers = <T>(now = Date.now): KeptAnswers<T> => {
+export const createKeptAnswers = <T>(
+  now = Date.now,
+  maxBytes: number = GATEWAY_LIMITS.keptBytes
+): KeptAnswers<T> => {
   const kept = new Map<string, Kept<T>>();
+  let total = 0;
+  const drop = (key: string) => {
+    total -= kept.get(key)?.bytes ?? 0;
+    kept.delete(key);
+  };
   // The oldest entry is first, as each one lives equally long.
   const makeRoom = () => {
     for (const [key, { until }] of kept) {
       if (until > now() && kept.size < MAX_KEPT) return;
-      kept.delete(key);
+      drop(key);
+    }
+  };
+  const weigh = (entry: Kept<T>, value: T) => {
+    entry.bytes = Buffer.byteLength(JSON.stringify(value) ?? '');
+    total += entry.bytes;
+    for (const [key, { bytes }] of kept) {
+      if (total <= maxBytes) return;
+      if (bytes > 0) drop(key);
     }
   };
   return (caller, id, read) => {
@@ -38,19 +56,21 @@ export const createKeptAnswers = <T>(now = Date.now): KeptAnswers<T> => {
     if (hit && hit.until > now()) return hit.answer;
     const ask = async (): Promise<PartResult<T>> => {
       const answer = await read();
-      if (!answer.ok && kept.get(key) === entry) kept.delete(key);
+      if (kept.get(key) !== entry) return answer;
+      if (answer.ok) weigh(entry, answer.value);
+      else drop(key);
       return answer;
     };
-    kept.delete(key);
+    drop(key);
     makeRoom();
-    const entry: Kept<T> = { until: now() + GATEWAY_LIMITS.listMs, answer: ask() };
+    const entry: Kept<T> = { until: now() + GATEWAY_LIMITS.listMs, answer: ask(), bytes: 0 };
     kept.set(key, entry);
     return entry.answer;
   };
 };
 
-export const createSourceLists = (now = Date.now): SourceLists => {
-  const kept = createKeptAnswers<CheckedTools>(now);
+export const createSourceLists = (now = Date.now, maxBytes?: number): SourceLists => {
+  const kept = createKeptAnswers<CheckedTools>(now, maxBytes);
   return (caller, id, read) =>
     kept(caller, id, async () => {
       const answer = await read();

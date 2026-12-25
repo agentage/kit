@@ -57,7 +57,7 @@ const kindOf = (token: string, basic: boolean): InputKind | undefined => {
 };
 
 // git sends the token as the Basic password (kit api/files.ts bearerOf).
-const tokenOf = (header: string): [token: string, basic: boolean] | undefined => {
+export const tokenOf = (header: string): [token: string, basic: boolean] | undefined => {
   const [scheme = '', value = '', ...rest] = header.trim().split(/\s+/);
   if (rest.length > 0 || !value) return undefined;
   if (scheme.toLowerCase() === 'bearer') return [value, false];

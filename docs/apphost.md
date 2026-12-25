@@ -126,7 +126,7 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
   - The router reads them with an `initialize` to each source (3 s at most) and keeps them as it keeps a list. A source with none, or with no answer, adds nothing.
   - The limit is 8,000 characters in total. A source that goes over it is left out whole, with a warn line `mcp instructions left out`.
 - Each source gives only the tools that the token may call ([parts.md](parts.md) "Write the parts"), so a read token sees no write tool.
-- The router keeps the list of one source for one caller for at most 30 s. The key has the hash of the credential. No other caller gets that list.
+- The router keeps the list of one source for one caller for at most 30 s. The key has the hash of the credential. No other caller gets that list. All kept lists are at most 32 MB as JSON: the oldest ones go first.
 - `view` names a row with a public `api` part that decides what a caller sees. The router asks `GET /api/{view}/gateway/view` with auth's token of that row for the caller. The body is `{ "success": true, "data": { "sources": { "<id>": { "on": true, "hiddenTools": ["<tool>"] } } } }`.
   - An id that is absent or off is not listed. An id that is on is served also when `sources` does not name it, if it is a row or a remote of the host. Auth still decides who gets a token of it.
   - A hidden tool is not listed, and a call to it answers as an unknown tool.
@@ -134,7 +134,8 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
   - A read that fails, or an answer of another shape, is a warn line `mcp view not read`. The router then uses the last good view of that caller, or `sources` with all tools, and asks again after 5 s.
   - A credential that auth refuses for the `view` row gets `sources` with all tools.
 - `tools/call` goes to the source of the tool, one time, with a limit of 120 s and an answer of at most 4 MB. A failure is a result with `isError`.
-  - With no kept list of that source, the router reads the list first (30 s at most). When that read fails, the call is not sent and the result says so.
+  - A call does not read or wait for the list of the source. The `view` decides which tools are off.
+  - When auth gives no token now, or the source is nowhere, the call is not sent and the result says so.
   - A call to a tool that the source left off the list goes to the source too, which refuses it or answers that it is unknown.
   - When the source refuses the token for its scope, the result names it: `This token cannot call memory_write: it needs memory:write.`
 - A body over 1 MB is a 413. A batch with more than 8 calls is a 400, as at `/mcp/{id}`. Wrong `params` are a -32602 with the name of the method only.
@@ -171,6 +172,7 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
   - The answer carries the part's CORS (`*`, `WWW-Authenticate` exposed). A request with no credential goes on with none, and the part decides. A host with no `AGENTAGE_ISSUER` drops a cookie and refuses any sent credential with 401.
 - Cache: keyed by the SHA-256 of the credential (for a cookie, of the session token value), the id and the access; at most 5000 entries, least recently used out first, ended entries dropped.
   - A token is reused only while 120 s or more are left (`EXCHANGE_ALL_EARLY_MS`), so a handler has at least 90 s for its data calls. Parallel requests of one key share one call to auth.
+  - A token is never reused after the `exp` of a JWT credential. The router has no clock margin.
   - A token made with less than 120 s left (an input near its own end) is not reused. A refusal is kept 30 s (401) or 240 s (403).
 - Service ingest: a row may carry `serviceIngest`, a list of api paths below `/api/{id}` (for example `["/events"]`, at most 4).
   - A `POST` to one of them with a Bearer token whose subject starts with `svc_` (not an `xt_` token) passes as sent, with no exchange, because auth refuses a service token.

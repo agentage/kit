@@ -3,6 +3,7 @@ import { fail } from '@agentage/extension/internal';
 import { type CloudDiscovery } from './cloud-discovery.js';
 import { forwardTo } from './cloud-proxy.js';
 import { bareHeaders } from './cloud-swap.js';
+import { MAX_DOC_BYTES } from './document-read.js';
 
 // Records under /{id}/ (C4) and the root resource document, from servedBy(id)[0] (stub records.mjs).
 export const ROOT_RESOURCE = '/.well-known/oauth-protected-resource';
@@ -28,7 +29,18 @@ type Discovery = Pick<CloudDiscovery, 'current' | 'servedBy'>;
 export const publicEntries = (discovery: Discovery) =>
   discovery.current().document.extensions.filter((e) => Object.values(e.expose).includes('public'));
 
-// null: the row has no token check (adds no scope); undefined: no answer (timeout, 5xx, not JSON).
+const jsonOf = async (res: Response): Promise<unknown> => {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of res.body ?? []) {
+    size += chunk.length;
+    if (size > MAX_DOC_BYTES) return undefined;
+    chunks.push(chunk);
+  }
+  return JSON.parse(new TextDecoder().decode(Buffer.concat(chunks)));
+};
+
+// null: the row has no token check (adds no scope); undefined: no answer (timeout, 5xx, not JSON, too large).
 export const resourceOf = async (
   upstream: string | undefined,
   readMs: number,
@@ -40,7 +52,7 @@ export const resourceOf = async (
   const res = await fetcher(new URL(at, upstream), init).catch(() => undefined);
   if (res?.status === 404) return null;
   if (!res?.ok) return undefined;
-  return (await res.json().catch(() => undefined)) as Doc | undefined;
+  return (await jsonOf(res).catch(() => undefined)) as Doc | undefined;
 };
 
 const unionOf = (docs: Doc[], key: (typeof KEYS)[number]) => [

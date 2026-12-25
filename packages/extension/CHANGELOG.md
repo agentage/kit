@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.17
+
+- The events, ports and run store of an agent run are exported for a runner.
+
 ## 0.30.16
 
 - The host can serve one MCP endpoint for many extensions: the internal exports that the app host program uses for `/mcp`.

@@ -28,6 +28,15 @@ const passes = ([name, value]: [string, unknown]) =>
   !name.startsWith('x-agentage-') ||
   (typeof value === 'string' && CLIENT_HEADERS.get(name)?.test(value) === true);
 
+// The x-agentage-* headers a client sent that may go on: the remote api rows send them to core.
+export const clientHeaders = (headers: IncomingHttpHeaders): Record<string, string> =>
+  Object.fromEntries(
+    [...CLIENT_HEADERS.keys()].flatMap((name) => {
+      const value = headers[name];
+      return typeof value === 'string' && passes([name, value]) ? [[name, value]] : [];
+    })
+  );
+
 // What an upstream gets: no hop header, no other client x-agentage-* header, no credential but a PAT.
 export const upstreamHeaders = (headers: IncomingHttpHeaders): IncomingHttpHeaders =>
   Object.fromEntries(Object.entries(withoutCredentials(endToEnd(headers))).filter(passes));

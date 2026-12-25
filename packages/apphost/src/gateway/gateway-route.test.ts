@@ -110,6 +110,13 @@ const scopeSeen = ({ headers }: PartCall) => {
   return (JSON.parse(Buffer.from(payload, 'base64url').toString()) as Json)['scope'];
 };
 
+// A browser client can read the answer and when to come back.
+const READABLE = {
+  'access-control-allow-origin': '*',
+  'access-control-expose-headers': expect.stringContaining('Retry-After'),
+  'retry-after': expect.any(String),
+};
+
 const cut: Part['up']['custom'] = (_req, res) => (res.destroy(), true);
 
 describe('the merged list', () => {
@@ -178,6 +185,29 @@ describe('the merged list', () => {
     const { ask } = await start([alpha]);
     alpha.up.custom = cut;
     expect((await ask('tools/list')).error).toMatchObject({ code: -32603 });
+  });
+});
+
+describe('a rate limit on one source', () => {
+  it('makes the list a 429, never a cut list', async () => {
+    const { send, auth } = await start([...(await pair())], (_input, id) =>
+      id === 'beta' ? 429 : 201
+    );
+    auth.state.retryAfter = '42';
+    const answer = await send('tools/list');
+    expect(answer.status).toBe(429);
+    expect(answer.headers).toMatchObject({ ...READABLE, 'retry-after': '42' });
+    const message = 'Too many sign-in checks. Try again later.';
+    expect(JSON.parse(answer.body)).toMatchObject({ error: { code: 'RATE_LIMITED', message } });
+  });
+
+  it('leaves the others open for a call, and a call to it is not sent', async () => {
+    const [alpha, beta] = await pair();
+    const { ask } = await start([alpha, beta], (_input, id) => (id === 'beta' ? 429 : 201));
+    expect((await ask('tools/call', { name: 'alpha_a' })).result).toMatchObject({ from: 'alpha' });
+    const { result } = await ask('tools/call', { name: 'beta_a' });
+    expect(JSON.stringify(result)).toContain('beta is not available now. The call was not sent.');
+    expect(beta.calls).toEqual([]);
   });
 });
 
@@ -422,7 +452,21 @@ describe('sign-in and transport', () => {
 
   it('answers an outage of auth with a 503, never a 401', async () => {
     const { send } = await start([await partOf('alpha')], () => 503);
-    expect((await send('tools/list')).status).toBe(503);
+    const answer = await send('tools/list');
+    expect(answer.status).toBe(503);
+    expect(answer.headers).toMatchObject(READABLE);
+  });
+
+  it('counts one hit of the address limit for a request, however many sources it asks', async () => {
+    const parts = [...(await pair()), await partOf('delta'), await partOf('gamma')];
+    const { names, send } = await start(parts);
+    const lists: (number | undefined)[] = [];
+    for (let i = 0; i < 30; i++) lists.push((await names(patOf(String(i + 10))))?.length);
+    expect(lists).toEqual(Array(30).fill(8));
+    const late = await send('tools/list', {}, { authorization: `Bearer ${patOf('zz')}` });
+    expect(late.status).toBe(429);
+    expect(late.headers).toMatchObject(READABLE);
+    expect(await names(patOf('10'))).toHaveLength(8);
   });
 
   it('serves the document that the 401 names', async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { fail } from '../envelope/envelope.js';
 import { recordedLog } from '../test-support/http.js';
 import { createGatewayHandler, type GatewayHandlerOptions } from './gateway-handler.js';
 
@@ -141,6 +142,39 @@ describe('gateway handler, tools/list', () => {
       _meta: SERVER_INFO,
     });
     expect(list.mock.lastCall?.[0].headers.get('authorization')).toBe('Bearer t');
+  });
+});
+
+describe('gateway handler, a rate limited list', () => {
+  const text = 'Too many sign-in checks. Try again later.';
+  const list = () => Promise.reject(fail('RATE_LIMITED', text));
+
+  it.each(ERAS)('rejects with the failure of the callback and logs no error: %s', async (era) => {
+    const { handler, lines } = gateway({ list });
+    await expect(handler(requestOf(era, 'tools/list'))).rejects.toMatchObject({ status: 429 });
+    expect(lines.filter(({ level }) => level === 'error')).toEqual([]);
+  });
+
+  it('is an error of its own message in a batch with a call: the call ran', async () => {
+    const { handler, call } = gateway({ list });
+    const body = JSON.stringify([
+      { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: CALL },
+    ]);
+    const res = await handler(requestOf('2025-11-25', '', {}, { body }));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain(text);
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(ERAS)('ends when the client goes away before the list is read: %s', async (era) => {
+    const gone = new AbortController();
+    const slow = () => new Promise<never>((_resolve, reject) => setTimeout(reject, 50));
+    const { handler, lines } = gateway({ list: slow });
+    const answer = handler(requestOf(era, 'tools/list', {}, { signal: gone.signal }));
+    setTimeout(() => gone.abort(), 10);
+    await expect(answer).resolves.toBeInstanceOf(Response);
+    expect(lines.filter(({ level }) => level === 'error')).toEqual([]);
   });
 });
 

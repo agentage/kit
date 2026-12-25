@@ -1,5 +1,5 @@
 import { type GatewayHandlerOptions, type GatewayListedTool } from '@agentage/extension/internal';
-import { type GatewayCaller } from './caller.js';
+import { type GatewayCaller, isLimit } from './caller.js';
 import { isVisible, type ViewDeps, type Visibility, viewOf } from './caller-view.js';
 import { GATEWAY_LIMITS } from './limits.js';
 import { type PartFailureKind } from './part-answer.js';
@@ -16,8 +16,10 @@ export interface GatewayDeps extends ViewDeps {
 }
 
 // no_access: auth gives this caller no token of the source.
-type Miss = 'no_access' | 'no_token' | 'not_served' | PartFailureKind | 'rpc_error';
-type Missed = { ok: false; id: string; miss: Miss };
+type Miss =
+  'no_access' | 'no_token' | 'rate_limited' | 'not_served' | PartFailureKind | 'rpc_error';
+// limit: why there is no token now, as the client gets it.
+type Missed = { ok: false; id: string; miss: Miss; limit?: unknown };
 type Opened = { ok: true; id: string; target: PartTarget; token: string };
 type Source = (Opened & { tools: GatewayListedTool[] }) | Missed;
 type Result = Record<string, unknown>;
@@ -58,13 +60,20 @@ export const openSource = async (
 ): Promise<Opened | Missed> => {
   const target = deps.targetOf(id);
   if (!target) return missed(deps, id, 'not_served');
-  const token = await caller.tokenOf(id).catch(() => null);
+  let limit: unknown;
+  const token = await caller.tokenOf(id).catch((err: unknown) => {
+    if (isLimit(err)) limit = err;
+    return null;
+  });
+  if (limit) return { ...missed(deps, id, 'rate_limited'), limit };
   if (!token) return missed(deps, id, token === null ? 'no_token' : 'no_access');
   return { ok: true, id, target, token };
 };
 
 const sourceOf = async (deps: GatewayDeps, caller: GatewayCaller, id: string): Promise<Source> => {
   const opened = await openSource(deps, caller, id);
+  // Left out, it would make a cut list that looks complete.
+  if (!opened.ok && opened.limit) throw opened.limit;
   if (!opened.ok) return opened;
   const answer = await readTools(deps, caller, opened.target, opened.token);
   if (!answer.ok) return missed(deps, id, answer.kind);

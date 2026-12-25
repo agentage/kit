@@ -34,10 +34,13 @@ export interface AgentsPort {
   find(ref: AgentRef): Promise<{ cite?: boolean }>;
 }
 
+// An ended run is read from the store of its caller, so this needs only the live ones.
+export type LiveRunner = Pick<AgentRunner, 'handle' | 'subscribe'>;
+
 export interface AgentRoutesDeps<Caller> {
   agents: AgentsPort;
-  // Gives the events and the handle of a run, only after `runsOf` gave its record.
-  runner: AgentRunner;
+  // Gives the live events and the handle of a run, only after `runsOf` gave its record.
+  runner: LiveRunner;
   engine(): Promise<EngineState>;
   // Names the caller of a request, or throws the refusal of one it does not know.
   callerOf(req: Request): Caller;
@@ -52,7 +55,7 @@ export interface AgentRoutesDeps<Caller> {
 }
 
 export interface RunsOfRequest {
-  runner: AgentRunner;
+  runner: LiveRunner;
   // The runs that the caller of the request may read.
   readsOf(req: Request): RunReads;
 }

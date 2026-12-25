@@ -1,6 +1,7 @@
 import { type Response } from 'express';
 import { isFinalEvent, type RunEvent } from './run-event.schema.js';
-import { type AgentRunner } from './runner.types.js';
+import { type LiveRunner } from './agent-routes.types.js';
+import { type RunStore } from './runner.types.js';
 
 const HEARTBEAT_MS = 25_000;
 
@@ -9,7 +10,7 @@ const frameOf = (event: RunEvent): string =>
 
 // The events of a run after `after`, up to its final one; a client that leaves does not cancel it.
 export const streamRun = async (
-  runner: AgentRunner,
+  { runner, store }: { runner: LiveRunner; store: RunStore },
   run: string,
   res: Response,
   after = 0
@@ -27,8 +28,11 @@ export const streamRun = async (
     clearInterval(beat);
     close();
   });
-  const events = await runner.subscribe(run, send, after);
-  close = events.close;
-  if (!events.live && !res.writableEnded) res.end();
+  // No await between the two calls, so a live run cannot end between them.
+  if (runner.handle(run)) close = (await runner.subscribe(run, send, after)).close;
+  else {
+    (await store.read(run))?.events.filter(({ seq }) => seq > after).forEach(send);
+    if (!res.writableEnded) res.end();
+  }
   if (res.destroyed) close();
 };

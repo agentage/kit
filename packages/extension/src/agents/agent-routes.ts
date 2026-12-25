@@ -23,7 +23,13 @@ const listOf =
   };
 
 const startOf =
-  <Caller>({ callerOf, refuseStart, start, runner }: AgentRoutesDeps<Caller>): RequestHandler =>
+  <Caller>({
+    callerOf,
+    refuseStart,
+    start,
+    runner,
+    runsOf,
+  }: AgentRoutesDeps<Caller>): RequestHandler =>
   async (req, res) => {
     const ref = parse(AgentParamsSchema, req.params);
     const { 'idempotency-key': key } = parse(StartHeadersSchema, req.headers);
@@ -32,7 +38,7 @@ const startOf =
     const refusal = await refuseStart?.(ask);
     if (refusal) throw refusedStart(refusal);
     const run = await start(ask);
-    if (body.stream) return streamRun(runner, run.id, res);
+    if (body.stream) return streamRun({ runner, ...runsOf(ask.caller) }, run.id, res);
     res.status(201).json(ok(run));
   };
 

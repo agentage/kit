@@ -1,0 +1,73 @@
+import { fail } from '../envelope/envelope.js';
+import { type StartAsk, type StartedRun } from './agent-routes.types.js';
+import { noteOf } from './agent-run-rows.js';
+import { type AgentRuns, type AgentRunsDeps } from './agent-runs.types.js';
+import { liveRuns } from './live-runs.js';
+import { recentKeys } from './recent-keys.js';
+import { newRunId } from './runner.js';
+
+const nameOf = ({ ref }: Pick<StartAsk<unknown>, 'ref'>): string => `${ref.id}/${ref.name}`;
+
+// All that the host is asked for before a run has an id.
+const prepare = async <Caller>(deps: AgentRunsDeps<Caller>, ask: StartAsk<Caller>) => {
+  const { body, caller } = ask;
+  const { input, session = null } = body;
+  const agent = await deps.agentOf(ask.ref, caller);
+  const { engine, model } = await deps.engineOf(agent, caller);
+  const tools = await deps.toolsOf(agent, caller);
+  const past = deps.historyOf?.(caller);
+  const of = { session, agent: nameOf(ask), provider: model.provider };
+  const history = (await past?.turnsOf(of)) ?? [];
+  const own = { agent, input, ...(session && { session }), tools, model, history };
+  return { engine, past, own, agent, session };
+};
+
+// Turns the start of a request into a run that goes on by itself, with its record in the store.
+export const createAgentRuns = <Caller>(deps: AgentRunsDeps<Caller>): AgentRuns<Caller> => {
+  const { where, log } = deps;
+  const live = liveRuns();
+  const once = recentKeys<Omit<StartedRun, 'status'>>();
+  let stopped = false;
+
+  const assertOpen = (): void => {
+    deps.assertOpen?.();
+    if (stopped) throw fail('UNAVAILABLE', 'the service stops', { retryAfter: 5 });
+  };
+
+  const begin = async (ask: StartAsk<Caller>) => {
+    const { body, caller } = ask;
+    const { engine, past, own, agent, session } = await prepare(deps, ask);
+    assertOpen();
+    const id = newRunId();
+    const { store, notes } = deps.runsOf(caller);
+    const most = deps.maxSeconds?.(agent, caller) ?? Infinity;
+    const limits = { ...agent.limits, seconds: Math.min(agent.limits.seconds, most) };
+    const spec = { ...own, limits, workDir: deps.workDirOf(id) };
+    // Before the start: the store writes the note with the first event.
+    notes.set(id, noteOf(body));
+    await live.begin(id, spec, { engine, store, where }).catch((err) => {
+      notes.delete(id);
+      throw err;
+    });
+    await past
+      ?.keep(id, body)
+      .catch((err: Error) => log.warn('a turn was not kept', { reason: err.message }));
+    return { id, agent: nameOf(ask), version: agent.extension.version, session };
+  };
+
+  const start: AgentRuns<Caller>['start'] = async (ask) => {
+    const { key, caller } = ask;
+    const make = () => live.track(begin(ask));
+    const scoped = JSON.stringify([deps.keyScopeOf(caller), nameOf(ask), key]);
+    const { session, ...run } = await (key ? once(scoped, make) : make());
+    const record = await deps.runsOf(caller).store.read(run.id);
+    return { ...run, status: record?.status ?? 'queued', session };
+  };
+
+  const stop = async (): Promise<void> => {
+    stopped = true;
+    await live.stop();
+    await deps.idle?.();
+  };
+  return { runner: live.runner, start, stop };
+};

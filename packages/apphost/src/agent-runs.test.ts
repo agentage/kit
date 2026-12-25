@@ -31,7 +31,9 @@ it('keeps no note of a run that did not start', async () => {
     notes,
   });
   const body = { input: { question: 'ping' }, trigger: 'manual' as const, stream: false };
-  await expect(runs.start({ id: 'all', name: 'ask' }, body)).rejects.toMatchObject({
+  await expect(
+    runs.start({ ref: { id: 'all', name: 'ask' }, body, caller: undefined })
+  ).rejects.toMatchObject({
     reason: 'writes-refused',
   });
   expect(notes.size).toBe(0);

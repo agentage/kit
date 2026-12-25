@@ -78,6 +78,14 @@ describe('the root resource document', () => {
     expect(shyReads).toEqual([]);
   });
 
+  it('a document over 256 KB counts as no answer', async () => {
+    const { probe, fixture, call } = await start();
+    answers(probe, 200, { ...resource(['probe:read']), more: 'x'.repeat(256 * 1024) });
+    answers(fixture, 200, resource(['fixture:read']));
+    const answer = await call(ROOT);
+    expect(JSON.parse(answer.body)).toMatchObject({ scopes_supported: ['fixture:read'] });
+  });
+
   it('a row with no token check adds nothing; no row with one at all is 404', async () => {
     const { probe, fixture, call } = await start();
     answers(probe, 200, resource(['probe:read']));

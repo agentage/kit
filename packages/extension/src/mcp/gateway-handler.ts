@@ -4,11 +4,12 @@ import {
   ProtocolError,
   ProtocolErrorCode,
   readRequestBody,
-  Server,
+  type Server,
   type JSONRPCRequest,
   type ServerContext,
 } from '@modelcontextprotocol/server';
 import { type Log, messageOf } from '../log/log.js';
+import { GatewayServer, invalidParams } from './gateway-server.js';
 import {
   BODY_TOO_LARGE,
   callsIn,
@@ -72,8 +73,6 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const methodNotFound = () =>
   new ProtocolError(ProtocolErrorCode.MethodNotFound, 'Method not found');
 
-const invalidParams = (text: string) => new ProtocolError(ProtocolErrorCode.InvalidParams, text);
-
 const callParams = ({ params }: JSONRPCRequest) => {
   const { name, arguments: args = {} } = (params ?? {}) as Record<string, unknown>;
   if (typeof name === 'string' && isObject(args)) return { name, args };
@@ -116,31 +115,17 @@ const textOf = async ({ instructions, log }: GatewayHandlerOptions, request: Req
   }
 };
 
-// The SDK answers params that fail its schema with -32603 and the text of the validator.
-// The callbacks throw a ProtocolError only, so any other error is a refusal of the params.
-class GatewayServer extends Server {
-  protected override _wrapHandler(...[method, handler]: Parameters<Server['_wrapHandler']>) {
-    const inner = super._wrapHandler(method, handler);
-    return async (...args: Parameters<typeof inner>) => {
-      try {
-        return await inner(...args);
-      } catch (err) {
-        throw err instanceof ProtocolError ? err : invalidParams(`Invalid params for ${method}`);
-      }
-    };
-  }
-}
-
 const serverOf = (
   options: GatewayHandlerOptions,
   request: Request,
   { calls, instructions }: { calls: boolean; instructions: string | undefined }
 ): Server => {
-  const server = new GatewayServer(options.info, {
+  const opening = {
     capabilities: { tools: {} },
     ...(instructions !== undefined && { instructions }),
-    cacheHints: { 'tools/list': { ttlMs: 0, cacheScope: 'private' } },
-  });
+    cacheHints: { 'tools/list': { ttlMs: 0, cacheScope: 'private' as const } },
+  };
+  const server = new GatewayServer(options.info, opening, options.log);
   server.setRequestHandler('tools/list', () => listTools(options, request));
   // A registered tools/call handler gets its result parsed, which drops fields the SDK does not know.
   // Only for a call: with a fallback, the SDK answers an unknown method of 2026 with 200, not 404.

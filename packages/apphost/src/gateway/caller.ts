@@ -3,7 +3,7 @@ import { hashOf } from '../auth-exchange.js';
 import { type CloudRequest } from '../cloud-credentials.js';
 import { claimsOf } from '../cloud-ingest.js';
 import { type CloudSession } from '../cloud-session.js';
-import { bearerAt, refusedWith } from '../cloud-swap.js';
+import { bearerAt, refusedWith, tokenOf as tokenIn } from '../cloud-swap.js';
 
 export interface GatewayCaller {
   // The hash of the credential: what is kept for one caller has it in its key.
@@ -22,20 +22,22 @@ export const callerOf = (
 ): GatewayCaller => {
   const challenge = bearerAt(own, MCP_PATH);
   const { authorization = '' } = req.headers;
+  // The token alone, as the swap reads it: one credential has one key, however its scheme is written.
+  const [token = authorization] = tokenIn(authorization) ?? [];
   let sub: string | undefined;
   const tokenOf = async (id: string) => {
     if (!authorization) throw refusedWith(challenge, 'Missing token');
     try {
       const swapped = await session.forward(req, { id, part: 'mcp' });
-      const token = swapped.authorization?.replace(/^Bearer /, '');
-      const named = claimsOf(token ?? '').sub;
+      const minted = swapped.authorization?.replace(/^Bearer /, '');
+      const named = claimsOf(minted ?? '').sub;
       if (typeof named === 'string') sub ??= named;
-      return token;
+      return minted;
     } catch (err) {
       const { code } = err as { code?: unknown };
       if (code === 'FORBIDDEN') return undefined;
       throw code === 'UNAUTHORIZED' ? refusedWith(challenge) : err;
     }
   };
-  return { key: hashOf({ authorization }), sub: () => sub, tokenOf };
+  return { key: hashOf({ authorization: token }), sub: () => sub, tokenOf };
 };

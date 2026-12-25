@@ -39,6 +39,14 @@ describe('the callbacks of the merged endpoint', () => {
     expect(callTool).toHaveBeenCalledTimes(1);
   });
 
+  it('sends a call with no read of the list, so a slow or failed list does not stop it', async () => {
+    const listTools = vi.fn<PartClient['listTools']>(() => new Promise(() => undefined));
+    const { calls, callTool } = callsWith('timeout', ['alpha'], listTools);
+    await calls.call(REQUEST, 'alpha_a', {}, new AbortController().signal);
+    expect(callTool).toHaveBeenCalledTimes(1);
+    expect(listTools).not.toHaveBeenCalled();
+  });
+
   it('orders the sources by id and keeps the tool order of each one', async () => {
     const listTools: PartClient['listTools'] = async ({ id }) => ({
       ok: true,

@@ -154,13 +154,23 @@ describe('the merged list', () => {
     expect(lines.join('')).toContain('"reason":"unreachable"');
     const { result } = await ask('tools/call', { name: 'beta_a' });
     expect(result).toMatchObject({ isError: true });
-    expect(JSON.stringify(result)).toContain('The call was not sent');
+    expect(JSON.stringify(result)).toContain('beta gave no answer');
     beta.up.custom = works;
     expect(await names()).toEqual(ALL);
     await host?.stop();
     const gamma = await partOf('gamma');
     const next = await start([alpha, gamma], (_input, id) => (id === 'gamma' ? 503 : 201));
     expect(await next.names()).toEqual(['alpha_a', 'alpha_b']);
+    const unsent = await next.ask('tools/call', { name: 'gamma_a' });
+    expect(JSON.stringify(unsent.result)).toContain('The call was not sent');
+  });
+
+  it('is one for a credential, however its scheme is written', async () => {
+    const alpha = await partOf('alpha');
+    const { ask } = await start([alpha]);
+    for (const scheme of ['Bearer', 'bearer', 'BEARER '])
+      await ask('tools/list', {}, { authorization: `${scheme} ${PAT}` });
+    expect(alpha.calls).toHaveLength(1);
   });
 
   it('is an error, not an empty list, when no source answers', async () => {

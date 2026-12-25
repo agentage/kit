@@ -28,6 +28,34 @@ describe('the kept list of one source for one caller', () => {
     expect(await lists('c1', 'alpha', async () => okOf('alpha_a'))).toMatchObject({ ok: true });
   });
 
+  it('drops the oldest lists over the total size, never one that is still read', async () => {
+    const lists = createSourceLists(() => 0, 250);
+    const big = () => vi.fn(async () => okOf(`alpha_${'x'.repeat(50)}`));
+    const [first, second, third] = [big(), big(), big()];
+    let finish = (_answer: PartResult<unknown[]>) => {};
+    const slow = vi.fn(() => new Promise<PartResult<unknown[]>>((resolve) => (finish = resolve)));
+    const waiting = lists('slow', 'alpha', slow);
+    await lists('c1', 'alpha', first);
+    await lists('c2', 'alpha', second);
+    await lists('c3', 'alpha', third);
+    void lists('slow', 'alpha', slow);
+    await lists('c3', 'alpha', third);
+    await lists('c2', 'alpha', second);
+    expect([slow, second, third].map((read) => read.mock.calls.length)).toEqual([1, 1, 1]);
+    await lists('c1', 'alpha', first);
+    expect(first).toHaveBeenCalledTimes(2);
+    finish(okOf('alpha_a'));
+    expect(await waiting).toMatchObject({ ok: true });
+  });
+
+  it('answers a list over the whole size and does not keep it', async () => {
+    const lists = createSourceLists(() => 0, 20);
+    const read = vi.fn(async () => okOf('alpha_a'));
+    for (let i = 0; i < 2; i++)
+      expect(await lists('c1', 'alpha', read)).toMatchObject({ ok: true });
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('drops the oldest list over 1000', async () => {
     const lists = createSourceLists(() => 0);
     const read = vi.fn(async () => okOf('alpha_a'));

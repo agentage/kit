@@ -8,6 +8,7 @@ const JWT = /^[\w-]+\.([\w-]+)\.[\w-]+$/;
 export type Claims = {
   sub?: unknown;
   jti?: unknown;
+  exp?: unknown;
   scope?: unknown;
   via?: unknown;
   act?: unknown;

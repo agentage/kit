@@ -116,13 +116,14 @@ describe('gateway handler, wrong parameters', () => {
     ['2025-11-25', 'tools/list', { cursor: 5 }],
     [MODERN, 'tools/list', { cursor: 5 }],
   ])('answers -32602 with a short text: %s %s %j', async (era, method, params) => {
-    const { handler, list } = gateway();
+    const { handler, list, lines } = gateway();
     const sent = { jsonrpc: '2.0', id: 7, method, ...(params && { params }) };
     const init = era === MODERN ? {} : { body: JSON.stringify(sent) };
     const res = await handler(requestOf(era, method, params, init));
     const error = { code: -32602, message: `Invalid params for ${method}` };
     expect((await messageOf(res))['error']).toEqual(error);
     expect(list).not.toHaveBeenCalled();
+    expect(lines).toMatchObject([{ level: 'warn', method, reason: expect.any(String) }]);
   });
 });
 

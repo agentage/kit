@@ -7,7 +7,7 @@ type Era = '2025-11-25' | '2026-07-28';
 
 const ERAS: Era[] = ['2025-11-25', '2026-07-28'];
 const MODERN = '2026-07-28';
-const INFO = { name: 'agentage', version: '1.2.3', instructions: 'Use the tools.' };
+const INFO = { name: 'agentage', version: '1.2.3' };
 const SERVER_INFO = {
   'io.modelcontextprotocol/serverInfo': { name: 'agentage', version: '1.2.3' },
 };
@@ -33,8 +33,9 @@ const gateway = (over: Partial<GatewayHandlerOptions> = {}) => {
   const { log, lines } = recordedLog();
   const list = vi.fn<GatewayHandlerOptions['list']>(async () => [TOOL]);
   const call = vi.fn<GatewayHandlerOptions['call']>(async () => ({ content: [] }));
-  const handler = createGatewayHandler({ info: INFO, log, list, call, ...over });
-  return { handler, lines, list, call };
+  const instructions = vi.fn(async (): Promise<string | undefined> => 'Use the tools.');
+  const handler = createGatewayHandler({ info: INFO, log, instructions, list, call, ...over });
+  return { handler, lines, instructions, list, call };
 };
 
 const requestOf = (era: Era, method: string, params: Json = {}, init: RequestInit = {}) => {
@@ -81,6 +82,47 @@ describe('gateway handler, the opening of each era', () => {
       instructions: 'Use the tools.',
       _meta: SERVER_INFO,
     });
+  });
+
+  const OPENING: Record<Era, [method: string, params: Json]> = {
+    '2025-11-25': [
+      'initialize',
+      { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: INFO },
+    ],
+    [MODERN]: ['server/discover', {}],
+  };
+  it.each(ERAS)('opens with no instructions when there are none or they fail: %s', async (era) => {
+    const fails = () => Promise.reject(new Error('s3cr3t host'));
+    for (const instructions of [async () => undefined, fails]) {
+      const { handler } = gateway({ instructions });
+      const { result } = await messageOf(await handler(requestOf(era, ...OPENING[era])));
+      expect(result).toMatchObject({ capabilities: { tools: {} } });
+      expect(result).not.toHaveProperty('instructions');
+    }
+  });
+
+  it('asks for the instructions only for an opening message', async () => {
+    const { handler, instructions } = gateway();
+    for (const method of ['ping', 'tools/list'])
+      await (await handler(requestOf('2025-11-25', method))).text();
+    expect(instructions).not.toHaveBeenCalled();
+  });
+});
+
+describe('gateway handler, wrong parameters', () => {
+  it.each<[Era, string, Json | undefined]>([
+    ['2025-11-25', 'initialize', { protocolVersion: 42, capabilities: {}, clientInfo: INFO }],
+    ['2025-11-25', 'initialize', undefined],
+    ['2025-11-25', 'tools/list', { cursor: 5 }],
+    [MODERN, 'tools/list', { cursor: 5 }],
+  ])('answers -32602 with a short text: %s %s %j', async (era, method, params) => {
+    const { handler, list } = gateway();
+    const sent = { jsonrpc: '2.0', id: 7, method, ...(params && { params }) };
+    const init = era === MODERN ? {} : { body: JSON.stringify(sent) };
+    const res = await handler(requestOf(era, method, params, init));
+    const error = { code: -32602, message: `Invalid params for ${method}` };
+    expect((await messageOf(res))['error']).toEqual(error);
+    expect(list).not.toHaveBeenCalled();
   });
 });
 
@@ -153,6 +195,13 @@ describe.each(ERAS)('gateway handler on %s', (era) => {
     const bad = await handler(requestOf(era, 'tools/call', { name: 'a_b', arguments: [1] }));
     expect((await messageOf(bad))['error']).toMatchObject({ code: -32602 });
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it('cuts a long name of an unknown tool in the answer', async () => {
+    const { handler } = gateway({ call: async () => undefined });
+    const res = await handler(requestOf(era, 'tools/call', { name: 'n'.repeat(10_000) }));
+    const message = `Tool ${'n'.repeat(64)} not found`;
+    expect((await messageOf(res))['error']).toEqual({ code: -32602, message });
   });
 
   it('keeps what a callback throws in the log', async () => {

@@ -186,3 +186,25 @@ describe('mcp cookies', () => {
     expect(res.headers.get('set-cookie')).toBeNull();
   });
 });
+
+it('refuses a batch of more than 8 tool calls before any of them runs', async () => {
+  const s = await app('open');
+  const batchOf = (n: number) =>
+    Array.from({ length: n }, (_, id) => ({
+      jsonrpc: '2.0',
+      id,
+      method: 'tools/call',
+      params: { name: 'probe_echo', arguments: {} },
+    }));
+  const refused = await post(s.url, batchOf(9));
+  expect([refused.status, await refused.json()]).toEqual([
+    400,
+    {
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32600, message: 'Too many tools/call messages in one batch' },
+    },
+  ]);
+  const taken = await post(s.url, batchOf(8));
+  expect([taken.status, (await taken.text()).match(/"result"/g)?.length]).toEqual([200, 8]);
+});

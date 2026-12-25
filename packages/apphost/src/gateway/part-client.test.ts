@@ -64,6 +64,7 @@ describe('the client against the real part of the kit', () => {
         log: createLog({ extension: 'alpha', part: 'mcp' }, () => undefined),
         tools,
         listing: 'token',
+        instructions: 'Use alpha.',
         paths: ['/mcp/alpha'],
         tokenCheck: async (authorization) => {
           if (authorization === 'Bearer good') return { sub: 'usr_1', scopes: ['alpha:read'] };
@@ -79,6 +80,15 @@ describe('the client against the real part of the kit', () => {
     const tools = (listed.ok ? listed.value : []) as { name: string; inputSchema: unknown }[];
     expect(tools.map((t) => t.name)).toEqual(['alpha_echo', 'alpha_broken']);
     expect(tools[0]?.inputSchema).toMatchObject({ required: ['msg'] });
+  });
+
+  it('reads the instructions; a part with none gives an empty text', async () => {
+    expect(await client.instructionsOf(await start(), 'good')).toEqual({
+      ok: true,
+      value: 'Use alpha.',
+    });
+    const none = await fake(sends(200, 'application/json', answer({ result: { x: 1 } })));
+    expect(await client.instructionsOf(none.target, 'tok')).toEqual({ ok: true, value: '' });
   });
 
   it('gives the result of a call, also a failed one', async () => {

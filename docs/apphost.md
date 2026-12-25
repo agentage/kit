@@ -122,6 +122,9 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
 - `POST` needs an `Authorization` header; a cookie is no credential here. None, or one that auth refuses, is a 401. Its `WWW-Authenticate` names `/.well-known/oauth-protected-resource/mcp`, which the router serves.
 - Each source gets only auth's 5 minute token of its own id, never the credential of the client. The router builds the headers to a source from zero.
 - `tools/list` merges the lists of the sources. A source that auth refuses for this caller, or that does not answer in 30 s, is left out. When no source answers, the list is an error.
+- `initialize` and `server/discover` give the instructions of the sources that are on for the caller, each under a `# <id>` line, in the order of the ids.
+  - The router reads them with an `initialize` to each source (3 s at most) and keeps them as it keeps a list. A source with none, or with no answer, adds nothing.
+  - The limit is 8,000 characters in total. A source that goes over it is left out whole, with a warn line `mcp instructions left out`.
 - Each source gives only the tools that the token may call ([parts.md](parts.md) "Write the parts"), so a read token sees no write tool.
 - The router keeps the list of one source for one caller for at most 30 s. The key has the hash of the credential. No other caller gets that list.
 - `view` names a row with a public `api` part that decides what a caller sees. The router asks `GET /api/{view}/gateway/view` with auth's token of that row for the caller. The body is `{ "success": true, "data": { "sources": { "<id>": { "on": true, "hiddenTools": ["<tool>"] } } } }`.
@@ -133,7 +136,8 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
 - `tools/call` goes to the source of the tool, one time, with a limit of 120 s and an answer of at most 4 MB. A failure is a result with `isError`.
   - With no kept list of that source, the router reads the list first (30 s at most). When that read fails, the call is not sent and the result says so.
   - A call to a tool that the source left off the list goes to the source too, which refuses it or answers that it is unknown.
-- A body over 1 MB is a 413. A batch with more than 8 calls is a 400.
+  - When the source refuses the token for its scope, the result names it: `This token cannot call memory_write: it needs memory:write.`
+- A body over 1 MB is a 413. A batch with more than 8 calls is a 400, as at `/mcp/{id}`. Wrong `params` are a -32602 with the name of the method only.
 - Log: one event `mcp.gateway.call` per call, with the tool, the subject, the source, the outcome, the duration and the sizes. It has no arguments and no token.
 
 ### Another address of an MCP part (`aliases`)

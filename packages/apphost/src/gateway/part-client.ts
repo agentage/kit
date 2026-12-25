@@ -1,6 +1,7 @@
 import { type IncomingMessage } from 'node:http';
 import { AGCID_HEADER } from '@agentage/extension/contracts';
 import { mcpPathOf } from '@agentage/extension/internal';
+import { PROGRAM_VERSION } from '../program-version.js';
 import { targetOf } from '../proxy.js';
 import { GATEWAY_LIMITS } from './limits.js';
 import {
@@ -18,7 +19,8 @@ export interface PartTarget {
 }
 
 export type PartFailure =
-  { ok: false; kind: PartFailureKind } | { ok: false; kind: 'rpc_error'; error: PartRpcError };
+  | { ok: false; kind: PartFailureKind; scope?: string }
+  | { ok: false; kind: 'rpc_error'; error: PartRpcError };
 
 export type PartResult<T> = { ok: true; value: T } | PartFailure;
 
@@ -32,6 +34,8 @@ export interface PartClientOptions {
 export interface PartClient {
   // The tools as the part listed them, not checked yet (checkTools does).
   listTools(target: PartTarget, token: string): Promise<PartResult<unknown[]>>;
+  // What the part tells a model when a client opens it; '': nothing.
+  instructionsOf(target: PartTarget, token: string): Promise<PartResult<string>>;
   callTool(
     target: PartTarget,
     token: string,
@@ -56,13 +60,20 @@ export const partTargetAt = (id: string, upstream: string): PartTarget => ({
   url: new URL(mcpPathOf(id), upstream).href,
 });
 
+const PROTOCOL = '2025-11-25';
+const OPENING = {
+  protocolVersion: PROTOCOL,
+  capabilities: {},
+  clientInfo: { name: 'agentage', version: PROGRAM_VERSION },
+};
+
 const headersOf = (token: string, body: string, agcid: string | undefined) => ({
   authorization: `Bearer ${token}`,
   accept: 'application/json, text/event-stream',
   'accept-encoding': 'identity',
   'content-type': 'application/json',
   'content-length': Buffer.byteLength(body),
-  'mcp-protocol-version': '2025-11-25',
+  'mcp-protocol-version': PROTOCOL,
   ...(agcid !== undefined && { [AGCID_HEADER]: agcid }),
 });
 
@@ -87,7 +98,9 @@ const post = (
 const failureOf = (err: unknown, ask: Ask, deadline: AbortSignal): PartFailure => {
   if (ask.signal?.aborted) return { ok: false, kind: 'aborted' };
   if (deadline.aborted) return { ok: false, kind: 'timeout' };
-  return { ok: false, kind: err instanceof PartError ? err.kind : 'unreachable' };
+  if (!(err instanceof PartError)) return { ok: false, kind: 'unreachable' };
+  const { kind, scope } = err;
+  return { ok: false, kind, ...(scope !== undefined && { scope }) };
 };
 
 const exchange = async (
@@ -118,6 +131,14 @@ export const createPartClient = (options: PartClientOptions = {}): PartClient =>
       if (!answer.ok) return answer;
       const { tools } = answer.value;
       return Array.isArray(tools) ? { ok: true, value: tools } : { ok: false, kind: 'bad_answer' };
+    },
+    instructionsOf: async (target, token) => {
+      const ms = GATEWAY_LIMITS.instructionsMs;
+      const ask = { target, token, method: 'initialize', params: OPENING, ms };
+      const answer = await exchange(ask, options);
+      if (!answer.ok) return answer;
+      const { instructions } = answer.value;
+      return { ok: true, value: typeof instructions === 'string' ? instructions : '' };
     },
     callTool: (target, token, name, args, signal) => {
       const params = { name, arguments: args };

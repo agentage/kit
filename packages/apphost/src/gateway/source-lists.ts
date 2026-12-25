@@ -4,21 +4,27 @@ import { type PartResult } from './part-client.js';
 
 const MAX_KEPT = 1000;
 
-interface Kept {
+interface Kept<T> {
   until: number;
-  tools: Promise<PartResult<CheckedTools>>;
+  answer: Promise<PartResult<T>>;
 }
 
 // caller: the hash of a credential. read: asks the part with the token of that caller.
+export type KeptAnswers<T> = (
+  caller: string,
+  id: string,
+  read: () => Promise<PartResult<T>>
+) => Promise<PartResult<T>>;
+
 export type SourceLists = (
   caller: string,
   id: string,
   read: () => Promise<PartResult<unknown[]>>
 ) => Promise<PartResult<CheckedTools>>;
 
-// The list of one source for one caller, kept listMs; a failed read is not kept.
-export const createSourceLists = (now = Date.now): SourceLists => {
-  const kept = new Map<string, Kept>();
+// The answer of one source for one caller, kept listMs; a failed read is not kept.
+export const createKeptAnswers = <T>(now = Date.now): KeptAnswers<T> => {
+  const kept = new Map<string, Kept<T>>();
   // The oldest entry is first, as each one lives equally long.
   const makeRoom = () => {
     for (const [key, { until }] of kept) {
@@ -29,17 +35,25 @@ export const createSourceLists = (now = Date.now): SourceLists => {
   return (caller, id, read) => {
     const key = `${caller}:${id}`;
     const hit = kept.get(key);
-    if (hit && hit.until > now()) return hit.tools;
-    const ask = async (): Promise<PartResult<CheckedTools>> => {
+    if (hit && hit.until > now()) return hit.answer;
+    const ask = async (): Promise<PartResult<T>> => {
       const answer = await read();
-      if (answer.ok) return { ok: true, value: checkTools(id, answer.value) };
-      if (kept.get(key) === entry) kept.delete(key);
+      if (!answer.ok && kept.get(key) === entry) kept.delete(key);
       return answer;
     };
     kept.delete(key);
     makeRoom();
-    const entry: Kept = { until: now() + GATEWAY_LIMITS.listMs, tools: ask() };
+    const entry: Kept<T> = { until: now() + GATEWAY_LIMITS.listMs, answer: ask() };
     kept.set(key, entry);
-    return entry.tools;
+    return entry.answer;
   };
+};
+
+export const createSourceLists = (now = Date.now): SourceLists => {
+  const kept = createKeptAnswers<CheckedTools>(now);
+  return (caller, id, read) =>
+    kept(caller, id, async () => {
+      const answer = await read();
+      return answer.ok ? { ok: true, value: checkTools(id, answer.value) } : answer;
+    });
 };

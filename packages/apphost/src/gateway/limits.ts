@@ -4,6 +4,10 @@ export const GATEWAY_LIMITS = {
   nameChars: 64,
   listMs: 30_000,
   callMs: 120_000,
+  // Of the read of the instructions of one source.
+  instructionsMs: 3_000,
+  // Of the joined instructions of all sources.
+  instructionsChars: 8_000,
   viewMs: 3_000,
   viewKeepMs: 30_000,
   viewRetryMs: 5_000,

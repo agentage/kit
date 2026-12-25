@@ -20,9 +20,10 @@ import { partRoute } from '../route-of.js';
 import { callerOf } from './caller.js';
 import { createCallerViews } from './caller-view.js';
 import { type GatewayDeps, gatewayCalls } from './gateway-calls.js';
+import { instructionsFor } from './gateway-instructions.js';
 import { GATEWAY_LIMITS } from './limits.js';
 import { createPartClient, partTargetAt } from './part-client.js';
-import { createSourceLists } from './source-lists.js';
+import { createKeptAnswers, createSourceLists } from './source-lists.js';
 
 const INFO = { name: 'agentage', version: PROGRAM_VERSION };
 
@@ -81,6 +82,7 @@ const webRequestOf = (req: HostRequest, signal: AbortSignal): Request => {
 const depsOf = ({ gateway, remote, discovery, log }: GatewayRouteOptions) => {
   const { sources, view: id, known } = gateway;
   const lists = createSourceLists();
+  const texts = createKeptAnswers<string>();
   const views = createCallerViews();
   const upstreamOf = (part: 'api' | 'mcp', of: string) =>
     partRoute(discovery.current().routes, of, part, 'public')?.upstream;
@@ -99,7 +101,8 @@ const depsOf = ({ gateway, remote, discovery, log }: GatewayRouteOptions) => {
   };
   return (agcid?: string): GatewayDeps => {
     const view = id === undefined ? undefined : viewSourceOf(id, agcid);
-    return { log, sources, view, targetOf, lists, client: createPartClient({ agcid }) };
+    const client = createPartClient({ agcid });
+    return { log, sources, view, targetOf, lists, texts, client };
   };
 };
 
@@ -116,8 +119,13 @@ export const gatewayRoute = (o: GatewayRouteOptions): RequestHandler => {
     const caller = callerOf(o.session, origin, req);
     // One source is enough: auth checks the credential first, then what it opens.
     if (req.method === 'POST') await caller.tokenOf(o.gateway.sources[0] ?? '');
-    const calls = gatewayCalls(depsFor(res.locals['agcid'] as string | undefined), caller);
-    const handler = createGatewayHandler({ info: INFO, log: o.log, ...calls });
+    const deps = depsFor(res.locals['agcid'] as string | undefined);
+    const handler = createGatewayHandler({
+      info: INFO,
+      log: o.log,
+      instructions: () => instructionsFor(deps, caller),
+      ...gatewayCalls(deps, caller),
+    });
     const answer = await handler(webRequestOf(req, gone.signal));
     // A refused body is not read to its end, so the connection cannot take another request.
     if (!req.complete) res.set('Connection', 'close');

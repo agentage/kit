@@ -50,11 +50,14 @@ const sdkProblem = async (load: LoadSdk): Promise<string | undefined> => {
   }
 };
 
-const engineOf = ({ env, tools, load }: HostEngineDeps, { provider, problem }: EngineSetting) => {
+const engineOf = (
+  { env, tools, log, load }: HostEngineDeps,
+  { provider, problem }: EngineSetting
+) => {
   if (problem !== undefined) return { engine: NO_ENGINE, problem: async () => problem };
   if (provider === 'fake')
     return { engine: fakeEngine(env, tools), problem: async () => undefined };
-  return { engine: createCopilotEngine({ env, load }), problem: () => sdkProblem(load) };
+  return { engine: createCopilotEngine({ env, load, log }), problem: () => sdkProblem(load) };
 };
 
 // A bad setting costs the runs, never the daemon.

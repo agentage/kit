@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
   type AgentEngine,
   type EngineEvent,
@@ -7,8 +8,15 @@ import {
   type RunSpec,
   type Turn,
 } from '@agentage/extension/agents';
+import { type Log } from '@agentage/extension/internal';
 import { COPILOT_START, mapCopilotEvent } from './copilot-events.js';
-import { failureText, secretsOf, thrownFailure } from './copilot-failure.js';
+import {
+  type CopilotFailure,
+  failureText,
+  isAccountMissed,
+  secretsOf,
+  thrownFailure,
+} from './copilot-failure.js';
 import { copilotOptionsOf, type Env } from './copilot-options.js';
 import { loadSdk, type LoadSdk } from './copilot-sdk.js';
 import { type CopilotClient, type ImportedMessage } from './copilot-sdk.types.js';
@@ -17,11 +25,22 @@ import { questionOf } from './run-history.js';
 const STOP_MS = 5_000;
 // The runner ends a run at its limit; the wait of the SDK must not end before it.
 const MARGIN_MS = 10_000;
+const RETRY_MS = 3_000;
 
 export interface CopilotEngineOptions {
   // Gives the SDK module; by default the package that is installed next to the app host.
   load?: LoadSdk;
   env?: Env;
+  // The wait before the one new start of a run whose child found no account.
+  retryMs?: number;
+  log?: Pick<Log, 'warn'>;
+}
+
+interface RunSetup {
+  open: () => CopilotClient;
+  env: Env;
+  retryMs: number;
+  log?: Pick<Log, 'warn'>;
 }
 
 const stopClient = async (client: CopilotClient): Promise<void> => {
@@ -46,18 +65,23 @@ class CopilotRun implements RunHandle {
   readonly done = this.#result.promise;
   readonly stopped = this.#gone.promise;
   #state = COPILOT_START;
+  readonly #cancelled = new AbortController();
+  #client: CopilotClient;
   #stopping?: Promise<void>;
 
   constructor(
-    private readonly client: CopilotClient,
+    private readonly setup: RunSetup,
     private readonly spec: RunSpec,
-    private readonly env: Env,
     private readonly emit: (event: EngineEvent) => void
-  ) {}
+  ) {
+    this.#client = setup.open();
+  }
 
   async cancel(): Promise<void> {
     this.#result.resolve({ status: 'cancelled', usage: this.#state.usage });
+    this.#cancelled.abort();
     await this.#stop();
+    this.#gone.resolve();
   }
 
   // Every built-in tool is off and the allow list decides each permission, so no run ever asks.
@@ -67,19 +91,52 @@ class CopilotRun implements RunHandle {
 
   // The child is gone before the result, so the caller can remove the work folder.
   async drive(config: object): Promise<void> {
+    let failure = await this.#attempt(config);
+    if (this.#canRetry(failure) && (await this.#waited()))
+      failure = await this.#again(config).catch(thrownFailure);
+    this.#gone.resolve();
+    const { output, error, usage } = this.#state;
+    if (!failure) return this.#result.resolve({ status: 'completed', output, usage });
+    const secrets = secretsOf(this.spec, this.setup.env);
+    const message = failureText(failure, { signIn: this.#signIn(), secrets });
+    this.#result.resolve({ status: 'failed', error: error ? 'model' : 'engine', message, usage });
+  }
+
+  #signIn(): boolean {
+    return this.spec.model.provider === 'copilot';
+  }
+
+  async #attempt(config: object): Promise<CopilotFailure | undefined> {
     const thrown = await this.#send(config).catch(thrownFailure);
     await this.#stop();
-    const { output, error, usage } = this.#state;
-    const failure = error ?? thrown;
-    if (!failure) return this.#result.resolve({ status: 'completed', output, usage });
-    const signIn = this.spec.model.provider === 'copilot';
-    const message = failureText(failure, { signIn, secrets: secretsOf(this.spec, this.env) });
-    this.#result.resolve({ status: 'failed', error: error ? 'model' : 'engine', message, usage });
+    return this.#state.error ?? thrown;
+  }
+
+  // With a turn, a model or a tool may have run, and a new start would run it twice.
+  #canRetry(failure?: CopilotFailure): boolean {
+    const early = this.#signIn() && this.#state.usage.turns === 0;
+    return early && failure !== undefined && isAccountMissed(failure);
+  }
+
+  #waited(): Promise<boolean> {
+    const { signal } = this.#cancelled;
+    const agent = this.spec.agent.name;
+    if (!signal.aborted)
+      this.setup.log?.warn('the account lookup failed once; trying again', { agent });
+    return sleep(this.setup.retryMs, true, { signal }).catch(() => false);
+  }
+
+  // A session keeps the account of its start, so the lookup needs a new child.
+  async #again(config: object): Promise<CopilotFailure | undefined> {
+    this.#state = COPILOT_START;
+    this.#client = this.setup.open();
+    this.#stopping = undefined;
+    return this.#attempt(config);
   }
 
   async #send(config: object): Promise<undefined> {
     const { input, limits, history = [] } = this.spec;
-    const session = await this.client.createSession(config);
+    const session = await this.#client.createSession(config);
     // Before the listener: the runtime sends an event for each imported message.
     if (history.length > 0)
       await session.rpc.history.importConversation({ events: importedOf(history) });
@@ -93,19 +150,24 @@ class CopilotRun implements RunHandle {
   }
 
   #stop(): Promise<void> {
-    return (this.#stopping ??= stopClient(this.client).then(this.#gone.resolve));
+    return (this.#stopping ??= stopClient(this.#client));
   }
 }
 
 // The checks reject `start`; a failure after that is the result of the run.
-export const createCopilotEngine = ({ load, env }: CopilotEngineOptions = {}): AgentEngine => ({
+export const createCopilotEngine = ({
+  load,
+  env,
+  retryMs = RETRY_MS,
+  log,
+}: CopilotEngineOptions = {}): AgentEngine => ({
   start: async (spec, emit) => {
     const from = env ?? process.env;
     const { client, runtime, session } = copilotOptionsOf(spec, from);
     const { CopilotClient, RuntimeConnection } = await loadSdk(load);
-    const connection = RuntimeConnection.forSpawnedStdio(runtime);
-    const child = new CopilotClient({ ...client, runtime: connection });
-    const run = new CopilotRun(child, spec, from, emit);
+    const open = () =>
+      new CopilotClient({ ...client, runtime: RuntimeConnection.forSpawnedStdio(runtime) });
+    const run = new CopilotRun({ open, env: from, retryMs, log }, spec, emit);
     void run.drive(session);
     return run;
   },

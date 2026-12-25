@@ -21,6 +21,7 @@ export {
 export { actorClient, type ActorClient, type Grant } from '../auth/actor-client.js';
 export { actorTokens, RENEW_MS } from '../auth/actor-tokens.js';
 export { ACTOR_ENV, actorFromEnv, runAsOf, type ActorSource, type RunAs } from '../auth/run-as.js';
+export { createRevokedList, REVOKED_POLL_MS } from '../auth/revoked.js';
 export { rank } from '../auth/token-check.js';
 export { remoteKeys } from '../auth/verify-token.js';
 export { type ApiContext } from '../api/routes.js';

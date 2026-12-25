@@ -1,6 +1,12 @@
 import { type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
-import { closeNow, createLog, type Log, listen } from '@agentage/extension/internal';
+import {
+  closeNow,
+  createLog,
+  createRevokedList,
+  type Log,
+  listen,
+} from '@agentage/extension/internal';
 import { cloudApp } from './cloud-app.js';
 import { ROUTER_PART } from './cloud-health.js';
 import { type Drain, drainOf } from './cloud-drain.js';
@@ -12,7 +18,7 @@ import { type ServiceIngest } from './cloud-ingest.js';
 import { remoteOf } from './cloud-remote.js';
 import { gatewayOf } from './gateway/gateway-route.js';
 import { createCloudSession } from './cloud-session.js';
-import { createRevokedList } from './revoked-list.js';
+import { pollRevoked } from './revoked-list.js';
 import { carriedShellDir } from './shell-package.js';
 import { entriesOf, startRuns } from './cloud-run.js';
 import { HEARTBEAT_MS, shellEvents } from './shell-events.js';
@@ -116,9 +122,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   };
   const { issuer, own, local, exchangeAll, exchangeBudget, routerKey } = env;
   const fetcher = o.fetcher && { fetcher: o.fetcher };
-  const every = o.revokedEveryMs !== undefined && { everyMs: o.revokedEveryMs };
-  const revoked =
-    issuer === null ? undefined : createRevokedList({ issuer, log, ...fetcher, ...every });
+  const revoked = issuer === null ? undefined : createRevokedList(issuer, log, Date.now, o.fetcher);
   const session = createCloudSession({
     issuer,
     own,
@@ -179,10 +183,10 @@ export const startCloudHost = async (
   const { discovery, revoked } = parts;
   // The first read runs beside the start: /health never waits for an upstream.
   void discovery.start();
-  revoked?.start();
+  const stopPoll = revoked && pollRevoked(revoked, o.revokedEveryMs);
   stop = stopperOf(server, stopRuns, () => {
     discovery.stop();
-    revoked?.stop();
+    stopPoll?.();
   });
   const port = (server.address() as AddressInfo).port;
   return { port, stop, refresh: discovery.refresh, draining, drain };

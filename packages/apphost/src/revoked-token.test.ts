@@ -149,7 +149,9 @@ describe('what the list does not change', () => {
     const { lines, all, polled } = await start();
     await polled(null);
     expect(await all('/mcp')).toEqual([OK, OK, OK]);
-    expect(lines.some((line) => line.includes('revoked list not read'))).toBe(true);
+    // The reader tries again after 1 s, then it warns.
+    const warned = () => lines.some((line) => line.includes('revoked list not read'));
+    await vi.waitFor(() => expect(warned()).toBe(true), 10_000);
   });
 
   it('a list that cannot be read any more: the last one holds', async () => {

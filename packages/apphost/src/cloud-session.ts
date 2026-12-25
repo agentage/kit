@@ -16,6 +16,7 @@ import { issuerOf } from './cloud-env.js';
 import { createCloudSignOut } from './cloud-sign-out.js';
 import { type ServiceIngest } from './cloud-ingest.js';
 import { createSwap, mintedLog, type Swap } from './cloud-swap.js';
+import { refusingRevoked, type RevokedList } from './revoked-list.js';
 import { type Session, sessionOf, type SignInSource } from './session.js';
 
 export const CLOUD_SIGN_OUT = '/shell/sign-out';
@@ -40,6 +41,8 @@ export interface CloudSessionOptions {
   adminRows?: ReadonlySet<string>;
   // The installation key `accepts`: ids whose /api and /mcp take an exchange token of that id as sent.
   accepts?: ReadonlySet<string>;
+  // The ids of revoked tokens (revoked-list.ts); none: a used token holds until its exchange token ends.
+  revoked?: Pick<RevokedList, 'has'>;
   log?: Log;
 }
 
@@ -75,8 +78,9 @@ const authOf = (issuer: string | null, o: CloudSessionOptions) => {
     minted: mintedLog(o.log),
     budget: createBudget(o.exchangeBudget),
   };
+  const exchange = createExchange({ ...options, ...all, ...keyed });
   return {
-    exchange: createExchange({ ...options, ...all, ...keyed }),
+    exchange: o.revoked ? refusingRevoked(exchange, o.revoked) : exchange,
     identity: createIdentityRead(options),
   };
 };

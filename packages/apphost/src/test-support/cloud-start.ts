@@ -6,6 +6,7 @@ import { type CloudHost, type CloudHostOptions, startCloudHost } from '../cloud-
 import { PROGRAM_VERSION } from '../program-version.js';
 import { SHELL_PACKAGE } from '../shell-package.js';
 import { OWN, OWN_HOST, quietLog } from './cloud-upstream.js';
+import { REVOKED_READ, revokedAnswer } from './exchange-auth.js';
 
 export * from './cloud-upstream.js';
 
@@ -87,6 +88,10 @@ export interface Started extends CloudHost {
   call: (path: string, o?: Parameters<typeof callAt>[2]) => Promise<Answer>;
 }
 
+// With no fake auth of the test: the poll of the revoked list must not reach a real issuer.
+const listFetcher: typeof fetch = async (input, init) =>
+  String(input).endsWith(REVOKED_READ) ? revokedAnswer([]) : fetch(input, init);
+
 // A cloud host on port 0 that read every document once; options as the cloud entry takes them.
 export const startCloud = async (
   env: NodeJS.ProcessEnv,
@@ -94,7 +99,12 @@ export const startCloud = async (
 ): Promise<Started> => {
   // Every upstream here answers: a long read bound only keeps a loaded machine from missing one.
   const discovery = { readMs: 10_000, everyMs: 60_000, ...options.discovery };
-  const host = await startCloudHost(env, { log: quietLog(), ...options, discovery });
+  const host = await startCloudHost(env, {
+    log: quietLog(),
+    fetcher: listFetcher,
+    ...options,
+    discovery,
+  });
   await host.refresh();
   return { ...host, call: (path, o) => callAt(host.port, path, o) };
 };

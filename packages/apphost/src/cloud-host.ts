@@ -12,6 +12,7 @@ import { type ServiceIngest } from './cloud-ingest.js';
 import { remoteOf } from './cloud-remote.js';
 import { gatewayOf } from './gateway/gateway-route.js';
 import { createCloudSession } from './cloud-session.js';
+import { createRevokedList } from './revoked-list.js';
 import { carriedShellDir } from './shell-package.js';
 import { entriesOf, startRuns } from './cloud-run.js';
 import { HEARTBEAT_MS, shellEvents } from './shell-events.js';
@@ -51,6 +52,8 @@ export interface CloudHostOptions {
   fetcher?: typeof fetch;
   discovery?: Pick<DiscoveryOptions, 'readMs' | 'everyMs'>;
   drainMs?: number;
+  // Time between two reads of auth's revoked list (default 30 s).
+  revokedEveryMs?: number;
   // The shell package folder (a test names one); unset, the carried shell installation.json names.
   shellDir?: string;
 }
@@ -113,6 +116,9 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   };
   const { issuer, own, local, exchangeAll, exchangeBudget, routerKey } = env;
   const fetcher = o.fetcher && { fetcher: o.fetcher };
+  const every = o.revokedEveryMs !== undefined && { everyMs: o.revokedEveryMs };
+  const revoked =
+    issuer === null ? undefined : createRevokedList({ issuer, log, ...fetcher, ...every });
   const session = createCloudSession({
     issuer,
     own,
@@ -123,6 +129,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     serviceIngest: ingestOf(installation),
     adminRows,
     accepts,
+    ...(revoked && { revoked }),
     log,
     ...fetcher,
   });
@@ -133,6 +140,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     events,
     discovery,
     session,
+    revoked,
     entries,
     runOptions,
     host,
@@ -144,10 +152,10 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   };
 };
 
-const stopperOf = (server: Server, stopRuns: () => Promise<void>, stopDiscovery: () => void) => {
+const stopperOf = (server: Server, stopRuns: () => Promise<void>, stopReads: () => void) => {
   let stopped: Promise<void> | undefined;
   const stop = async () => {
-    stopDiscovery();
+    stopReads();
     await stopRuns();
     await closeNow(server);
   };
@@ -168,10 +176,14 @@ export const startCloudHost = async (
     await stopRuns();
     throw err;
   });
-  const { discovery } = parts;
+  const { discovery, revoked } = parts;
   // The first read runs beside the start: /health never waits for an upstream.
   void discovery.start();
-  stop = stopperOf(server, stopRuns, discovery.stop);
+  revoked?.start();
+  stop = stopperOf(server, stopRuns, () => {
+    discovery.stop();
+    revoked?.stop();
+  });
   const port = (server.address() as AddressInfo).port;
   return { port, stop, refresh: discovery.refresh, draining, drain };
 };

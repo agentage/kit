@@ -74,7 +74,7 @@ describe('the daemon routes of C1', () => {
           commit: '0'.repeat(40),
           state: 'running',
           parts: PARTS,
-          tools: [{ name: 'all_echo', scope: 'all:read' }],
+          tools: [{ name: 'all_echo', scope: 'all:read', description: 'Echo' }],
           openapi: '/api/all/openapi.json',
           expose: { api: 'internal', mcp: 'internal' },
         },

@@ -2,6 +2,12 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.19
+
+- `/mcp/<id>` and `/connector/<id>` refuse a batch with more than 8 `tools/call` messages, or with two requests of one id: a 400 with the JSON-RPC error -32600, and no call of it runs (`docs/parts.md`, "Limits of an MCP request").
+- A body over 1 MB on these paths is a 413 with a JSON-RPC error, not the envelope.
+- A host document repeats `app.shell` only for an id that the manifest lets ask for it.
+
 ## 0.30.18
 
 - `runner.start(spec, run?)` takes a run id that `newRunId()` made before the start, and a `RunHandle` can have `stopped`, which settles when the engine process is gone (`docs/tool.md`).

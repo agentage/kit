@@ -2,6 +2,11 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.7.9
+
+- With one tab type the "+" of the panel opens it with no menu. Share shows a toast with the result.
+- The shell reads the path of the user preferences and the hosts of the "Switch view" select from the host (`docs/shell-dashboard.md`). With no `hosts` in `/shell/session` it shows no switch.
+
 ## 0.7.8
 
 - The app menu has four more icons: `list-checks`, `funnel`, `git-pull-request` and `badge-check`.

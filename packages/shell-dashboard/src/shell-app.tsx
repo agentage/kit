@@ -162,6 +162,7 @@ export const ShellApp = ({
         regionRef={regions.ref}
         slots={regions}
         onNavigate={navigate}
+        notify={(n) => notices.push('shell', n)}
       >
         {page}
       </Frame>

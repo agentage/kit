@@ -1,4 +1,11 @@
-import type { ActionItem, HostKind, RegionInfo, RegionName, ViewSource } from '@agentage/app';
+import type {
+  ActionItem,
+  HostKind,
+  Notice,
+  RegionInfo,
+  RegionName,
+  ViewSource,
+} from '@agentage/app';
 import type { ShellRegions } from '@agentage/shell-core';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
@@ -54,6 +61,8 @@ export interface FrameProps {
   // The popups and typed tabs the apps register; tests may leave them out.
   slots?: Pick<ShellRegions, 'popups' | 'tabs'>;
   onNavigate: (href: string) => void;
+  // The shell's own toasts.
+  notify?: (notice: Notice) => void;
   children: ReactNode;
 }
 
@@ -136,6 +145,7 @@ export const Frame = (p: FrameProps) => {
             onNavigate={p.onNavigate}
             onToggleRight={locked ? undefined : right.toggleRight}
             onShortcuts={() => popups.open(KEYS)}
+            notify={p.notify}
           />
           <h1 className="sr-only">{p.title}</h1>
           <div className="split">

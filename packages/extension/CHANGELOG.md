@@ -2,6 +2,11 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.16
+
+- The host can serve one MCP endpoint for many extensions: the internal exports that the app host program uses for `/mcp`.
+- The kit checks `parts.agents` and the agent files, and discovery lists the agents.
+
 ## 0.30.15
 
 - The manifest key `"analytics": "ga4"` opens the security policy of the pages and api parts for Google Analytics 4. Without the key both policies are unchanged (`docs/parts.md`, "Analytics").

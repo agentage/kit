@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.14.14
+
+- The `gateway` key of `installation.json` turns on `/mcp`: one MCP server with the tools of every source (`docs/apphost.md`). It needs `@agentage/extension` 0.30.16 or later.
+
 ## 0.14.13
 
 - A cloud host with a sign-in service serves `POST /shell/sign-out` also with no `shell` key, and `/shell/session` names it (`docs/apphost.md`).

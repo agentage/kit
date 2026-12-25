@@ -6,6 +6,11 @@ What a user of the package sees, by version. A version with no note is not liste
 
 - A cloud host forwards `/agent/{id}` and the paths below it to the public api part of the extension, with the credential rules of `/api/{id}`. `/agent/_runs` stays a 404 (`docs/apphost.md`, "Agent paths").
 - The daemon names `cloud` on each agent of the host document, and starts an extension whose optional secret has no value.
+- One request to the merged `/mcp` counts one hit of the address limit, for any number of sources.
+- When a rate limit takes a source away, `tools/list` at `/mcp` answers HTTP 429, code `RATE_LIMITED`, with `Retry-After`, never a shorter list.
+- The 429 needs `@agentage/extension` 0.30.21 and `@agentage/apphost` 0.14.19 together.
+- With no good view, a `tools/call` at `/mcp` answers `<id> is not available now. The call was not sent.`
+- A failed list read of a source is kept for 5 s, so a silent source does not make each `tools/list` take 30 s.
 - It carries `@agentage/shell-dashboard` 0.7.10 and needs `@agentage/extension` 0.30.21 or later.
 
 ## 0.14.18

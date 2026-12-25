@@ -98,6 +98,15 @@ const acceptRefusals = (doc: CloudInstallation): Refusal[] =>
     return message ? [{ path: `accepts[${i}]`, message }] : [];
   });
 
+// A source is a row or a remote of this host, listed once.
+const gatewayRefusals = ({ gateway, extensions, remotes = [] }: CloudInstallation): Refusal[] =>
+  (gateway?.sources ?? []).flatMap((id, i, all) => {
+    const known = [...extensions, ...remotes].some((row) => row.id === id);
+    const message =
+      all.indexOf(id) < i ? `${id} is listed twice` : !known && `${id} is no row and no remote`;
+    return message ? [{ path: `gateway.sources[${i}]`, message }] : [];
+  });
+
 const pathOf = (path: PropertyKey[]) =>
   path
     .map((p) => (typeof p === 'number' ? `[${p}]` : `.${String(p)}`))
@@ -122,6 +131,7 @@ const fileRefusals = (doc: CloudInstallation, folder?: string): Refusal[] => {
     ...adminRefusals(doc),
     ...remoteRefusals(doc),
     ...acceptRefusals(doc),
+    ...gatewayRefusals(doc),
   ];
 };
 

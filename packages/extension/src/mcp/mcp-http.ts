@@ -14,4 +14,5 @@ const refusal = (code: number, message: string) => ({
 
 export const PARSE_ERROR = refusal(-32700, 'Parse error');
 export const METHOD_NOT_ALLOWED = refusal(-32000, 'Method not allowed.');
+export const TOO_MANY_CALLS = refusal(-32600, 'Too many tools/call messages in one batch');
 export const BODY_TOO_LARGE = refusal(-32000, 'Request body too large');

@@ -15,7 +15,7 @@ export const jwtOf = (claims: object) => `${seg({ alg: 'EdDSA' })}.${seg(claims)
 export const xtOf = (extension: string, n: number) =>
   `aga_${jwtOf({ jti: `xt_${String(n).padStart(20, '0')}`, scope: `${extension}:write` })}`;
 
-export const exchangeAuth = (status: (input: string) => number = () => 201) => {
+export const exchangeAuth = (status: (input: string, extension: string) => number = () => 201) => {
   const calls: ExchangeCall[] = [];
   const state = { retryAfter: '', expiresAt: '', delayMs: 0 };
   const fetcher: typeof fetch = async (input, init) => {
@@ -26,7 +26,7 @@ export const exchangeAuth = (status: (input: string) => number = () => 201) => {
     const [authorization, cookie] = [headers.get('authorization'), headers.get('cookie')];
     calls.push({ authorization, cookie, body, routerKey: headers.get('x-agentage-router-key') });
     await new Promise((resolve) => setTimeout(resolve, state.delayMs));
-    const code = status(authorization ?? cookie ?? '');
+    const code = status(authorization ?? cookie ?? '', body.extension);
     if (code === 0) throw new TypeError('fetch failed');
     if (code !== 201)
       return new Response('{}', { status: code, headers: { 'retry-after': state.retryAfter } });

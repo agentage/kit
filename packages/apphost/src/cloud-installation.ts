@@ -90,6 +90,18 @@ const ImportSchema = z.strictObject({
   widgets: z.array(z.string().regex(NAME)).describe('The names of the widgets.'),
 });
 
+const SourceSchema = z.string().max(48).regex(NAME);
+
+const GatewaySchema = z.strictObject({
+  enabled: z.boolean().describe('`true`: the host serves `/mcp`. `false`: as with no key.'),
+  sources: z
+    .array(SourceSchema)
+    .min(1)
+    .max(16)
+    .describe('The ids whose tools `/mcp` lists. Each one is a row or a remote.'),
+  view: SourceSchema.optional().describe('Reserved: the program accepts and ignores it.'),
+});
+
 export const CloudInstallationSchema = z.strictObject({
   host: z.string().max(63).regex(NAME).describe('The name of the host, equal to its folder.'),
   core: z
@@ -122,6 +134,7 @@ export const CloudInstallationSchema = z.strictObject({
     .array(ImportSchema)
     .optional()
     .describe('Reserved, for widgets of other hosts: the program accepts and ignores it.'),
+  gateway: GatewaySchema.optional().describe('One MCP endpoint `/mcp` for the tools of many ids.'),
   access: AccessSchema.optional().describe('Keeps the host for one auth role.'),
 });
 

@@ -8,8 +8,14 @@ import {
   type JSONRPCRequest,
   type ServerContext,
 } from '@modelcontextprotocol/server';
-import { type Log } from '../log/log.js';
-import { BODY_TOO_LARGE, MCP_CORS, METHOD_NOT_ALLOWED, PARSE_ERROR } from './mcp-http.js';
+import { type Log, messageOf } from '../log/log.js';
+import {
+  BODY_TOO_LARGE,
+  MCP_CORS,
+  METHOD_NOT_ALLOWED,
+  PARSE_ERROR,
+  TOO_MANY_CALLS,
+} from './mcp-http.js';
 
 // A tool as its part listed it: every field passes unchanged.
 export interface GatewayListedTool {
@@ -38,6 +44,9 @@ export interface GatewayHandlerOptions {
 export type GatewayHandler = (request: Request) => Promise<Response>;
 
 const BODY_BYTES = 1024 * 1024;
+// The calls of one 2025 batch run at the same time.
+const BATCH_CALLS = 8;
+const LOGGED_NAME = 64;
 const LISTEN = 'subscriptions/listen';
 
 interface Message {
@@ -70,8 +79,8 @@ const parsed = (text: string): unknown => {
   }
 };
 
-const hasMethod = (body: unknown, method: string): boolean =>
-  [body].flat().some((message) => (message as Message | null)?.method === method);
+const callsIn = (body: unknown): number =>
+  [body].flat().filter((message) => (message as Message | null)?.method === 'tools/call').length;
 
 const methodNotFound = () =>
   new ProtocolError(ProtocolErrorCode.MethodNotFound, 'Method not found');
@@ -102,7 +111,7 @@ const callTool = async (
   try {
     result = await call(request, name, args, signal);
   } catch (err) {
-    if (!signal.aborted) log.error(err, name);
+    if (!signal.aborted) log.error(err, name.slice(0, LOGGED_NAME));
     return { isError: true, content: [{ type: 'text', text: 'Internal error' }] };
   }
   if (result) return result;
@@ -139,21 +148,28 @@ const refuseListen = (body: unknown): Response => {
   return Response.json({ jsonrpc: '2.0', id, error: { code, message } }, { status: 404 });
 };
 
+const readBody = async (log: Log, request: Request) => {
+  try {
+    return await readRequestBody(request, BODY_BYTES);
+  } catch (err) {
+    log.warn('mcp request body not read', { reason: messageOf(err) });
+    return { tooLarge: false as const, text: '' };
+  }
+};
+
 const serve = async (options: GatewayHandlerOptions, request: Request): Promise<Response> => {
   if (request.method === 'OPTIONS') return preflight();
   if (request.method !== 'POST')
     return Response.json(METHOD_NOT_ALLOWED, { status: 405, headers: { Allow: 'POST' } });
-  const read = await readRequestBody(request, BODY_BYTES).catch(() => ({
-    tooLarge: false,
-    text: '',
-  }));
+  const read = await readBody(options.log, request);
   if (read.tooLarge) return Response.json(BODY_TOO_LARGE, { status: 413 });
   const body = parsed(read.text);
   if (body === undefined) return Response.json(PARSE_ERROR, { status: 400 });
   if (isObject(body) && body['method'] === LISTEN && !(await isLegacyRequest(request, body)))
     return refuseListen(body);
-  const calls = hasMethod(body, 'tools/call');
-  const handler = createMcpHandler(() => serverOf(options, request, calls), {
+  const calls = callsIn(body);
+  if (calls > BATCH_CALLS) return Response.json(TOO_MANY_CALLS, { status: 400 });
+  const handler = createMcpHandler(() => serverOf(options, request, calls > 0), {
     legacy: 'stateless',
     onerror: (err) => options.log.warn('mcp request refused', { reason: err.message }),
   });

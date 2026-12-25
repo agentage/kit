@@ -1,17 +1,17 @@
 import { Badge } from '@agentage/components/badge';
 import { Select } from '@agentage/components/select';
-import type { Discovery } from '@agentage/shell-core';
-import { hostSwitchOf, switchPending, type HostSwitch } from './host-switch.js';
+import type { Discovery, SessionAccess } from '@agentage/shell-core';
+import { hostSwitchOf, switchPending, titleOf, type HostSwitch } from './host-switch.js';
 
 // The host id as a title ("admin" is "Admin"); none on the daemon, which names itself `local`.
 export const hostTitleOf = (doc: Pick<Discovery, 'host' | 'kind'> | null): string | null => {
   if (!doc?.host || doc.kind === 'local' || doc.host === 'local') return null;
-  return doc.host.charAt(0).toUpperCase() + doc.host.slice(1);
+  return titleOf(doc.host);
 };
 
 export interface HostName {
   title: string;
-  // An admin on the platform or admin host: a select of the two in place of the badge.
+  // An admin on a host that names its siblings: a select of them in place of the badge.
   swap?: HostSwitch | null;
   // Until the session settles the badge keeps its box but is not shown.
   pending?: boolean;
@@ -19,13 +19,13 @@ export interface HostName {
 
 export const hostNameOf = (
   doc: Pick<Discovery, 'host' | 'kind'> | null,
-  session: { user?: { role?: string } | null } | null,
+  { state, hosts }: Pick<SessionAccess, 'state' | 'hosts'>,
   href: string
 ): HostName | null => {
   const title = hostTitleOf(doc);
   if (!title) return null;
-  const swap = hostSwitchOf(doc, session?.user?.role ?? undefined, href);
-  return { title, swap, pending: switchPending(doc, !!session) };
+  const swap = hostSwitchOf(doc, hosts, href);
+  return { title, swap, pending: switchPending(doc, state !== 'pending') };
 };
 
 const go = (href: string) => window.location.assign(href);

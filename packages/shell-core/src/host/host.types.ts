@@ -64,6 +64,8 @@ export interface Session {
   signOut?: string | null;
   // Signed in on a cloud app host: the path of the preferences api. An older program sends none.
   preferences?: string;
+  // An admin on a cloud app host that names its siblings: the host names to switch between.
+  hosts?: string[];
 }
 
 // GET /shell/events (SSE): `extensions` and `session` say "fetch again"; `app` names the new build.

@@ -45,7 +45,7 @@ export interface Rows {
     admin?: boolean;
   }[];
   upstreams: { id: string; address: string }[];
-  shell?: { package: string; preferences?: string };
+  shell?: { package: string; preferences?: string; hosts?: string[] };
   // The primary extension (D3): its pages are at / and /<page>, its api part the files at /.
   primary?: string;
   access?: Record<string, unknown>;

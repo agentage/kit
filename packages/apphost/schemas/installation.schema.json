@@ -58,6 +58,17 @@
           "type": "string",
           "maxLength": 128,
           "pattern": "^\\/api\\/([a-z][a-z0-9-]*)(\\/[a-z0-9_-]+)+$"
+        },
+        "hosts": {
+          "description": "The hosts that an admin switches between in the shell, this host included.",
+          "minItems": 2,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
         }
       },
       "required": [

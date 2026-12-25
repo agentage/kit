@@ -65,6 +65,23 @@ describe('the cloud session routes (L7 wired)', () => {
     expect(Object.keys(signedOut).sort()).toEqual(['host', 'signIn', 'signOut', 'user']);
   });
 
+  it.each([
+    ['an admin', 'admin', ['site', 'other'], ['site', 'other']],
+    ['another role', 'user', ['site', 'other'], undefined],
+    ['no role', undefined, ['site', 'other'], undefined],
+    ['signed out', null, ['site', 'other'], undefined],
+    ['an admin with no key', 'admin', undefined, undefined],
+  ])('names shell.hosts to an admin only: %s', async (_, role, hosts, sent) => {
+    const auth = fakeAuth();
+    auth.user = { ...USER, ...(role && { role }) };
+    const rows = { ...NO_ROWS, shell: { ...SHELL_KEY, ...(hosts && { hosts }) } };
+    host = await startWithShell(rows, { AGENTAGE_ISSUER: ISSUER }, { fetcher: auth.fetcher });
+    const res = await host.call('/shell/session', { headers: role === null ? {} : PAGE });
+    const body = JSON.parse(res.body) as { hosts?: string[]; user: unknown };
+    expect([body.user === null, body.hosts]).toEqual([role === null, sent]);
+    expect('hosts' in body).toBe(sent !== undefined);
+  });
+
   it('a host id auth does not know as an extension (400 at the exchange) still signs in', async () => {
     const { call } = await start(fakeAuth(() => 400));
     const body = JSON.parse((await call('/shell/session', { headers: PAGE })).body) as {

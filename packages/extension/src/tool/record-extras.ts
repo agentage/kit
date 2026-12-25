@@ -40,8 +40,8 @@ export const registeredTools = async (
   pkg: ExtensionPackage
 ) => {
   const registry = createToolRegistry();
-  const { tool, instructions, connector } = registry;
-  await create({ ...recordingContext(pkg, 'mcp'), tool, instructions, connector });
+  const { tool, instructions, connector, connectorInfo } = registry;
+  await create({ ...recordingContext(pkg, 'mcp'), tool, instructions, connector, connectorInfo });
   return registry.tools;
 };
 

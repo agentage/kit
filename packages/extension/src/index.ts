@@ -87,6 +87,7 @@ export {
   type PostEvent,
 } from '@agentage/logs';
 export { type Span, type SpanRecord } from './log/span.js';
+export { type CacheHint, type ConnectorInfo } from './mcp/connector-info.js';
 export {
   toolResult,
   type McpContext,

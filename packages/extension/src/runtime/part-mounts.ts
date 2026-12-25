@@ -73,8 +73,8 @@ const api = async (input: RunnerInput): Promise<PartMount> => {
 const mcp = async (input: RunnerInput): Promise<PartMount> => {
   const registry = createToolRegistry();
   const ctx = input.ctx();
-  const { tool, instructions, connector, tools: registered, served } = registry;
-  await callCreate(input, 'mcp', { ...ctx, tool, instructions, connector });
+  const { tool, instructions, connector, connectorInfo, tools: registered, served } = registry;
+  await callCreate(input, 'mcp', { ...ctx, tool, instructions, connector, connectorInfo });
   const token = !input.openListing && ctx.settings['mcp.listing'] === 'token';
   const listing: McpAppOptions['listing'] = token ? 'token' : 'open';
   const paths = input.mcpPaths;

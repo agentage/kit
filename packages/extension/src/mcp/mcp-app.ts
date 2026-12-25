@@ -14,6 +14,7 @@ import {
   resourceDocAt,
   type PartAppBase,
 } from '../server/app.js';
+import { type ConnectorInfo } from './connector-info.js';
 import { authInfoOf, serverFactory } from './server.js';
 import { nameOf, type Instructions, type ToolEntry } from './tools.js';
 
@@ -23,6 +24,8 @@ export interface McpAppOptions extends PartAppBase {
   instructions?: Instructions;
   // The connector profile: tools listed by their own name.
   bare?: boolean;
+  // Only on the connector profile: its name, title, site and cache hints.
+  connectorInfo?: ConnectorInfo | undefined;
   // Where the endpoint is: /mcp in a part image, /mcp/{id} in a host process.
   paths?: string[];
 }
@@ -169,8 +172,8 @@ const methodNotAllowed = (_req: Request, res: Response): void => {
 
 // Stateless Streamable HTTP on SDK v2: POST only, GET and DELETE (sessions) answer 405.
 export const mountMcp = (app: Express, options: McpAppOptions): void => {
-  const { pkg, bare, resource } = options;
-  const identity = { id: pkg.agentage.id, version: pkg.version, bare };
+  const { pkg, bare, resource, connectorInfo: info } = options;
+  const identity = { id: pkg.agentage.id, version: pkg.version, bare, info };
   const factory = serverFactory(identity, options.tools, options.log, options.instructions);
   const handler = createMcpHandler(factory, {
     legacy: 'stateless',

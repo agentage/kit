@@ -34,7 +34,12 @@ const SERVER: Record<keyof PartContext, true> = {
   work: true,
 };
 const API: Only<ApiContext> = { route: true, rootRoute: true, wellKnown: true, files: true };
-const MCP: Only<McpContext> = { tool: true, connector: true, instructions: true };
+const MCP: Only<McpContext> = {
+  tool: true,
+  connector: true,
+  connectorInfo: true,
+  instructions: true,
+};
 const WORKER: Only<WorkerContext> = { schedule: true };
 const CLI: Record<keyof CliContext, true> = {
   extension: true,

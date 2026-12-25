@@ -54,6 +54,7 @@ export interface TestContext extends PartContext {
   readonly tool: ToolRegistrar;
   readonly instructions: McpContext['instructions'];
   readonly connector: ToolRegistrar;
+  readonly connectorInfo: McpContext['connectorInfo'];
   readonly tools: ToolEntry[];
   readonly route: RouteRegistrar;
   readonly routes: RouteEntry[];

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type RunStatus } from '@agentage/extension/agents';
+import { type RunStatus } from './runner.types.js';
 
 const NameSchema = z
   .string()

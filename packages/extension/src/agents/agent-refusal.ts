@@ -1,6 +1,6 @@
 import { type ErrorRequestHandler } from 'express';
-import { RunnerError } from '@agentage/extension/agents';
-import { fail } from '@agentage/extension/internal';
+import { fail, type Failure } from '../envelope/envelope.js';
+import { RunnerError } from './runner-error.js';
 
 const REFUSALS = {
   AGENT_NOT_FOUND: 'NOT_FOUND',
@@ -17,6 +17,17 @@ export const refuse = (code: AgentRefusal, message: string) => {
   // `fail` takes no code for a 5xx; a retry does not help here, so no Retry-After.
   return Object.assign(fail('UNAVAILABLE', message), { code, retryAfter: undefined });
 };
+
+// Of a host that does not let a run start: any 4xx or 5xx status, with the code of the host.
+export interface StartRefusal {
+  status: number;
+  code: string;
+  message: string;
+  retryAfter?: number;
+}
+
+export const refusedStart = ({ message, ...refusal }: StartRefusal): Failure =>
+  Object.assign(fail('CONFLICT', message), refusal);
 
 const BY_CODE: Partial<Record<RunnerError['code'], AgentRefusal>> = {
   VALIDATION_ERROR: 'VALIDATION_ERROR',

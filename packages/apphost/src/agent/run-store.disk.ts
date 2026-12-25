@@ -7,9 +7,8 @@ import {
   type RunSummary,
   UsageSchema,
 } from '@agentage/extension/agents';
+import { RUN_TRIGGERS, type RunNote } from '@agentage/extension/internal';
 import { z } from 'zod';
-import { RUN_TRIGGERS } from '../agent-run.schema.js';
-import { type RunNote } from '../agent-run-rows.js';
 import { readJsonFile, writeJsonFile } from '../json-file.js';
 
 // The only shape that reaches a path, so an id cannot climb out of the folder.

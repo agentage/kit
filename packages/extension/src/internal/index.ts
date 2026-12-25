@@ -2,6 +2,16 @@
 export { agcidMiddleware } from '../agcid/scope.js';
 export { type AgentFile } from '../agents/agent-file.js';
 export { AGENT_LIMITS_MAX, MODEL_TIERS } from '../agents/agent-file.schema.js';
+export { refuse, type AgentRefusal, type StartRefusal } from '../agents/agent-refusal.js';
+export { createAgentRoutes } from '../agents/agent-routes.js';
+export {
+  type AgentRoutesDeps,
+  type EngineState,
+  type StartAsk,
+  type StartedRun,
+} from '../agents/agent-routes.types.js';
+export { noteOf, type RunNote, type RunNotes, type RunReads } from '../agents/agent-run-rows.js';
+export { RUN_TRIGGERS, type AgentRef, type StartRun } from '../agents/agent-run.schema.js';
 export { type AgentRow } from '../agents/agent-row.schema.js';
 export {
   type AgentRead,

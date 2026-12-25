@@ -9,7 +9,7 @@ import {
   type RunSummary,
   summaryOf,
 } from '@agentage/extension/agents';
-import { type RunNotes } from '../agent-run-rows.js';
+import { type RunNotes } from '@agentage/extension/internal';
 import { type Queue, serialQueue } from '../queue.js';
 import { isRunId, NoteSchema, type RunFiles, runFiles, SummarySchema } from './run-store.disk.js';
 

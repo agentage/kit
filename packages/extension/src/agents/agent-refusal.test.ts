@@ -1,6 +1,6 @@
 import { type Request, type Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
-import { RunnerError } from '@agentage/extension/agents';
+import { RunnerError } from './runner-error.js';
 import { agentErrors, refuse } from './agent-refusal.js';
 
 const wired = (err: unknown): unknown => {

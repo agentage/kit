@@ -1,7 +1,5 @@
 import { type AgentDefinition } from '@agentage/extension/agents';
-import { fail, findAgent, readManifest } from '@agentage/extension/internal';
-import { refuse } from './agent-refusal.js';
-import { type AgentRef } from './agent-run.schema.js';
+import { type AgentRef, fail, findAgent, readManifest, refuse } from '@agentage/extension/internal';
 import { type Entries } from './entries.js';
 import { type Entry } from './supervisor.js';
 

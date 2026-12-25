@@ -1,9 +1,3 @@
-import {
-  type RunRecord,
-  type RunStore,
-  type RunSummary,
-  sourcesOf,
-} from '@agentage/extension/agents';
 import { refuse } from './agent-refusal.js';
 import {
   type HostRunsQuery,
@@ -11,6 +5,8 @@ import {
   type RUN_TRIGGERS,
   type StartRun,
 } from './agent-run.schema.js';
+import { type RunRecord, type RunStore, type RunSummary } from './runner.types.js';
+import { sourcesOf } from './sources.js';
 
 const TITLE_CHARS = 80;
 
@@ -22,6 +18,7 @@ export interface RunNote {
 
 export type RunNotes = Map<string, RunNote>;
 
+// The notes are read after the store, so a store can fill them as it reads.
 export interface RunReads {
   store: RunStore;
   notes: RunNotes;
@@ -78,11 +75,10 @@ export const detailOf = (notes: RunNotes, record: RunRecord, cite: boolean) => {
 const cursorOf = ({ id }: RunRow): string => Buffer.from(id).toString('base64url');
 
 // The cursor is found before the filters: a run that changed its status still marks its place.
-export const pageOf = async ({ store, notes }: RunReads, query: HostRunsQuery, app?: string) => {
+export const pageOf = async ({ store, notes }: RunReads, query: HostRunsQuery) => {
   const { limit, cursor, ...filters } = query;
   const { runs } = await store.list({ limit: Number.MAX_SAFE_INTEGER });
-  const own = ({ agent }: RunRow) => app === undefined || agent.startsWith(`${app}/`);
-  const all = runs.map((summary) => rowOf(notes, summary)).filter(own);
+  const all = runs.map((summary) => rowOf(notes, summary));
   const at = cursor === undefined ? -1 : all.findIndex((row) => cursorOf(row) === cursor);
   if (cursor !== undefined && at < 0) throw refuse('VALIDATION_ERROR', 'Invalid cursor');
   const matches = ({ status, agent, trigger }: RunRow) =>

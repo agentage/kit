@@ -111,6 +111,7 @@ a host. With zero extensions the shell shows a welcome page; signed out, its own
 | Welcome page, Not found, removed app, sign-in page               | shell                                                             |
 | Toasts of `notify`                                               | shell (5 s, no history)                                           |
 | Right panel, its toggle and "+"                                  | shell frame; shown only when the open app has a `PanelTab` type   |
+| Share: copies the page link, then a toast with the result        | shell                                                             |
 | Inbox, Automations, Extensions market, Account, Logs             | extensions: `inbox`, `factory`, `market`, `account`, `logs`       |
 
 Demo mode is on when the server writes `<meta name="agentage-demo">` into the page, or on a loopback
@@ -144,7 +145,9 @@ first paint). Below 760 px the pane is a drawer over the page: it takes focus, a
 outside closes it with focus back on the toggle.
 
 The right panel shows the tabs of the `PanelTab` types of the open app; the shell has no tab of its
-own, so with no type and no open tab the panel, its toggle and "+" are not shown. The active tab
+own, so with no type and no open tab the panel, its toggle and "+" are not shown. With two or more
+types "+" opens a menu of them. With one type there is no menu: "+" is "Open <title>", and it is
+not shown while that tab is open. The active tab
 is in the URL, `?tab=<type>` or `?tab=<type>:<key>`: a reload restores it (once its type
 registers), a tab the user opens pushes a history entry, so Back and Forward follow it. Tabs are at
 least 96 px wide; the strip scrolls and keeps the active tab in view. The tabs of an app park while

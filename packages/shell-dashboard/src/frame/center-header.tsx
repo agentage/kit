@@ -1,4 +1,4 @@
-import type { ActionItem, RegionName } from '@agentage/app';
+import type { ActionItem, Notice, RegionName } from '@agentage/app';
 import { IconButton } from '@agentage/components/icon-button';
 import { Tooltip } from '@agentage/components/tooltip';
 import {
@@ -17,6 +17,7 @@ import type { PageItem } from './frame.types.js';
 import { DOCS } from './links.js';
 import { TIP_DELAY, Tip } from './left-rows.js';
 import { Menu, MenuItem } from './menu.js';
+import { shareLink } from './share-link.js';
 import type { SidePaneState } from './side-pane.js';
 import { TitleMenu } from './title-menu.js';
 import { WindowBox } from './window-box.js';
@@ -39,9 +40,9 @@ interface Props {
   // The header has no lead (the shell's own welcome and sign-in pages: no app is open).
   bare?: boolean;
   onShortcuts: () => void;
+  // The shell's toast, for the answer of Share.
+  notify?: (notice: Notice) => void;
 }
-
-const copy = () => void navigator.clipboard?.writeText(location.href);
 
 // The shell's toggle of the `side` pane; it shows only while the app fills the pane.
 const SideToggle = ({ side }: { side: SidePaneState }) => (
@@ -93,7 +94,7 @@ export const CenterHeader = ({ group, ...p }: Props) => (
     <ActionsBar items={p.actions} title={p.title} />
     <div className="tools" data-shell-area="tools">
       <span className="vdiv" aria-hidden="true" />
-      <Tip label="Share" icon={<Share2 {...I} />} onClick={copy} />
+      <Tip label="Share" icon={<Share2 {...I} />} onClick={() => void shareLink(p.notify)} />
       <Help onShortcuts={p.onShortcuts} />
       {!p.rightOpen && p.onToggleRight && (
         <Tip label="Show right panel" icon={<PanelRight {...I} />} onClick={p.onToggleRight} />

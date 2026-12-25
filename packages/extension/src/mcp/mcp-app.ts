@@ -7,14 +7,9 @@ import { requestScope } from '../agcid/current.js';
 import { setCaller, strongest, type Access, type Caller } from '../auth/token-check.js';
 import { fail } from '../envelope/envelope.js';
 import { declaredType, printable } from '../log/who.js';
-import {
-  BODY_LIMIT,
-  createPartApp,
-  PUBLIC_CORS,
-  resourceDocAt,
-  type PartAppBase,
-} from '../server/app.js';
+import { BODY_LIMIT, createPartApp, resourceDocAt, type PartAppBase } from '../server/app.js';
 import { type ConnectorInfo } from './connector-info.js';
+import { MCP_CORS, METHOD_NOT_ALLOWED, PARSE_ERROR } from './mcp-http.js';
 import { authInfoOf, serverFactory } from './server.js';
 import { nameOf, type Instructions, type ToolEntry } from './tools.js';
 
@@ -34,14 +29,6 @@ export const MCP_PATH = '/mcp';
 
 // The endpoint of an extension on a host that runs many: the daemon routes it to its child.
 export const mcpPathOf = (id: string): string => `${MCP_PATH}/${id}`;
-
-const MCP_HEADERS = ['Mcp-Protocol-Version', 'Mcp-Method', 'Mcp-Name', 'Accept'];
-const MCP_CORS = {
-  ...PUBLIC_CORS,
-  allowedHeaders: [...(PUBLIC_CORS.allowedHeaders as string[]), ...MCP_HEADERS],
-};
-
-const PARSE_ERROR = { jsonrpc: '2.0', error: { code: -32700, message: 'Parse error' }, id: null };
 
 const parsed = (body: Buffer): unknown => {
   try {
@@ -165,9 +152,7 @@ const handle =
 
 const methodNotAllowed = (_req: Request, res: Response): void => {
   res.setHeader('Allow', 'POST');
-  res
-    .status(405)
-    .json({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed.' }, id: null });
+  res.status(405).json(METHOD_NOT_ALLOWED);
 };
 
 // Stateless Streamable HTTP on SDK v2: POST only, GET and DELETE (sessions) answer 405.

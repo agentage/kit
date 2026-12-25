@@ -1,5 +1,5 @@
 import { type GatewayCaller } from './caller.js';
-import { viewOf } from './caller-view.js';
+import { allOf, seenBy } from './caller-view.js';
 import { type GatewayDeps, idsOn, openSource } from './gateway-calls.js';
 import { GATEWAY_LIMITS } from './limits.js';
 
@@ -29,7 +29,8 @@ export const instructionsFor = async (
   deps: GatewayDeps,
   caller: GatewayCaller
 ): Promise<string | undefined> => {
-  const ids = idsOn(await viewOf(deps, caller));
+  const { good = allOf(deps) } = await seenBy(deps, caller);
+  const ids = idsOn(good);
   const texts = await Promise.all(ids.map((id) => textOf(deps, caller, id)));
   let joined = '';
   for (const [i, id] of ids.entries()) {

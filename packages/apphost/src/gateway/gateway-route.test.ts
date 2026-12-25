@@ -416,6 +416,45 @@ describe('the view of a caller', () => {
     expect(failing.lines.join('')).not.toContain(PAT.slice(4));
   });
 
+  const NOT_SENT = 'alpha is not available now. The call was not sent.';
+  const callOf = (name: string) => ['tools/call', { name }] as const;
+
+  it.each([
+    ['its extension fails', 201],
+    ['auth cannot serve it', 503],
+    ['a rate limit stops it', 429],
+  ])('stops each call, with no good view, when %s', async (_name, code) => {
+    const { ask, alpha, events } = await startWithView(
+      () => undefined,
+      (_input, id) => (id === 'eye' ? code : 201)
+    );
+    const { result } = await ask(...callOf('alpha_a'));
+    expect(result).toEqual({ isError: true, content: [{ type: 'text', text: NOT_SENT }] });
+    expect((await ask(...callOf('gamma_a'))).error).toMatchObject({ code: -32602 });
+    expect(alpha.calls).toEqual([]);
+    expect(events()[0]).toMatchObject({ 'agentage.outcome': 'no_view' });
+  });
+
+  it('lets a call run on the rights of the token when auth refuses the view (403)', async () => {
+    const { ask, alpha } = await startWithView(
+      () => undefined,
+      (_input, id) => (id === 'eye' ? 403 : 201)
+    );
+    expect((await ask(...callOf('alpha_a'))).result).toMatchObject({ from: 'alpha' });
+    expect(alpha.called()).toHaveLength(1);
+  });
+
+  it('is asked at the next request after a rate limit; until then the list is a 429', async () => {
+    let code = 429;
+    const { send, names } = await startWithView(
+      () => ({ beta: ON }),
+      (_input, id) => (id === 'eye' ? code : 201)
+    );
+    expect((await send('tools/list')).status).toBe(429);
+    code = 201;
+    expect(await names()).toEqual(['beta_a', 'beta_b']);
+  });
+
   it('opens no source that auth refuses', async () => {
     const { names, beta } = await startWithView(
       () => ({ alpha: ON, beta: ON }),

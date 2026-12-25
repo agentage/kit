@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { type Log } from '@agentage/extension/internal';
-import { type GatewayCaller } from './caller.js';
+import { type GatewayCaller, isLimit } from './caller.js';
 import { createKeptMap, type KeptEntry } from './kept-map.js';
 import { GATEWAY_LIMITS } from './limits.js';
 
@@ -37,20 +37,21 @@ interface Kept extends KeptEntry {
 // caller: the hash of a credential. read: asks with the token of that caller; undefined: it failed.
 export type CallerViews = (
   caller: string,
-  read: () => Promise<Visibility | undefined>
+  read: () => Promise<Visibility | undefined>,
+  retryMs?: number
 ) => Promise<Visibility | undefined>;
 
 // The view of one caller, kept viewKeepMs. A failed read gives the last good view of that caller.
 // That view has no age limit: after it the caller would see each tool that it turned off.
 export const createCallerViews = (now = Date.now, maxBytes?: number): CallerViews => {
   const kept = createKeptMap<Kept>(maxBytes);
-  return (caller, read) => {
+  return (caller, read, retryMs = viewRetryMs) => {
     const last = kept.get(caller);
     if (last && last.until > now()) return last.view;
     const ask = async () => {
       const fresh = await read();
       // Not asked again at once: each request would wait for the deadline of a dead extension.
-      if (!fresh) entry.until = now() + viewRetryMs;
+      if (!fresh) entry.until = now() + retryMs;
       const view = fresh ?? (await last?.view);
       if (view && kept.get(caller) === entry) kept.weigh(entry, [...view]);
       return view;
@@ -92,15 +93,27 @@ const readView = async (
   return undefined;
 };
 
-// The one place that decides what a caller sees. With no view: every tool of each source.
-export const viewOf = async (
-  { sources, view, log }: ViewDeps,
+// Every tool of each source.
+export const allOf = ({ sources }: Pick<ViewDeps, 'sources'>): Visibility =>
+  new Map(sources.map((source) => [source, ALL_TOOLS]));
+
+// The one place that decides what a caller sees. good: the view of now, or the last good one.
+// With none, a call must not run: the tool can be one that the caller turned off.
+export const seenBy = async (
+  deps: ViewDeps,
   caller: GatewayCaller
-): Promise<Visibility> => {
-  const all = new Map(sources.map((source) => [source, ALL_TOOLS]));
-  if (!view) return all;
-  const token = await caller.tokenOf(view.id).catch(() => null);
+): Promise<{ good?: Visibility | undefined; limit?: unknown }> => {
+  const { view, log } = deps;
+  if (!view) return { good: allOf(deps) };
+  let limit: unknown;
+  const token = await caller.tokenOf(view.id).catch((err: unknown) => {
+    if (isLimit(err)) limit = err;
+    return null;
+  });
   // auth gives this credential no view, as for a token of one source: the token rule decides.
-  if (token === undefined) return all;
-  return (await view.views(caller.key, () => readView(view, token, log))) ?? all;
+  if (token === undefined) return { good: allOf(deps) };
+  // With no token no request waits for the extension, so the next one can ask at once.
+  const retryMs = token === null ? 0 : viewRetryMs;
+  const good = await view.views(caller.key, () => readView(view, token, log), retryMs);
+  return { good, limit };
 };

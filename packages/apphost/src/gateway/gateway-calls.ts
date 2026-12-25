@@ -1,6 +1,6 @@
 import { type GatewayHandlerOptions, type GatewayListedTool } from '@agentage/extension/internal';
 import { type GatewayCaller, isLimit } from './caller.js';
-import { isVisible, type ViewDeps, type Visibility, viewOf } from './caller-view.js';
+import { allOf, isVisible, seenBy, type ViewDeps, type Visibility } from './caller-view.js';
 import { GATEWAY_LIMITS } from './limits.js';
 import { type PartFailureKind } from './part-answer.js';
 import { type PartClient, type PartFailure, type PartTarget } from './part-client.js';
@@ -88,7 +88,10 @@ export const idsOn = (view: Visibility): string[] =>
   [...view].flatMap(([id, row]) => (row.on ? [id] : [])).sort(byId);
 
 const listFor = async (deps: GatewayDeps, caller: GatewayCaller) => {
-  const view = await viewOf(deps, caller);
+  const { good, limit } = await seenBy(deps, caller);
+  // The view can turn on an id that is not in sources, so the list would be cut.
+  if (!good && limit) throw limit;
+  const view = good ?? allOf(deps);
   const all = await Promise.all(idsOn(view).map((id) => sourceOf(deps, caller, id)));
   const read = all.filter((s) => s.ok);
   // An outage must not look like an account with no tools.
@@ -121,6 +124,12 @@ const outcomeOf = (id: string, tool: string, failure: PartFailure): Outcome => {
 const isOwnName = (id: string, name: string): boolean =>
   name.startsWith(`${id}_`) && name.length <= GATEWAY_LIMITS.nameChars;
 
+const isKnown = ({ sources, view }: GatewayDeps, id: string): boolean =>
+  sources.includes(id) || view?.known.has(id) === true;
+
+const notSent = (id: string): Result =>
+  failedWith(`${id} is not available now. The call was not sent.`);
+
 // No read of the list: the view has the switched-off tools, and the part answers for any other name.
 const callFor = async (
   deps: GatewayDeps,
@@ -129,14 +138,13 @@ const callFor = async (
 ): Promise<Outcome> => {
   // An id has no "_".
   const [id = ''] = name.split('_', 1);
-  const view = await viewOf(deps, caller);
-  if (!isOwnName(id, name) || !isVisible(view, id, name)) return { outcome: 'unknown_tool' };
+  const { good } = await seenBy(deps, caller);
+  const open = good ? isVisible(good, id, name) : isKnown(deps, id);
+  if (!isOwnName(id, name) || !open) return { outcome: 'unknown_tool' };
+  if (!good) return { outcome: 'no_view', source: id, result: notSent(id) };
   const from = await openSource(deps, caller, id);
   if (!from.ok && from.miss === 'no_access') return { outcome: from.miss, source: id };
-  if (!from.ok) {
-    const result = failedWith(`${id} is not available now. The call was not sent.`);
-    return { outcome: from.miss, source: id, result };
-  }
+  if (!from.ok) return { outcome: from.miss, source: id, result: notSent(id) };
   const answer = await deps.client.callTool(from.target, from.token, name, args, signal);
   if (!answer.ok) return { source: id, ...outcomeOf(id, name, answer) };
   const outcome = answer.value['isError'] === true ? 'tool_error' : 'ok';

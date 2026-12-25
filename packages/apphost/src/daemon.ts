@@ -3,6 +3,9 @@ import { type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { closeNow, createLog, listen, processExecutor } from '@agentage/extension/internal';
 import { type AgentRuns, createAgentRuns } from './agent-runs.js';
+import { clearWorkDirs } from './agent-work-dir.js';
+import { type LoadSdk } from './agent/copilot-sdk.js';
+import { readRunNotes } from './agent/run-store.file.js';
 import { forkLaunch, type Launch } from './child.js';
 import { childRunner } from './runner.js';
 import { type CliUser, syncCliUser, watchCliUser } from './cli-user-watch.js';
@@ -163,7 +166,11 @@ const shellOf = (deps: SupervisorDeps, dir: string) =>
   });
 
 // No other daemon, read and check the file, listen, write daemon.json, start the children; a failed boot undoes it.
-export const startDaemon = async (opts: DaemonOptions, launch: Launch): Promise<Daemon> => {
+export const startDaemon = async (
+  opts: DaemonOptions,
+  launch: Launch,
+  load?: LoadSdk
+): Promise<Daemon> => {
   await mkdir(opts.configDir, { recursive: true });
   // A live daemon owns the folder: a second one fails before it writes any file there.
   await assertNoOtherDaemon(opts.configDir);
@@ -178,7 +185,9 @@ export const startDaemon = async (opts: DaemonOptions, launch: Launch): Promise<
   const info = { ...launchMarks(launch), ...self, ...file, ...shell };
   const hostToken = newHostToken();
   const events = shellEvents();
-  const agents = createAgentRuns({ deps, entries, hostToken });
+  await clearWorkDirs(opts.configDir).catch(warnOf(deps));
+  const notes = await readRunNotes(opts.configDir);
+  const agents = createAgentRuns({ deps, entries, hostToken, load, notes });
   const app = daemonApp(deps, entries, () => port, info, hostToken, agents, events);
   const server = await listen(app, port, '127.0.0.1');
   port = (server.address() as AddressInfo).port;

@@ -20,7 +20,8 @@ export const agentRoutes = (entries: Entries, runs: AgentRuns): Router => {
   const router = Router();
   const list: RequestHandler = async ({ params }, res) => {
     const { id } = parse(ExtensionParamsSchema, params);
-    res.json(ok(await agentRowsOf(agentEntryOf(entries, id))));
+    const rows = await agentRowsOf(agentEntryOf(entries, id));
+    res.json(ok(rows, { engine: await runs.engine() }));
   };
   const start: RequestHandler = async ({ params, headers, body }, res) => {
     const ref = parse(AgentParamsSchema, params);

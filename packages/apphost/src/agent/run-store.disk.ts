@@ -8,6 +8,8 @@ import {
   UsageSchema,
 } from '@agentage/extension/agents';
 import { z } from 'zod';
+import { RUN_TRIGGERS } from '../agent-run.schema.js';
+import { type RunNote } from '../agent-run-rows.js';
 import { readJsonFile, writeJsonFile } from '../json-file.js';
 
 // The only shape that reaches a path, so an id cannot climb out of the folder.
@@ -31,6 +33,8 @@ export const SummarySchema = z.object({
   message: text.optional(),
   limit: text.optional(),
 });
+
+export const NoteSchema = z.object({ trigger: z.enum(RUN_TRIGGERS), title: text.optional() });
 
 const orElse =
   <T>(fallback: T) =>
@@ -74,7 +78,7 @@ export const runFiles = (dir: string) => {
   const readSummary = (run: string): Promise<unknown> =>
     readJsonFile<unknown>(summaryFile(run), undefined).catch(() => undefined);
 
-  const writeSummary = (run: string, row: RunSummary): Promise<void> => {
+  const writeSummary = (run: string, row: RunSummary & Partial<RunNote>): Promise<void> => {
     const ms = row.endedAt && Date.parse(row.endedAt) - Date.parse(row.startedAt);
     return writeJsonFile(summaryFile(run), { ...row, ...(ms !== undefined && { ms }) }, 0o600);
   };

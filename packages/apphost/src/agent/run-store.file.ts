@@ -9,8 +9,9 @@ import {
   type RunSummary,
   summaryOf,
 } from '@agentage/extension/agents';
+import { type RunNotes } from '../agent-run-rows.js';
 import { type Queue, serialQueue } from '../queue.js';
-import { isRunId, type RunFiles, runFiles, SummarySchema } from './run-store.disk.js';
+import { isRunId, NoteSchema, type RunFiles, runFiles, SummarySchema } from './run-store.disk.js';
 
 export interface FileRunStore extends RunStore {
   // The lines of the events file that the last read of this run skipped.
@@ -39,7 +40,7 @@ interface Writer {
   head?: Head;
 }
 
-const writerFor = (files: RunFiles) => {
+const writerFor = (files: RunFiles, notes?: RunNotes) => {
   const open = new Map<string, Writer>();
 
   const write = async (writer: Writer, run: string, event: RunEvent): Promise<void> => {
@@ -48,7 +49,8 @@ const writerFor = (files: RunFiles) => {
     await files.appendEvent(run, event);
     writer.head = headOf(writer.head, event);
     const row = summaryOfHead(writer.head);
-    if (row && JSON.stringify(row) !== before) await files.writeSummary(run, row);
+    if (row && JSON.stringify(row) !== before)
+      await files.writeSummary(run, { ...row, ...notes?.get(run) });
     if (isFinalEvent(event)) open.delete(run);
   };
 
@@ -113,10 +115,27 @@ const readerFor = (files: RunFiles, mine: ReadonlySet<string>) => {
   return { read, rows, brokenLines: (run: string) => broken.get(run) ?? 0 };
 };
 
-// Run records under <dir>/runs. One process writes a folder at a time.
-export const createFileRunStore = ({ dir }: { dir: string }): FileRunStore => {
+export interface FileRunStoreOptions {
+  dir: string;
+  // Kept in run.json beside the summary: the events do not have them.
+  notes?: RunNotes;
+}
+
+// The notes of every run on disk; a folder that cannot be read costs the notes, never the daemon.
+export const readRunNotes = async (dir: string): Promise<RunNotes> => {
   const files = runFiles(dir);
-  const write = writerFor(files);
+  const notes: RunNotes = new Map();
+  for (const run of await files.ids().catch(() => [])) {
+    const { data } = NoteSchema.safeParse(await files.readSummary(run));
+    if (data) notes.set(run, data);
+  }
+  return notes;
+};
+
+// Run records under <dir>/runs. One process writes a folder at a time.
+export const createFileRunStore = ({ dir, notes }: FileRunStoreOptions): FileRunStore => {
+  const files = runFiles(dir);
+  const write = writerFor(files, notes);
   const mine = new Set<string>();
   const { read, rows, brokenLines } = readerFor(files, mine);
   return {

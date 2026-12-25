@@ -117,12 +117,19 @@ describe('a refusal of the agent paths', () => {
     expect(body.error.message).toMatch(reason);
   });
 
-  it.each(['', 'none'])('is ENGINE_UNAVAILABLE with the engine "%s"', async (engine) => {
+  it.each([
+    ['', 'npm install @microsoft/copilot-sdk@2.0.16'],
+    ['none', 'AGENTAGE_AGENT_ENGINE is not copilot'],
+  ])('is ENGINE_UNAVAILABLE with the engine "%s"', async (engine, problem) => {
     const { send } = await daemonWith(engine);
     const [status, body] = await answerOf(await send(RUNS, INPUT));
     expect([status, body.error.code]).toEqual([503, 'ENGINE_UNAVAILABLE']);
+    expect(body.error.message).toContain(problem);
     const [, rows] = await answerOf(await send('/agent/all'));
-    expect(rows).toMatchObject({ success: true, data: [{ id: 'all/ask', tools: ['all_echo'] }] });
+    expect(rows).toMatchObject({
+      data: [{ id: 'all/ask', tools: ['all_echo'] }],
+      meta: { engine: { provider: 'copilot', ready: false, problem: body.error.message } },
+    });
   });
 
   it('comes from the guards of the daemon for another site or another app', async () => {

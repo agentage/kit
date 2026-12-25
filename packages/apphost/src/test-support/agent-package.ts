@@ -4,7 +4,9 @@ import {
   ALL_PARTS_MANIFEST,
   allPartsPackage,
 } from '../../../extension/src/test-support/hosted-fixture.js';
-import { type Harness, startHarness } from './daemon-harness.js';
+import { hostSdk, type LoadSdk } from '../agent/copilot-sdk.js';
+import { missingSdk } from './copilot-run.js';
+import { type Harness, startHarness, tempConfigDir } from './daemon-harness.js';
 
 export interface Sse {
   id: number;
@@ -37,9 +39,12 @@ export const eventsOf = (text: string): Sse[] =>
       return { id: Number(id.slice(4)), event: event.slice(7), data: JSON.parse(data.slice(6)) };
     });
 
-export const startAgentDaemon = async () => {
+// The machine may have the SDK, so a test names the one it wants.
+export const startAgentDaemon = async (sdk?: LoadSdk) => {
   const dir = await agentPackage();
-  const harness: Harness = await startHarness();
+  const configDir = await tempConfigDir();
+  const loadSdk = sdk ?? hostSdk(configDir, missingSdk);
+  const harness: Harness = await startHarness({ configDir, loadSdk });
   const added = await harness.call('POST', '/host/extensions', { source: dir });
   if (added.status !== 201) throw new Error(JSON.stringify(added.body));
   const send = (path: string, body?: unknown, headers: Record<string, string> = {}) =>

@@ -18,7 +18,7 @@ export const MEANINGS = {
   ),
   AGENTAGE_AGENT_ENGINE: row(
     'user',
-    'The engine of agent runs. The daemon runs `fake` and `fake-loop` so far. [daemon.md](daemon.md)'
+    'The engine of agent runs, `copilot` by default. [daemon.md](daemon.md)'
   ),
   AGENTAGE_AGENT_MODEL: row('user', 'The model name, for the engines `own-key` and `local`.'),
   AGENTAGE_AUDIENCE: row(

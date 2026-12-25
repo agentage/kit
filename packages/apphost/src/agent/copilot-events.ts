@@ -1,4 +1,5 @@
 import { type EngineEvent, type Usage } from '@agentage/extension/agents';
+import { type CopilotFailure } from './copilot-failure.js';
 import { type CopilotEvent } from './copilot-sdk.types.js';
 
 export interface CopilotState {
@@ -7,7 +8,7 @@ export interface CopilotState {
   calls: Record<string, number>;
   // The text of the last turn: the answer when the run ends.
   output: string;
-  error?: string;
+  error?: CopilotFailure;
 }
 
 type Step = [CopilotState, EngineEvent[]];
@@ -61,7 +62,10 @@ const STEPS: Record<string, (state: CopilotState, event: CopilotEvent) => Step> 
     const ok = data.success === true;
     return [add(state, { toolErrors: ok ? 0 : 1 }), [{ type: 'tool.completed', call, ok, ms }]];
   },
-  'session.error': (state, { data }) => [{ ...state, error: textOf(data.message) }, []],
+  'session.error': (state, { data }) => [
+    { ...state, error: { text: textOf(data.message), facts: data } },
+    [],
+  ],
 };
 
 // Pure: the time of a tool call comes from the events.

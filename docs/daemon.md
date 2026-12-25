@@ -409,6 +409,9 @@ The rules of each run (proof: `copilot-options.test.ts`):
 - Earlier turns (`RunSpec.history`) go into the new session as user and assistant messages, before the prompt. The provider gets their text.
 - An old answer is never a part of the prompt or of the instructions of the agent: it keeps the role of an assistant message.
 - The child gets a short list of variables, not the env of the daemon. Only `copilot` gets the home folder and the GitHub tokens.
+- A failed run has the text of the SDK and its codes, for example `(HTTP 401, authentication)`. A refused Copilot sign-in also gets a next step.
+- `no_account` means that the runtime found no usable account and sent no request to a model. It does not say why.
+- A token, a key or a header value in a message becomes `***`.
 - The runtime writes the full transcript to `workDir`: the host gives each run its own folder and removes it after the run.
 
 ## Run records

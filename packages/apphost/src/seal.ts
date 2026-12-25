@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, parse, sep } from 'node:path';
+import { type DaemonSeal } from '@agentage/extension/contracts';
 import { databaseTypeOf, type ExtensionPackage, hasStore } from '@agentage/extension/internal';
 import { assertReach, real } from './seal-reach.js';
 
 // partial: on, with the child-process grant of a git store (PD2): git itself runs outside the seal.
-export type Seal = 'on' | 'off' | 'partial';
+export type Seal = DaemonSeal;
 
 // G6 (PD2): a git store spawns git for each operation; a local git database is the same work in its folder;
 // no other package gets a child process.

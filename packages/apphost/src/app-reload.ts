@@ -1,3 +1,4 @@
+import { type DaemonReload } from '@agentage/extension/contracts';
 import { fail } from '@agentage/extension/internal';
 import { appRowOf } from './app-files.js';
 import { entryOf, type Entries } from './entries.js';
@@ -11,7 +12,11 @@ export const isAppReload = (body: unknown): boolean =>
   (body as { part?: unknown }).part === 'app';
 
 // K8: the new build is in dist/app already; the shell re-imports the entry the event names.
-export const reloadApp = async (entries: Entries, id: string, events: ShellEvents) => {
+export const reloadApp = async (
+  entries: Entries,
+  id: string,
+  events: ShellEvents
+): Promise<DaemonReload> => {
   const entry = entryOf(entries, id);
   const row = await appRowOf(entry);
   if (!row) throw fail('VALIDATION_ERROR', `${id} has no built app: run the app build first`);

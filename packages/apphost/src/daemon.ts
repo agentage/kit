@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
+import { DAEMON_PROTOCOL } from '@agentage/extension/contracts';
 import { closeNow, createLog, listen, processExecutor } from '@agentage/extension/internal';
 import { type AgentRuns, createAgentRuns } from './agent-runs.js';
 import { clearWorkDirs } from './agent-work-dir.js';
@@ -10,7 +11,7 @@ import { forkLaunch, type Launch } from './child.js';
 import { childRunner } from './runner.js';
 import { type CliUser, syncCliUser, watchCliUser } from './cli-user-watch.js';
 import { shellEvents } from './shell-events.js';
-import { removeDaemonFile, writeDaemonFile, DAEMON_PROTOCOL } from './daemon-files.js';
+import { removeDaemonFile, writeDaemonFile } from './daemon-files.js';
 import { assertNoOtherDaemon } from './daemon-owner.js';
 import { bootInstallation, updateInstallation } from './installation.js';
 import { type Entries } from './entries.js';

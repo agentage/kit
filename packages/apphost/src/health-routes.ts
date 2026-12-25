@@ -1,4 +1,5 @@
 import { type Express } from 'express';
+import { DAEMON_SERVICE, type DaemonHealth } from '@agentage/extension/contracts';
 import { hostParts, readManifest } from '@agentage/extension/internal';
 import { summary, type Entries } from './entries.js';
 import { hostDocumentOf, type LastGood } from './host-document.js';
@@ -8,8 +9,6 @@ import { type Shell } from './shell-routes.js';
 import { type Entry, type SupervisorDeps } from './supervisor.js';
 
 // What /health says of the daemon itself: the values of daemon.json, so a client can prove it.
-const DAEMON_SERVICE = 'agentage-daemon';
-
 export interface DaemonInfo {
   version: string;
   pid: number;
@@ -41,12 +40,15 @@ const reported = async (entry: Entry, info: DaemonInfo) => {
   return { ...summary(entry), parts, seal, restarts: restartsOf(entry) };
 };
 
-const installationOf = ({ invalid, unreadable, notJson }: DaemonInfo) => {
+type Marks = Pick<DaemonHealth, 'installation' | 'installationError' | 'seal' | 'sealError'>;
+
+const installationOf = ({ invalid, unreadable, notJson }: DaemonInfo): Marks => {
   if (unreadable) return { installation: 'unreadable', installationError: unreadable };
   return invalid || notJson ? { installation: 'invalid' } : {};
 };
 
-const sealMark = ({ seal, sealError }: DaemonInfo) => (seal === 'off' ? { seal, sealError } : {});
+const sealMark = ({ seal, sealError }: DaemonInfo): Marks =>
+  seal === 'off' ? { seal, sealError } : {};
 
 const statusOf = (deps: SupervisorDeps, entries: Entries, info: DaemonInfo) => {
   const settled = [...entries.values()].every((e) => ['running', 'disabled'].includes(e.state));
@@ -54,8 +56,12 @@ const statusOf = (deps: SupervisorDeps, entries: Entries, info: DaemonInfo) => {
   return settled && !deps.unsynced.size && clean ? 'ok' : 'degraded';
 };
 
-const healthOf = async (deps: SupervisorDeps, entries: Entries, info: DaemonInfo) => {
-  const self = { service: DAEMON_SERVICE, pid: info.pid, protocol: info.protocol };
+const healthOf = async (
+  deps: SupervisorDeps,
+  entries: Entries,
+  info: DaemonInfo
+): Promise<DaemonHealth> => {
+  const { pid, protocol } = info;
   const extensions = await Promise.all([...entries.values()].map((e) => reported(e, info)));
   const changing = deps.pending.list();
   const marks = {
@@ -66,7 +72,15 @@ const healthOf = async (deps: SupervisorDeps, entries: Entries, info: DaemonInfo
     ...sealMark(info),
   };
   const status = statusOf(deps, entries, info);
-  return { status, version: info.version, ...self, extensions, ...marks };
+  return {
+    status,
+    version: info.version,
+    service: DAEMON_SERVICE,
+    pid,
+    protocol,
+    extensions,
+    ...marks,
+  };
 };
 
 const HOST_DISCOVERY_PATH = '/.well-known/agentage-host.json';

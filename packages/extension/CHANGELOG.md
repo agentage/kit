@@ -2,6 +2,11 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.22
+
+- An extension that serves its agents lists them in its own discovery document for a host program that asks with the header `x-agentage-agents` (`docs/part-image.md`).
+- `GET /agent/{id}/_runs` lists the runs of the caller across the agents of one extension, on the local app host and on a service (`docs/daemon.md`, "Agent runs").
+
 ## 0.30.21
 
 - An agent file takes `cloud: true` for an agent that may run on a cloud app host; the default is `false` (`docs/tool.md`).

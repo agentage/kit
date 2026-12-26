@@ -2,6 +2,19 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.4.3
+
+- Name the sibling hosts in installation.json.
+- Name the preferences path in installation.json.
+- Store and apply the user's order of the apps group.
+- Switch between Platform and Admin beside the logo.
+- Host title right of the logo.
+- useAppPreferences and the marketplace switches.
+- Hide the nav rows the user switched off.
+- The manifest key app.shell for the switches api.
+- A preferences client of the shell, read once.
+- An extension declares its icon and color.
+
 ## 0.4.2
 
 - The menu button of the top bar at phone width is centred on the logo and is a 40 px tap target.

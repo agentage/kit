@@ -30,6 +30,6 @@ export const discoveryHandler = (
   const serving = servingOf(options.parts ?? [options.part], options.app);
   return (req, res) => {
     const document = discoveryDocument(record, options.origin ?? requestOrigin(req), serving);
-    res.json(agents && req.get(AGENTS_HEADER) ? { ...document, agents } : document);
+    res.json(agents?.length && req.get(AGENTS_HEADER) ? { ...document, agents } : document);
   };
 };

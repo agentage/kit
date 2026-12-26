@@ -178,7 +178,8 @@ it.each([
 ])('has no list, and starts, when %s', async (_why, agents) => {
   const { send } = await serve({}, { agents });
   const doc = JSON.parse((await send('', DOC)).text);
-  expect([doc.id, doc.agents]).toEqual(['one', undefined]);
+  expect(doc).not.toHaveProperty('agents');
+  expect(DiscoveryDocumentSchema.parse(doc)).toMatchObject({ id: 'one', parts: { api: {} } });
 });
 
 it('does nothing in a child of the daemon; a test context has it too', async () => {

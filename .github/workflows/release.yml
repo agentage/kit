@@ -71,6 +71,7 @@ jobs:
       id-token: write
     outputs:
       kit: ${{ steps.publish.outputs.kit }}
+      apphost: ${{ steps.publish.outputs.apphost }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -127,6 +128,9 @@ jobs:
               # A re-run after a held package still starts the chain, but never with an older kit.
               if [ "$name" = "@agentage/extension" ] && [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] \
                 && [ "$(npm view "$name" version)" = "$version" ]; then echo "kit=${version}" >> "$GITHUB_OUTPUT"; fi
+              # On a re-run the apphost counts as new only when its release tag is this commit.
+              if [ "$name" = "@agentage/apphost" ] && [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] \
+                && [ "$(git ls-remote origin "refs/tags/${name}@${version}" | cut -f1)" = "$GITHUB_SHA" ]; then echo "apphost=${version}" >> "$GITHUB_OUTPUT"; fi
               continue
             fi
             # The Verify step already ran: publish without lifecycle scripts (a flaky re-run must not stage).
@@ -149,6 +153,7 @@ jobs:
             fi
             echo "published ${name}@${version}" >> "$GITHUB_STEP_SUMMARY"
             if [ "$name" = "@agentage/extension" ]; then echo "kit=${version}" >> "$GITHUB_OUTPUT"; fi
+            if [ "$name" = "@agentage/apphost" ]; then echo "apphost=${version}" >> "$GITHUB_OUTPUT"; fi
             # The registry answers a new version some time after the publish; the next package's dependency check reads it.
             for try in $(seq 30); do
               npm view "${name}@${version}" version >/dev/null 2>&1 && break
@@ -208,7 +213,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN }}
           KIT: ${{ needs.publish.outputs.kit }}
-        run: gh workflow run prepare-release.yml -R agentage/cli --ref master -f "kit=${KIT}"
+          APPHOST: ${{ needs.publish.outputs.apphost }}
+        # apphost goes only with a new version: a cli workflow without that input refuses it.
+        run: gh workflow run prepare-release.yml -R agentage/cli --ref master -f "kit=${KIT}" ${APPHOST:+-f "apphost=${APPHOST}"}
 
   # Each image and its record (agentage-<pkg>.json) on release @agentage/<pkg>@<v>: the app host
   # program and the data service (private: no npm). Verify only: a held npm publish must not stop it.

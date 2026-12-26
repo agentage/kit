@@ -35,3 +35,20 @@ export const openPullRequest = ({ repo, branch, title, body, gh, push, warn }) =
   else if (!open?.auto_merge) gh(['pr', 'merge', url, '--auto', '--squash']);
   return url;
 };
+
+// 'merged', 'closed' or 'timeout'. The default is 30 minutes of one-minute polls.
+export const waitForMerge = async (url, { gh, sleep, tries = 31 }) => {
+  const [repo, number] = new URL(url).pathname.slice(1).split('/pull/');
+  for (let left = tries; left > 0; left -= 1) {
+    try {
+      const pr = JSON.parse(gh(['api', `repos/${repo}/pulls/${number}`]));
+      if (pr.merged) return 'merged';
+      if (pr.state === 'closed') return 'closed';
+    } catch (error) {
+      // One failed API call must not end a 30 minute wait.
+      console.log(`${url}: ${error.message}`);
+    }
+    if (left > 1) await sleep(60_000);
+  }
+  return 'timeout';
+};

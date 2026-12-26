@@ -21,17 +21,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  pin:
+  template:
     name: Pin in ${{ matrix.repo }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
-      fail-fast: false
       matrix:
         include:
           - { repo: agentage/kit, path: template }
-          - { repo: agentage/examples, path: extensions }
-    steps:
+    steps: &pin
       - name: Checkout the scripts
         uses: actions/checkout@v7
         with:
@@ -57,6 +55,7 @@ jobs:
         run: npm install -g npm@11
 
       - name: Pin and open the PR
+        id: pin
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN }}
           CLI: ${{ inputs.cli }}
@@ -66,4 +65,52 @@ jobs:
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          node kit/scripts/chain/pin.mjs --repo "$REPO" --root target --path "$TARGET_PATH" --cli "$CLI" $DRY_RUN
+          node kit/scripts/chain/pin.mjs --repo "$REPO" --root target --path "$TARGET_PATH" --cli "$CLI" $DRY_RUN $KIT_ONLY
+
+  examples:
+    name: Pin in ${{ matrix.repo }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - { repo: agentage/examples, path: extensions }
+    outputs:
+      pr: ${{ steps.pin.outputs.pr }}
+    steps: *pin
+
+  # A dry run and an examples that needs no PR pass at once.
+  gate:
+    name: Wait for the examples merge
+    needs: examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Wait until the examples PR is merged
+        if: ${{ !inputs.dry_run && needs.examples.outputs.pr != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+          PR: ${{ needs.examples.outputs.pr }}
+        run: node scripts/chain/gate.mjs "$PR"
+
+  consumers:
+    name: Pin in ${{ matrix.repo }}
+    needs: gate
+    runs-on: ubuntu-latest
+    # Each PR here releases extensions on merge: a cli-only release must open none.
+    env:
+      KIT_ONLY: --kit-only
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { repo: agentage/host-platform, path: extensions }
+          - { repo: agentage/host-admin, path: extensions }
+          - { repo: agentage/web, path: extensions }
+    steps: *pin

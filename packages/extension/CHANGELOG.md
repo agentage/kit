@@ -2,6 +2,13 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.23
+
+- Forward agent requests to the own worker.
+- Read the signed claim sources of a caller.
+- Serve agent runs in a worker part.
+- Call the tools of an extension over http.
+
 ## 0.30.22
 
 - An extension that serves its agents lists them in its own discovery document for a host program that asks with the header `x-agentage-agents` (`docs/part-image.md`).

@@ -1,0 +1,152 @@
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { isBreaking, PACKAGES, releasePlan, releaseTitle, tagOf, untagged } from './plan.mjs';
+import { writeRelease } from './write.mjs';
+
+const REPO = join(import.meta.dirname, '../..');
+const KIT = '@agentage/extension';
+const CHECKS = 'packages/apphost/fixtures/check';
+const CORE = `${CHECKS}/core/installation.json`;
+const COPIED = [
+  ...['package-lock.json', 'docs/installation.md', CORE, `${CHECKS}/old-form`],
+  ...['packages/widget/src/host/version.ts', 'template/package.json'],
+  ...PACKAGES.map(({ id }) => `packages/${id}/package.json`),
+];
+let root;
+const git = (...args) => {
+  const who = ['-c', 'user.name=t', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false'];
+  return execFileSync('git', ['-C', root, ...who, ...args], { encoding: 'utf8' });
+};
+const read = (file) => readFileSync(join(root, file), 'utf8');
+const manifest = (id) => JSON.parse(read(`packages/${id}/package.json`));
+const put = (file, text) => {
+  mkdirSync(dirname(join(root, file)), { recursive: true });
+  writeFileSync(join(root, file), text);
+};
+const commit = (subject, ...files) => {
+  for (const file of files) put(file, `${subject}\n`);
+  git('add', '--all');
+  git('commit', '-qm', subject);
+};
+const setVersion = (id, version) =>
+  put(
+    `packages/${id}/package.json`,
+    read(`packages/${id}/package.json`).replace(/"version": "[^"]+"/, `"version": "${version}"`)
+  );
+const tagAll = () => {
+  for (const { id } of PACKAGES) git('tag', '-f', tagOf(id, manifest(id).version));
+};
+const planned = () => releasePlan(root, git).map(({ id, to }) => `${id} ${to}`);
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'kit-release-'));
+  for (const file of COPIED) cpSync(join(REPO, file), join(root, file), { recursive: true });
+  for (const { id } of PACKAGES) setVersion(id, '1.2.9');
+  const named = /("program": \{ "version": |VERSION = )(["'])[^"']+/;
+  const versioned = COPIED.filter((file) => /\.(json|md|ts)$/.test(file));
+  for (const file of versioned) put(file, read(file).replace(named, '$1$21.2.9'));
+  git('init', '-q');
+  commit('chore: start');
+  tagAll();
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+describe('the packages of a release', () => {
+  it('stops the chain: a template or cli pin releases nothing', () => {
+    const pinned = ['template/package.json', 'template/package-lock.json'];
+    commit('chore(template): pin cli 0.85.5', ...pinned);
+    commit('feat(template): a new page', 'template/src/page.ts');
+    commit('chore(template): pin cli 0.86.0', 'packages/extension/src/pin.ts');
+    expect(planned()).toEqual([]);
+  });
+
+  it('takes no docs, test or CI change', () => {
+    commit('docs: words', 'packages/extension/README.md', 'packages/data/src/doc.ts');
+    commit('fix(extension): a test', 'packages/extension/src/a.test.ts');
+    commit('fix(apphost): the image check', 'packages/apphost/scripts/image-smoke.mjs');
+    commit('ci(release): a job', '.github/workflows/release.yml');
+    expect(planned()).toEqual([]);
+  });
+
+  it('goes by path, not by scope, and a feat is a patch', () => {
+    commit('feat(apphost): both', 'packages/extension/src/a.ts', 'packages/apphost/src/a.ts');
+    expect(planned()).toEqual(['extension 1.2.10', 'apphost 1.2.10']);
+  });
+
+  it('releases the package that carries the changed code', () => {
+    commit('fix(shell): core', 'packages/shell-core/src/a.ts');
+    expect(planned()).toEqual(['shell-dashboard 1.2.10', 'shell-docs 1.2.10', 'apphost 1.2.10']);
+    commit('fix(app): a hook', 'packages/app/src/a.ts');
+    expect(planned()).toHaveLength(4);
+    commit('fix(logs): a kind', 'packages/logs/src/a.ts');
+    expect(releasePlan(root, git)[0].commits).toHaveLength(2);
+  });
+
+  it('refuses a prerelease version', () => {
+    setVersion('widget', '1.2.9-beta.1');
+    tagAll();
+    commit('fix(widget): one', 'packages/widget/src/a.ts');
+    expect(planned).toThrow('1.2.9-beta.1 is not x.y.z');
+  });
+
+  it('counts from the tag of each package, and waits for a missing tag', () => {
+    commit('fix(apphost): one', 'packages/apphost/src/a.ts');
+    setVersion('apphost', '1.2.10');
+    commit('chore(release): apphost 1.2.10');
+    expect(untagged(root, git)).toEqual(['@agentage/apphost@1.2.10']);
+    tagAll();
+    expect([untagged(root, git), planned()]).toEqual([[], []]);
+  });
+
+  it('sees a breaking commit in the title or the body', () => {
+    commit('feat(shell)!: less', 'packages/shell-docs/src/a.ts');
+    expect(releasePlan(root, git)[0].commits.some(isBreaking)).toBe(true);
+    expect(isBreaking({ subject: 'fix: a', body: 'x\nBREAKING CHANGE: y' })).toBe(true);
+    expect(isBreaking({ subject: 'fix: a!', body: '' })).toBe(false);
+  });
+});
+
+describe('the title', () => {
+  const item = (label, to) => ({ label, to });
+  const three = [item('extension', '0.30.21'), item('shell', '0.7.10'), item('apphost', '0.14.19')];
+
+  it('has the form of the hand PRs, and a short form over 72 characters', () => {
+    expect(releaseTitle(three)).toBe(
+      'chore(release): extension 0.30.21, shell 0.7.10, apphost 0.14.19'
+    );
+    expect(releaseTitle([...three, item('widget', '0.7.3')])).toBe(
+      'chore(release): extension 0.30.21, shell 0.7.10 and 2 more'
+    );
+  });
+});
+
+describe('the files of a release', () => {
+  it('name the new versions', () => {
+    put('packages/shell-dashboard/CHANGELOG.md', '# Changes\n\nIntro.\n\n## 1.2.9\n\n- Old.\n');
+    commit('feat(shell): ctx.tab in a tab (#12)', 'packages/shell-core/src/a.ts');
+    commit('refactor(widget): a name', 'packages/widget/src/a.ts');
+    commit('fix(extension): a limit', 'packages/extension/src/a.ts');
+    writeRelease(root, releasePlan(root, git));
+
+    expect(manifest('apphost')).toMatchObject({
+      version: '1.2.10',
+      dependencies: { '@agentage/shell-dashboard': '1.2.10', '@agentage/shell-docs': '1.2.10' },
+      peerDependencies: { [KIT]: '~1.2.10' },
+      devDependencies: { [KIT]: '~1.2.10' },
+    });
+    const { packages } = JSON.parse(read('package-lock.json'));
+    expect(packages['packages/extension'].version).toBe('1.2.10');
+    expect(packages['packages/apphost'].peerDependencies[KIT]).toBe('~1.2.10');
+    expect(read(CORE)).toContain('"program": { "version": "1.2.10" }');
+    expect(read('docs/installation.md')).toContain('"program": { "version": "1.2.10" }');
+    expect(read('packages/widget/src/host/version.ts')).toContain("'1.2.10'");
+    expect(read('packages/shell-dashboard/CHANGELOG.md')).toBe(
+      '# Changes\n\nIntro.\n\n## 1.2.10\n\n- ctx.tab in a tab.\n\n## 1.2.9\n\n- Old.\n'
+    );
+    expect(read('packages/widget/CHANGELOG.md')).toContain('- Internal changes only.');
+    expect(read('packages/extension/CHANGELOG.md')).toContain('- A limit.');
+  });
+});

@@ -32,7 +32,7 @@ export const apiHeaders = (
 ): Promise<IncomingHttpHeaders> =>
   session.swap
     ? session.swap(req, { id, part: 'api', ...(toll && { toll }) })
-    : session.headersFor(req, id);
+    : session.headersFor(req, id, toll);
 
 // No credential to the app part; a token only for an /api path (a D82 well-known name gets none).
 const headersOf = async (

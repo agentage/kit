@@ -63,12 +63,12 @@ describe('GET /agent/_runs of a cloud host', () => {
     expect([second.minutes, third.minutes, third.meta.nextCursor]).toEqual([[3, 2], [1], null]);
   });
 
-  it('costs one hit of the address limit, not one for each extension', async () => {
-    const { read, calls } = await start();
+  it.each(['1', '0'])('exchange-all %s: costs one hit of the address limit', async (flag) => {
+    const { one, two, read } = await start(undefined, flag);
     const cookie = (n: number) => `__Secure-better-auth.session_token=s${n}`;
     for (let n = 0; n < 20; n += 1)
       expect((await read('', { ...PAGE, cookie: cookie(n) })).status).toBe(200);
-    expect(calls).toHaveLength(40);
+    expect([one.tokens.length, two.tokens.length]).toEqual([20, 20]);
   });
 
   it.each(['1', '0'])('exchange-all %s: passes the filters on', async (flag) => {

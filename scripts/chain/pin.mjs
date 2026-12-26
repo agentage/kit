@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { say, warn } from '../release/run.mjs';
 import { bumpFolders, isVersion, waitForCli } from './pins.mjs';
 import { autoMergeBlocker, openPullRequest } from './pull-request.mjs';
 
@@ -18,14 +19,6 @@ const run = (file, args, options = {}) =>
   execFileSync(file, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], ...options });
 const gh = (args) => run('gh', args);
 const git = (...args) => run('git', ['-C', root, ...args]);
-const say = (line) => {
-  console.log(line);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);
-};
-const warn = (line) => {
-  console.log(`::warning::${line}`);
-  say(line);
-};
 
 // The dependencies of a published version, or undefined while npm does not have it.
 const view = (spec) => {

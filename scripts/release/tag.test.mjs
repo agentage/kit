@@ -82,6 +82,13 @@ describe('a merged release commit', () => {
     expect(tagsHere()).toBe('');
   });
 
+  it('counts a package that is new in the commit', () => {
+    git('rm', '-q', '--cached', 'packages/data/package.json');
+    git('commit', '-qm', 'chore: no data');
+    release('chore(release): data 1.0.1', { data: '1.0.1' });
+    expect(start()).toContain('@agentage/data@1.0.1');
+  });
+
   it('never moves a tag', () => {
     git('tag', 'v1.0.1');
     const old = git('rev-parse', 'v1.0.1');

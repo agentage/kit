@@ -72,6 +72,7 @@ The tag, for each `chore(release)` commit on master:
 - The title must name the new versions of the commit, else the run is red and starts nothing.
 - With a new extension version it pushes `v<version>`. Without one it dispatches `release.yml`
   ("Non-extension packages"). It never moves a tag, and it does nothing when the tags exist.
+- It reads only the last commit of a push. A squash merge is one commit.
 
 Stop both: `gh variable set RELEASE_AUTOMATION -R agentage/kit --body off`. Delete the variable to
 start it again. An open PR still merges: `gh pr merge <number> -R agentage/kit --disable-auto`.
@@ -82,7 +83,8 @@ Recovery:
 - The merge has no tag and no release run: run the Auto-tag run of that commit again
   (`gh run rerun <id> -R agentage/kit`). When the title was wrong, do step 3 by hand.
 - `no tag yet` for a package other than the extension: its release run failed ("When a release run
-  fails").
+  fails"). When the version is on npm already, a new run makes no tag. Then do it by hand:
+  `git tag <tag> <release commit> && git push origin <tag>`.
 
 ## Release order, kit to template
 
@@ -155,7 +157,7 @@ version strings.
 
 A tag names one package version, so it starts the release of the extension only. A release with no
 extension change (for example a shell or the apphost alone) is started by a dispatch of
-`release.yml` on master, which `auto-tag-on-merge.yml` does. By hand: `gh workflow run release.yml -R agentage/kit --ref master`. It publishes
+`release.yml` on master. `auto-tag-on-merge.yml` does it. By hand: `gh workflow run release.yml -R agentage/kit --ref master`. It publishes
 every version that is not on npm yet. Npm publishes only from `release.yml`.
 
 ## When a release run fails

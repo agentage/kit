@@ -6,8 +6,14 @@ import { ghHere, gitHere, orFail, REPO, say } from './run.mjs';
 const TITLE = /^chore\(release\): (.+?)(?: and (\d+) more)?(?: \(#\d+\))?$/;
 
 const bumpsOf = (git) => {
-  const versionAt = (ref, id) =>
-    JSON.parse(git('show', `${ref}:packages/${id}/package.json`)).version;
+  // null: the package is new in this commit.
+  const versionAt = (ref, id) => {
+    try {
+      return JSON.parse(git('show', `${ref}:packages/${id}/package.json`)).version;
+    } catch {
+      return null;
+    }
+  };
   return PACKAGES.map(({ id, label = id }) => ({ id, label, to: versionAt('HEAD', id) })).filter(
     ({ id, to }) => to !== versionAt('HEAD^', id)
   );

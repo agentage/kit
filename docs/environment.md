@@ -61,6 +61,7 @@ The acceptance script of the template (`npm run accept`, [template/docs/run-loca
 | `AGENTAGE_ISSUER`                 | apphost, data, extension | estate         | The `https` origin of the sign-in service that signs the user tokens.                               |
 | `AGENTAGE_LOCAL_DB_DIR`           | extension                | internal       | Set by `up --docker`: the folder of the databases of each user.                                     |
 | `AGENTAGE_LOCAL_DB_POSTGRES`      | extension                | internal       | Set by `up --docker`: `on` in the one part that serves postgres databases.                          |
+| `AGENTAGE_MAIN_URL`               | extension                | estate         | The `http` origin of the main service of the extension: a service name or loopback, no path.        |
 | `AGENTAGE_ORIGIN`                 | extension                | estate, daemon | The public origin of the extension (`ctx.extension.origin`).                                        |
 | `AGENTAGE_PARTS`                  | extension                | estate         | A list of `api`, `mcp`, `worker`: the parts that this process runs. Unset: all of them.             |
 | `AGENTAGE_RECORD_FILE`            | extension                | estate         | The path of the build record, `/run/agentage/agentage-extension.json` by default.                   |

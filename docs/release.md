@@ -44,8 +44,12 @@ self-hosted runner: the jobs run code of the pull request.
 ## The release PR by workflow
 
 `prepare-release.yml` writes the release PR (steps 1 and 2 of the next section) and arms auto-merge.
-It starts only by hand: `gh workflow run prepare-release.yml -R agentage/kit` (`-f dry_run=true` only
-prints the plan). The tag (step 3) is still by hand.
+When the PR merges, `auto-tag-on-merge.yml` starts `release.yml` (step 3). By hand are only:
+
+- the start: `gh workflow run prepare-release.yml -R agentage/kit` (`-f dry_run=true` only prints);
+- a minor or major version: open the PR by hand. After its merge the rest runs in the same way.
+
+The release PR:
 
 - A package gets a new version when a commit after the tag of its current version changed a file
   that it ships, or, for the apphost, when a shell that it carries is new. The path decides, not the
@@ -57,32 +61,46 @@ prints the plan). The tag (step 3) is still by hand.
   minor moves ranges and fixtures here and in the cli, so it is a PR by hand. To release it as a
   patch, dispatch with `-f bump=patch`.
 - The run is green and opens nothing when no package changed, when a `chore(release)` PR is open, or
-  when a current version has no tag (`v<version>` or `@agentage/<name>@<version>`) yet.
+  when a current version has no tag (`v<version>` or `@agentage/<name>@<version>`) yet. After 24
+  hours in one of the last two states the run is red: the release is stuck.
 - The changelog lines are the commit titles. To write better ones, push a commit to the PR branch
   before it merges. A commit that merges while the PR is open ships in the new version of its
   package, with no line; when its package has no new version in the PR, the next release takes it.
 
-Stop it: `gh variable set RELEASE_AUTOMATION -R agentage/kit --body off`. Delete the variable to
+The tag, for each `chore(release)` commit on master:
+
+- The title must name the new versions of the commit, else the run is red and starts nothing.
+- With a new extension version it pushes `v<version>`. Without one it dispatches `release.yml`
+  ("Non-extension packages"). It never moves a tag, and it does nothing when the tags exist.
+- It reads only the last commit of a push. A squash merge is one commit.
+
+Stop both: `gh variable set RELEASE_AUTOMATION -R agentage/kit --body off`. Delete the variable to
 start it again. An open PR still merges: `gh pr merge <number> -R agentage/kit --disable-auto`.
 
-Recovery: when the PR is red, close it, fix the cause on master and dispatch again. When a run says
-that a version is not published yet, finish that release first ("When a release run fails").
+Recovery:
+
+- The PR is red: close it, fix the cause on master and dispatch again.
+- The merge has no tag and no release run: run the Auto-tag run of that commit again
+  (`gh run rerun <id> -R agentage/kit`). When the title was wrong, do step 3 by hand.
+- `no tag yet` for a package other than the extension: its release run failed ("When a release run
+  fails"). When the version is on npm already, a new run makes no tag. Then do it by hand:
+  `git tag <tag> <release commit> && git push origin <tag>`.
 
 ## Release order, kit to template
 
-A kit change reaches new extensions in this order. Steps 1 and 2 are done by the
-workflow above, or by hand. Step 3 is by hand; the rest starts by itself. A red run or a red PR stops
+A kit change reaches new extensions in this order. Steps 1 to 3 are done by the
+workflows above, or by hand; the rest starts by itself. A red run or a red PR stops
 the chain there: find the cause, then start that step again.
 
 1. Kit release PR (`chore(release): extension X.Y.Z`): set `version` in
-   `packages/<name>/package.json` and add a line on the change to `packages/<name>/README.md`.
+   `packages/<name>/package.json` and add a line on the change to `packages/<name>/CHANGELOG.md`.
    `scripts/check-bumps.mjs` refuses a version that moves with no other change in its package.
 2. Set the same version in `package-lock.json` by script, not with `npm version -w` or
    `npm install`: both remove the `libc` fields from the lock. A `JSON.parse` and
    `JSON.stringify(lock, null, 2)` round trip keeps the file as npm writes it:
    `node -e "const fs=require('fs'),l=JSON.parse(fs.readFileSync('package-lock.json'));l.packages['packages/<name>'].version='X.Y.Z';fs.writeFileSync('package-lock.json',JSON.stringify(l,null,2)+'\n')"`
-3. Merge the PR when CI is green. Push the tag on the merge commit (only the owner, or an agent
-   that the owner asks): `git tag vX.Y.Z <merge commit> && git push origin vX.Y.Z`.
+3. Merge the PR when CI is green. The tag goes on the merge commit. By hand (only the owner, or an
+   agent that the owner asks): `git tag vX.Y.Z <merge commit> && git push origin vX.Y.Z`.
 4. The job `Start the cli release` of `release.yml` runs when the tag run published
    `@agentage/extension` and no package is held. It dispatches `prepare-release.yml` in
    `agentage/cli` with `kit=X.Y.Z`: the cli pins that kit and releases itself. When the run also
@@ -139,7 +157,7 @@ version strings.
 
 A tag names one package version, so it starts the release of the extension only. A release with no
 extension change (for example a shell or the apphost alone) is started by a dispatch of
-`release.yml` on master: `gh workflow run release.yml -R agentage/kit --ref master`. It publishes
+`release.yml` on master. `auto-tag-on-merge.yml` does it. By hand: `gh workflow run release.yml -R agentage/kit --ref master`. It publishes
 every version that is not on npm yet. Npm publishes only from `release.yml`.
 
 ## When a release run fails

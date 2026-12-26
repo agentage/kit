@@ -112,9 +112,13 @@ describe('the packages of a release', () => {
 
 describe('the guards before a PR opens', () => {
   const open = vi.fn();
-  const start = (bump, ...titles) => {
-    const gh = () => JSON.stringify(titles.map((title) => ({ title, html_url: 'the PR' })));
-    return main({ bump }, { root, git, gh, open });
+  const from = Date.now();
+  let now = from;
+  const start = (bump, ...titles) => run({ bump }, ...titles);
+  const run = (values, ...titles) => {
+    const pr = { html_url: 'the PR', created_at: new Date(from).toISOString() };
+    const gh = () => JSON.stringify(titles.map((title) => ({ title, ...pr })));
+    return main(values, { root, git, gh, open, now });
   };
   afterEach(() => vi.unstubAllEnvs());
 
@@ -124,11 +128,23 @@ describe('the guards before a PR opens', () => {
     expect(start('patch', 'fix: a', 'chore(release): widget 1.2.10')).toContain('the PR is open');
     expect(() => start('auto')).toThrow('is breaking');
     git('tag', '-d', 'v1.2.9');
-    expect(start('patch')).toContain('v1.2.9 is not published yet');
+    expect(start('patch')).toContain('no tag yet: v1.2.9');
     expect(open).not.toHaveBeenCalled();
     git('tag', 'v1.2.9');
     start('patch', 'fix: a');
     expect(open.mock.calls[0][1]).toBe('chore(release): widget 1.2.10');
+  });
+
+  it('is red after 24 hours with an open release PR or an untagged version', () => {
+    vi.stubEnv('GITHUB_STEP_SUMMARY', '');
+    git('tag', '-d', '@agentage/data@1.2.9');
+    now = from + 23 * 3_600_000;
+    expect(start('auto', 'chore(release): data 1.2.9')).toContain('the PR is open');
+    expect(start('auto')).toContain('no tag yet: @agentage/data@1.2.9');
+    now = from + 25 * 3_600_000;
+    expect(() => start('auto', 'chore(release): data 1.2.9')).toThrow('24 hours: the PR is open');
+    expect(() => start('auto')).toThrow('24 hours: no tag yet: @agentage/data@1.2.9');
+    expect(run({ bump: 'auto', 'dry-run': true })).toContain('No release: no tag yet');
   });
 });
 

@@ -1,9 +1,14 @@
-import { type GatewayHandlerOptions, type GatewayListedTool } from '@agentage/extension/internal';
+import {
+  type GatewayHandlerOptions,
+  type GatewayListedTool,
+  type PartFailureKind,
+  type PartClient,
+  type PartFailure,
+  type PartTarget,
+} from '@agentage/extension/internal';
 import { type GatewayCaller, isLimit } from './caller.js';
 import { allOf, isVisible, seenBy, type ViewDeps, type Visibility } from './caller-view.js';
 import { GATEWAY_LIMITS } from './limits.js';
-import { type PartFailureKind } from './part-answer.js';
-import { type PartClient, type PartFailure, type PartTarget } from './part-client.js';
 import { type KeptAnswers, type SourceLists } from './source-lists.js';
 
 export interface GatewayDeps extends ViewDeps {

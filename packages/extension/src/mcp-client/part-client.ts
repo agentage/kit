@@ -1,9 +1,8 @@
 import { type IncomingMessage } from 'node:http';
-import { AGCID_HEADER } from '@agentage/extension/contracts';
-import { mcpPathOf } from '@agentage/extension/internal';
-import { PROGRAM_VERSION } from '../program-version.js';
-import { targetOf } from '../proxy.js';
-import { GATEWAY_LIMITS } from './limits.js';
+import { AGCID_HEADER } from '../contracts/index.js';
+import { mcpPathOf } from '../mcp/mcp-app.js';
+import { KIT_VERSION } from '../tool/kit-version.js';
+import { PART_CLIENT_LIMITS } from './client-limits.js';
 import {
   PartError,
   type PartFailureKind,
@@ -11,6 +10,7 @@ import {
   readPartAnswer,
   REQUEST_ID,
 } from './part-answer.js';
+import { targetOf } from './target-of.js';
 
 // url: the full address of the MCP endpoint of the part, on this host or on another one.
 export interface PartTarget {
@@ -27,6 +27,8 @@ export type PartResult<T> = { ok: true; value: T } | PartFailure;
 export interface PartClientOptions {
   // The request id of the router row, so the row of the part joins it.
   agcid?: string | undefined;
+  // The version of the program that asks, sent in initialize; unset: that of the kit.
+  version?: string;
   limits?: { listMs: number; callMs: number; answerBytes: number };
 }
 
@@ -61,11 +63,11 @@ export const partTargetAt = (id: string, upstream: string): PartTarget => ({
 });
 
 const PROTOCOL = '2025-11-25';
-const OPENING = {
+const openingOf = (version: string) => ({
   protocolVersion: PROTOCOL,
   capabilities: {},
-  clientInfo: { name: 'agentage', version: PROGRAM_VERSION },
-};
+  clientInfo: { name: 'agentage', version },
+});
 
 const headersOf = (token: string, body: string, agcid: string | undefined) => ({
   authorization: `Bearer ${token}`,
@@ -105,7 +107,7 @@ const failureOf = (err: unknown, ask: Ask, deadline: AbortSignal): PartFailure =
 
 const exchange = async (
   ask: Ask,
-  { agcid, limits = GATEWAY_LIMITS }: PartClientOptions
+  { agcid, limits = PART_CLIENT_LIMITS }: PartClientOptions
 ): Promise<PartResult<Record<string, unknown>>> => {
   const deadline = AbortSignal.timeout(ask.ms);
   const signal = ask.signal ? AbortSignal.any([deadline, ask.signal]) : deadline;
@@ -123,7 +125,7 @@ const exchange = async (
 };
 
 export const createPartClient = (options: PartClientOptions = {}): PartClient => {
-  const { listMs, callMs } = options.limits ?? GATEWAY_LIMITS;
+  const { listMs, callMs } = options.limits ?? PART_CLIENT_LIMITS;
   return {
     listTools: async (target, token) => {
       const ask = { target, token, method: 'tools/list', params: {}, ms: listMs };
@@ -133,8 +135,9 @@ export const createPartClient = (options: PartClientOptions = {}): PartClient =>
       return Array.isArray(tools) ? { ok: true, value: tools } : { ok: false, kind: 'bad_answer' };
     },
     instructionsOf: async (target, token) => {
-      const ms = GATEWAY_LIMITS.instructionsMs;
-      const ask = { target, token, method: 'initialize', params: OPENING, ms };
+      const ms = PART_CLIENT_LIMITS.instructionsMs;
+      const params = openingOf(options.version ?? KIT_VERSION);
+      const ask = { target, token, method: 'initialize', params, ms };
       const answer = await exchange(ask, options);
       if (!answer.ok) return answer;
       const { instructions } = answer.value;

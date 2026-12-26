@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type PartResult } from './part-client.js';
+import { type PartResult } from '@agentage/extension/internal';
 import { createSourceLists } from './source-lists.js';
 
 const okOf = (name: string): PartResult<unknown[]> => ({ ok: true, value: [{ name }] });

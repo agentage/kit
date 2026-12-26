@@ -240,3 +240,15 @@ export { startOn, startTestServer, type TestServer } from '../testing/test-serve
 export { KIT_VERSION } from '../tool/kit-version.js';
 export { CLOCK_RATE_ENV, parseClockRate } from '../worker/clock.js';
 export { jsonSchemaOf, schemaText } from '../schemas/json-schemas.js';
+export { PART_CLIENT_LIMITS } from '../mcp-client/client-limits.js';
+export { isObject, type PartFailureKind, type PartRpcError } from '../mcp-client/part-answer.js';
+export {
+  createPartClient,
+  type PartClient,
+  type PartClientOptions,
+  type PartFailure,
+  type PartResult,
+  type PartTarget,
+  partTargetAt,
+} from '../mcp-client/part-client.js';
+export { portOf, targetOf } from '../mcp-client/target-of.js';

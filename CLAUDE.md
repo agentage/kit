@@ -94,6 +94,8 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
   `server/api-routes.ts` mounts the routes
 - `mcp/` tool registry, SDK v2 server factory, the `/mcp` app, the two-era snapshot client;
   `gateway-handler.ts` (internal) serves one merged endpoint over a list and a call callback
+- `mcp-client/` the client of the MCP endpoint of a part, `targetOf` the transport of an address; exported
+  through `internal/`
 - `worker/` cron, scheduler (no overlap, run log capture), `agentage_job_runs`
 - `work/` the work folder path helper (`workPath`, `ctx.work`): segment rule, link check
 - `store/` the pg pool, migrations and seeds, the migrate entry `dist/store/migrate.js`, the

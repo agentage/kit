@@ -4,7 +4,7 @@ import { badAdmin, badScope, type Access, type Caller } from '../auth/token-chec
 import { type PartContext } from '../context/context.js';
 import { type Reply } from '../envelope/envelope.js';
 import { type DownloadAnswer } from './download.js';
-import { createAgentsRegistry, type AgentsRegistrar } from './agents-registry.js';
+import { createAgentsRegistry, type ApiAgentsRegistrar } from './agents-registry.js';
 import { createFilesRegistry, type FilesRegistrar } from './files-registry.js';
 import { createRootRouteRegistry, type RootRouteRegistrar } from './root-routes.js';
 import { createWellKnownRegistry, type WellKnownRegistrar } from './well-known.js';
@@ -111,7 +111,7 @@ export interface ApiContext extends PartContext {
   readonly wellKnown: WellKnownRegistrar;
   readonly rootRoute: RootRouteRegistrar;
   readonly files: FilesRegistrar;
-  readonly agents: AgentsRegistrar;
+  readonly agents: ApiAgentsRegistrar;
 }
 
 type Params = Record<string, unknown>;

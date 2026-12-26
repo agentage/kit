@@ -60,8 +60,8 @@ const askerOf = (req: Request): Asker => {
   return { caller: withJti(caller, tokenIdOf(own)), authorization };
 };
 
-const guardOf =
-  ({ pkg, tokenCheck }: AgentServiceInput): RequestHandler =>
+export const guardOf =
+  ({ pkg, tokenCheck }: Pick<AgentServiceInput, 'pkg' | 'tokenCheck'>): RequestHandler =>
   async (req, res, next) => {
     const { id } = pkg.agentage;
     if (req.params['id'] !== id) throw refuse('AGENT_NOT_FOUND', 'no such extension here');
@@ -131,11 +131,16 @@ const runsIn = (input: AgentServiceInput) => {
   });
 };
 
+// From the agent files of the package, so a part that serves no run can list them too.
+export const rowsIn =
+  (dir: string, pkg: ExtensionPackage) =>
+  async (id = pkg.agentage.id) =>
+    (await agentsOf(dir, pkg)).map((a) => agentRowOf(id, a));
+
 export const createAgentService = (input: AgentServiceInput) => {
   const { dir, pkg, serve } = input;
   const runs = runsIn(input);
-  const rows = async (id = pkg.agentage.id) =>
-    (await agentsOf(dir, pkg)).map((a) => agentRowOf(id, a));
+  const rows = rowsIn(dir, pkg);
   const routes = createAgentRoutes<Asker>({
     agents: { rows, find: agentIn(input) },
     runner: runs.runner,

@@ -48,6 +48,8 @@ export interface HostOptions {
   parts?: HostPartKind[];
   // AGENTAGE_MAIN_URL: where a worker that serves agents calls their tools.
   mainUrl?: string | undefined;
+  // AGENTAGE_WORKER_URL: where a main service forwards the requests to its agents.
+  workerUrl?: string | undefined;
 }
 
 export interface HostedExtension {

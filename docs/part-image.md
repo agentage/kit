@@ -166,7 +166,8 @@ jobs too. Take the names from the parts of the record: a name the package lacks 
 worker service keeps the token values (`AGENTAGE_ISSUER`, `AGENTAGE_AUDIENCE`, `AGENTAGE_ORIGIN`): the
 image binds every address, and `ctx.runAs` needs the issuer. So it needs the token values,
 or `-e AGENTAGE_HOST_AUTH=off` for a local run. A worker that serves agents
-also needs `AGENTAGE_MAIN_URL` ([tool.md](tool.md#serve-the-own-agents)). The build arguments `COMMIT_SHA` and `BUILD_TIME`
+also needs `AGENTAGE_MAIN_URL`, and the main service that forwards to it needs `AGENTAGE_WORKER_URL`
+([tool.md](tool.md#serve-the-own-agents)). The build arguments `COMMIT_SHA` and `BUILD_TIME`
 become environment variables of the image.
 `/health` answers on loopback only: use `docker exec` or the `HEALTHCHECK` state. The check runs
 every 10 seconds and passes on 200 or 503, after a start period of 15 seconds.

@@ -12,7 +12,7 @@ import { GRACE_MS } from '../server/serve.js';
 import { CONTAINER_PORT } from '../tool/container-recipe.js';
 import { type HostExtras } from './host-extension.js';
 import { STORE_OPEN_MS } from './host-store.js';
-import { mainUrlOf } from './main-url.js';
+import { mainUrlOf, workerUrlOf } from './main-url.js';
 
 const LOCAL_VERBS = ['read', 'write'] as const;
 
@@ -58,6 +58,7 @@ export const hostEnvOf = (env: Env) => {
     storeUrlFile: env['AGENTAGE_STORE_URL_FILE'] || undefined,
     parts: partsFromEnv(env['AGENTAGE_PARTS']),
     mainUrl: mainUrlOf(env),
+    workerUrl: workerUrlOf(env),
   };
 };
 

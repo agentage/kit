@@ -76,6 +76,7 @@ The acceptance script of the template (`npm run accept`, [template/docs/run-loca
 | `AGENTAGE_UPSTREAMS_FILE`         | apphost                  | estate         | The path of the list of part addresses for the router, `/run/agentage/upstreams.json` by default.   |
 | `AGENTAGE_URL`                    | apphost                  | estate         | The `https` origin of the app host.                                                                 |
 | `AGENTAGE_USER_SUB`               | extension                | daemon         | The id of the user who is signed in on the machine: a loopback request acts as this user.           |
+| `AGENTAGE_WORKER_URL`             | extension                | estate         | The `http` origin of the own worker, where the main service forwards the requests to its agents.    |
 | `AGENTAGE_WORK_DIR`               | extension                | estate, daemon | The work folder of the worker part (`ctx.work`).                                                    |
 
 <!-- end env-names -->

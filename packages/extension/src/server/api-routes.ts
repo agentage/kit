@@ -1,7 +1,7 @@
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { isDownload } from '../api/download.js';
 import { inQuery } from '../api/openapi-doc.js';
-import { type ServeAgents } from '../api/agents-registry.js';
+import { type AgentsServed } from '../api/agents-registry.js';
 import { type FilesEntry } from '../api/files-registry.js';
 import { createRouteRegistry, type ApiContext, type RouteEntry } from '../api/routes.js';
 import { type WellKnownEntry } from '../api/well-known.js';
@@ -110,7 +110,7 @@ interface MountedApi {
   documents: WellKnownEntry[];
   files?: FilesEntry;
   rootRoutes: RootRouteEntry[];
-  agents?: ServeAgents;
+  agents: AgentsServed;
 }
 
 // Runs the api part's create(ctx) with ctx.route; the runtime and the test server mount alike.
@@ -122,7 +122,7 @@ export const mountApi = async (
   const { route, routes, wellKnown, documents, files, filesServed, rootRoute, rootRoutes } =
     registry;
   const returned = await create({ ...ctx, route, wellKnown, rootRoute, files, agents });
-  const { options } = agentsServed;
-  const router = handlerFor(ctx, routes, returned, !!(filesServed.files ?? options));
-  return { router, routes, documents, files: filesServed.files, rootRoutes, agents: options };
+  const served = !!(filesServed.files ?? agentsServed.options ?? agentsServed.forward);
+  const router = handlerFor(ctx, routes, returned, served);
+  return { router, routes, documents, files: filesServed.files, rootRoutes, agents: agentsServed };
 };

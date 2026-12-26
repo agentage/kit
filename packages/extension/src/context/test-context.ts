@@ -1,4 +1,4 @@
-import { type AgentsRegistrar } from '../api/agents-registry.js';
+import { type ApiAgentsRegistrar } from '../api/agents-registry.js';
 import { type FilesRegistrar } from '../api/files-registry.js';
 import { createRouteRegistry, type RouteEntry, type RouteRegistrar } from '../api/routes.js';
 import { type RootRouteEntry, type RootRouteRegistrar } from '../api/root-routes.js';
@@ -63,7 +63,7 @@ export interface TestContext extends PartContext {
   readonly rootRoute: RootRouteRegistrar;
   readonly rootRoutes: RootRouteEntry[];
   readonly files: FilesRegistrar;
-  readonly agents: AgentsRegistrar;
+  readonly agents: ApiAgentsRegistrar;
   readonly jobs: ScheduledJob[];
   readonly spans: SpanRecord[];
   // When each ctx.exit() was called; a test context never exits.

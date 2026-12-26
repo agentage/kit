@@ -32,11 +32,26 @@ export interface AgentsRegistrar {
   serve(options: ServeAgents): void;
 }
 
+export interface ApiAgentsRegistrar extends AgentsRegistrar {
+  // Hands the requests at /agent/{id} to the own worker, which serves them.
+  forward(): void;
+}
+
+export interface AgentsServed {
+  options?: ServeAgents;
+  forward?: true;
+}
+
 export const createAgentsRegistry = () => {
-  const agentsServed: { options?: ServeAgents } = {};
-  const serve: AgentsRegistrar['serve'] = (options) => {
-    if (agentsServed.options) throw new Error('agents are served twice');
-    agentsServed.options = options;
+  const agentsServed: AgentsServed = {};
+  const register = (served: AgentsServed) => {
+    if (agentsServed.options || agentsServed.forward)
+      throw new Error('ctx.agents: call serve or forward, and only once');
+    Object.assign(agentsServed, served);
   };
-  return { agents: { serve }, agentsServed };
+  const agents: ApiAgentsRegistrar = {
+    serve: (options) => register({ options }),
+    forward: () => register({ forward: true }),
+  };
+  return { agents, agentsServed };
 };

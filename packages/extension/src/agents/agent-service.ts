@@ -4,7 +4,15 @@ import { type Request, type RequestHandler } from 'express';
 import { decodeJwt } from 'jose';
 import { type AgentCaller, type ServeAgents } from '../api/agents-registry.js';
 import { runAsCaller } from '../auth/caller-scope.js';
-import { callerOf, setCaller, tokenIdOf, withJti, type TokenCheck } from '../auth/token-check.js';
+import {
+  callerOf,
+  setCaller,
+  tokenIdOf,
+  tokenSourcesOf,
+  withJti,
+  withSources,
+  type TokenCheck,
+} from '../auth/token-check.js';
 import { fail } from '../envelope/envelope.js';
 import { type Log } from '../log/log.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
@@ -57,7 +65,9 @@ const askerOf = (req: Request): Asker => {
   if (!own) throw fail('UNAUTHORIZED', 'Missing token');
   const authorization = req.get('authorization') ?? '';
   const caller = { ...own, secondsLeft: secondsLeftOf(authorization) };
-  return { caller: withJti(caller, tokenIdOf(own)), authorization };
+  // A copy has none of its own: a lost list would read as "all sources".
+  withSources(withJti(caller, tokenIdOf(own)), tokenSourcesOf(own));
+  return { caller, authorization };
 };
 
 const guardOf =

@@ -38,6 +38,18 @@ export const withJti = (caller: Caller, jti: string | undefined): Caller => {
   return caller;
 };
 
+// The signed claim sources beside a caller, as the token id is.
+const tokenSources = new WeakMap<Caller, readonly string[]>();
+
+// The sources a verified bearer opens: undefined = no claim (all), [] = none, a list = only those.
+export const tokenSourcesOf = (caller: Caller | null | undefined): readonly string[] | undefined =>
+  caller ? tokenSources.get(caller) : undefined;
+
+export const withSources = (caller: Caller, sources: readonly string[] | undefined): Caller => {
+  if (sources !== undefined) tokenSources.set(caller, Object.freeze([...sources]));
+  return caller;
+};
+
 const wideCallers = new WeakSet<Caller>();
 
 export const asWide = (caller: Caller): Caller => {

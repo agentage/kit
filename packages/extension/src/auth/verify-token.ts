@@ -8,6 +8,7 @@ import {
   scopeOf,
   VERBS,
   withJti,
+  withSources,
   type Access,
   type Caller,
   type TokenCheck,
@@ -33,6 +34,11 @@ const ClaimsSchema = z.object({
   iat: z.number().optional(),
   exp: z.number(),
   azp: z.string().optional(),
+  // A wrong shape opens nothing: never "no claim" (all sources), and no 401 for a part without sources.
+  sources: z
+    .array(z.string())
+    .optional()
+    .catch(() => []),
 });
 type Claims = z.infer<typeof ClaimsSchema>;
 
@@ -119,6 +125,7 @@ const callerFrom = (claims: Claims, wide: boolean): Caller => {
     { sub, scopes: scope.split(' '), ...(wide && azp && { azp }) },
     sourceOf(claims) ?? jti
   );
+  withSources(caller, claims.sources);
   return wide ? asWide(caller) : caller;
 };
 

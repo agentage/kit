@@ -37,6 +37,7 @@ describe('public surface', () => {
       'startTestMcp',
       'startTestServer',
       'tokenIdOf',
+      'tokenSourcesOf',
       'toolResult',
       'verifySignature',
       'versionPage',

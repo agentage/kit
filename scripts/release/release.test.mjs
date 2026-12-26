@@ -65,11 +65,22 @@ describe('the packages of a release', () => {
   });
 
   it('takes no docs, test or CI change', () => {
-    commit('docs: words', 'packages/extension/README.md', 'packages/data/src/doc.ts');
+    commit('docs: words', 'packages/extension/README.md');
     commit('fix(extension): a test', 'packages/extension/src/a.test.ts');
     commit('fix(apphost): the image check', 'packages/apphost/scripts/image-smoke.mjs');
     commit('ci(release): a job', '.github/workflows/release.yml');
     expect(planned()).toEqual([]);
+  });
+
+  it('takes a shipped file under a docs, test or ci title', () => {
+    commit(
+      'test(extension): cover',
+      'packages/extension/src/a.test.ts',
+      'packages/extension/src/a.ts'
+    );
+    commit('docs(data): words', 'packages/data/src/doc.ts');
+    commit('ci(apphost): the image', 'packages/apphost/Dockerfile');
+    expect(planned()).toEqual(['extension 1.2.10', 'apphost 1.2.10', 'data 1.2.10']);
   });
 
   it('goes by path, not by scope, and a feat is a patch', () => {

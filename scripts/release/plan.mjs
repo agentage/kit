@@ -35,7 +35,6 @@ const nextPatch = (version) => {
 // A template or chain pin is a chore: a release for it would start the chain again without end.
 const releases = ({ subject, files }) => {
   const [, type, scope] = TYPE.exec(subject) ?? [];
-  if (['docs', 'test', 'ci'].includes(type)) return false;
   if (type === 'chore' && scope !== '(deps)') return false;
   return files.some((file) => SHIPS.test(file) && !LEFT_OUT.test(file));
 };

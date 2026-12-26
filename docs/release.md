@@ -55,8 +55,9 @@ The release PR:
   that it ships, or, for the apphost, when a shell that it carries is new. The path decides, not the
   scope. `app` counts for the extension and both shells, `logs` for the extension, `shell-core` for
   both shells.
-  Commits of the types `docs`, `test`, `ci` and `chore` do not count, only `chore(deps)` does. So a
-  template or cli pin never starts a release, and the chain cannot loop.
+  The files decide, not the commit type: a `test` or `docs` commit that also changes shipped code
+  counts. Only `chore` commits do not count (`chore(deps)` does), so a template or cli pin never
+  starts a release, and the chain cannot loop.
 - The bump is always a patch, also for a `feat`. A breaking commit (`!`) ends the run red: a kit
   minor moves ranges and fixtures here and in the cli, so it is a PR by hand. To release it as a
   patch, dispatch with `-f bump=patch`.

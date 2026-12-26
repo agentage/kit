@@ -8,8 +8,6 @@ import { callerOf, setCaller, tokenIdOf, withJti, type TokenCheck } from '../aut
 import { fail } from '../envelope/envelope.js';
 import { type Log } from '../log/log.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
-import { boundTools } from '../mcp/bound-tools.js';
-import { type ToolEntry } from '../mcp/tools.js';
 import { refuse } from './agent-refusal.js';
 import { createAgentRoutes } from './agent-routes.js';
 import { type StartAsk } from './agent-routes.types.js';
@@ -17,15 +15,21 @@ import { type AgentRef } from './agent-run.schema.js';
 import { type RunReads } from './agent-run-rows.js';
 import { createAgentRuns } from './agent-runs.js';
 import { agentRowOf, agentsOf, agentToolNames, findAgent } from './package-agents.js';
-import { type AgentDefinition } from './runner.types.js';
+import { type AgentDefinition, type ToolBinding } from './runner.types.js';
+
+// The tools of one run by name, called with the token of its caller until the signal ends the run.
+export type AgentTools = (
+  names: string[],
+  authorization: string,
+  signal: AbortSignal
+) => ToolBinding | Promise<ToolBinding>;
 
 interface AgentServiceInput {
   dir: string;
   pkg: ExtensionPackage;
   log: Log;
   tokenCheck: TokenCheck;
-  // Of the mcp part in this process, read at each start: its create runs after the one of the api.
-  tools: readonly ToolEntry[];
+  toolsOf: AgentTools;
   serve: ServeAgents;
 }
 
@@ -109,15 +113,13 @@ const secondsOf = ({ serve }: AgentServiceInput, agent: AgentDefinition, caller:
 };
 
 const runsIn = (input: AgentServiceInput) => {
-  const { pkg, log, serve } = input;
+  const { pkg, log, serve, toolsOf } = input;
   const { id } = pkg.agentage;
   return createAgentRuns<Asker>({
     agentOf: agentIn(input),
     engineOf: (agent, { caller }) => serve.engineOf(agent, caller),
-    toolsOf: (agent, { authorization }) => ({
-      kind: 'handlers',
-      tools: boundTools({ id, ...input }, agentToolNames(id, agent), authorization),
-    }),
+    toolsOf: (agent, { authorization }, signal) =>
+      toolsOf(agentToolNames(id, agent), authorization, signal),
     workDirOf: (run) => join(tmpdir(), 'agentage-agents', run),
     runsOf: (asker) => readsOf(input, asker),
     ...(serve.historyOf && { historyOf: ({ caller }) => serve.historyOf!(caller) }),

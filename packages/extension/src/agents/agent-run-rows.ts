@@ -61,12 +61,13 @@ export const recordFor = async (
 
 export const detailOf = (notes: RunNotes, record: RunRecord, cite: boolean) => {
   const steps = stepsOf(record);
-  const { output, error, message, limit } = record;
+  const { output, error, message, limit, reason } = record;
   return {
     ...rowOf(notes, record),
     ...(output !== undefined && { output }),
     ...(error && { error, message }),
     ...(limit && { limit }),
+    ...(reason && { reason }),
     ...(steps.length > 0 && { steps }),
     ...(cite && typeof output === 'string' && { sources: sourcesOf(output, record.events) }),
   };

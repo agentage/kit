@@ -30,8 +30,12 @@ export interface AgentRunsDeps<Caller> {
   agentOf(ref: AgentRef, caller: Caller): Promise<AgentDefinition>;
   // Asked once for each run, which can still be refused: the engine takes its resources in `start`.
   engineOf(agent: AgentDefinition, caller: Caller): RunEngine | Promise<RunEngine>;
-  // Its names are exactly the ones of agentToolNames.
-  toolsOf(agent: AgentDefinition, caller: Caller): ToolBinding | Promise<ToolBinding>;
+  // Its names are exactly the ones of agentToolNames. The signal aborts when the run ends.
+  toolsOf(
+    agent: AgentDefinition,
+    caller: Caller,
+    signal: AbortSignal
+  ): ToolBinding | Promise<ToolBinding>;
   // The folder of a run; the engine that `engineOf` gives makes and removes it.
   workDirOf(run: string): string;
   // Resolves when each engine has stopped and its folder is gone; `stop` waits for it.

@@ -58,11 +58,13 @@ export interface RunResult {
   error?: (typeof RUN_ERRORS)[number];
   message?: string;
   limit?: (typeof RUN_LIMITS)[number];
+  // Why a run was cancelled, when not by its user.
+  reason?: string | undefined;
 }
 
 export interface RunHandle {
   answer(request: string, value: string): Promise<void>;
-  cancel(): Promise<void>;
+  cancel(reason?: string): Promise<void>;
   done: Promise<RunResult>;
   // Of an engine whose `done` can settle before it has stopped: it no longer writes to workDir.
   stopped?: Promise<void>;

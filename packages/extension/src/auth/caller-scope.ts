@@ -18,7 +18,7 @@ interface Scope {
 const callerScope = new AsyncLocalStorage<Scope>();
 
 // The token of a `Bearer <token>` header value; never logged.
-const bearerIn = (authorization: string | undefined): string | undefined =>
+export const bearerIn = (authorization: string | undefined): string | undefined =>
   /^bearer (\S+)$/i.exec(authorization ?? '')?.[1];
 
 // fn runs with the verified caller in scope; with none (anonymous) it runs with no caller, also inside another.

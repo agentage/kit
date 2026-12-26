@@ -46,7 +46,7 @@ const MCP: Only<McpContext> = {
   connectorInfo: true,
   instructions: true,
 };
-const WORKER: Only<WorkerContext> = { schedule: true };
+const WORKER: Only<WorkerContext> = { schedule: true, agents: true };
 const CLI: Record<keyof CliContext, true> = {
   extension: true,
   settings: true,

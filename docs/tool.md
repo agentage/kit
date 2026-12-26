@@ -84,7 +84,7 @@ Each event has `type`, `seq` (from 1) and `at` (ISO time). A run has exactly one
 | `usage`          | `turns`, `toolCalls`, `toolErrors`, `tokensIn`, `tokensOut`, `credits`: totals so far |
 | `run.completed`  | `output`, `usage` (final)                                                             |
 | `run.failed`     | `error` (`model`, `tool`, `limit`, `engine`, `internal`), `message`, `usage` (final)  |
-| `run.cancelled`  | `usage` (final)                                                                       |
+| `run.cancelled`  | `reason?`, `usage` (final)                                                            |
 | `run.expired`    | `limit` (`turns`, `seconds`, `credits`), `usage` (final)                              |
 
 The runner enforces the limits, not the engine. A run may use all of a limit: it expires on the first `usage` over it.
@@ -123,6 +123,16 @@ The host document then lists the agents of the extension ([part-image.md](part-i
 - The service can give and keep the earlier turns of a `session` with `historyOf(caller)`; the kit does not limit them. The kit makes no work folder.
 
 A start is a 409 `AGENT_NOT_CLOUD` when the file has no `cloud: true`. It is a 401 `TOKEN_ENDS_SOON` under 30 seconds of token life. It is a 429 `TOO_MANY_RUNS` over `maxLive` (default 2) live runs. `refuseStart` adds its own refusals, for example a budget.
+
+A worker can serve them in place of the api part: make the same call in `create` of the `worker` part. With `AGENTAGE_PARTS=worker` the paths, the checks and the limits are the same, on the port of the worker.
+
+- The worker checks the token of each request itself.
+- The tools stay in the main service. `AGENTAGE_MAIN_URL` gives its address, and each tool call goes there with the token of the caller. Without the address the worker does not start.
+- A start is a 503 with `Retry-After` when the main service does not list the tools in 5 seconds.
+- `ctx.db()` works in `runsOf`, `historyOf` and the engine as in the api part. It needs no `ctx.runAs`.
+- The document of the worker does not list the agents.
+
+A stop of the process first cancels the live runs, then drains the open requests. Each run gets its record and `run.cancelled` with the `reason` `the process stopped`.
 
 ### The `data` rule
 

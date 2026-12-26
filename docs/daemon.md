@@ -248,6 +248,7 @@ Runs of one agent with the same `session` form one conversation. `session` is a 
 A row is `{ id, agent, version, status, trigger, where, model, startedAt, ms, usage, title? }`. `ms` of an open run is its time until now. `title` is the first 80 characters of the question; it stays on the machine.
 
 One run adds keys to its row. `output` is the answer, and `steps` is `[{ call, tool, ok, ms }]`. A failed run has `error` and `message`, and an expired run has `limit`. The values are those of the final event ([tool.md](tool.md#run-an-agent)); a list does not have these keys. With `cite: true` in the agent file as it is now, a text answer adds `sources`, `[{ path, read }]`.
+A run that a stop of the process cancelled has `reason`.
 
 The query of `GET /agent/_runs` is `limit` (1 to 100, default 20), `cursor`, `status`, `agent` and `trigger`. A filter takes one value or a comma list, for example `status=failed,expired`. The `meta` of a list is `{ nextCursor, total }`: `nextCursor` is `null` on the last page, and `total` counts every match. A call with the app header of `useAppHost().api` gets the runs of that app only.
 

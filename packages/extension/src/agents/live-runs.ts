@@ -32,9 +32,14 @@ export const liveRuns = () => {
     return runner.subscribe(run, listener, after);
   };
 
+  const cancelAll = () =>
+    Promise.all([...live.keys()].map((run) => handle(run)?.cancel('the process stopped')));
+
+  // Each run ends before this resolves, with its final event in the store.
   const stop = async (): Promise<void> => {
+    await cancelAll();
     await Promise.allSettled(starting);
-    await Promise.all([...live.keys()].map((run) => handle(run)?.cancel()));
+    await cancelAll();
   };
   return { track, begin, stop, count: () => live.size, runner: { handle, subscribe } };
 };

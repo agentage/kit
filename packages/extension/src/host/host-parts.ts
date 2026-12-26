@@ -41,6 +41,7 @@ export interface HostedParts {
   app: Express;
   parts: HostPartKind[];
   start(): void;
+  endRuns(): Promise<void>;
   // Resolves once the jobs still running have ended.
   stop(): Promise<void>;
 }
@@ -100,6 +101,7 @@ const inputOf = async (
     openapi,
     mcpPaths,
     openListing: !base.tokenCheck,
+    mainUrl: h.opts.mainUrl,
     ...(!h.opts.localOnly && { agentTools }),
   };
 };
@@ -157,5 +159,6 @@ export const hostPartsOf = async (h: Hosting, base: PartAppBase): Promise<Hosted
   });
   const start = () => mounts.forEach((m) => m.start?.());
   const stop = async () => void (await Promise.all(mounts.map((m) => m.stop?.())));
-  return { app, parts, start, stop };
+  const endRuns = async () => void (await Promise.all(mounts.map((m) => m.endRuns?.())));
+  return { app, parts, start, endRuns, stop };
 };

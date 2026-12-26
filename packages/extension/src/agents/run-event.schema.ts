@@ -34,7 +34,7 @@ const usage = UsageSchema;
 const finalEvents = [
   event('run.completed', { output: z.unknown(), usage }),
   event('run.failed', { error: z.enum(RUN_ERRORS), message: text, usage }),
-  event('run.cancelled', { usage }),
+  event('run.cancelled', { reason: text.optional(), usage }),
   event('run.expired', { limit: z.enum(RUN_LIMITS), usage }),
 ] as const;
 

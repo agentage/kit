@@ -46,6 +46,8 @@ export interface HostOptions {
   storeUrlFile?: string;
   // Only these server parts (AGENTAGE_PARTS); each must be a part of the package. All when left out.
   parts?: HostPartKind[];
+  // AGENTAGE_MAIN_URL: where a worker that serves agents calls their tools.
+  mainUrl?: string | undefined;
 }
 
 export interface HostedExtension {
@@ -54,6 +56,8 @@ export interface HostedExtension {
   // The server parts this process runs, in order: api, mcp, worker.
   parts: HostPartKind[];
   app: Express;
+  // Cancels the agent runs and lets none start; resolves when each has its final record.
+  endRuns(): Promise<void>;
   stop(): Promise<void>;
   health(): Promise<HealthBody>;
 }
@@ -103,7 +107,7 @@ const hostedOf = (h: Hosting, hosted: HostedParts, base: PartAppBase): HostedExt
     await h.store?.close();
   };
   const stop = () => (stopped ??= close());
-  return { id, version, parts, app, health, stop };
+  return { id, version, parts, app, health, endRuns: hosted.endRuns, stop };
 };
 
 // BUILD_TIME of an image, else the installed package's time: the same across restarts.

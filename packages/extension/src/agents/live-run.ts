@@ -65,8 +65,8 @@ export class LiveRun {
     this.handle = {
       done: promise,
       answer: (request, value) => this.#answer(request, value),
-      cancel: async () => {
-        this.#end({ type: 'run.cancelled', usage: this.#usage });
+      cancel: async (reason) => {
+        this.#end({ type: 'run.cancelled', ...(reason && { reason }), usage: this.#usage });
         await promise;
       },
     };

@@ -1,4 +1,5 @@
 import { type AddressInfo } from 'node:net';
+import { SignJWT } from 'jose';
 import { createIssuer, newKeys, type IssuerSettings } from '../tool/up/dev-issuer-app.js';
 
 export const AUDIENCE = '*.agentage.io';
@@ -10,6 +11,8 @@ export interface TestIssuer {
   keys: ReturnType<typeof newKeys>;
   settings: IssuerSettings;
   bearer(body: Record<string, unknown>): Promise<string>;
+  // Any claims, also ones the dev issuer never signs.
+  signed(claims: Record<string, unknown>): Promise<string>;
   revoke(jti: string): Promise<Response>;
   close(): Promise<void>;
 }
@@ -33,6 +36,14 @@ export const startIssuer = async (audience = AUDIENCE): Promise<TestIssuer> => {
         token: string;
       };
       return `Bearer ${token}`;
+    },
+    signed: async (claims) => {
+      const iat = Math.floor(Date.now() / 1000);
+      const base = { iss: settings.issuer, aud: audience, sub: 'usr_1', scope: 'probe:read', iat };
+      const jwt = await new SignJWT({ ...base, exp: iat + 300, ...claims })
+        .setProtectedHeader({ alg: 'EdDSA', typ: 'at+jwt', kid: keys.kid })
+        .sign(keys.privateKey);
+      return `Bearer aga_${jwt}`;
     },
     revoke: (jti) => post(`${settings.issuer}/revoke`, { jti }),
     close: () => new Promise((resolve) => server.close(() => resolve())),

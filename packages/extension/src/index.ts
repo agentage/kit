@@ -23,7 +23,7 @@ export {
 } from './api/download.js';
 export { verifySignature, type VerifySignatureInput } from './api/signature.js';
 export { pageOf, PageQuerySchema, type Pagination } from './api/page.js';
-export { tokenIdOf, type Access, type Caller } from './auth/token-check.js';
+export { tokenIdOf, tokenSourcesOf, type Access, type Caller } from './auth/token-check.js';
 export { type ArgValue } from './command/args.js';
 export {
   type CliClient,

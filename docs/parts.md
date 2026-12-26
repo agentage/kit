@@ -84,6 +84,16 @@ export const create = (ctx: PagesContext): PagesSite => ({ '/': versionPage(ctx)
 
 For an exchange token that auth made from a personal token (`jti` `xt_`, `via` `pat`, the signed claim `pat`), it is the id of the personal token, and a revoke of that token refuses the exchange token too.
 
+`tokenSourcesOf(caller)` returns the signed claim `sources` of the same token: the ids of the sources that it opens. It works wherever `tokenIdOf` works, and it reads only the token of this request.
+
+| Result      | The token                                                                            |
+| ----------- | ------------------------------------------------------------------------------------ |
+| `undefined` | has no claim: all sources. Also a sign-in, a local user, a test caller, no caller    |
+| `[]`        | opens no source. A claim that is not a list of strings counts as this, and is no 401 |
+| a list      | opens only these sources                                                             |
+
+Pass the caller as the kit gave it. A copy (`{ ...caller }`) and a `null` caller give `undefined` too. So check that `tokenIdOf(caller)` gives an id before you read `undefined` as "all sources". The kit does not refuse a call by this list: the part decides.
+
 A root route answers an exact path at `/` of the container, GET and HEAD only, with the body as it is:
 
 - The path is exact and literal: lowercase letters, digits, `.`, `-`, `_` and `~` in each

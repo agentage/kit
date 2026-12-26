@@ -1,4 +1,3 @@
-import { SignJWT } from 'jose';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { recordedLog } from '../test-support/http.js';
 import {
@@ -39,14 +38,7 @@ describe('tokenIdOf on the caller of the token check (the one check of tools and
   });
   afterEach(() => issuer.close());
 
-  const signed = async (claims: Record<string, unknown>) => {
-    const iat = Math.floor(Date.now() / 1000);
-    const base = { iss: issuer.url, aud: AUDIENCE, sub: 'usr_1', scope: 'probe:read', iat };
-    const jwt = await new SignJWT({ ...base, exp: iat + 300, ...claims })
-      .setProtectedHeader({ alg: 'EdDSA', typ: 'at+jwt', kid: issuer.keys.kid })
-      .sign(issuer.keys.privateKey);
-    return `Bearer aga_${jwt}`;
-  };
+  const signed = (claims: Record<string, unknown>) => issuer.signed(claims);
 
   it('a token with a jti gives it; a token with none gives undefined', async () => {
     const bearer = await issuer.bearer({ scope: 'probe:read' });

@@ -4,6 +4,7 @@ import { type AgentCaller, type ServeAgents } from '../api/agents-registry.js';
 import { type ApiContext } from '../api/routes.js';
 import { currentBearer, currentCaller } from '../auth/caller-scope.js';
 import { partAuth } from '../auth/part-auth.js';
+import { tokenSourcesOf } from '../auth/token-check.js';
 import { createTestContext } from '../context/test-context.js';
 import { hostWith } from '../host/host-extension.js';
 import { type McpContext } from '../mcp/tools.js';
@@ -157,6 +158,20 @@ it('a tool over the scope of the caller fails; a session has its turns, a run it
   expect(specs.map(({ history }) => history?.length)).toEqual([0, 0, 1]);
   const [admin, long, short] = specs.map(({ limits }) => limits.seconds);
   expect([admin, long, Math.abs(79 - short!) < 3]).toEqual([7, 240, true]);
+});
+
+it('the hooks of a run read the sources of the token of its caller', async () => {
+  const seen: unknown[] = [];
+  const stateOf = (caller: AgentCaller) => {
+    seen.push(tokenSourcesOf(caller), tokenSourcesOf(currentCaller()));
+    return { provider: 'fake', ready: true };
+  };
+  const { server } = await serve({ stateOf });
+  for (const claims of [{ sources: ['memory'] }, { sources: [] }, {}]) {
+    const authorization = await issuer.signed({ scope: 'one:read', ...claims });
+    expect((await server.fetch('/agent/one', { headers: { authorization } })).status).toBe(200);
+  }
+  expect(seen).toEqual([['memory'], ['memory'], [], [], undefined, undefined]);
 });
 
 const DOC = '/.well-known/agentage-extension.json';

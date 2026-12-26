@@ -86,6 +86,8 @@ export const createAgentForward = ({ pkg, tokenCheck, workerUrl }: AgentForwardI
     });
     res.once('close', () => up.destroy());
     req.pipe(up);
+    // The rest of a body that nobody reads would block the next request of this connection.
+    up.once('close', () => req.resume());
   };
   // An open stream would hold the drain; its run goes on in the worker, and the client can resume.
   const stop = async () => {

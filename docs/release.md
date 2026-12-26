@@ -41,10 +41,38 @@ Chromium OS libraries, and must be a fresh host for each job: the jobs start fix
 and ports (ClickHouse on 8123) and leave them behind. Do not run pull requests from forks on a
 self-hosted runner: the jobs run code of the pull request.
 
+## The release PR by workflow
+
+`prepare-release.yml` writes the release PR (steps 1 and 2 of the next section) and arms auto-merge.
+It starts only by hand: `gh workflow run prepare-release.yml -R agentage/kit` (`-f dry_run=true` only
+prints the plan). The tag (step 3) is still by hand.
+
+- A package gets a new version when a commit after the tag of its current version changed a file
+  that it ships, or, for the apphost, when a shell that it carries is new. The path decides, not the
+  scope. `app` counts for the extension and both shells, `logs` for the extension, `shell-core` for
+  both shells.
+  Commits of the types `docs`, `test`, `ci` and `chore` do not count, only `chore(deps)` does. So a
+  template or cli pin never starts a release, and the chain cannot loop.
+- The bump is always a patch, also for a `feat`. A breaking commit (`!`) ends the run red: a kit
+  minor moves ranges and fixtures here and in the cli, so it is a PR by hand. To release it as a
+  patch, dispatch with `-f bump=patch`.
+- The run is green and opens nothing when no package changed, when a `chore(release)` PR is open, or
+  when a current version has no tag (`v<version>` or `@agentage/<name>@<version>`) yet.
+- The changelog lines are the commit titles. To write better ones, push a commit to the PR branch
+  before it merges. A commit that merges while the PR is open ships in the new version of its
+  package, with no line; when its package has no new version in the PR, the next release takes it.
+
+Stop it: `gh variable set RELEASE_AUTOMATION -R agentage/kit --body off`. Delete the variable to
+start it again. An open PR still merges: `gh pr merge <number> -R agentage/kit --disable-auto`.
+
+Recovery: when the PR is red, close it, fix the cause on master and dispatch again. When a run says
+that a version is not published yet, finish that release first ("When a release run fails").
+
 ## Release order, kit to template
 
-A kit change reaches new extensions in this order. Steps 1 to 3 are by hand; the rest starts by
-itself. A red run or a red PR stops the chain there: find the cause, then start that step again.
+A kit change reaches new extensions in this order. Steps 1 and 2 are done by the
+workflow above, or by hand. Step 3 is by hand; the rest starts by itself. A red run or a red PR stops
+the chain there: find the cause, then start that step again.
 
 1. Kit release PR (`chore(release): extension X.Y.Z`): set `version` in
    `packages/<name>/package.json` and add a line on the change to `packages/<name>/README.md`.

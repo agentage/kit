@@ -48,7 +48,7 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
 | verify  | `npm run verify`: type-check, lint, lint:docs, format:check (Markdown too), test with coverage, build |
 | test    | `npm test`, or one package: `npx vitest run packages/<p>`                                             |
 | e2e     | `npm run test:e2e` (widget), `npm run test:e2e -w @agentage/shell-dashboard` (shell)                  |
-| release | push the tag `v<version>` of a package on master; `release.yml` publishes                             |
+| release | `prepare-release.yml` opens the PR; push the tag `v<version>` on master; `release.yml` publishes      |
 
 - `npm run build && npm run schemas` - regenerate `packages/{extension,apphost}/schemas/*.json` from Zod; a
   test fails when the committed files drift

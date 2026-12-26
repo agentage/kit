@@ -1,3 +1,4 @@
+import { type AgentRow } from '../agents/agent-row.schema.js';
 import { formatIssues, readJsonIfExists } from '../manifest/read-manifest.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { isSystemExtension, systemGrantOf, workerAskOf } from '../shared/declared.js';
@@ -23,6 +24,9 @@ export interface BuildInfo {
 
 export type PartImages = Partial<Record<ImagePartKind, string>>;
 
+// An older host program refuses a document with `agents`, so only a reader that sends this gets them.
+export const AGENTS_HEADER = 'x-agentage-agents';
+
 export const DEFAULT_RECORD_FILE = '/run/agentage/agentage-extension.json';
 
 export interface RecordExtras {
@@ -30,6 +34,8 @@ export interface RecordExtras {
   tools?: { name: string; scope: string; description?: string }[];
   widgets?: { name: string; element: string; module: string }[];
   migrations?: number;
+  // Of an api part that serves its agents; never in a build record.
+  agents?: AgentRow[];
 }
 
 const partsOf = (pkg: ExtensionPackage, images: PartImages, migrations?: number) => {
@@ -72,7 +78,7 @@ export const recordOf = (
 
 // What a part serves in discovery: a build record, or the kit host's (parts with no image).
 export type ServedRecord = Omit<ExtensionRecord, 'parts' | 'tools'> &
-  Pick<DiscoveryDocument, 'parts' | 'tools' | 'description'>;
+  Pick<DiscoveryDocument, 'parts' | 'tools' | 'description' | 'agents'>;
 
 // The kit host never knows its digest: the parts it runs have no image; pages and ui are not listed.
 export const hostedRecordOf = (
@@ -85,7 +91,8 @@ export const hostedRecordOf = (
   const bare = Object.fromEntries(hosted.map((kind) => [kind, {}]));
   const own = typeof pkg['description'] === 'string' && shortText(pkg['description']);
   const description = own ? { description: own } : {};
-  return { ...record, ...description, parts: { ...bare, ...record.parts } };
+  const agents = extras.agents?.length ? { agents: extras.agents } : {};
+  return { ...record, ...description, ...agents, parts: { ...bare, ...record.parts } };
 };
 
 export const validateRecord = (value: unknown): ExtensionRecord => {

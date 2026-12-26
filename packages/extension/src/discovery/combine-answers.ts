@@ -43,6 +43,7 @@ export const entryOfDocument = (doc: DiscoveryDocument) => ({
   ...(doc.openapi && { openapi: doc.openapi }),
   ...(doc.icon && { icon: doc.icon }),
   ...(doc.color && { color: doc.color }),
+  ...(doc.agents && { agents: doc.agents }),
   ...(doc.app && { app: appOf(doc.id, doc.app) }),
 });
 

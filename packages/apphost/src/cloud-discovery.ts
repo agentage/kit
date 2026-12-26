@@ -1,4 +1,5 @@
 import {
+  AGENTS_HEADER,
   type Answer,
   type CallerState,
   combineHost,
@@ -119,7 +120,8 @@ const keptOf = (o: DiscoveryOptions, seen: Seen, upstream: string, document: unk
 
 // One read of every row; a row with no answer for MISSES reads is down until a read gets its document.
 const readOf = (o: DiscoveryOptions, seen: Seen) => async () => {
-  const [rows, ms, headers] = [rowsOf(o.entries), o.readMs ?? READ_MS, headersOf(o.own)];
+  const [rows, ms] = [rowsOf(o.entries), o.readMs ?? READ_MS];
+  const headers = { ...headersOf(o.own), [AGENTS_HEADER]: '1' };
   const read = (upstream: string) => readDocument(upstream, ms, headers);
   const docs = await Promise.all(
     rows.map(async (row) => keptOf(o, seen, row.upstream, await read(row.upstream)))

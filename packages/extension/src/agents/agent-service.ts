@@ -132,7 +132,8 @@ const runsIn = (input: AgentServiceInput) => {
 export const createAgentService = (input: AgentServiceInput) => {
   const { dir, pkg, serve } = input;
   const runs = runsIn(input);
-  const rows = async (id: string) => (await agentsOf(dir, pkg)).map((a) => agentRowOf(id, a));
+  const rows = async (id = pkg.agentage.id) =>
+    (await agentsOf(dir, pkg)).map((a) => agentRowOf(id, a));
   const routes = createAgentRoutes<Asker>({
     agents: { rows, find: agentIn(input) },
     runner: runs.runner,
@@ -144,5 +145,5 @@ export const createAgentService = (input: AgentServiceInput) => {
     guard: guardOf(input),
     hostRuns: false,
   });
-  return { routes, stop: runs.stop };
+  return { routes, rows, stop: runs.stop };
 };

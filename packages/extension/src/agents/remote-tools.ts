@@ -3,6 +3,7 @@ import { currentAgcid } from '../agcid/current.js';
 import { fail } from '../envelope/envelope.js';
 import { messageOf } from '../log/log.js';
 import { answerOf } from '../mcp/bound-tools.js';
+import { PART_CLIENT_LIMITS } from '../mcp-client/client-limits.js';
 import { type PartFailureKind } from '../mcp-client/part-answer.js';
 import {
   createPartClient,
@@ -25,6 +26,9 @@ export interface RemoteToolsInput {
   signal: AbortSignal;
   limits?: PartClientOptions['limits'];
 }
+
+// A start waits for the list, so it is shorter than the list of a client.
+const START_LIMITS = { ...PART_CLIENT_LIMITS, listMs: 5_000 };
 
 const ListedSchema = z.object({
   name: z.string(),
@@ -61,11 +65,13 @@ const withoutToken = (text: string, token: string): string =>
 const startFailure = (failure: PartFailure, { target, token }: RemoteToolsInput) => {
   const words = withoutToken(wordsOf(failure), token);
   if (failure.kind === 'refused') return fail(failure.scope ? 'FORBIDDEN' : 'UNAUTHORIZED', words);
-  return fail('UNAVAILABLE', `the tools of ${target.id} cannot be listed: ${words}`);
+  return fail('UNAVAILABLE', `the tools of ${target.id} cannot be listed: ${words}`, {
+    retryAfter: 5,
+  });
 };
 
 const listedBy = async (client: PartClient, input: RemoteToolsInput) => {
-  const answer = await client.listTools(input.target, input.token);
+  const answer = await client.listTools(input.target, input.token, input.signal);
   if (!answer.ok) throw startFailure(answer, input);
   const tools = answer.value.flatMap((tool) => ListedSchema.safeParse(tool).data ?? []);
   return new Map(tools.map((tool) => [tool.name, tool]));
@@ -91,8 +97,8 @@ const callOf = (client: PartClient, { name }: Listed, input: RemoteToolsInput) =
 export const remoteToolHandlers = async (
   input: RemoteToolsInput
 ): Promise<Extract<ToolBinding, { kind: 'handlers' }>> => {
-  const { target, allow, limits } = input;
-  const client = createPartClient({ agcid: currentAgcid(), ...(limits && { limits }) });
+  const { target, allow, limits = START_LIMITS } = input;
+  const client = createPartClient({ agcid: currentAgcid(), limits });
   const listed = await listedBy(client, input);
   const tools = allow.map((name): BoundTool => {
     const tool = listed.get(name);

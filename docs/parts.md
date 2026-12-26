@@ -239,6 +239,7 @@ host folder, `ctx.dataDir` is undefined. `createTestContext({ dataDir })` sets i
 - Each worker run is saved in the table `agentage_job_runs`. A row holds the job, start, end,
   status and log. The log is cut at 64 KB. The table keeps the last 50 runs per job.
 - Without a store, the runs stay in memory. `/health` reports each job as `job:{name}`.
+- A worker can also serve the runs of the own agents, with `ctx.agents.serve` ([tool.md](tool.md#serve-the-own-agents)).
 - Commands answer with `out.log/warn/error/table/json/fail`.
 - Exit codes: 0 ok, 2 usage, 1 failure. `--json` sends only `out.json` to stdout.
 

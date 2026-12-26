@@ -10,12 +10,16 @@ import { newRunId } from './runner.js';
 const nameOf = ({ ref }: Pick<StartAsk<unknown>, 'ref'>): string => `${ref.id}/${ref.name}`;
 
 // All that the host is asked for before a run has an id.
-const prepare = async <Caller>(deps: AgentRunsDeps<Caller>, ask: StartAsk<Caller>) => {
+const prepare = async <Caller>(
+  deps: AgentRunsDeps<Caller>,
+  ask: StartAsk<Caller>,
+  signal: AbortSignal
+) => {
   const { body, caller } = ask;
   const { input, session = null } = body;
   const agent = await deps.agentOf(ask.ref, caller);
   const { engine, model } = await deps.engineOf(agent, caller);
-  const tools = await deps.toolsOf(agent, caller);
+  const tools = await deps.toolsOf(agent, caller, signal);
   const past = deps.historyOf?.(caller);
   const of = { session, agent: nameOf(ask), provider: model.provider };
   const history = (await past?.turnsOf(of)) ?? [];
@@ -28,6 +32,7 @@ export const createAgentRuns = <Caller>(deps: AgentRunsDeps<Caller>): AgentRuns<
   const { where, log, maxLive = Infinity } = deps;
   const live = liveRuns();
   const once = recentKeys<Omit<StartedRun, 'status'>>();
+  const preparing = new Set<AbortController>();
   let stopped = false;
 
   const assertOpen = (): void => {
@@ -38,9 +43,15 @@ export const createAgentRuns = <Caller>(deps: AgentRunsDeps<Caller>): AgentRuns<
     throw refusedStart({ status: 429, code: 'TOO_MANY_RUNS', message, retryAfter: 10 });
   };
 
+  const prepared = (ask: StartAsk<Caller>, ended: AbortController) => {
+    preparing.add(ended);
+    return prepare(deps, ask, ended.signal).finally(() => preparing.delete(ended));
+  };
+
   const begin = async (ask: StartAsk<Caller>) => {
     const { body, caller } = ask;
-    const { engine, past, own, agent, session } = await prepare(deps, ask);
+    const ended = new AbortController();
+    const { engine, past, own, agent, session } = await prepared(ask, ended);
     assertOpen();
     const id = newRunId();
     const { store, notes } = deps.runsOf(caller);
@@ -53,6 +64,8 @@ export const createAgentRuns = <Caller>(deps: AgentRunsDeps<Caller>): AgentRuns<
       notes.delete(id);
       throw err;
     });
+    // No handle: the run has ended already.
+    void Promise.resolve(live.runner.handle(id)?.done).then(() => ended.abort());
     await past
       ?.keep(id, body)
       .catch((err: Error) => log.warn('a turn was not kept', { reason: err.message }));
@@ -70,6 +83,7 @@ export const createAgentRuns = <Caller>(deps: AgentRunsDeps<Caller>): AgentRuns<
 
   const stop = async (): Promise<void> => {
     stopped = true;
+    preparing.forEach((start) => start.abort());
     await live.stop();
     await deps.idle?.();
   };

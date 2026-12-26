@@ -11,6 +11,8 @@ export interface ServeOptions {
   signals?: NodeJS.Signals[];
   // How long a drain may take before the process exits 1.
   graceMs?: number;
+  // Called once, before the drain.
+  onStop?: () => void;
 }
 
 export const GRACE_MS = 10_000;
@@ -53,6 +55,7 @@ export const shutdownOn = (server: Server, options: ServeOptions): (() => void) 
     if (stopping) return;
     stopping = true;
     options.log.info('shutting down');
+    options.onStop?.();
     drain(server, exit, options.graceMs ?? GRACE_MS);
   };
   for (const signal of options.signals ?? ['SIGTERM', 'SIGINT'])

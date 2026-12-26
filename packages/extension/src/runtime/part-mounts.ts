@@ -1,6 +1,5 @@
 import { type Express } from 'express';
-import { createAgentService } from '../agents/agent-service.js';
-import { type ServeAgents } from '../api/agents-registry.js';
+import { createAgentsRegistry } from '../api/agents-registry.js';
 import { generatedOpenapi } from '../api/openapi-doc.js';
 import { type PartContext } from '../context/context.js';
 import { type RecordExtras } from '../discovery/discovery.js';
@@ -22,6 +21,7 @@ import { runLog } from '../worker/run-log.js';
 import { memoryRuns, storeRuns } from '../worker/runs.js';
 import { createScheduler } from '../worker/scheduler.js';
 import { type Env } from './build-info.js';
+import { agentsIn } from './part-agents.js';
 
 export interface RunnerInput {
   dir: string;
@@ -37,6 +37,10 @@ export interface RunnerInput {
   openListing?: boolean;
   // Set where the api part serves its agents: the mcp part adds its tools, and a run calls them.
   agentTools?: ToolEntry[];
+  // The package has an mcp part, and another process runs it.
+  toolsAway?: boolean;
+  // The origin of the main service, for the tools of agents that a worker serves.
+  mainUrl?: string | undefined;
 }
 
 // A part's routes for one app, and its jobs: start once every part is created, stop before the store closes.
@@ -44,6 +48,8 @@ export interface PartMount {
   mount: (app: Express) => void;
   checks?: Record<string, HealthCheck>;
   start?: () => void;
+  // Ends the agent runs, before the drain; `stop` waits for them too.
+  endRuns?: () => Promise<void>;
   stop?: () => void | Promise<void>;
   // What this part adds to the record the kit host serves (openapi, tools).
   record?: RecordExtras;
@@ -55,12 +61,6 @@ export const callCreate = async <C>(
   part: ImagePartKind,
   ctx: C
 ): Promise<unknown> => (await loadCreate<C>(input.dir, input.pkg, part, input.importModule))(ctx);
-
-const agentsIn = ({ dir, pkg, base, agentTools: tools }: RunnerInput, serve?: ServeAgents) => {
-  const { log, tokenCheck } = base;
-  if (!serve || !tokenCheck || !tools) return undefined;
-  return createAgentService({ dir, pkg, log, tokenCheck, tools, serve });
-};
 
 // A folder that cannot be read costs the list, never the start of the part.
 const listedIn = (agents: ReturnType<typeof agentsIn>, { log }: PartAppBase) =>
@@ -84,7 +84,7 @@ const api = async (input: RunnerInput): Promise<PartMount> => {
     files,
     rootRoutes,
   };
-  const agents = agentsIn(input, mounted.agents);
+  const agents = agentsIn(input, 'api', mounted.agents);
   const record: RecordExtras = {
     ...(openapi && { openapi: openapiPath(input.pkg.agentage.id) }),
     agents: await listedIn(agents, input.base),
@@ -93,7 +93,7 @@ const api = async (input: RunnerInput): Promise<PartMount> => {
     mountApiRoutes(app, options);
     if (agents) app.use(agents.routes);
   };
-  return { mount, record, ...(agents && { stop: agents.stop }) };
+  return { mount, record, ...(agents && { stop: agents.stop, endRuns: agents.stop }) };
 };
 
 const mcp = async (input: RunnerInput): Promise<PartMount> => {
@@ -118,10 +118,15 @@ const worker = async (input: RunnerInput): Promise<PartMount> => {
   const runs = hasStore(input.pkg, 'postgres') ? storeRuns(ctx.store) : memoryRuns();
   const scheduler = createScheduler({ runs, log });
   const span = createSpan(log);
-  await callCreate(input, 'worker', { ...ctx, log, span, schedule: scheduler.schedule });
+  const { agents: registrar, agentsServed } = createAgentsRegistry();
+  const own = { log, span, schedule: scheduler.schedule, agents: registrar };
+  await callCreate(input, 'worker', { ...ctx, ...own });
+  const agents = agentsIn(input, 'worker', agentsServed.options);
   // The same object ctx.health adds to, so a later registration still shows.
   const checks = Object.assign(input.base.checks ?? {}, scheduler.checks());
-  return { mount: () => undefined, checks, start: scheduler.start, stop: scheduler.stop };
+  const mount = (app: Express) => void (agents && app.use(agents.routes));
+  const stop = async () => void (await Promise.all([scheduler.stop(), agents?.stop()]));
+  return { mount, checks, start: scheduler.start, stop, endRuns: agents?.stop };
 };
 
 export const MOUNTS: Record<HostPartKind, (input: RunnerInput) => Promise<PartMount>> = {

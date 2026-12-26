@@ -102,6 +102,27 @@ it('stop cancels the live runs and lets no new one start', async () => {
   await expect(ask('ann')).rejects.toMatchObject({ code: 'UNAVAILABLE' });
 });
 
+it('gives the tools of a run a signal that aborts when the run ends, or a stop meets its start', async () => {
+  const signals: AbortSignal[] = [];
+  const toolsOf: AgentRunsDeps<string>['toolsOf'] = (_agent, caller, signal) => {
+    signals.push(signal);
+    if (caller === 'ann')
+      return { kind: 'handlers', tools: [{ name: 'one_echo', call: async () => 1 }] };
+    return new Promise((_resolve, reject) =>
+      signal.addEventListener('abort', () => reject(new Error('stopped')))
+    );
+  };
+  const { ask, runner, stop } = service({ toolsOf }, 'loop');
+  const { id } = await ask('ann');
+  expect(signals[0]?.aborted).toBe(false);
+  await runner.handle(id)?.cancel();
+  await vi.waitFor(() => expect(signals[0]?.aborted).toBe(true));
+  const waiting = expect(ask('bob')).rejects.toThrow('stopped');
+  await vi.waitFor(() => expect(signals).toHaveLength(2));
+  await stop();
+  await waiting;
+});
+
 it('the routes stream a new run, and an ended one from the store of its caller', async () => {
   const routes = createAgentRoutes<string>({
     ...service(),

@@ -59,6 +59,8 @@ const drainOn = (server: Server, host: HostedExtension, deps: ServeHostDeps, gra
     app: host.app,
     port: 0,
     log,
+    // Before the drain: a container can be killed before the drain ends.
+    onStop: () => void host.endRuns().catch((err: unknown) => log.error(err, 'agent runs')),
     exit: done,
     signals: deps.signals,
     graceMs,
@@ -86,6 +88,7 @@ export const serveHost = async (env: Env, deps: ServeHostDeps = {}): Promise<Ser
     platform,
     ...store,
     ...(at.parts && { parts: at.parts }),
+    mainUrl: at.mainUrl,
     onExit: hook.onExit,
     ...local,
   };

@@ -35,7 +35,11 @@ export interface PartClientOptions {
 // Neither one throws: each failure is a PartFailure.
 export interface PartClient {
   // The tools as the part listed them, not checked yet (checkTools does).
-  listTools(target: PartTarget, token: string): Promise<PartResult<unknown[]>>;
+  listTools(
+    target: PartTarget,
+    token: string,
+    signal?: AbortSignal
+  ): Promise<PartResult<unknown[]>>;
   // What the part tells a model when a client opens it; '': nothing.
   instructionsOf(target: PartTarget, token: string): Promise<PartResult<string>>;
   callTool(
@@ -127,8 +131,8 @@ const exchange = async (
 export const createPartClient = (options: PartClientOptions = {}): PartClient => {
   const { listMs, callMs } = options.limits ?? PART_CLIENT_LIMITS;
   return {
-    listTools: async (target, token) => {
-      const ask = { target, token, method: 'tools/list', params: {}, ms: listMs };
+    listTools: async (target, token, signal) => {
+      const ask = { target, token, method: 'tools/list', params: {}, ms: listMs, signal };
       const answer = await exchange(ask, options);
       if (!answer.ok) return answer;
       const { tools } = answer.value;

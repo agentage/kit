@@ -179,7 +179,6 @@ describe('agent paths with no answer of a part', () => {
     '/agent/nosuch/ask/runs',
     '/agent/mcponly/ask/runs',
     '/agent/shy/ask/runs',
-    '/agent/_runs',
     '/agent',
   ])('%s is 404 NOT_FOUND and reaches no upstream', async (path) => {
     const { cloud, mcponly, shy, call } = await start(exchangeAuth().fetcher);

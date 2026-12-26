@@ -1,7 +1,7 @@
 import { type IncomingHttpHeaders } from 'node:http';
 import { type RequestHandler } from 'express';
 import { fail, type Log } from '@agentage/extension/internal';
-import { createExchange, type Exchange } from './auth-exchange.js';
+import { createExchange, type Exchange, type Toll } from './auth-exchange.js';
 import { createAddressLimit, createBudget } from './exchange-budget.js';
 import { createIdentityRead, type IdentityRead } from './auth-identity-cache.js';
 import { type Seen } from './auth-identity.js';
@@ -58,7 +58,7 @@ export interface CloudSession {
   // GET /shell/session: the keys of Session, kind cloud.
   answer(req: CloudRequest): Promise<Session>;
   // The upstream headers of `id`: no auth cookie; a PAT stays; a session or a desktop bearer becomes the token.
-  headersFor(req: CloudRequest, id: string): Promise<IncomingHttpHeaders>;
+  headersFor(req: CloudRequest, id: string, toll?: Toll): Promise<IncomingHttpHeaders>;
   // The cached identity read with the role: null when signed out or with no session credential.
   seen(req: CloudRequest): Promise<Seen>;
   swap?: Swap; // only with exchangeAll
@@ -92,13 +92,14 @@ const authOf = (issuer: string | null, o: CloudSessionOptions) => {
 
 const headersOf =
   (exchange: Exchange, own: string) =>
-  async (req: CloudRequest, id: string): Promise<IncomingHttpHeaders> => {
+  async (req: CloudRequest, id: string, toll?: Toll): Promise<IncomingHttpHeaders> => {
     const credential = credentialOf(req);
     if (!credential) return withoutCredentials(req.headers);
     if ('cookie' in credential && foreignPage(req, own))
       throw fail('FORBIDDEN', 'not a page of this host');
     // Admin covers write: auth refuses a non-admin with 403 and write follows.
-    const data = await exchange(credential, id, ['admin', 'write'], addressOf(req));
+    const ask = [credential, id, ['admin', 'write'], addressOf(req)] as Parameters<Exchange>;
+    const data = await exchange.outcome(...ask, undefined, undefined, toll);
     const rest = withoutCredentials(req.headers);
     delete rest.authorization;
     // The exchanged token is an aga_ bearer: a second filter at the proxy keeps it.

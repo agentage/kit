@@ -58,7 +58,17 @@ The router forwards `/agent/{id}` and every path below it to the public api part
 
 - The credential, the page check of a cookie and each refusal are those of `/api/{id}/*`, the two token passes included. A request with no credential goes on with none, and the part decides.
 - An event stream passes as it comes, with no answer timeout. A client that leaves closes the request to the part.
-- An id of no row, a row with no public api part and `/agent/_runs` are not agent paths: the host answers them as any other unknown path, on most hosts with the 404 `NOT_FOUND`. A remote row has no agent paths here.
+- An id of no row and a row with no public api part have no agent paths: the host answers them as any other unknown path, on most hosts with the 404 `NOT_FOUND`. A remote row has no agent paths here.
+
+### The runs of the host (`/agent/_runs`)
+
+`GET /agent/_runs` gives the runs of the caller in every extension that lists `agents` in the host document and has a public api part. The rows, the query and `meta` are those of [daemon.md](daemon.md#agent-runs), newest first.
+
+- The host asks each extension for `GET /agent/{id}/_runs` with the credential rules of `/agent/{id}`, and merges the answers.
+- An extension that fails, refuses the token with a 401 or gives no answer in 2 seconds is left out, and `meta.failed` lists its id. `total` does not count its runs. When there is a next page, it asks the extension again from the same place, so its runs come then and none comes twice. After the last page they come only on a new request.
+- An extension that the caller may not read is left out with no name. When every extension refuses the caller, the answer is the 403, or the 401 when one of them gave a 401.
+- A request with no token is a 401 with `WWW-Authenticate`. A host with no agents gives an empty list.
+- `nextCursor` holds one place for each extension, so it is longer than that of one extension (8192 characters at most).
 
 ### Access by role (`access`)
 

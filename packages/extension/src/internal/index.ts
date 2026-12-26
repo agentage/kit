@@ -17,8 +17,20 @@ export {
   type RunEngine,
   type RunHistory,
 } from '../agents/agent-runs.types.js';
-export { noteOf, type RunNote, type RunNotes, type RunReads } from '../agents/agent-run-rows.js';
-export { RUN_TRIGGERS, type AgentRef, type StartRun } from '../agents/agent-run.schema.js';
+export {
+  noteOf,
+  readsIn,
+  runCursorOf,
+  type RunNote,
+  type RunNotes,
+  type RunReads,
+} from '../agents/agent-run-rows.js';
+export {
+  HostRunsSchema,
+  RUN_TRIGGERS,
+  type AgentRef,
+  type StartRun,
+} from '../agents/agent-run.schema.js';
 export { type AgentRow } from '../agents/agent-row.schema.js';
 export {
   type AgentRead,

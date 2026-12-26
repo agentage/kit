@@ -72,14 +72,24 @@ export const detailOf = (notes: RunNotes, record: RunRecord, cite: boolean) => {
   };
 };
 
-const cursorOf = ({ id }: RunRow): string => Buffer.from(id).toString('base64url');
+// The runs of the agents of one extension.
+export const readsIn = ({ store, notes }: RunReads, extension: string): RunReads => {
+  const list: RunStore['list'] = async (query) => {
+    const { runs, ...page } = await store.list(query);
+    return { ...page, runs: runs.filter(({ agent }) => agent.startsWith(`${extension}/`)) };
+  };
+  return { store: { ...store, list }, notes };
+};
+
+// A host that merges lists makes the cursor of any row with it, so a kit version never changes it.
+export const runCursorOf = (id: string): string => Buffer.from(id).toString('base64url');
 
 // The cursor is found before the filters: a run that changed its status still marks its place.
 export const pageOf = async ({ store, notes }: RunReads, query: HostRunsQuery) => {
   const { limit, cursor, ...filters } = query;
   const { runs } = await store.list({ limit: Number.MAX_SAFE_INTEGER });
   const all = runs.map((summary) => rowOf(notes, summary));
-  const at = cursor === undefined ? -1 : all.findIndex((row) => cursorOf(row) === cursor);
+  const at = cursor === undefined ? -1 : all.findIndex((row) => runCursorOf(row.id) === cursor);
   if (cursor !== undefined && at < 0) throw refuse('VALIDATION_ERROR', 'Invalid cursor');
   const matches = ({ status, agent, trigger }: RunRow) =>
     (filters.status?.includes(status) ?? true) &&
@@ -88,6 +98,9 @@ export const pageOf = async ({ store, notes }: RunReads, query: HostRunsQuery) =
   const rest = all.slice(at + 1).filter(matches);
   const rows = rest.slice(0, limit);
   const last = rest.length > limit ? rows.at(-1) : undefined;
-  const meta = { nextCursor: last ? cursorOf(last) : null, total: all.filter(matches).length };
+  const meta = {
+    nextCursor: last ? runCursorOf(last.id) : null,
+    total: all.filter(matches).length,
+  };
   return { rows, meta };
 };

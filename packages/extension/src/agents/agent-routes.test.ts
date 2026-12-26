@@ -108,7 +108,8 @@ it('gives a caller only the runs that the store gives for it', async () => {
   const at = `${RUNS}/${data.id}`;
   const seen = async (caller: string, path: string) =>
     ((await (await send(caller, path)).json()) as { data: Array<{ id: string }> }).data;
-  for (const path of [RUNS, '/agent/_runs']) {
+  expect(await seen('ann', '/agent/other/_runs')).toEqual([]);
+  for (const path of [RUNS, '/agent/one/_runs', '/agent/_runs']) {
     expect(await seen('ann', path)).toMatchObject([{ id: data.id, title: 'ping' }]);
     expect(await seen('bob', path)).toEqual([]);
   }

@@ -10,6 +10,9 @@ const write = (file, value) => writeFileSync(file, `${JSON.stringify(value, null
 const versionOf = (range) => range.replace(/^\D+/, '');
 const minorOf = (version) => version.split('.').slice(0, 2).join('.');
 
+// factory is held on an old kit (.github/release-hold of its repo): the chain never moves it.
+export const EXCLUDED = [{ repo: 'agentage/project-factory', path: 'extensions/factory' }];
+
 export const isVersion = (text) => /^\d+\.\d+\.\d+$/.test(text ?? '');
 
 export const isOlder = (a, b) => {
@@ -29,7 +32,12 @@ export const waitForCli = async (version, { view, sleep, tries = 30 }) => {
 };
 
 // kitFloor: the template takes any patch of its kit minor, so only a new minor moves it.
-export const bumpManifest = (manifest, { cli, kit }, { kitFloor = false } = {}) => {
+// kitOnly: a cli release with no new kit moves nothing.
+export const bumpManifest = (
+  manifest,
+  { cli, kit },
+  { kitFloor = false, kitOnly = false } = {}
+) => {
   const next = structuredClone(manifest);
   const exact = structuredClone(manifest);
   const set = (name, to, locked) => {
@@ -50,7 +58,7 @@ export const bumpManifest = (manifest, { cli, kit }, { kitFloor = false } = {}) 
   const engine = next.engines?.agentage;
   if (kitMoved && engine && minorOf(versionOf(engine)) !== minorOf(kit))
     next.engines.agentage = exact.engines.agentage = `^${minorOf(kit)}`;
-  return cliMoved || kitMoved ? { next, exact } : null;
+  return kitMoved || (cliMoved && !kitOnly) ? { next, exact } : null;
 };
 
 export const foldersOf = (root, path) =>
@@ -62,11 +70,14 @@ export const foldersOf = (root, path) =>
         .sort();
 
 // Returns the changed files. install(dir) refreshes only the lock file.
-export const bumpFolders = (root, path, wanted, install) =>
-  foldersOf(root, path).flatMap((folder) => {
+export const bumpFolders = (root, path, wanted, install, { repo, kitOnly } = {}) => {
+  const skipped = EXCLUDED.filter((entry) => entry.repo === repo).map((entry) => entry.path);
+  const folders = foldersOf(root, path).filter((folder) => !skipped.includes(folder));
+  return folders.flatMap((folder) => {
     const dir = join(root, folder);
     const manifest = join(dir, 'package.json');
-    const bumped = bumpManifest(read(manifest), wanted, { kitFloor: path === 'template' });
+    const options = { kitFloor: path === 'template', kitOnly };
+    const bumped = bumpManifest(read(manifest), wanted, options);
     if (!bumped) return [];
     // The lock is made on exact pins first: a range takes a newer version when npm has one.
     for (const pkg of [bumped.exact, bumped.next]) {
@@ -78,3 +89,4 @@ export const bumpFolders = (root, path, wanted, install) =>
     if (locked !== pinned) throw new Error(`${folder}: the lock has cli ${locked}, not ${pinned}`);
     return [join(folder, 'package.json'), join(folder, LOCK)];
   });
+};

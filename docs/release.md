@@ -85,23 +85,37 @@ the chain there: find the cause, then start that step again.
    that the owner asks): `git tag vX.Y.Z <merge commit> && git push origin vX.Y.Z`.
 4. The job `Start the cli release` of `release.yml` runs when the tag run published
    `@agentage/extension` and no package is held. It dispatches `prepare-release.yml` in
-   `agentage/cli` with `kit=X.Y.Z`: the cli pins that kit and releases itself. When only this job is
+   `agentage/cli` with `kit=X.Y.Z`: the cli pins that kit and releases itself. When the run also
+   published a new `@agentage/apphost`, it adds `apphost=<version>`. When only this job is
    red, run it again (`gh run rerun <id> --failed`), or dispatch by hand:
    `gh workflow run prepare-release.yml -R agentage/cli -f kit=X.Y.Z`.
 5. The cli release dispatches `chain.yml` in this repo with `cli=<version>`. It waits for npm, then
-   opens or updates one PR in each repo of its matrix, on the branch `chain/pin-<repo>`:
+   opens or updates one PR in each repo of its list, on the branch `chain/pin-<repo>`:
    - this repo: `@agentage/cli` in `template/package.json` and `template/package-lock.json` (and
      `@agentage/extension` and `engines.agentage` for a kit minor). The template lock is the one
      place of the cli version: kit CI (`Template create`) and the template `release.yml` take the
      cli from it. `create` copies `template/` from master at once.
-   - each consumer repo: the kit and cli pins and locks of every folder in `extensions/`.
+   - each consumer repo: the kit and cli pins and locks of the folders in `extensions/`.
+
+   The order: the template PR and the `agentage/examples` PR come first. When the `examples` PR is
+   merged, the chain goes on to `agentage/host-platform`, `agentage/host-admin` and `agentage/web`.
+   When it is closed, or not merged in 30 minutes, the run ends red and opens nothing there. After
+   the merge, run the failed jobs again.
+   - A repo with a row that follows the latest release on a real host stays out of the list. Today
+     that is `agentage/host-core`: `market` and `logs` on `core`.
+   - `agentage/project-factory` is off the list: it pins `copilot-sdk` 2.0.4, the new apphost needs
+     2.0.16, so its PR would be red. It joins when that pin moves.
+   - These three repos get a PR only for a kit newer than the one a folder pins. A cli-only release
+     opens nothing there: each PR there releases extensions.
+   - Excluded folder: `extensions/factory` of `agentage/project-factory`, held on an old kit
+     (`.github/release-hold` there). The list is `EXCLUDED` in `scripts/chain/pins.mjs`.
 
 A release of `@agentage/apphost` alone does not start the chain: pin it in the cli by hand.
 
 The Chain workflow by hand: `gh workflow run chain.yml -R agentage/kit -f cli=X.Y.Z`
-(`-f dry_run=true` only prints). It arms auto-merge only in a repo that has required status checks
+(`-f dry_run=true` only prints, for every repo, with no wait). It arms auto-merge only in a repo that has required status checks
 and allows auto-merge; else the PR stays open with a warning. It never lowers a pin, and it leaves a
-chain PR with a second commit alone. To add a consumer, add a line to its matrix.
+chain PR with a second commit alone. To add a consumer, add a line to the `consumers` matrix.
 
 ## Places that name a version
 

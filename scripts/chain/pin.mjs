@@ -7,7 +7,8 @@ import { bumpFolders, isVersion, waitForCli } from './pins.mjs';
 import { autoMergeBlocker, openPullRequest } from './pull-request.mjs';
 
 const text = { type: 'string' };
-const flags = { repo: text, root: text, path: text, cli: text, 'dry-run': { type: 'boolean' } };
+const bool = { type: 'boolean' };
+const flags = { repo: text, root: text, path: text, cli: text, 'dry-run': bool, 'kit-only': bool };
 const { values } = parseArgs({ options: flags });
 const { repo, root, path, cli } = values;
 if (!repo || !root || !path || !isVersion(cli))
@@ -39,14 +40,16 @@ const LOCK_ONLY = ['install', '--package-lock-only', '--ignore-scripts', '--no-a
 const install = (cwd) => run('npm', LOCK_ONLY, { cwd });
 
 const wanted = await waitForCli(cli, { view, sleep });
-const files = bumpFolders(root, path, wanted, install);
+const kitOnly = values['kit-only'];
+const files = bumpFolders(root, path, wanted, install, { repo, kitOnly });
 const title =
   path === 'template'
     ? `chore(template): pin cli ${cli}`
     : `chore(deps): kit ${wanted.kit} and cli ${cli}`;
 
 if (files.length === 0) {
-  say(`${repo}: already on cli ${cli} or newer, no PR`);
+  const pin = kitOnly ? `kit ${wanted.kit}` : `cli ${cli}`;
+  say(`${repo}: already on ${pin} or newer, no PR`);
 } else if (values['dry-run']) {
   console.log(git('diff', '--stat'), git('diff', '--', '*package.json'));
   const blocker = autoMergeBlocker(repo, gh);
@@ -61,5 +64,8 @@ if (files.length === 0) {
     git('push', '--force', 'origin', branch);
   };
   const body = `Pins @agentage/cli ${cli}, which carries @agentage/extension ${wanted.kit}.\n\nOpened by the Chain workflow of agentage/kit (docs/release.md).`;
-  say(`${repo}: ${openPullRequest({ repo, branch, title, body, gh, push, warn })}`);
+  const url = openPullRequest({ repo, branch, title, body, gh, push, warn });
+  // The gate job waits for this PR; no output means that no PR was needed.
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `pr=${url}\n`);
+  say(`${repo}: ${url}`);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { autoMergeBlocker, openPullRequest } from './pull-request.mjs';
+import { autoMergeBlocker, openPullRequest, waitForMerge } from './pull-request.mjs';
 
 const REPO = 'agentage/examples';
 const URL = `https://github.com/${REPO}/pull/7`;
@@ -62,5 +62,32 @@ describe('the chain PR', () => {
     const { push, warn } = run({ open: { commits: 2, auto_merge: null } });
     expect(push).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the gate', () => {
+  const wait = async (...answers) => {
+    const gh = vi.fn(() => {
+      const answer = answers.shift() ?? { state: 'open' };
+      if (answer instanceof Error) throw answer;
+      return JSON.stringify(answer);
+    });
+    const sleep = vi.fn();
+    const result = await waitForMerge(URL, { gh, sleep });
+    return { result, gh, sleep };
+  };
+
+  it('passes on the merge, also after a failed API call', async () => {
+    const { result, gh, sleep } = await wait(new Error('502'), { state: 'closed', merged: true });
+    expect(result).toBe('merged');
+    expect(sleep).toHaveBeenCalledOnce();
+    expect(gh).toHaveBeenCalledWith(['api', `repos/${REPO}/pulls/7`]);
+  });
+
+  it('ends at once on a closed PR, and after 30 minutes on an open one', async () => {
+    expect((await wait({ state: 'closed', merged: false })).result).toBe('closed');
+    const { result, sleep } = await wait();
+    expect(result).toBe('timeout');
+    expect(sleep.mock.calls.reduce((sum, [ms]) => sum + ms, 0)).toBe(30 * 60_000);
   });
 });

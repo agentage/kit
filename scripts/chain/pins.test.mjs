@@ -99,6 +99,40 @@ describe('the folders', () => {
     expect(files).toEqual(['template/package.json', 'template/package-lock.json']);
   });
 
+  it('leaves an excluded folder as it is, only in its repo', () => {
+    folder('extensions/code', manifest('^0.30.0', '^0.85.0'));
+    folder('extensions/factory', manifest('^0.25.0', '^0.78.0', '^0.25'));
+    const file = join(root, 'extensions/factory/package.json');
+    const before = readFileSync(file, 'utf8');
+    const bump = (repo) =>
+      bumpFolders(
+        root,
+        'extensions',
+        WANTED,
+        lockAs(() => '0.86.0'),
+        { repo }
+      );
+    expect(bump('agentage/project-factory')).toEqual([
+      'extensions/code/package.json',
+      'extensions/code/package-lock.json',
+    ]);
+    expect(readFileSync(file, 'utf8')).toBe(before);
+    expect(bump('agentage/web')).toContain('extensions/factory/package.json');
+  });
+
+  it('a consumer gets nothing for a new cli on the same kit', () => {
+    folder('extensions/a', manifest('^0.31.2', '^0.85.0', '^0.31'));
+    const install = vi.fn(lockAs(() => '0.86.0'));
+    expect(bumpFolders(root, 'extensions', WANTED, install, { kitOnly: true })).toEqual([]);
+    expect(install).not.toHaveBeenCalled();
+    expect(bumpFolders(root, 'extensions', WANTED, install)).toHaveLength(2);
+  });
+
+  it('a consumer gets the kit and the cli for a new kit', () => {
+    const { next } = bumpManifest(manifest('0.30.15', '0.83.14'), WANTED, { kitOnly: true });
+    expect(next).toEqual(manifest('0.31.2', '0.86.0', '^0.31'));
+  });
+
   it('refuses a lock on another cli', () => {
     folder('template', manifest('^0.30.0', '^0.85.0'));
     expect(() =>
@@ -113,10 +147,23 @@ describe('the folders', () => {
 });
 
 describe('the workflows', () => {
-  const triggers = (file) => {
-    const url = new URL(`../../.github/workflows/${file}`, import.meta.url);
-    return /^on:\n((?: .*\n)+)/m.exec(readFileSync(url, 'utf8'))[1];
-  };
+  const workflow = (file) =>
+    readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), 'utf8');
+  const triggers = (file) => /^on:\n((?: .*\n)+)/m.exec(workflow(file))[1];
+
+  it('adds apphost to the cli dispatch only when the run has one', () => {
+    expect(workflow('release.yml')).toContain('${APPHOST:+-f "apphost=${APPHOST}"}');
+  });
+
+  it('pins the other consumers only after the examples gate, and never host-core', () => {
+    const [first, rest] = workflow('chain.yml').split('\n  consumers:\n');
+    const repos = (text) => [...text.matchAll(/repo: agentage\/([\w-]+)/g)].map((m) => m[1]);
+    expect(repos(first)).toEqual(['kit', 'examples']);
+    expect(rest).toContain('needs: gate');
+    expect(rest).toContain('KIT_ONLY: --kit-only');
+    expect(first).not.toContain('KIT_ONLY: --kit-only');
+    expect(repos(rest)).toEqual(['host-platform', 'host-admin', 'web']);
+  });
 
   it('no push to master releases or starts the chain, so the chain cannot loop', () => {
     expect(triggers('release.yml')).toBe("  push:\n    tags: ['v*']\n  workflow_dispatch:\n");

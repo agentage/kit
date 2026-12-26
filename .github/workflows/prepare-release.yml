@@ -1,0 +1,56 @@
+name: Prepare Release
+
+# Opens the chore(release) PR of the changed packages with auto-merge (docs/release.md).
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'auto = patch, red on a breaking commit; patch = also for a breaking commit'
+        type: choice
+        options: [auto, patch]
+        default: auto
+      dry_run:
+        description: 'Print the plan, open no PR'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Open release PR
+    if: vars.RELEASE_AUTOMATION != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # PAT_TOKEN: a push or a PR by GITHUB_TOKEN starts no workflow.
+      - name: Checkout with all tags
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.dry_run && github.ref || 'master' }}
+          fetch-depth: 0
+          token: ${{ secrets.PAT_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - name: Plan, and open the PR
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+          BUMP: ${{ inputs.bump }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          node scripts/release/prepare.mjs --bump "$BUMP" $DRY_RUN

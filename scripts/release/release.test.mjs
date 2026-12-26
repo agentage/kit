@@ -2,8 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isBreaking, PACKAGES, releasePlan, releaseTitle, tagOf, untagged } from './plan.mjs';
+import { main } from './prepare.mjs';
 import { writeRelease } from './write.mjs';
 
 const REPO = join(import.meta.dirname, '../..');
@@ -106,6 +107,28 @@ describe('the packages of a release', () => {
     expect(releasePlan(root, git)[0].commits.some(isBreaking)).toBe(true);
     expect(isBreaking({ subject: 'fix: a', body: 'x\nBREAKING CHANGE: y' })).toBe(true);
     expect(isBreaking({ subject: 'fix: a!', body: '' })).toBe(false);
+  });
+});
+
+describe('the guards before a PR opens', () => {
+  const open = vi.fn();
+  const start = (bump, ...titles) => {
+    const gh = () => JSON.stringify(titles.map((title) => ({ title, html_url: 'the PR' })));
+    return main({ bump }, { root, git, gh, open });
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('stops on an open release PR, an untagged version and a breaking commit, else opens', () => {
+    vi.stubEnv('GITHUB_STEP_SUMMARY', '');
+    commit('feat(widget)!: less', 'packages/widget/src/a.ts');
+    expect(start('patch', 'fix: a', 'chore(release): widget 1.2.10')).toContain('the PR is open');
+    expect(() => start('auto')).toThrow('is breaking');
+    git('tag', '-d', 'v1.2.9');
+    expect(start('patch')).toContain('v1.2.9 is not published yet');
+    expect(open).not.toHaveBeenCalled();
+    git('tag', 'v1.2.9');
+    start('patch', 'fix: a');
+    expect(open.mock.calls[0][1]).toBe('chore(release): widget 1.2.10');
   });
 });
 

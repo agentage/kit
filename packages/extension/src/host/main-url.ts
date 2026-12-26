@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type Env } from '../runtime/build-info.js';
 
 export const MAIN_URL_ENV = 'AGENTAGE_MAIN_URL';
+export const WORKER_URL_ENV = 'AGENTAGE_WORKER_URL';
 
 // One label (the name of a service on an internal network) or this machine.
 const INTERNAL_HOST = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?|127(\.\d{1,3}){3}|\[::1\])$/;
@@ -13,18 +14,22 @@ const isInternalOrigin = (value: string): boolean => {
   return protocol === 'http:' && INTERNAL_HOST.test(hostname) && href === `${origin}/`;
 };
 
-const MainUrlSchema = z
+const InternalOriginSchema = z
   .string()
   .refine(isInternalOrigin)
   .transform((value) => new URL(value).origin);
 
-// The origin of the main service of this extension; a bearer goes there over plain http.
-export const mainUrlOf = (env: Env): string | undefined => {
-  const value = env[MAIN_URL_ENV];
+// A bearer goes to this origin over plain http.
+const originIn = (env: Env, name: string): string | undefined => {
+  const value = env[name];
   if (!value) return undefined;
-  const parsed = MainUrlSchema.safeParse(value);
+  const parsed = InternalOriginSchema.safeParse(value);
   // The value is left out: it can hold a password.
   if (!parsed.success)
-    throw new Error(`${MAIN_URL_ENV}: not http://<service name or loopback>:<port> with no path`);
+    throw new Error(`${name}: not http://<service name or loopback>:<port> with no path`);
   return parsed.data;
 };
+
+// The main service of this extension, and its own worker.
+export const mainUrlOf = (env: Env) => originIn(env, MAIN_URL_ENV);
+export const workerUrlOf = (env: Env) => originIn(env, WORKER_URL_ENV);

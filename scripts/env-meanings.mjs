@@ -193,4 +193,8 @@ export const MEANINGS = {
     'The id of the user who is signed in on the machine: a loopback request acts as this user.'
   ),
   AGENTAGE_WORK_DIR: row('estate, daemon', 'The work folder of the worker part (`ctx.work`).'),
+  AGENTAGE_WORKER_URL: row(
+    'estate',
+    'The `http` origin of the own worker, where the main service forwards the requests to its agents.'
+  ),
 };

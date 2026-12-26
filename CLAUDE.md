@@ -86,6 +86,7 @@ Read the file named here before you read `src/` (`src/` = `packages/extension/sr
   (no express import); `agent-routes.ts` (internal) the run paths, seam in `agent-routes.types.ts`;
   `agent-runs.ts` (internal) the start of a run, seam in `agent-runs.types.ts`;
   `agent-service.ts` (internal) both for `ctx.agents.serve` on a cloud host;
+  `agent-forward.ts` (internal) the same paths, handed to the own worker;
   `remote-tools.ts` (internal) the tools of a run over the MCP endpoint of another process
 - `discovery/` the build record, the served discovery document, the committed `openapi.json`
 - `context/` ctx, settings from `AGENTAGE_SETTINGS`, `createTestContext` (parts and commands)

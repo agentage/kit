@@ -1,4 +1,5 @@
-import { type AddressInfo } from 'node:net';
+import { once } from 'node:events';
+import { type AddressInfo, createServer } from 'node:net';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { type AgentRow } from '../agents/agent-row.schema.js';
@@ -7,6 +8,7 @@ import { createFakeEngine } from '../agents/fake-engine.js';
 import { createMemoryRunStore } from '../agents/memory-run-store.js';
 import { type AgentDefinition, type AgentEngine } from '../agents/runner.types.js';
 import { type AgentCaller } from '../api/agents-registry.js';
+import { type ApiContext } from '../api/routes.js';
 import { AGENTS_HEADER } from '../discovery/discovery.js';
 import { dataDatabases } from '../host/data-databases.js';
 import { serveHost, type ServedHost } from '../host/serve-host.js';
@@ -21,12 +23,13 @@ const agent = (name: string) =>
   `---\nname: ${name}\ntitle: A\ndescription: A\ntools: [echo]\ncloud: true\n---\nEcho.\n`;
 const part = (name: string) =>
   `export const create = (ctx) => globalThis.workerParts.${name}(ctx);`;
-const parts = { mcp: true, worker: true, agents: true };
+const parts = { api: true, mcp: true, worker: true, agents: true };
 const FILES = {
   'package.json': json({
     ...HOSTED_MANIFEST,
     agentage: { id: 'one', parts, databases: { runs: {} } },
   }),
+  'dist/api/index.js': part('api'),
   'dist/mcp/index.js': part('mcp'),
   'dist/worker/index.js': part('worker'),
   'src/agents/ask.agent.md': agent('ask'),
@@ -39,6 +42,11 @@ const mcp = ({ tool }: McpContext) =>
   tool('echo', { description: 'E', input: z.object({ msg: z.string() }) }, ({ msg }, caller) => ({
     said: `${msg} ${caller?.sub}`,
   }));
+
+const api = ({ agents, route }: ApiContext) => {
+  route('get', '/ping', { summary: 'P', scope: 'public', output: z.object({}) }, () => ({}));
+  agents.forward();
+};
 
 let issuer: TestIssuer;
 const served: ServedHost[] = [];
@@ -69,7 +77,7 @@ const workerOf = (reads: Record<string, RunReads>) => (ctx: WorkerContext) => {
   const start: (mode?: 'loop') => AgentEngine['start'] = (mode) => (spec, emit) => {
     const tools = spec.tools.kind === 'handlers' ? spec.tools.tools : [];
     const callTool = async (_name: string, args: unknown) => tools[0]!.call(args);
-    return createFakeEngine({ callTool, mode }).start(spec, emit);
+    return createFakeEngine({ callTool, mode, everyMs: 1000 }).start(spec, emit);
   };
   const engineOf = ({ name }: AgentDefinition) => ({
     engine: { start: start(name === 'loop' ? 'loop' : undefined) },
@@ -78,9 +86,17 @@ const workerOf = (reads: Record<string, RunReads>) => (ctx: WorkerContext) => {
   ctx.agents.serve({ engineOf, stateOf: () => ({ provider: 'fake', ready: true }), runsOf });
 };
 
+const senderTo =
+  (url: string) =>
+  async (authorization: string, path: string, body?: object, more = {}) => {
+    const headers = { 'content-type': 'application/json', authorization, [AGENTS_HEADER]: '1' };
+    const init = body && { method: 'POST', body: JSON.stringify(body) };
+    return fetch(`${url}${path}`, { headers: { ...headers, ...more }, ...init });
+  };
+
 const setup = async (mainUrl?: string, parts = 'worker', tools: typeof mcp = mcp) => {
   const reads: Record<string, RunReads> = {};
-  Object.assign(globalThis, { workerParts: { mcp: tools, worker: workerOf(reads) } });
+  Object.assign(globalThis, { workerParts: { api, mcp: tools, worker: workerOf(reads) } });
   const dir = await tempPackage(FILES);
   const bearers = new Set<string | null>();
   const data: typeof fetch = async (_url, init) => {
@@ -104,12 +120,19 @@ const setup = async (mainUrl?: string, parts = 'worker', tools: typeof mcp = mcp
   };
   const main = mainUrl ?? (await open({ AGENTAGE_PARTS: 'mcp' })).url;
   const worker = await open({ AGENTAGE_PARTS: parts, ...(main && { AGENTAGE_MAIN_URL: main }) });
-  const send = async (authorization: string, path: string, body?: object) => {
-    const headers = { 'content-type': 'application/json', authorization, [AGENTS_HEADER]: '1' };
-    const init = body && { method: 'POST', body: JSON.stringify(body) };
-    return fetch(`${worker.url}${path}`, { headers, ...init });
-  };
-  return { worker, send, reads, bearers };
+  return { worker, send: senderTo(worker.url), reads, bearers, open };
+};
+
+// The main service and the worker, each with the address of the other one.
+const setupForward = async () => {
+  const taken = createServer().listen(0, '127.0.0.1');
+  await once(taken, 'listening');
+  const { port } = taken.address() as AddressInfo;
+  await new Promise((resolve) => taken.close(resolve));
+  const { worker, open } = await setup(`http://127.0.0.1:${port}`);
+  const env = { PORT: `${port}`, AGENTAGE_PARTS: 'api,mcp', AGENTAGE_WORKER_URL: worker.url };
+  const main = await open(env);
+  return { worker, main, send: senderTo(main.url), direct: senderTo(worker.url) };
 };
 
 const ask = (stream = true) => ({ input: { msg: 'hi' }, stream });
@@ -183,4 +206,64 @@ it('needs the address of the main service at the start, and a main service that 
 it('needs no address in one process with the mcp part, also when that has no tool', async () => {
   const { send } = await setup('', 'mcp,worker', () => undefined);
   expect((await send(await bearer('ann'), '/agent/one')).status).toBe(200);
+});
+
+const DOC = '/.well-known/agentage-extension.json';
+
+it('one process with api and worker: forward leaves the paths to serve, and lists the agents', async () => {
+  const { send } = await setup('', 'api,mcp,worker');
+  expect(await (await send(await bearer('ann'), RUNS, ask())).text()).toContain('run.completed');
+  expect(await (await send('', DOC)).json()).toHaveProperty('agents.length', 2);
+});
+
+it('forward: a run in the worker, its tool in the main service, for its user only', async () => {
+  const { send } = await setupForward();
+  const [ann, bob] = [await bearer('ann'), await bearer('bob')];
+  const text = await (await send(ann, RUNS, ask())).text();
+  expect(text).toMatch(/"tool":"one_echo"[^]*"ok":true[^]*hi ann[^]*event: run\.completed/);
+  const id = /"run":"(\w+)"/.exec(text)![1]!;
+  expect(await dataOf(await send(ann, '/agent/one/_runs?limit=1'))).toMatchObject([{ id }]);
+  expect(await dataOf(await send(bob, '/agent/one/_runs'))).toEqual([]);
+  expect((await send(bob, `${RUNS}/${id}`)).status).toBe(404);
+  expect(await (await send(ann, '/agent/one')).json()).toMatchObject({ meta: { engine: {} } });
+  expect(await (await send('', DOC)).json()).toHaveProperty('agents.length', 2);
+});
+
+it('forward: events come one by one; a stop of the main service ends its streams, not the run', async () => {
+  const { send, direct, main } = await setupForward();
+  const ann = await bearer('ann');
+  const live = (await send(ann, LOOP, ask())).body!.pipeThrough(new TextDecoderStream());
+  let text = '';
+  const reader = live.getReader();
+  while (!text.includes('event: ')) text += (await reader.read()).value ?? '';
+  const id = /"run":"(\w+)"/.exec(text)![1]!;
+  const status = async () => dataOf(await direct(ann, `${LOOP}/${id}`));
+  expect(await status()).toMatchObject({ status: 'running' });
+  const after = { 'last-event-id': '1' };
+  const resumed = await send(ann, `${LOOP}/${id}/events`, undefined, after);
+  main.stop();
+  await vi.waitFor(() => expect(main.exit).toHaveBeenCalledWith(0), 5000);
+  expect(await resumed.text()).not.toContain('id: 1\n');
+  expect(await status()).toMatchObject({ status: 'running' });
+});
+
+it('forward: a cancel ends the run and its resumed stream', async () => {
+  const { send } = await setupForward();
+  const ann = await bearer('ann');
+  const { id } = (await dataOf(await send(ann, LOOP, ask(false)))) as { id: string };
+  const resumed = await send(ann, `${LOOP}/${id}/events`, undefined, { 'last-event-id': '1' });
+  await send(ann, `${LOOP}/${id}/cancel`, {});
+  expect(await resumed.text()).toMatch(/^: open\n\nid: 2\n[^]*event: run\.cancelled/);
+});
+
+it('forward: with no worker an agent is a 503, and the main service still answers', async () => {
+  const { send, worker } = await setupForward();
+  worker.server.closeAllConnections();
+  worker.server.close();
+  const ann = await bearer('ann');
+  const res = await send(ann, '/agent/one/_runs');
+  expect([res.status, res.headers.get('retry-after')]).toEqual([503, '5']);
+  expect(await res.json()).toMatchObject({ error: { code: 'UNAVAILABLE' } });
+  expect((await send('', '/api/one/ping')).status).toBe(200);
+  expect(await (await send('', DOC)).json()).toHaveProperty('agents.length', 2);
 });

@@ -102,7 +102,9 @@ const inputOf = async (
     mcpPaths,
     openListing: !base.tokenCheck,
     toolsAway: hostParts(h.pkg).includes('mcp') && h.opts.parts?.includes('mcp') === false,
+    workerHere: selectedParts(h.pkg, h.opts.parts).includes('worker'),
     mainUrl: h.opts.mainUrl,
+    workerUrl: h.opts.workerUrl,
     ...(!h.opts.localOnly && { agentTools }),
   };
 };

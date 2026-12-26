@@ -33,3 +33,9 @@ describe('AGENTAGE_MAIN_URL', () => {
     expect(() => mainUrl(value)).toThrow(new Error(message));
   });
 });
+
+it('AGENTAGE_WORKER_URL has the same rule, with its own name in the error', () => {
+  const workerUrl = (AGENTAGE_WORKER_URL: string) => hostEnvOf({ AGENTAGE_WORKER_URL }).workerUrl;
+  expect(workerUrl('http://probe-worker:8080')).toBe('http://probe-worker:8080');
+  expect(() => workerUrl('https://probe.example.com')).toThrow('AGENTAGE_WORKER_URL: not http://');
+});

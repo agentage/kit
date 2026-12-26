@@ -132,6 +132,23 @@ A worker can serve them in place of the api part: make the same call in `create`
 - `ctx.db()` works in `runsOf`, `historyOf` and the engine as in the api part. It needs no `ctx.runAs`.
 - The document of the worker does not list the agents.
 
+The app host sends the requests for the agents to the main service. `ctx.agents.forward()` in the `api` part hands them to the own worker. A part calls `serve` or `forward`, and only once. This `api` part chooses with a setting that the extension declares:
+
+```ts
+export const create = (ctx: ApiContext) => {
+  if (ctx.settings['runs.inWorker'] === true) ctx.agents.forward();
+  else ctx.agents.serve(agentsOf(ctx));
+};
+```
+
+- `AGENTAGE_WORKER_URL` gives the address of the worker, for example `http://<id>-worker:8080`.
+- The main service checks the token and the scope first. The worker checks them again and owns the runs, the state and the limits.
+- The events pass with no delay and no time limit. When a stream breaks, the run goes on: read `.../events` again with `Last-Event-ID`.
+- With no address, or when the worker does not accept a connection in 2 seconds, a request is a 503 `UNAVAILABLE` with `Retry-After: 5`. The other routes and the tools go on. With no address the log has one warning at the start.
+- The document of the main service lists the agents from the agent files, also when the worker is away.
+- In one process with the `worker` part, `forward` mounts nothing: the `serve` of the worker answers.
+- Run one copy of the worker. Its live runs and idempotency keys are in the memory of its process.
+
 A stop of the process first cancels the live runs, then drains the open requests. Each run gets its record and `run.cancelled` with the `reason` `the process stopped`.
 
 ### The `data` rule

@@ -1,4 +1,5 @@
 import { type Express } from 'express';
+import { type AgentRow } from '../agents/agent-row.schema.js';
 import { createAgentsRegistry } from '../api/agents-registry.js';
 import { generatedOpenapi } from '../api/openapi-doc.js';
 import { type PartContext } from '../context/context.js';
@@ -21,7 +22,7 @@ import { runLog } from '../worker/run-log.js';
 import { memoryRuns, storeRuns } from '../worker/runs.js';
 import { createScheduler } from '../worker/scheduler.js';
 import { type Env } from './build-info.js';
-import { agentsIn } from './part-agents.js';
+import { agentsIn, forwardIn } from './part-agents.js';
 
 export interface RunnerInput {
   dir: string;
@@ -41,6 +42,10 @@ export interface RunnerInput {
   toolsAway?: boolean;
   // The origin of the main service, for the tools of agents that a worker serves.
   mainUrl?: string | undefined;
+  // This process runs the worker part too.
+  workerHere?: boolean;
+  // The origin of the own worker, for an api part that forwards the requests to its agents.
+  workerUrl?: string | undefined;
 }
 
 // A part's routes for one app, and its jobs: start once every part is created, stop before the store closes.
@@ -63,7 +68,7 @@ export const callCreate = async <C>(
 ): Promise<unknown> => (await loadCreate<C>(input.dir, input.pkg, part, input.importModule))(ctx);
 
 // A folder that cannot be read costs the list, never the start of the part.
-const listedIn = (agents: ReturnType<typeof agentsIn>, { log }: PartAppBase) =>
+const listedIn = (agents: { rows(): Promise<AgentRow[]> } | undefined, { log }: PartAppBase) =>
   agents?.rows().catch((err: unknown) => {
     log.warn('agent files not read', { reason: messageOf(err) });
     return [];
@@ -84,16 +89,17 @@ const api = async (input: RunnerInput): Promise<PartMount> => {
     files,
     rootRoutes,
   };
-  const agents = agentsIn(input, 'api', mounted.agents);
+  const { options: serve, forward } = mounted.agents;
+  const agents = forward ? forwardIn(input) : agentsIn(input, 'api', serve);
   const record: RecordExtras = {
     ...(openapi && { openapi: openapiPath(input.pkg.agentage.id) }),
     agents: await listedIn(agents, input.base),
   };
   const mount = (app: Express) => {
     mountApiRoutes(app, options);
-    if (agents) app.use(agents.routes);
+    if (agents?.routes) app.use(agents.routes);
   };
-  return { mount, record, ...(agents && { stop: agents.stop, endRuns: agents.stop }) };
+  return { mount, record, stop: agents?.stop, endRuns: agents?.stop };
 };
 
 const mcp = async (input: RunnerInput): Promise<PartMount> => {
@@ -119,7 +125,8 @@ const worker = async (input: RunnerInput): Promise<PartMount> => {
   const scheduler = createScheduler({ runs, log });
   const span = createSpan(log);
   const { agents: registrar, agentsServed } = createAgentsRegistry();
-  const own = { log, span, schedule: scheduler.schedule, agents: registrar };
+  const { serve } = registrar;
+  const own = { log, span, schedule: scheduler.schedule, agents: { serve } };
   await callCreate(input, 'worker', { ...ctx, ...own });
   const agents = agentsIn(input, 'worker', agentsServed.options);
   // The same object ctx.health adds to, so a later registration still shows.

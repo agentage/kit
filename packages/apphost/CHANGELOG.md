@@ -2,6 +2,15 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.14.20
+
+- The served document of a cloud app host lists the agents of each extension, as `extensions[].agents` (`docs/part-image.md`).
+- `GET /agent/_runs` on a cloud app host gives the runs of the caller across the extensions. `meta.failed` names an extension with no answer (`docs/apphost.md`, "The runs of the host").
+- One such list counts one hit of the sign-in address limit.
+- The local app host also has `GET /agent/{id}/_runs`, the runs of one extension (`docs/daemon.md`, "Agent runs").
+- Order: the package `@agentage/extension` first, then the host program. An extension needs a release on `@agentage/extension` 0.30.22 to appear in these lists.
+- It carries `@agentage/shell-dashboard` 0.7.10 and needs `@agentage/extension` 0.30.22 or later.
+
 ## 0.14.19
 
 - A cloud host forwards `/agent/{id}` and the paths below it to the public api part of the extension, with the credential rules of `/api/{id}`. `/agent/_runs` stays a 404 (`docs/apphost.md`, "Agent paths").

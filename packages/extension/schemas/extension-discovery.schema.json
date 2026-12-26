@@ -453,6 +453,94 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 300
+    },
+    "agents": {
+      "description": "The agents that the service runs. Only a reader that asks for them gets the key.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "`<extension id>/<name>`."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 32,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "As `tools/list` names them: `<extension id>_<name>`."
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "balanced",
+              "strong"
+            ]
+          },
+          "writes": {
+            "default": false,
+            "description": "The agent file has a write scope.",
+            "type": "boolean"
+          },
+          "cloud": {
+            "default": false,
+            "description": "The agent may run on a cloud app host.",
+            "type": "boolean"
+          },
+          "surface": {
+            "type": "object",
+            "properties": {
+              "cli": {
+                "type": "boolean"
+              },
+              "panel": {
+                "type": "boolean"
+              },
+              "tool": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "cli",
+              "panel",
+              "tool"
+            ]
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "The hash of the agent file: an edit changes it."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "description",
+          "tools",
+          "model",
+          "surface",
+          "hash"
+        ]
+      }
     }
   },
   "required": [

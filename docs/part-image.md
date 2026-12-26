@@ -38,7 +38,9 @@ An app host combines these documents and its installation into
 `/.well-known/agentage-host.json`: `host`, `kind`, `program` (on a cloud host: the version and commit of the program), `shell`, `primary` and one entry for each installed id.
 The daemon adds `agents` to the entry of an enabled extension with `parts.agents`: `id` (`{id}/{name}`), `name`, `title`, `description`, `tools`, `model`, `writes`, `cloud`, `surface` and `hash` of each agent, never the prompt.
 `writes` is true when the file has a write scope. A reader drops a key of an agent that it does not know, so a later key does not break it.
-It reads the files of the package folder at each request. A cloud host does not list agents. The key is optional, and a strict reader on an older kit refuses an entry that has it.
+It reads the files of the package folder at each request. The key is optional, and a strict reader on an older kit refuses an entry that has it.
+A cloud host lists the same rows for an extension that serves its agents ([tool.md](tool.md#serve-the-own-agents)). An agent with `cloud: false` is in the list, but a start of it is refused there.
+The service gives them as `agents` of its own document, read once at its start, and only to a request with the header `x-agentage-agents`. The host program sends it. An older program does not, so it never gets a key that it would refuse.
 A host with a shell names one primary extension. That extension overrides the default place of an
 app: its pages are at `/` and `/<page>`, and its api part answers the files at `/`. A host with no
 primary behaves as before. The primary row must exist, have a public app part and not be

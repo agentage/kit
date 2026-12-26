@@ -14,6 +14,7 @@ import {
   VersionSchema,
 } from '../manifest/primitives.schema.js';
 import { DatabasesSchema, UsesSchema } from '../manifest/share.schema.js';
+import { AgentRowSchema } from '../agents/agent-row.schema.js';
 import { SystemGrantSchema } from '../manifest/manifest.schema.js';
 import { EGRESS_MAX, isEgressHost, WORK_SIZE_MB } from '../manifest/worker-ask.schema.js';
 import { APP_ROW_RULE, appRowFits, AppRowSchema, ServesSchema } from './served.schema.js';
@@ -209,6 +210,11 @@ const servedShape = {
   app: AppRowSchema.optional(),
   description: DescriptionSchema.optional(),
   tools: z.array(ServedToolSchema).min(1).optional(),
+  agents: z
+    .array(AgentRowSchema)
+    .min(1)
+    .optional()
+    .describe('The agents that the service runs. Only a reader that asks for them gets the key.'),
 };
 
 // What a deployment serves at /.well-known/agentage-extension.json.

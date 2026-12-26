@@ -76,8 +76,11 @@ const api = async (input: RunnerInput): Promise<PartMount> => {
     files,
     rootRoutes,
   };
-  const record = openapi ? { openapi: openapiPath(input.pkg.agentage.id) } : {};
   const agents = agentsIn(input, mounted.agents);
+  const record: RecordExtras = {
+    ...(openapi && { openapi: openapiPath(input.pkg.agentage.id) }),
+    ...(agents && { agents: await agents.rows() }),
+  };
   const mount = (app: Express) => {
     mountApiRoutes(app, options);
     if (agents) app.use(agents.routes);

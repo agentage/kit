@@ -56,7 +56,9 @@ export const ExtensionEntrySchema = z
       .array(AgentRowSchema)
       .min(1)
       .optional()
-      .describe('The agents of the extension. Only a local host lists them.'),
+      .describe(
+        'The agents of the extension. A cloud host lists them when the extension serves them; one with `cloud: false` does not run there.'
+      ),
     expose: ExposeSchema,
     state: z.enum(ENTRY_STATES),
   })

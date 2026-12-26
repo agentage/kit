@@ -7,6 +7,8 @@ import { partAuth } from '../auth/part-auth.js';
 import { createTestContext } from '../context/test-context.js';
 import { hostWith } from '../host/host-extension.js';
 import { type McpContext } from '../mcp/tools.js';
+import { AGENTS_HEADER } from '../discovery/discovery.js';
+import { DiscoveryDocumentSchema } from '../discovery/discovery.schema.js';
 import { HOSTED_MANIFEST } from '../test-support/hosted-fixture.js';
 import { AUDIENCE, ORIGIN, startIssuer, type TestIssuer } from '../test-support/issuer.js';
 import { json, tempPackage } from '../test-support/packages.js';
@@ -88,14 +90,14 @@ const serve = async (over: Partial<ServeAgents> = {}, { localOnly = false, hang 
   const send = async (sub: string, path: string, body?: object, ttl = 60, verb = 'write') => {
     const claims = { sub, scope: `one:${verb}`, ttlSeconds: ttl };
     const authorization = sub && (await issuer.bearer(claims));
-    const headers = { 'content-type': 'application/json', authorization };
+    const headers = { 'content-type': 'application/json', authorization, [AGENTS_HEADER]: '1' };
     const init = body && { method: 'POST', body: JSON.stringify(body) };
     const res = await server.fetch(path, { headers, ...init });
     const text = await res.text();
     const code = /"code":"(\w+)","message"/.exec(text)?.[1];
     return { text, refusal: [res.status, code] };
   };
-  return { reads, specs, writers, engineOf, host, send };
+  return { reads, specs, writers, engineOf, host, server, send };
 };
 
 it('lists the agents, and a run gets the tools, the caller and the store of its user', async () => {
@@ -152,8 +154,22 @@ it('a tool over the scope of the caller fails; a session has its turns, a run it
   expect([admin, long, Math.abs(79 - short!) < 3]).toEqual([7, 240, true]);
 });
 
+const DOC = '/.well-known/agentage-extension.json';
+
+it('lists the agents in the document of a reader that asks for them, with no token', async () => {
+  const { send, server } = await serve();
+  const { data } = JSON.parse((await send('ann', '/agent/one')).text);
+  const doc = JSON.parse((await send('', DOC)).text);
+  expect(doc.agents).toEqual(data);
+  expect(JSON.stringify(doc)).not.toContain('Echo.');
+  expect(DiscoveryDocumentSchema.parse(doc).agents).toEqual(data);
+  delete doc.agents;
+  expect(await (await server.fetch(DOC)).json()).toEqual(doc);
+});
+
 it('does nothing in a child of the daemon; a test context has it too', async () => {
   const { send } = await serve({}, { localOnly: true });
+  expect(JSON.parse((await send('', DOC)).text)).not.toHaveProperty('agents');
   expect((await send('ann', '/agent/one')).refusal).toEqual([404, 'NOT_FOUND']);
   createTestContext().agents.serve({} as ServeAgents);
 });

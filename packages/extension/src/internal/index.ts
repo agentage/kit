@@ -51,6 +51,7 @@ export {
   type CombineInput,
   type HostInstallation,
 } from '../discovery/combine.js';
+export { AGENTS_HEADER } from '../discovery/discovery.js';
 export { DiscoveryDocumentSchema } from '../discovery/discovery.schema.js';
 export {
   ExposeSchema,

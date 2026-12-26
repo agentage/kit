@@ -1,5 +1,6 @@
 import { type Request, type RequestHandler } from 'express';
 import {
+  AGENTS_HEADER,
   discoveryDocument,
   recordOf,
   servingOf,
@@ -25,9 +26,10 @@ const requestOrigin = (req: Request): string => `${req.protocol}://${req.get('ho
 export const discoveryHandler = (
   options: PartAppBase & { part: ImagePartKind }
 ): RequestHandler => {
-  const record = options.record ?? ownRecord(options);
+  const { agents, ...record } = options.record ?? ownRecord(options);
   const serving = servingOf(options.parts ?? [options.part], options.app);
   return (req, res) => {
-    res.json(discoveryDocument(record, options.origin ?? requestOrigin(req), serving));
+    const document = discoveryDocument(record, options.origin ?? requestOrigin(req), serving);
+    res.json(agents && req.get(AGENTS_HEADER) ? { ...document, agents } : document);
   };
 };

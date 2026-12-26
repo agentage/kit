@@ -114,6 +114,7 @@ The bodies, status codes, error codes and event stream are the same. The app tha
 
 On a cloud app host the service of the `api` part serves the runs of its own agents, after one call in `create`: `ctx.agents.serve({ engineOf, stateOf, runsOf, refuseStart?, historyOf?, maxSeconds?, maxLive? })`.
 The daemon runs the agents itself, so there the call does nothing. An image of one part does not serve them.
+The host document then lists the agents of the extension ([part-image.md](part-image.md)).
 
 - Each function gets the caller: `sub`, `scopes` and `secondsLeft` of the token. A read needs `<id>:read`; a start, an answer and a cancel need `<id>:write`.
 - `engineOf(agent, caller)` gives the engine and the model of one run. `stateOf(caller)` gives `meta.engine`. `runsOf(caller)` gives the store and the notes of this user only: the same ones at each call.

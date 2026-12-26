@@ -22,10 +22,12 @@ const file = (name: string, more: string) =>
   `---\nname: ${name}\ntitle: A\ndescription: A\n${more}\n---\nEcho.\n`;
 const part = (name: string) => `export const create = (ctx) => globalThis.agentParts.${name}(ctx);`;
 const parts = { api: true, mcp: true, agents: true };
-const FILES = {
+const PARTS = {
   'package.json': json({ ...HOSTED_MANIFEST, agentage: { id: 'one', parts } }),
   'dist/api/index.js': part('api'),
   'dist/mcp/index.js': part('mcp'),
+};
+const AGENTS: Record<string, string> = {
   'src/agents/ask.agent.md': file('ask', 'tools: [echo]\ncloud: true\nlimits: { seconds: 600 }'),
   'src/agents/admin.agent.md': file('admin', 'tools: [wipe]\ncloud: true'),
   'src/agents/bad.agent.md': file('bad', 'tools: [gone]\ncloud: true'),
@@ -57,7 +59,10 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const serve = async (over: Partial<ServeAgents> = {}, { localOnly = false, hang = false } = {}) => {
+const serve = async (
+  over: Partial<ServeAgents> = {},
+  { localOnly = false, hang = false, agents = AGENTS } = {}
+) => {
   const reads: Record<string, RunReads> = {};
   const [specs, writers]: [RunSpec[], string[]] = [[], []];
   const start: AgentEngine['start'] = async (spec, emit) => {
@@ -81,7 +86,7 @@ const serve = async (over: Partial<ServeAgents> = {}, { localOnly = false, hang 
   Object.assign(globalThis, { agentParts: { api, mcp } });
   const env = { AGENTAGE_ISSUER: issuer.url, AGENTAGE_AUDIENCE: AUDIENCE, AGENTAGE_ORIGIN: ORIGIN };
   const host = await hostWith(
-    await tempPackage(FILES),
+    await tempPackage({ ...PARTS, ...agents }),
     { dataDir: '', localOnly },
     { guard: (_pkg, log) => partAuth(env, 'one', log, []) }
   );
@@ -165,6 +170,15 @@ it('lists the agents in the document of a reader that asks for them, with no tok
   expect(DiscoveryDocumentSchema.parse(doc).agents).toEqual(data);
   delete doc.agents;
   expect(await (await server.fetch(DOC)).json()).toEqual(doc);
+});
+
+it.each([
+  ['no agent file can be used', { 'src/agents/ask.agent.md': 'broken' }],
+  ['the folder cannot be read', { 'src/agents': 'a file' }],
+])('has no list, and starts, when %s', async (_why, agents) => {
+  const { send } = await serve({}, { agents });
+  const doc = JSON.parse((await send('', DOC)).text);
+  expect([doc.id, doc.agents]).toEqual(['one', undefined]);
 });
 
 it('does nothing in a child of the daemon; a test context has it too', async () => {

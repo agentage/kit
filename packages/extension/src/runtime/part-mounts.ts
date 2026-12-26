@@ -11,6 +11,7 @@ import { loadCreate, type ImportModule } from '../manifest/entry.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
 import { hasStore, type HostPartKind } from '../manifest/parts.js';
 import { type ImagePartKind } from '../manifest/primitives.schema.js';
+import { messageOf } from '../log/log.js';
 import { createSpan } from '../log/span.js';
 import { mountWithConnector } from '../mcp/connector.js';
 import { type McpAppOptions } from '../mcp/mcp-app.js';
@@ -61,6 +62,13 @@ const agentsIn = ({ dir, pkg, base, agentTools: tools }: RunnerInput, serve?: Se
   return createAgentService({ dir, pkg, log, tokenCheck, tools, serve });
 };
 
+// A folder that cannot be read costs the list, never the start of the part.
+const listedIn = (agents: ReturnType<typeof agentsIn>, { log }: PartAppBase) =>
+  agents?.rows().catch((err: unknown) => {
+    log.warn('agent files not read', { reason: messageOf(err) });
+    return [];
+  });
+
 const api = async (input: RunnerInput): Promise<PartMount> => {
   const ctx = input.ctx();
   const mounted = await mountApi(ctx, (api) => callCreate(input, 'api', api));
@@ -79,7 +87,7 @@ const api = async (input: RunnerInput): Promise<PartMount> => {
   const agents = agentsIn(input, mounted.agents);
   const record: RecordExtras = {
     ...(openapi && { openapi: openapiPath(input.pkg.agentage.id) }),
-    ...(agents && { agents: await agents.rows() }),
+    agents: await listedIn(agents, input.base),
   };
   const mount = (app: Express) => {
     mountApiRoutes(app, options);

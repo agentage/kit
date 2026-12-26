@@ -5,7 +5,7 @@ import { BODY_LIMIT } from '../server/app.js';
 import { notFound } from '../server/errors.js';
 import { agentErrors, refusedStart } from './agent-refusal.js';
 import { type AgentRoutesDeps } from './agent-routes.types.js';
-import { hostRunsRoute, runRoutes } from './agent-run-routes.js';
+import { extensionRunsRoute, hostRunsRoute, runRoutes } from './agent-run-routes.js';
 import {
   AgentParamsSchema,
   ExtensionParamsSchema,
@@ -51,6 +51,7 @@ export const createAgentRoutes = <Caller>(deps: AgentRoutesDeps<Caller>): Router
   if (deps.hostRuns !== false) hostRunsRoute(router, runs);
   if (deps.guard) router.use('/agent/:id', deps.guard);
   router.get('/agent/:id', listOf(deps));
+  extensionRunsRoute(router, runs);
   router.post('/agent/:id/:name/runs', express.json({ limit: BODY_LIMIT }), startOf(deps));
   runRoutes(router, agents, runs);
   // An unknown path here stays a JSON 404, never a page of the shell.

@@ -222,13 +222,14 @@ placed from outside the seal is followed. The network is open.
 
 ## Agent runs
 
-The daemon runs the agents of its extensions with one runner ([tool.md](tool.md#run-an-agent)). These paths have the same guard as the other daemon paths and need no token. A cloud app host runs no agents: it forwards these paths, but not `/agent/_runs`, to the extension ([apphost.md](apphost.md#agent-paths-agentid)).
+The daemon runs the agents of its extensions with one runner ([tool.md](tool.md#run-an-agent)). These paths have the same guard as the other daemon paths and need no token. A cloud app host runs no agents: it forwards these paths to the extension, and merges `/agent/_runs` from its extensions ([apphost.md](apphost.md#agent-paths-agentid)).
 
 | Path                                        | Answer                                                                                            |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `GET /agent/{id}`                           | the agent rows of one extension, as in the host document; `meta.engine` is below                  |
 | `POST /agent/{id}/{name}/runs`              | 201 `{ id, agent, version, status, session }`; with `"stream": true` the event stream             |
 | `GET /agent/_runs`                          | the runs of the host, newest first; the query is below                                            |
+| `GET /agent/{id}/_runs`                     | the same list for the agents of one extension                                                     |
 | `GET /agent/{id}/{name}/runs`               | the runs of one agent, newest first; `limit`, `cursor`                                            |
 | `GET /agent/{id}/{name}/runs/{run}`         | the row of a run, with `output?`, `steps?`, `error?`, `message?`, `limit?` and `sources?` (below) |
 | `GET /agent/{id}/{name}/runs/{run}/events`  | the event stream of a run; `Last-Event-ID` continues it                                           |

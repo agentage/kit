@@ -8,11 +8,12 @@ import {
   type AgentRef,
   AnswerSchema,
   EventsHeadersSchema,
+  ExtensionParamsSchema,
   HostRunsSchema,
   PageSchema,
   RunParamsSchema,
 } from './agent-run.schema.js';
-import { detailOf, pageOf, recordFor } from './agent-run-rows.js';
+import { detailOf, pageOf, readsIn, recordFor } from './agent-run-rows.js';
 import { type AgentsPort, type RunsOfRequest } from './agent-routes.types.js';
 import { streamRun } from './agent-stream.js';
 
@@ -20,6 +21,16 @@ import { streamRun } from './agent-stream.js';
 export const hostRunsRoute = (router: Router, runs: RunsOfRequest): void => {
   router.get('/agent/_runs', async (req, res) => {
     const { rows, meta } = await pageOf(runs.readsOf(req), parse(HostRunsSchema, req.query));
+    res.json(ok(rows, meta));
+  });
+};
+
+// The same list for the agents of one extension: a cloud host merges the lists of its extensions.
+export const extensionRunsRoute = (router: Router, runs: RunsOfRequest): void => {
+  router.get('/agent/:id/_runs', async (req, res) => {
+    const { id } = parse(ExtensionParamsSchema, req.params);
+    const reads = readsIn(runs.readsOf(req), id);
+    const { rows, meta } = await pageOf(reads, parse(HostRunsSchema, req.query));
     res.json(ok(rows, meta));
   });
 };

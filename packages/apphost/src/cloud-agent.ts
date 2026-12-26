@@ -5,7 +5,7 @@ import { forwardTo } from './cloud-proxy.js';
 import { type CloudSession } from './cloud-session.js';
 import { partRoute } from './route-of.js';
 
-// An id has no "_": /agent/_runs, the list over every extension, is not a path of one service.
+// An id has no "_": /agent/_runs, the list over every extension, is in cloud-agent-runs.ts.
 const PATH = /^\/agent\/([a-z][a-z0-9-]*)(?:\/.*)?$/;
 
 // /agent/{id} and below go to the api part of id as sent, with the credential rules of /api/{id}.

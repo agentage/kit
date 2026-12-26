@@ -63,10 +63,11 @@ npm run test:e2e                  # the widget harness in Chromium
 
 ## How a change is released
 
-A release starts with a dispatch of `prepare-release.yml`, which opens the `chore(release)` version
-PR with auto-merge. When that PR merges, `auto-tag-on-merge.yml` pushes the tag `v<version>` of the
-extension, or dispatches `release.yml` when the extension version did not change. The repo variable
-`RELEASE_AUTOMATION=off` stops both. No other merge releases anything.
+A patch release starts with a dispatch of `prepare-release.yml`, which opens the `chore(release)`
+version PR with auto-merge. A minor or major release PR is opened by hand. When a `chore(release)` PR
+merges, `auto-tag-on-merge.yml` pushes the tag `v<version>` of the extension, or dispatches
+`release.yml` when the extension version did not change. The repo variable `RELEASE_AUTOMATION=off`
+stops both workflows. No other merge releases anything.
 
 A `v<version>` tag on master runs
 `.github/workflows/release.yml`: it runs `verify`, publishes each package version that is not on

@@ -141,6 +141,10 @@ export const MEANINGS = {
     internal,
     'Set by `up --docker`: `on` in the one part that serves postgres databases.'
   ),
+  AGENTAGE_MAIN_URL: row(
+    'estate',
+    'The `http` origin of the main service of the extension: a service name or loopback, no path.'
+  ),
   AGENTAGE_ORIGIN: row(
     'estate, daemon',
     'The public origin of the extension (`ctx.extension.origin`).'

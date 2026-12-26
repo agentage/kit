@@ -13,12 +13,17 @@ interface OwnTools {
   tokenCheck: TokenCheck;
 }
 
-type Answer = Awaited<ReturnType<ReturnType<typeof callback>>>;
+interface ToolAnswer {
+  content: { text: string }[];
+  structuredContent?: unknown;
+  isError?: boolean | undefined;
+}
 
-const answerOf = (answer: Answer): unknown => {
-  const text = answer.content.map((part) => part.text).join('\n');
-  if ('isError' in answer && answer.isError) throw new Error(text || 'the tool failed');
-  return text || ('structuredContent' in answer ? answer.structuredContent : '');
+// What a run gets of a tools/call: the text, else the structured part; a tool error is thrown.
+export const answerOf = ({ content, structuredContent, isError }: ToolAnswer): unknown => {
+  const text = content.map((part) => part.text).join('\n');
+  if (isError) throw new Error(text || 'the tool failed');
+  return text || (structuredContent ?? '');
 };
 
 // Tools of this process for a run; each call has the checks and the log row of a tools/call.

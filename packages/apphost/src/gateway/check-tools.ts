@@ -1,6 +1,5 @@
-import { type GatewayListedTool } from '@agentage/extension/internal';
+import { type GatewayListedTool, isObject } from '@agentage/extension/internal';
 import { GATEWAY_LIMITS } from './limits.js';
-import { isObject } from './part-answer.js';
 
 export interface CheckedTools {
   tools: GatewayListedTool[];

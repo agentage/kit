@@ -1,7 +1,7 @@
+import { type PartResult } from '@agentage/extension/internal';
 import { type CheckedTools, checkTools } from './check-tools.js';
 import { createKeptMap, type KeptEntry } from './kept-map.js';
 import { GATEWAY_LIMITS } from './limits.js';
-import { type PartResult } from './part-client.js';
 
 interface Kept<T> extends KeptEntry {
   until: number;

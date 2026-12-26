@@ -1,5 +1,5 @@
 import { type IncomingMessage } from 'node:http';
-import { targetOf } from './proxy.js';
+import { targetOf } from '@agentage/extension/internal';
 
 const DOC_PATH = '/.well-known/agentage-extension.json';
 // A document is a few KiB; a bigger answer is refused, never held in memory.

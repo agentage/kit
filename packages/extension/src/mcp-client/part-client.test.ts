@@ -7,11 +7,13 @@ import {
 import { type AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { createLog, fail, startOn, type TestServer } from '@agentage/extension/internal';
-import { createMcpApp } from '../../../extension/src/mcp/mcp-app.js';
-import { createToolRegistry } from '../../../extension/src/mcp/tools.js';
-import { API_MANIFEST } from '../../../extension/src/test-support/packages.js';
-import { GATEWAY_LIMITS } from './limits.js';
+import { fail } from '../envelope/envelope.js';
+import { createLog } from '../log/log.js';
+import { createMcpApp } from '../mcp/mcp-app.js';
+import { createToolRegistry } from '../mcp/tools.js';
+import { API_MANIFEST } from '../test-support/packages.js';
+import { startOn, type TestServer } from '../testing/test-server.js';
+import { PART_CLIENT_LIMITS } from './client-limits.js';
 import { createPartClient, partTargetAt } from './part-client.js';
 
 const AGCID = 'b1dd0194c682e07410904b0e4e9e811e';
@@ -193,7 +195,7 @@ describe('the client against a fake part', () => {
   });
 
   it('refuses an answer over the limit', async () => {
-    const text = 'x'.repeat(GATEWAY_LIMITS.answerBytes);
+    const text = 'x'.repeat(PART_CLIENT_LIMITS.answerBytes);
     const { target } = await fake(sends(200, 'application/json', answer({ result: { text } })));
     expect(await call(target)).toEqual({ ok: false, kind: 'too_large' });
   });
@@ -210,7 +212,7 @@ describe('the client against a fake part', () => {
     const { seen, target } = await fake((_req, res) => {
       if (started) res.writeHead(200, { 'content-type': 'text/event-stream' }).write(': hi\n\n');
     });
-    const limits = { ...GATEWAY_LIMITS, callMs: 100 };
+    const limits = { ...PART_CLIENT_LIMITS, callMs: 100 };
     const short = createPartClient({ limits });
     const late = await short.callTool(target, 'tok', 'alpha_a', {});
     expect(late).toEqual({ ok: false, kind: 'timeout' });

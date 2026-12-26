@@ -1,5 +1,10 @@
-import { createPartClient, partTargetAt, type PartResult } from './gateway/part-client.js';
-import { isObject } from './gateway/part-answer.js';
+import {
+  createPartClient,
+  partTargetAt,
+  type PartResult,
+  isObject,
+} from '@agentage/extension/internal';
+import { PROGRAM_VERSION } from './program-version.js';
 
 export interface AgentToolsDeps {
   // The daemon's own origin: a call takes the same /mcp/{id} path as every other client.
@@ -42,7 +47,7 @@ const soleString = (schema: unknown): string | undefined => {
 };
 
 export const createAgentTools = ({ origin, hostToken }: AgentToolsDeps): AgentTools => {
-  const client = createPartClient();
+  const client = createPartClient({ version: PROGRAM_VERSION });
   const schemas = new Map<string, unknown>();
   return {
     // A tool is {id}_{name}, and an id has no "_".

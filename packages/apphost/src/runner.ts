@@ -22,12 +22,6 @@ export interface Runner {
   start(spec: ChildSpec): Promise<Run>;
 }
 
-// The port of an address: as written, else the default of its scheme.
-export const portOf = (address: string): number => {
-  const url = new URL(address);
-  return Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
-};
-
 // The address and state of a started child: loopback on the port it reported, running until it exits.
 const isRun = (child: Child): child is Run => 'address' in child && 'state' in child;
 

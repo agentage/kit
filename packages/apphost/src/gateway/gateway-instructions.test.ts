@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { type PartClient, type PartResult } from '@agentage/extension/internal';
 import { cloudLog } from '../cloud-host.js';
 import { type Visibility } from './caller-view.js';
 import { instructionsFor } from './gateway-instructions.js';
 import { GATEWAY_LIMITS } from './limits.js';
-import { type PartClient, type PartResult } from './part-client.js';
 import { createKeptAnswers, createSourceLists } from './source-lists.js';
 
 type Texts = Record<string, string | undefined>;

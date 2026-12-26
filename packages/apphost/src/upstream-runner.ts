@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
+import { portOf } from '@agentage/extension/internal';
 import { type Exit, type LaunchSpec } from './child.js';
-import { portOf, type Run, type Runner, type RunState } from './runner.js';
+import { type Run, type Runner, type RunState } from './runner.js';
 
 // An origin only: scheme, host and port; no user, password, path, query or fragment.
 const ORIGIN = /^https?:\/\/[^/?#@]+$/;

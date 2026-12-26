@@ -7,6 +7,8 @@ import {
   type Log,
   MCP_PATH,
   sendWebAnswer,
+  createPartClient,
+  partTargetAt,
 } from '@agentage/extension/internal';
 import { type CloudDiscovery } from '../cloud-discovery.js';
 import { type CloudInstallation } from '../cloud-installation.js';
@@ -22,7 +24,6 @@ import { createCallerViews } from './caller-view.js';
 import { type GatewayDeps, gatewayCalls } from './gateway-calls.js';
 import { instructionsFor } from './gateway-instructions.js';
 import { GATEWAY_LIMITS } from './limits.js';
-import { createPartClient, partTargetAt } from './part-client.js';
 import { createKeptAnswers, createSourceLists } from './source-lists.js';
 
 const INFO = { name: 'agentage', version: PROGRAM_VERSION };
@@ -111,7 +112,7 @@ const depsOf = ({ gateway, remote, discovery, log }: GatewayRouteOptions) => {
   };
   return (agcid?: string): GatewayDeps => {
     const view = id === undefined ? undefined : viewSourceOf(id, agcid);
-    const client = createPartClient({ agcid });
+    const client = createPartClient({ agcid, version: PROGRAM_VERSION });
     return { log, sources, view, targetOf, lists, texts, client };
   };
 };

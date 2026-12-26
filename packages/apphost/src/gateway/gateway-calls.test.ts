@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { type PartFailureKind, type PartClient } from '@agentage/extension/internal';
 import { cloudLog } from '../cloud-host.js';
 import { gatewayCalls } from './gateway-calls.js';
-import { type PartFailureKind } from './part-answer.js';
-import { type PartClient } from './part-client.js';
 import { createKeptAnswers, createSourceLists } from './source-lists.js';
 
 const TOOLS = [{ name: 'alpha_a' }, { name: 'beta_x' }];

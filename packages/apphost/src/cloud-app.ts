@@ -91,7 +91,7 @@ export const cloudApp = (parts: CloudParts): Express => {
   if (parts.access) app.use(accessGate(parts.access, parts.session));
   shellRoutes(app, parts);
   app.use(streamRoutes(parts.discovery, parts.session.swap));
-  app.get('/agent/_runs', agentRunsRoute(discovery, parts.session, env.own));
+  app.get('/agent/_runs', agentRunsRoute(discovery, parts.session, new URL(env.own).origin));
   app.use(agentRoutes(parts.discovery, parts.session));
   if (parts.remote) app.use(remoteApi(parts.remote, parts.session, parts.fetcher));
   if (gateway) app.use(gatewayRoute({ ...parts, own: env.own, gateway }));

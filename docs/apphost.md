@@ -68,7 +68,7 @@ The router forwards `/agent/{id}` and every path below it to the public api part
 - An extension that fails, refuses the token with a 401 or gives no answer in 2 seconds is left out, and `meta.failed` lists its id. `total` does not count its runs. When there is a next page, it asks the extension again from the same place, so its runs come then and none comes twice. After the last page they come only on a new request.
 - An extension that the caller may not read is left out with no name. When every extension refuses the caller, the answer is the 403, or the 401 when one of them gave a 401.
 - A request with no token is a 401 with `WWW-Authenticate`. A host with no agents gives an empty list.
-- `nextCursor` holds one place for each extension, so it is longer than that of one extension (4096 characters at most).
+- `nextCursor` holds one place for each extension, so it is longer than that of one extension (8192 characters at most).
 
 ### Access by role (`access`)
 

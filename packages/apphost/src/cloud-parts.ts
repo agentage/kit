@@ -1,6 +1,7 @@
 import { type IncomingHttpHeaders } from 'node:http';
 import { type RequestHandler } from 'express';
 import { fail } from '@agentage/extension/internal';
+import { type Toll } from './auth-exchange.js';
 import { type CloudDiscovery, type Combined } from './cloud-discovery.js';
 import { forwardTo } from './cloud-proxy.js';
 import { type CloudSession } from './cloud-session.js';
@@ -26,9 +27,12 @@ export const unavailableIf = ({ document }: Combined, id: string, part: RoutedPa
 export const apiHeaders = (
   session: CloudSession,
   req: Parameters<RequestHandler>[0],
-  id: string
+  id: string,
+  toll?: Toll
 ): Promise<IncomingHttpHeaders> =>
-  session.swap ? session.swap(req, { id, part: 'api' }) : session.headersFor(req, id);
+  session.swap
+    ? session.swap(req, { id, part: 'api', ...(toll && { toll }) })
+    : session.headersFor(req, id);
 
 // No credential to the app part; a token only for an /api path (a D82 well-known name gets none).
 const headersOf = async (

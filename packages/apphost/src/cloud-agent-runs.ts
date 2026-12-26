@@ -9,6 +9,7 @@ import {
   placesOf,
   type SourcePage,
 } from './agent-run-merge.js';
+import { type Toll } from './auth-exchange.js';
 import { tokenCookie } from './cloud-credentials.js';
 import { type CloudDiscovery, type Combined } from './cloud-discovery.js';
 import { apiHeaders } from './cloud-parts.js';
@@ -19,7 +20,7 @@ import { partRoute, type Route } from './route-of.js';
 export const RUNS_MS = 2_000;
 
 // A cursor has one place for each extension, so it is longer than the cursor of one.
-const QuerySchema = HostRunsSchema.extend({ cursor: z.string().min(1).max(4096).optional() });
+const QuerySchema = HostRunsSchema.extend({ cursor: z.string().min(1).max(8192).optional() });
 
 // failed: named in the answer; refused: thrown when every extension refuses the caller.
 type Outcome = SourcePage | { id: string; failed?: true; refused?: unknown };
@@ -30,6 +31,8 @@ interface Asker {
   own: string;
   agcid: unknown;
   places: Places;
+  // Shared, so one list costs one hit of the address limit.
+  toll: Toll;
 }
 
 const isForbidden = (err: unknown): boolean => (err as { code?: unknown }).code === 'FORBIDDEN';
@@ -60,7 +63,7 @@ const readRuns = async (asker: Asker, route: Route, authorization: string): Prom
 const askOne = async (asker: Asker, route: Route): Promise<Outcome> => {
   const { id } = route;
   try {
-    const { authorization } = await apiHeaders(asker.session, asker.req, id);
+    const { authorization } = await apiHeaders(asker.session, asker.req, id, asker.toll);
     // With the exchange off, no token means signed out or no access to this extension.
     if (!authorization) return { id, refused: refusedWith(bearerAt(asker.own, '')) };
     return await readRuns(asker, route, authorization);
@@ -92,7 +95,7 @@ const askerOf = (req: Request, session: CloudSession, own: string, agcid: unknow
   const { limit, cursor } = parse(QuerySchema, req.query);
   const places = cursor === undefined ? {} : placesOf(cursor);
   if (!places) throw refuse('VALIDATION_ERROR', 'Invalid cursor');
-  return { asker: { req, session, own, agcid, places }, limit };
+  return { asker: { req, session, own, agcid, places, toll: {} }, limit };
 };
 
 // GET /agent/_runs: the runs of the caller in every extension of the host that serves agents.

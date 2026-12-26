@@ -1,17 +1,12 @@
-import { type RequestListener } from 'node:http';
-import express from 'express';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createMemoryRunStore } from '@agentage/extension/agents';
-import { createAgentRoutes, createLog, errorHandler, fail } from '@agentage/extension/internal';
+import { serviceOf, upstreamOf } from './test-support/agent-upstream.js';
 import { fakeAuth, SESSION } from './test-support/cloud-host.js';
 import {
   closeUpstreams,
   cloudEnv,
-  docOf,
   OWN,
   startCloud,
   type Started,
-  upstream,
 } from './test-support/cloud-start.js';
 import { exchangeAuth, ISSUER, xtOf } from './test-support/exchange-auth.js';
 
@@ -24,54 +19,6 @@ afterEach(async () => {
 
 const PATH = '/agent/_runs';
 const PAGE = { cookie: SESSION, origin: OWN, 'sec-fetch-site': 'same-origin' };
-const runId = (minute: number) => `run_${String(minute).padStart(12, '0')}`;
-const agentOf = (id: string) => ({
-  ...{ id: `${id}/ask`, name: 'ask', title: 'Ask', description: 'Asks', tools: [], model: 'fast' },
-  surface: { cli: true, panel: false, tool: false },
-  hash: `sha256:${'a'.repeat(64)}`,
-});
-
-// The run routes of the kit over a run for each minute; `tokens` are the ones that came.
-const serviceOf = (id: string) => {
-  const store = createMemoryRunStore();
-  const tokens: string[] = [];
-  const state = { status: 0, hang: false };
-  const add = (minute: number) => {
-    const at = new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
-    const model = { provider: 'fake' as const, name: 'fake' };
-    const of = { agent: `${id}/ask`, version: '1.0.0', hash: 'h', where: 'cloud' as const, model };
-    return store.append(runId(minute), {
-      ...{ type: 'run.started', seq: 1, at, run: runId(minute), ...of },
-    });
-  };
-  const callerOf = (req: express.Request) => void tokens.push(req.get('authorization') ?? '');
-  const none = async () => Promise.reject(new Error('not used'));
-  const app = express();
-  app.use((_req, _res, next) => {
-    if (state.hang) return;
-    next(state.status ? Object.assign(fail('FORBIDDEN', 'no'), { status: state.status }) : null);
-  });
-  const runner = { handle: () => undefined, subscribe: none };
-  const runsOf = () => ({ store, notes: new Map() });
-  const agents = { rows: async () => [], find: none };
-  const routes = { agents, runner, engine: none, callerOf, runsOf, start: none };
-  app.use(createAgentRoutes({ ...routes, hostRuns: false }));
-  app.use(errorHandler(createLog({ extension: id, part: 'api' }, () => undefined)));
-  return { add, app: app as RequestListener, state, tokens };
-};
-type Service = ReturnType<typeof serviceOf>;
-
-const upstreamOf = async (id: string, service?: Service) => {
-  const doc = docOf(id, ['api']);
-  const up = await upstream(service ? { ...doc, agents: [agentOf(id)] } : doc);
-  up.custom = (req, res) => {
-    if (!service || !req.url?.startsWith('/agent/')) return false;
-    service.app(req, res);
-    return true;
-  };
-  return { id, address: up.address };
-};
-
 // one and two serve agents, plain does not; one has the runs of the odd minutes, two of the even ones.
 const start = async (status?: Parameters<typeof exchangeAuth>[0], flag = '1') => {
   const [one, two] = [serviceOf('one'), serviceOf('two')];
@@ -114,6 +61,14 @@ describe('GET /agent/_runs of a cloud host', () => {
     const second = await read(`?limit=2&cursor=${first.meta.nextCursor}`);
     const third = await read(`?limit=2&cursor=${second.meta.nextCursor}`);
     expect([second.minutes, third.minutes, third.meta.nextCursor]).toEqual([[3, 2], [1], null]);
+  });
+
+  it('costs one hit of the address limit, not one for each extension', async () => {
+    const { read, calls } = await start();
+    const cookie = (n: number) => `__Secure-better-auth.session_token=s${n}`;
+    for (let n = 0; n < 20; n += 1)
+      expect((await read('', { ...PAGE, cookie: cookie(n) })).status).toBe(200);
+    expect(calls).toHaveLength(40);
   });
 
   it.each(['1', '0'])('exchange-all %s: passes the filters on', async (flag) => {

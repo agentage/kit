@@ -1,0 +1,90 @@
+// Decides which packages get a new version, from the commits since the tag of their current version.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// sources: folders whose code is in the tarball. Order = title order. carries: exact pins of apphost.
+export const PACKAGES = [
+  { id: 'extension', label: 'extension', sources: ['extension', 'app', 'logs'] },
+  { id: 'shell-dashboard', label: 'shell', sources: ['shell-dashboard', 'shell-core', 'app'] },
+  { id: 'shell-docs', label: 'shell-docs', sources: ['shell-docs'] },
+  {
+    id: 'apphost',
+    label: 'apphost',
+    sources: ['apphost'],
+    carries: ['shell-dashboard', 'shell-docs'],
+  },
+  { id: 'widget', label: 'widget', sources: ['widget'] },
+  { id: 'identity', label: 'identity', sources: ['identity'] },
+  { id: 'data', label: 'data', sources: ['data'] },
+];
+const TITLE_MAX = 72;
+const TYPE = /^(\w+)(\([^)]*\))?(!)?: (.+)$/;
+const SHIPS =
+  /^packages\/[^/]+\/(package\.json$|Dockerfile$|(src|config|schemas|harness|scripts)\/)/;
+// apphost/scripts builds and checks the image in CI: it is in no artifact.
+const LEFT_OUT = /\.(test|spec)\.|\/test-support\/|\.md$|^packages\/apphost\/scripts\//;
+
+export const versionOf = (root, id) =>
+  JSON.parse(readFileSync(join(root, 'packages', id, 'package.json'), 'utf8')).version;
+
+export const tagOf = (id, version) =>
+  id === 'extension' ? `v${version}` : `@agentage/${id}@${version}`;
+
+const nextPatch = (version) => {
+  const [major, minor, patch] = version.split('.').map(Number);
+  return `${major}.${minor}.${patch + 1}`;
+};
+
+// A template or chain pin is a chore: a release for it would start the chain again without end.
+const releases = ({ subject, files }) => {
+  const [, type, scope] = TYPE.exec(subject) ?? [];
+  if (['docs', 'test', 'ci'].includes(type)) return false;
+  if (type === 'chore' && scope !== '(deps)') return false;
+  return files.some((file) => SHIPS.test(file) && !LEFT_OUT.test(file));
+};
+
+const commitsSince = (git, tag, folders) => {
+  const paths = folders.map((folder) => `packages/${folder}`);
+  const range = ['log', '--no-merges', '--name-only', `${tag}..HEAD`];
+  return git(...range, '--format=%x1e%s%x1f%b%x1f', '--', ...paths)
+    .split('\x1e')
+    .slice(1)
+    .map((entry) => entry.split('\x1f'))
+    .map(([subject, body, files]) => ({ subject, body, files: files.split('\n').filter(Boolean) }))
+    .filter(releases);
+};
+
+export const isBreaking = ({ subject, body }) =>
+  TYPE.exec(subject)?.[3] === '!' || /^BREAKING[ -]CHANGE:/m.test(body);
+
+// A version with no tag is not published yet: a release is in flight.
+export const untagged = (root, git) =>
+  PACKAGES.map(({ id }) => tagOf(id, versionOf(root, id))).filter(
+    (tag) => git('tag', '--list', tag).trim() === ''
+  );
+
+export const releasePlan = (root, git) => {
+  const planned = [];
+  for (const { id, label, sources, carries = [] } of PACKAGES) {
+    const from = versionOf(root, id);
+    const commits = commitsSince(git, tagOf(id, from), sources);
+    const carried = planned.some((other) => carries.includes(other.id));
+    if (commits.length > 0 || carried)
+      planned.push({ id, label, from, to: nextPatch(from), commits });
+  }
+  return planned;
+};
+
+// CI refuses a longer title; the kit is first, so the short form always names it.
+export const releaseTitle = (plan) => {
+  const names = plan.map(({ label, to }) => `${label} ${to}`);
+  const full = `chore(release): ${names.join(', ')}`;
+  if (full.length <= TITLE_MAX) return full;
+  return `chore(release): ${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+};
+
+// A name in code (ctx.runAs, useAppHost) keeps its first letter.
+export const noteOf = ({ subject }) => {
+  const text = (TYPE.exec(subject)?.[4] ?? subject).replace(/ \(#\d+\)$/, '');
+  return `${text.replace(/^[a-z]+(?=[ ,:])/, (word) => word[0].toUpperCase() + word.slice(1))}.`;
+};

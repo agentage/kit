@@ -8,6 +8,7 @@ import { type AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { fail } from '../envelope/envelope.js';
+import { KIT_VERSION } from '../tool/kit-version.js';
 import { createLog } from '../log/log.js';
 import { createMcpApp } from '../mcp/mcp-app.js';
 import { createToolRegistry } from '../mcp/tools.js';
@@ -138,6 +139,16 @@ describe('the client against a fake part', () => {
     });
     const params = { name: 'alpha_a', arguments: { q: 1 } };
     expect(JSON.parse(body)).toEqual({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });
+  });
+
+  it.each([
+    ['its own version', { version: '9.9.9' }, '9.9.9'],
+    ['the kit version when unset', {}, KIT_VERSION],
+  ])('names the program in initialize: %s', async (_name, options, version) => {
+    const { seen, target } = await fake(sends(200, 'application/json', answer({ result: {} })));
+    await createPartClient(options).instructionsOf(target, 'tok');
+    const { params } = JSON.parse(seen[0]?.body ?? '') as { params: { clientInfo: unknown } };
+    expect(params.clientInfo).toEqual({ name: 'agentage', version });
   });
 
   it.each([

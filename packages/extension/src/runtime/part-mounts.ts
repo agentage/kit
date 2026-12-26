@@ -37,6 +37,8 @@ export interface RunnerInput {
   openListing?: boolean;
   // Set where the api part serves its agents: the mcp part adds its tools, and a run calls them.
   agentTools?: ToolEntry[];
+  // The package has an mcp part, and another process runs it.
+  toolsAway?: boolean;
   // The origin of the main service, for the tools of agents that a worker serves.
   mainUrl?: string | undefined;
 }

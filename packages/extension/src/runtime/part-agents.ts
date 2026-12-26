@@ -27,12 +27,11 @@ const farTools = (id: string, mainUrl?: string): AgentTools => {
 
 // Only where a token names the caller, and never in a child of the daemon, which runs the agents itself.
 export const agentsIn = (input: RunnerInput, part: 'api' | 'worker', serve?: ServeAgents) => {
-  const { dir, pkg, base, agentTools: tools, mainUrl } = input;
+  const { dir, pkg, base, agentTools: tools, toolsAway, mainUrl } = input;
   const { log, tokenCheck } = base;
   if (!serve || !tokenCheck || !tools) return undefined;
   const { id } = pkg.agentage;
-  // The worker is mounted after the mcp part, the api before it.
-  const near = part === 'api' || tools.length > 0;
+  const near = part === 'api' || !toolsAway;
   const toolsOf = near ? nearTools({ id, tools, log, tokenCheck }) : farTools(id, mainUrl);
   return createAgentService({ dir, pkg, log, tokenCheck, toolsOf, serve });
 };

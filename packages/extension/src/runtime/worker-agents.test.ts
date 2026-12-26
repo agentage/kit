@@ -78,9 +78,9 @@ const workerOf = (reads: Record<string, RunReads>) => (ctx: WorkerContext) => {
   ctx.agents.serve({ engineOf, stateOf: () => ({ provider: 'fake', ready: true }), runsOf });
 };
 
-const setup = async (mainUrl?: string) => {
+const setup = async (mainUrl?: string, parts = 'worker', tools: typeof mcp = mcp) => {
   const reads: Record<string, RunReads> = {};
-  Object.assign(globalThis, { workerParts: { mcp, worker: workerOf(reads) } });
+  Object.assign(globalThis, { workerParts: { mcp: tools, worker: workerOf(reads) } });
   const dir = await tempPackage(FILES);
   const bearers = new Set<string | null>();
   const data: typeof fetch = async (_url, init) => {
@@ -103,7 +103,7 @@ const setup = async (mainUrl?: string) => {
     return { ...host, exit, url: `http://127.0.0.1:${port}` };
   };
   const main = mainUrl ?? (await open({ AGENTAGE_PARTS: 'mcp' })).url;
-  const worker = await open({ AGENTAGE_PARTS: 'worker', ...(main && { AGENTAGE_MAIN_URL: main }) });
+  const worker = await open({ AGENTAGE_PARTS: parts, ...(main && { AGENTAGE_MAIN_URL: main }) });
   const send = async (authorization: string, path: string, body?: object) => {
     const headers = { 'content-type': 'application/json', authorization, [AGENTS_HEADER]: '1' };
     const init = body && { method: 'POST', body: JSON.stringify(body) };
@@ -178,4 +178,9 @@ it('needs the address of the main service at the start, and a main service that 
   const { send } = await setup('http://127.0.0.1:9');
   const res = await send(await bearer('ann'), RUNS, ask());
   expect([res.status, res.headers.get('retry-after')]).toEqual([503, '5']);
+});
+
+it('needs no address in one process with the mcp part, also when that has no tool', async () => {
+  const { send } = await setup('', 'mcp,worker', () => undefined);
+  expect((await send(await bearer('ann'), '/agent/one')).status).toBe(200);
 });

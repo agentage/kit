@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.2.4
+
+- Internal changes only.
+
 ## 0.2.3
 
 - `ops delete-user <user> --yes --from <old repo> --ext <id>` also removes the refs and objects of the user from the old shared repo of the split, so a rollback cannot bring the user back.

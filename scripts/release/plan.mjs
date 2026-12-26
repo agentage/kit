@@ -4,18 +4,13 @@ import { join } from 'node:path';
 
 // sources: folders whose code is in the tarball. Order = title order. carries: exact pins of apphost.
 export const PACKAGES = [
-  { id: 'extension', label: 'extension', sources: ['extension', 'app', 'logs'] },
+  { id: 'extension', sources: ['extension', 'app', 'logs'] },
   { id: 'shell-dashboard', label: 'shell', sources: ['shell-dashboard', 'shell-core', 'app'] },
-  { id: 'shell-docs', label: 'shell-docs', sources: ['shell-docs'] },
-  {
-    id: 'apphost',
-    label: 'apphost',
-    sources: ['apphost'],
-    carries: ['shell-dashboard', 'shell-docs'],
-  },
-  { id: 'widget', label: 'widget', sources: ['widget'] },
-  { id: 'identity', label: 'identity', sources: ['identity'] },
-  { id: 'data', label: 'data', sources: ['data'] },
+  { id: 'shell-docs', sources: ['shell-docs', 'shell-core', 'app'] },
+  { id: 'apphost', sources: ['apphost'], carries: ['shell-dashboard', 'shell-docs'] },
+  { id: 'widget', sources: ['widget'] },
+  { id: 'identity', sources: ['identity'] },
+  { id: 'data', sources: ['data'] },
 ];
 const TITLE_MAX = 72;
 const TYPE = /^(\w+)(\([^)]*\))?(!)?: (.+)$/;
@@ -31,6 +26,8 @@ export const tagOf = (id, version) =>
   id === 'extension' ? `v${version}` : `@agentage/${id}@${version}`;
 
 const nextPatch = (version) => {
+  if (!/^\d+\.\d+\.\d+$/.test(version))
+    throw new Error(`${version} is not x.y.z (a prerelease?): bump it by hand`);
   const [major, minor, patch] = version.split('.').map(Number);
   return `${major}.${minor}.${patch + 1}`;
 };
@@ -65,7 +62,7 @@ export const untagged = (root, git) =>
 
 export const releasePlan = (root, git) => {
   const planned = [];
-  for (const { id, label, sources, carries = [] } of PACKAGES) {
+  for (const { id, label = id, sources, carries = [] } of PACKAGES) {
     const from = versionOf(root, id);
     const commits = commitsSince(git, tagOf(id, from), sources);
     const carried = planned.some((other) => carries.includes(other.id));

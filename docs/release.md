@@ -49,7 +49,8 @@ prints the plan). The tag (step 3) is still by hand.
 
 - A package gets a new version when a commit after the tag of its current version changed a file
   that it ships, or, for the apphost, when a shell that it carries is new. The path decides, not the
-  scope. `app` and `logs` count for the extension, `app` and `shell-core` for the dashboard shell.
+  scope. `app` counts for the extension and both shells, `logs` for the extension, `shell-core` for
+  both shells.
   Commits of the types `docs`, `test`, `ci` and `chore` do not count, only `chore(deps)` does. So a
   template or cli pin never starts a release, and the chain cannot loop.
 - The bump is always a patch, also for a `feat`. A breaking commit (`!`) ends the run red: a kit
@@ -64,9 +65,8 @@ prints the plan). The tag (step 3) is still by hand.
 Stop it: `gh variable set RELEASE_AUTOMATION -R agentage/kit --body off`. Delete the variable to
 start it again. An open PR still merges: `gh pr merge <number> -R agentage/kit --disable-auto`.
 
-Recovery: when the PR is red, fix the cause on master and update the PR branch, or close the PR and
-dispatch again. When a run says that a version is not published yet, finish that release first
-("When a release run fails").
+Recovery: when the PR is red, close it, fix the cause on master and dispatch again. When a run says
+that a version is not published yet, finish that release first ("When a release run fails").
 
 ## Release order, kit to template
 

@@ -2,8 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isBreaking, PACKAGES, releasePlan, releaseTitle, tagOf, untagged } from './plan.mjs';
+import { main } from './prepare.mjs';
 import { writeRelease } from './write.mjs';
 
 const REPO = join(import.meta.dirname, '../..');
@@ -56,11 +57,8 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('the packages of a release', () => {
   it('stops the chain: a template or cli pin releases nothing', () => {
-    commit(
-      'chore(template): pin cli 0.85.5',
-      'template/package.json',
-      'template/package-lock.json'
-    );
+    const pinned = ['template/package.json', 'template/package-lock.json'];
+    commit('chore(template): pin cli 0.85.5', ...pinned);
     commit('feat(template): a new page', 'template/src/page.ts');
     commit('chore(template): pin cli 0.86.0', 'packages/extension/src/pin.ts');
     expect(planned()).toEqual([]);
@@ -81,9 +79,18 @@ describe('the packages of a release', () => {
 
   it('releases the package that carries the changed code', () => {
     commit('fix(shell): core', 'packages/shell-core/src/a.ts');
-    expect(planned()).toEqual(['shell-dashboard 1.2.10', 'apphost 1.2.10']);
+    expect(planned()).toEqual(['shell-dashboard 1.2.10', 'shell-docs 1.2.10', 'apphost 1.2.10']);
+    commit('fix(app): a hook', 'packages/app/src/a.ts');
+    expect(planned()).toHaveLength(4);
     commit('fix(logs): a kind', 'packages/logs/src/a.ts');
-    expect(planned()).toContain('extension 1.2.10');
+    expect(releasePlan(root, git)[0].commits).toHaveLength(2);
+  });
+
+  it('refuses a prerelease version', () => {
+    setVersion('widget', '1.2.9-beta.1');
+    tagAll();
+    commit('fix(widget): one', 'packages/widget/src/a.ts');
+    expect(planned).toThrow('1.2.9-beta.1 is not x.y.z');
   });
 
   it('counts from the tag of each package, and waits for a missing tag', () => {
@@ -100,6 +107,28 @@ describe('the packages of a release', () => {
     expect(releasePlan(root, git)[0].commits.some(isBreaking)).toBe(true);
     expect(isBreaking({ subject: 'fix: a', body: 'x\nBREAKING CHANGE: y' })).toBe(true);
     expect(isBreaking({ subject: 'fix: a!', body: '' })).toBe(false);
+  });
+});
+
+describe('the guards before a PR opens', () => {
+  const open = vi.fn();
+  const start = (bump, ...titles) => {
+    const gh = () => JSON.stringify(titles.map((title) => ({ title, html_url: 'the PR' })));
+    return main({ bump }, { root, git, gh, open });
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('stops on an open release PR, an untagged version and a breaking commit, else opens', () => {
+    vi.stubEnv('GITHUB_STEP_SUMMARY', '');
+    commit('feat(widget)!: less', 'packages/widget/src/a.ts');
+    expect(start('patch', 'fix: a', 'chore(release): widget 1.2.10')).toContain('the PR is open');
+    expect(() => start('auto')).toThrow('is breaking');
+    git('tag', '-d', 'v1.2.9');
+    expect(start('patch')).toContain('v1.2.9 is not published yet');
+    expect(open).not.toHaveBeenCalled();
+    git('tag', 'v1.2.9');
+    start('patch', 'fix: a');
+    expect(open.mock.calls[0][1]).toBe('chore(release): widget 1.2.10');
   });
 });
 
@@ -127,7 +156,7 @@ describe('the files of a release', () => {
 
     expect(manifest('apphost')).toMatchObject({
       version: '1.2.10',
-      dependencies: { '@agentage/shell-dashboard': '1.2.10', '@agentage/shell-docs': '1.2.9' },
+      dependencies: { '@agentage/shell-dashboard': '1.2.10', '@agentage/shell-docs': '1.2.10' },
       peerDependencies: { [KIT]: '~1.2.10' },
       devDependencies: { [KIT]: '~1.2.10' },
     });

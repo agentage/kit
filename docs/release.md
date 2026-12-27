@@ -57,7 +57,8 @@ The release PR:
   both shells.
   The files decide, not the commit type: a `test` or `docs` commit that also changes shipped code
   counts. Only `chore` commits do not count (`chore(deps)` does), so a template or cli pin never
-  starts a release, and the chain cannot loop.
+  starts a release, and the chain cannot loop. A `chore` commit that changed shipped code is in no
+  release: the run names it in a warning. Use `fix` or `feat` for shipped code.
 - The bump is always a patch, also for a `feat`. A breaking commit (`!`) ends the run red: a kit
   minor moves ranges and fixtures here and in the cli, so it is a PR by hand. To release it as a
   patch, dispatch with `-f bump=patch`.

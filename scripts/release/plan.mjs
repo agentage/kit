@@ -32,14 +32,15 @@ const nextPatch = (version) => {
   return `${major}.${minor}.${patch + 1}`;
 };
 
+const ships = ({ files }) => files.some((file) => SHIPS.test(file) && !LEFT_OUT.test(file));
 // A template or chain pin is a chore: a release for it would start the chain again without end.
-const releases = ({ subject, files }) => {
+const isChore = ({ subject }) => {
   const [, type, scope] = TYPE.exec(subject) ?? [];
-  if (type === 'chore' && scope !== '(deps)') return false;
-  return files.some((file) => SHIPS.test(file) && !LEFT_OUT.test(file));
+  return type === 'chore' && scope !== '(deps)';
 };
+const releases = (commit) => !isChore(commit) && ships(commit);
 
-const commitsSince = (git, tag, folders) => {
+const commitsSince = (git, tag, folders, counts = releases) => {
   const paths = folders.map((folder) => `packages/${folder}`);
   const range = ['log', '--no-merges', '--name-only', `${tag}..HEAD`];
   return git(...range, '--format=%x1e%s%x1f%b%x1f', '--', ...paths)
@@ -47,8 +48,19 @@ const commitsSince = (git, tag, folders) => {
     .slice(1)
     .map((entry) => entry.split('\x1f'))
     .map(([subject, body, files]) => ({ subject, body, files: files.split('\n').filter(Boolean) }))
-    .filter(releases);
+    .filter(counts);
 };
+
+// A chore that changed shipped code is in no release: the run names it, so nobody waits for it.
+export const leftOut = (root, git) =>
+  PACKAGES.flatMap(({ id, sources }) =>
+    commitsSince(
+      git,
+      tagOf(id, versionOf(root, id)),
+      sources,
+      (commit) => isChore(commit) && ships(commit)
+    ).map(({ subject }) => `${id}: "${subject}"`)
+  );
 
 export const isBreaking = ({ subject, body }) =>
   TYPE.exec(subject)?.[3] === '!' || /^BREAKING[ -]CHANGE:/m.test(body);

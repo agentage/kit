@@ -2,7 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { openPullRequest } from '../chain/pull-request.mjs';
-import { isBreaking, releasePlan, releaseTitle, untagged } from './plan.mjs';
+import { isBreaking, leftOut, releasePlan, releaseTitle, untagged } from './plan.mjs';
 import { ghHere, gitHere, orFail, REPO, run, say, warn } from './run.mjs';
 import { writeRelease } from './write.mjs';
 
@@ -63,6 +63,8 @@ export const main = (values, deps = {}) => {
     return skip(`no tag yet: ${missing.join(', ')}`, oldest, mode);
   }
   const plan = releasePlan(root, git);
+  for (const line of leftOut(root, git))
+    warn(`Not released, a chore commit changed shipped code of ${line}: use fix or feat`);
   if (plan.length === 0) return say('No release: no published file changed');
   const breaking = plan.flatMap(({ commits }) => commits).find(isBreaking);
   if (breaking && values.bump === 'auto')

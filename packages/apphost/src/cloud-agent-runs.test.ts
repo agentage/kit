@@ -103,6 +103,24 @@ describe('an extension that gives no runs', () => {
     expect([third.minutes, third.meta]).toEqual([[2, 1], { nextCursor: null, total: 5 }]);
   });
 
+  it('is left out and named when it answers 503, before it reads the token', async () => {
+    const { one, two, read } = await start();
+    two.state.status = 503;
+    const { status, minutes, meta } = await read();
+    expect([status, minutes]).toEqual([200, [5, 3, 1]]);
+    expect(meta).toEqual({ nextCursor: null, total: 3, failed: ['two'] });
+    expect([two.tokens, one.tokens.length]).toEqual([[], 1]);
+  });
+
+  it('is an empty list with both names, not an error, when all answer 503', async () => {
+    const { one, two, read } = await start();
+    one.state.status = 503;
+    two.state.status = 503;
+    const { status, minutes, meta } = await read();
+    expect([status, minutes]).toEqual([200, []]);
+    expect(meta).toEqual({ nextCursor: null, total: 0, failed: ['one', 'two'] });
+  });
+
   it.each(['1', '0'])(
     'exchange-all %s: is left out with no name when the caller may not read it',
     async (flag) => {

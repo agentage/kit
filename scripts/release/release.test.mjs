@@ -3,7 +3,15 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isBreaking, PACKAGES, releasePlan, releaseTitle, tagOf, untagged } from './plan.mjs';
+import {
+  isBreaking,
+  leftOut,
+  PACKAGES,
+  releasePlan,
+  releaseTitle,
+  tagOf,
+  untagged,
+} from './plan.mjs';
 import { main } from './prepare.mjs';
 import { writeRelease } from './write.mjs';
 
@@ -81,6 +89,14 @@ describe('the packages of a release', () => {
     commit('docs(data): words', 'packages/data/src/doc.ts');
     commit('ci(apphost): the image', 'packages/apphost/Dockerfile');
     expect(planned()).toEqual(['extension 1.2.10', 'apphost 1.2.10', 'data 1.2.10']);
+  });
+
+  it('names a chore that changed shipped code, and releases nothing for it', () => {
+    commit('chore: a model label', 'packages/extension/src/a.ts');
+    commit('chore(template): pin cli 0.86.0', 'template/package.json');
+    commit('chore(deps): bump', 'packages/widget/src/a.ts');
+    expect(planned()).toEqual(['widget 1.2.10']);
+    expect(leftOut(root, git)).toEqual(['extension: "chore: a model label"']);
   });
 
   it('goes by path, not by scope, and a feat is a patch', () => {

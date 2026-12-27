@@ -112,7 +112,7 @@ The bodies, status codes, error codes and event stream are the same. The app tha
 
 ### Serve the own agents
 
-On a cloud app host the service of the `api` part serves the runs of its own agents, after one call in `create`: `ctx.agents.serve({ engineOf, stateOf, runsOf, refuseStart?, historyOf?, maxSeconds?, maxLive? })`.
+On a cloud app host the service of the `api` part serves the runs of its own agents, after one call in `create`: `ctx.agents.serve({ engineOf, stateOf, runsOf, refuseStart?, historyOf?, maxSeconds?, maxLive?, modelLabelOf? })`.
 The daemon runs the agents itself, so there the call does nothing. An image of one part does not serve them.
 The host document then lists the agents of the extension ([part-image.md](part-image.md)).
 
@@ -121,6 +121,7 @@ The host document then lists the agents of the extension ([part-image.md](part-i
 - A tool call of a run has the checks of a `tools/call` over MCP. The tools, the store and the engine work as the caller until the run ends, so `ctx.db()` works in them.
 - A run ends after 240 seconds at most, and 20 seconds before its token ends. `maxSeconds` can only lower this.
 - The service can give and keep the earlier turns of a `session` with `historyOf(caller)`; the kit does not limit them. The kit makes no work folder.
+- `modelLabelOf(agent)` gives a short display label of the model. The rows of `GET /agent/{id}` carry it as `modelLabel`; the host document does not have it.
 
 A start is a 409 `AGENT_NOT_CLOUD` when the file has no `cloud: true`. It is a 401 `TOKEN_ENDS_SOON` under 30 seconds of token life. It is a 429 `TOO_MANY_RUNS` over `maxLive` (default 2) live runs. `refuseStart` adds its own refusals, for example a budget.
 

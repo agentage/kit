@@ -206,6 +206,32 @@ it('the list carries the model label that the service gives; the document does n
   expect(JSON.stringify(doc)).not.toContain('modelLabel');
 });
 
+it('a modelLabelOf that throws leaves the row with no label, and the list stands', async () => {
+  const { send } = await serve({
+    modelLabelOf: ({ name }) => {
+      if (name === 'ask') throw new Error('no label');
+      return undefined;
+    },
+  });
+  const { text, refusal } = await send('ann', '/agent/one', undefined, 60, 'read');
+  expect(refusal).toEqual([200, undefined]);
+  const rows: Array<Record<string, unknown>> = JSON.parse(text).data;
+  expect(rows.find(({ name }) => name === 'ask')).not.toHaveProperty('modelLabel');
+  expect(rows).toHaveLength(4);
+});
+
+it('trims the model label, drops an empty one and cuts a long one', async () => {
+  const labels: Record<string, string> = { ask: '  fast  ', admin: '   ', bad: 'x'.repeat(60) };
+  const { send } = await serve({ modelLabelOf: ({ name }) => labels[name] });
+  const rows: Array<Record<string, unknown>> = JSON.parse(
+    (await send('ann', '/agent/one', undefined, 60, 'read')).text
+  ).data;
+  const rowOf = (name: string) => rows.find((row) => row.name === name)!;
+  expect(rowOf('ask').modelLabel).toBe('fast');
+  expect(rowOf('admin')).not.toHaveProperty('modelLabel');
+  expect(rowOf('bad').modelLabel).toBe('x'.repeat(40));
+});
+
 it.each([
   ['no agent file can be used', { 'src/agents/ask.agent.md': 'broken' }],
   ['the folder cannot be read', { 'src/agents': 'a file' }],

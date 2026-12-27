@@ -16,6 +16,7 @@ import {
 import { fail } from '../envelope/envelope.js';
 import { type Log } from '../log/log.js';
 import { type ExtensionPackage } from '../manifest/manifest.schema.js';
+import { type AgentFile } from './agent-file.js';
 import { refuse } from './agent-refusal.js';
 import { createAgentRoutes } from './agent-routes.js';
 import { type StartAsk } from './agent-routes.types.js';
@@ -141,6 +142,22 @@ const runsIn = (input: AgentServiceInput) => {
   });
 };
 
+// A label is a short text in a table cell.
+const MODEL_LABEL_MAX = 40;
+
+// A fault of the extension, or a bad label, leaves the row with no label.
+const labelOf = (serve: ServeAgents, agent: AgentFile): string | undefined => {
+  try {
+    const label = serve.modelLabelOf?.(agent);
+    if (typeof label !== 'string') return undefined;
+    const trimmed = label.trim();
+    if (trimmed === '') return undefined;
+    return trimmed.slice(0, MODEL_LABEL_MAX);
+  } catch {
+    return undefined;
+  }
+};
+
 // From the agent files of the package, so a part that serves no run can list them too.
 export const rowsIn =
   (dir: string, pkg: ExtensionPackage) =>
@@ -155,7 +172,7 @@ export const createAgentService = (input: AgentServiceInput) => {
   const labeled = async (id = pkg.agentage.id) =>
     (await agentsOf(dir, pkg)).map((agent) => {
       const row = agentRowOf(id, agent);
-      const label = serve.modelLabelOf?.(agent);
+      const label = labelOf(serve, agent);
       return label ? { ...row, modelLabel: label } : row;
     });
   const routes = createAgentRoutes<Asker>({

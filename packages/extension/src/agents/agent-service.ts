@@ -151,8 +151,15 @@ export const createAgentService = (input: AgentServiceInput) => {
   const { dir, pkg, serve } = input;
   const runs = runsIn(input);
   const rows = rowsIn(dir, pkg);
+  // The list of the routes adds the label of the model; the document keeps `rows`.
+  const labeled = async (id = pkg.agentage.id) =>
+    (await agentsOf(dir, pkg)).map((agent) => {
+      const row = agentRowOf(id, agent);
+      const label = serve.modelLabelOf?.(agent);
+      return label ? { ...row, modelLabel: label } : row;
+    });
   const routes = createAgentRoutes<Asker>({
-    agents: { rows, find: agentIn(input) },
+    agents: { rows: labeled, find: agentIn(input) },
     runner: runs.runner,
     engine: async (asker) => runAs(asker, () => serve.stateOf(asker.caller)),
     callerOf: askerOf,

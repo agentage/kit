@@ -187,6 +187,25 @@ it('lists the agents in the document of a reader that asks for them, with no tok
   expect(await (await server.fetch(DOC)).json()).toEqual(doc);
 });
 
+it('the list carries the model label that the service gives; the document does not', async () => {
+  const { send } = await serve({
+    modelLabelOf: ({ name }) => (name === 'ask' ? 'flash' : undefined),
+  });
+  const { data } = JSON.parse((await send('ann', '/agent/one', undefined, 60, 'read')).text);
+  const rows: Array<Record<string, unknown>> = data;
+  expect(rows.find(({ name }) => name === 'ask')).toMatchObject({
+    name: 'ask',
+    model: 'balanced',
+    modelLabel: 'flash',
+  });
+  const others = rows.filter(({ name }) => name !== 'ask');
+  expect(others.map(({ name }) => name)).toEqual(['admin', 'bad', 'home']);
+  for (const row of others) expect(row).not.toHaveProperty('modelLabel');
+  const doc = JSON.parse((await send('', DOC)).text);
+  expect(doc.agents).toHaveLength(4);
+  expect(JSON.stringify(doc)).not.toContain('modelLabel');
+});
+
 it.each([
   ['no agent file can be used', { 'src/agents/ask.agent.md': 'broken' }],
   ['the folder cannot be read', { 'src/agents': 'a file' }],

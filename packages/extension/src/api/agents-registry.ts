@@ -1,3 +1,4 @@
+import type { AgentFile } from '../agents/agent-file.js';
 import type { EngineState, StartAsk } from '../agents/agent-routes.types.js';
 import type { StartRefusal } from '../agents/agent-refusal.js';
 import type { RunReads } from '../agents/agent-run-rows.js';
@@ -25,6 +26,8 @@ export interface ServeAgents {
   maxSeconds?(agent: AgentDefinition, caller: AgentCaller): number | undefined;
   // The most live runs in this process, 2 when left out; a start over it is a 429.
   maxLive?: number;
+  // The display label of the model of an agent, the same text as in its runs.
+  modelLabelOf?(agent: AgentFile): string | undefined;
 }
 
 export interface AgentsRegistrar {

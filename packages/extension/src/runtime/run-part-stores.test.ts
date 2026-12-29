@@ -30,17 +30,18 @@ const TOKEN_ENV = {
 const run = async (
   store: string,
   env: Record<string, string>,
-  files: Record<string, string> = {}
+  files: Record<string, string> = {},
+  part: 'api' | 'pages' = 'api'
 ) => {
-  const parts = { api: true, store };
+  const parts = { [part]: true, store };
   const pkg = { ...API_MANIFEST, agentage: { ...API_MANIFEST.agentage, parts } };
   const dir = await tempPackage({ 'package.json': json(pkg), ...files });
   let seen: Store | undefined;
   const importModule = async () => ({
-    create: (ctx: { store?: Store }) => ((seen = ctx.store), Router()),
+    create: (ctx: { store?: Store }) => ((seen = ctx.store), part === 'api' ? Router() : {}),
   });
   const started = Date.now();
-  const options = { dir, part: 'api', env: { ...TOKEN_ENV, ...env }, importModule };
+  const options = { dir, part, env: { ...TOKEN_ENV, ...env }, importModule };
   server = await runPart({ ...options, serve: { signals: [] } });
   const ms = Date.now() - started;
   const port = (server.address() as AddressInfo).port;
@@ -92,6 +93,22 @@ describe('runPart stores', () => {
     const { store, checks } = await run('clickhouse', { AGENTAGE_STORE_URL_FILE: file });
     expect(store?.query).toBeTypeOf('function');
     expect(checks).toMatchObject({ store: 'ok', 'store:clickhouse': 'ok' });
+  });
+});
+
+describe('runPart pages part and a postgres store', () => {
+  it('with no store named has no pool and no store check: /health is ok', async () => {
+    const { store, checks, status } = await run('postgres', {}, {}, 'pages');
+    expect([status, checks]).toEqual([200, {}]);
+    await expect(store?.query('select 1')).rejects.toThrow('declares no store');
+  });
+
+  it.each<Record<string, string>>([
+    { AGENTAGE_STORE_URL: 'postgres://u:p@127.0.0.1:1/db' },
+    { PGHOST: '127.0.0.1' },
+  ])('keeps the store check when %o names a store', async (env) => {
+    const { checks } = await run('postgres', env, {}, 'pages');
+    expect(Object.keys(checks)).toEqual(['store']);
   });
 });
 

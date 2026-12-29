@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { reasonOf } from '../log/log.js';
 import { recordedLog } from '../test-support/http.js';
 import { tempPackage } from '../test-support/packages.js';
 import { isFailure } from '../envelope/envelope.js';
@@ -46,6 +47,25 @@ describe('createStore', () => {
     const reason = expect.stringMatching(/ECONNREFUSED/);
     expect(lines).toMatchObject([{ level: 'warn', msg: 'store unavailable', reason }]);
     await store.end();
+  });
+});
+
+describe('reasonOf', () => {
+  const refused = (inner: string) =>
+    Object.assign(new AggregateError([new Error(inner)], ''), { code: 'ECONNREFUSED' });
+
+  it('names the code and the first inner error when the message is empty', () => {
+    const reason = 'ECONNREFUSED: connect ECONNREFUSED ::1:5432';
+    expect(reasonOf(refused('connect ECONNREFUSED ::1:5432'))).toBe(reason);
+    expect(reasonOf(new Error('', { cause: new Error('boom') }))).toBe('boom');
+    expect(reasonOf(Object.assign(new Error(''), { code: '57P01' }))).toBe('57P01');
+  });
+
+  it('drops a URL and cuts to 120 characters', () => {
+    const reason = reasonOf(refused(`postgres://u:secret@h/db ${'x'.repeat(200)}`));
+    expect(reason).toMatch(/^ECONNREFUSED: \[url\] x+$/);
+    expect(reason).toHaveLength(120);
+    expect(reasonOf(null)).toBe('null');
   });
 });
 

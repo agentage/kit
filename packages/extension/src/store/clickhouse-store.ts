@@ -1,5 +1,5 @@
 import { fail } from '../envelope/envelope.js';
-import { messageOf, type Log } from '../log/log.js';
+import { reasonOf, type Log } from '../log/log.js';
 import {
   connectionOf,
   request,
@@ -64,7 +64,7 @@ const guarded = (log: Log) => async (work: () => Promise<string>) => {
     return await work();
   } catch (err) {
     if (!isClickhouseOutage(err)) throw err;
-    log.warn('store unavailable', { reason: messageOf(err) });
+    log.warn('store unavailable', { reason: reasonOf(err) });
     throw fail('UNAVAILABLE', 'The store is unavailable');
   }
 };

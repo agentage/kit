@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { fail } from '../envelope/envelope.js';
 import { type HealthCheck } from '../health/health.js';
-import { messageOf, type Log } from '../log/log.js';
+import { messageOf, reasonOf, type Log } from '../log/log.js';
 import { type Env } from '../runtime/build-info.js';
 import { type InTransaction, type TransactionalStore } from './owned-store.js';
 import { type Row, type Store } from './store.types.js';
@@ -46,7 +46,7 @@ export const isOutage = (err: unknown): boolean => {
 // A store that cannot answer is UNAVAILABLE (503, Retry-After), never an INTERNAL 500; no retry here.
 const unavailable = (err: unknown, log: Log): unknown => {
   if (!isOutage(err)) return err;
-  log.warn('store unavailable', { reason: messageOf(err) });
+  log.warn('store unavailable', { reason: reasonOf(err) });
   return fail('UNAVAILABLE', 'The store is unavailable');
 };
 

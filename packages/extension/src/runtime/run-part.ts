@@ -72,12 +72,17 @@ const poolOf = (env: Env, log: Log): HostStore => {
   return { query: pool.query, close: () => pool.end() };
 };
 
+// The app host gives a pages service no store: a pool there would only probe localhost.
+const noStoreNamed = (part: ImagePartKind, env: Env) =>
+  part === 'pages' && !env['AGENTAGE_STORE_URL'] && !env['PGHOST'];
+
 // ui gets no ctx; the others get the daemon's store (git, a URL file), else a postgres pool.
 const storeFor = async ({ pkg, part, env, log }: Start, dir: string) => {
   if (part === 'ui' || !storeOf(pkg)) return undefined;
   const { dataDir, runDir, storeOpenMs: openMs, storeUrlFile: file } = hostEnvOf(env);
   const opened = await openStore(pkg, { dir, dataDir, runDir, openMs, file, partImage: true }, log);
-  return opened ?? (hasStore(pkg, 'postgres') ? poolOf(env, log) : undefined);
+  if (opened || !hasStore(pkg, 'postgres') || noStoreNamed(part, env)) return opened;
+  return poolOf(env, log);
 };
 
 const contextFor = (

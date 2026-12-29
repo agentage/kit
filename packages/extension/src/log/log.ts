@@ -15,6 +15,18 @@ export const messageOf = (error: unknown): string => {
   }
 };
 
+// A refused dual-stack connect has an empty message; a URL in a message may hold a password.
+export const reasonOf = (error: unknown): string => {
+  const { code, errors, cause } = Object(error) as {
+    code?: unknown;
+    errors?: unknown[];
+    cause?: unknown;
+  };
+  const inner = messageOf(errors?.[0] ?? cause ?? '');
+  const text = messageOf(error) || [code, inner].filter(Boolean).join(': ');
+  return text.replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[url]').slice(0, 120);
+};
+
 export const createLog = (
   tags: Pick<LoggerOptions, 'extension' | 'part' | 'version' | 'base'>,
   write?: LoggerOptions['write']

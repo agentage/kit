@@ -21,6 +21,7 @@ import {
   METHOD_NOT_ALLOWED,
   PARSE_ERROR,
   parsed,
+  refusalFields,
 } from './mcp-http.js';
 
 // A tool as its part listed it: every field passes unchanged.
@@ -123,14 +124,19 @@ const textOf = async ({ instructions, log }: GatewayHandlerOptions, request: Req
 const serverOf = (
   options: GatewayHandlerOptions,
   request: Request,
-  { calls, instructions }: { calls: boolean; instructions: string | undefined }
+  {
+    body,
+    calls,
+    instructions,
+  }: { body: unknown; calls: boolean; instructions?: string | undefined }
 ): Server => {
   const opening = {
     capabilities: { tools: {} },
     ...(instructions !== undefined && { instructions }),
     cacheHints: { 'tools/list': { ttlMs: 0, cacheScope: 'private' as const } },
   };
-  const server = new GatewayServer(options.info, opening, options.log);
+  const fields = () => refusalFields(body, (name) => request.headers.get(name));
+  const server = new GatewayServer(options.info, opening, options.log, fields);
   server.setRequestHandler('tools/list', () => listTools(options, request));
   // A registered tools/call handler gets its result parsed, which drops fields the SDK does not know.
   // Only for a call: with a fallback, the SDK answers an unknown method of 2026 with 200, not 404.
@@ -194,9 +200,13 @@ const serve = async (options: GatewayHandlerOptions, request: Request): Promise<
   const instructions = isOpening(body) ? await textOf(options, request) : undefined;
   const calls = callsIn(body) > 0;
   const answerOf = (own: GatewayHandlerOptions) =>
-    createMcpHandler(() => serverOf(own, request, { calls, instructions }), {
+    createMcpHandler(() => serverOf(own, request, { body, calls, instructions }), {
       legacy: 'stateless',
-      onerror: (err) => options.log.warn('mcp request refused', { reason: err.message }),
+      onerror: (err) =>
+        options.log.warn('mcp request refused', {
+          ...refusalFields(body, (name) => request.headers.get(name)),
+          reason: err.message,
+        }),
     }).fetch(request, { parsedBody: body });
   // In a batch with a call, a 429 for all would hide that the call ran.
   return hasList(body) && !calls ? listAnswer(options, answerOf) : answerOf(options);

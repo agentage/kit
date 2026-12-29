@@ -87,6 +87,53 @@ describe('mcp listing', () => {
   });
 });
 
+describe('the line of a refused request', () => {
+  const OLD = { ...META, 'io.modelcontextprotocol/protocolVersion': '2025-06-18' };
+  const PING = { jsonrpc: '2.0', id: 1, method: 'ping', params: { _meta: OLD } };
+
+  const refused = async (body: unknown, headers: Record<string, string> = {}) => {
+    const { log, lines } = recordedLog();
+    const options = { pkg: PKG, build: BUILD, log, tools: [], listing: 'open' as const };
+    served = await serveApp(createMcpApp(options));
+    expect((await post(served.url, body, { ...HEADERS, ...headers })).status).toBe(400);
+    return lines.find((line) => line['msg'] === 'mcp request refused');
+  };
+
+  it('names the method, or batch, or unparsed', async () => {
+    expect(await refused(PING)).toMatchObject({ method: 'ping' });
+    await served?.close();
+    expect(await refused([PING])).toMatchObject({ method: 'batch' });
+    await served?.close();
+    expect(await refused({})).toMatchObject({ method: 'unparsed' });
+  });
+
+  it('cuts the protocol header to 20 characters', async () => {
+    const line = await refused(PING, { 'mcp-protocol-version': 'v'.repeat(30) });
+    expect(line).toMatchObject({ protocolHeader: 'v'.repeat(20) });
+  });
+
+  it('names the version of the _meta envelope, or of an initialize body', async () => {
+    expect(await refused(PING)).toMatchObject({ bodyVersion: '2025-06-18' });
+    await served?.close();
+    const init = { ...PING, method: 'initialize', params: { protocolVersion: '2025-11-25' } };
+    const line = await refused(init, { 'mcp-protocol-version': '2026-07-28' });
+    expect(line).toMatchObject({ bodyVersion: '2025-11-25' });
+  });
+
+  it('says whether a session id was sent', async () => {
+    expect(await refused(PING)).toMatchObject({ hasSession: false });
+    await served?.close();
+    expect(await refused(PING, { 'mcp-session-id': 's1' })).toMatchObject({ hasSession: true });
+  });
+
+  it('names the client of the body, else only the product of the User-Agent', async () => {
+    const agent = { 'user-agent': 'bot/1.0 (+https://a.example)' };
+    expect(await refused(PING, agent)).toMatchObject({ client: 't' });
+    await served?.close();
+    expect(await refused({}, agent)).toMatchObject({ client: 'bot' });
+  });
+});
+
 describe('mcp wire per protocol era', () => {
   it('answers a 2025-11-25 client with a one-event SSE stream, anonymous while listing is open', async () => {
     const res = await post((await app('open')).url, LIST);

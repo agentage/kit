@@ -333,6 +333,13 @@ describe('gateway handler, transport', () => {
     expect((await send(1, '1', undefined, undefined)).status).toBe(200);
   });
 
+  it('names the request on the line of an SDK refusal', async () => {
+    const { handler, lines } = gateway();
+    await handler(requestOf(MODERN, 'tools/list', {}, { body: '{}' }));
+    const fields = { method: 'unparsed', protocolHeader: MODERN, hasSession: false };
+    expect(lines).toMatchObject([{ msg: 'mcp request refused', ...fields }]);
+  });
+
   it('logs a body that cannot be read', async () => {
     const { handler, lines } = gateway();
     const body = new ReadableStream({ pull: (c) => c.error(new Error('cut')) });

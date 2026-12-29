@@ -18,7 +18,8 @@ export class GatewayServer extends Server {
   constructor(
     info: Implementation,
     options: ServerOptions,
-    private readonly log: Log
+    private readonly log: Log,
+    private readonly fields: () => Record<string, unknown>
   ) {
     super(info, options);
   }
@@ -31,7 +32,7 @@ export class GatewayServer extends Server {
       } catch (err) {
         if (err instanceof ProtocolError) throw err;
         const reason = messageOf(err).slice(0, REASON_CHARS);
-        this.log.warn('mcp request refused', { reason, method });
+        this.log.warn('mcp request refused', { ...this.fields(), reason, method });
         throw invalidParams(`Invalid params for ${method}`);
       }
     };

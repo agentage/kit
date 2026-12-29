@@ -18,6 +18,8 @@ import {
   METHOD_NOT_ALLOWED,
   PARSE_ERROR,
   parsed,
+  refusalFields,
+  refusedRequest,
 } from './mcp-http.js';
 import { authInfoOf, serverFactory } from './server.js';
 import { nameOf, type Instructions, type ToolEntry } from './tools.js';
@@ -147,7 +149,10 @@ const handle =
     const caller = await guard(options, req, message, at);
     markRow(options, req, res, message);
     const authInfo = authInfoOf(caller, isOpening(message), req.get('authorization'));
-    const answer = await handler.fetch(webRequest(req, body), { parsedBody: message, authInfo });
+    const fields = () => refusalFields(message, (name) => req.get(name));
+    const answer = await refusedRequest.run(fields, () =>
+      handler.fetch(webRequest(req, body), { parsedBody: message, authInfo })
+    );
     await sendWebAnswer(answer, res, caller !== null);
   };
 
@@ -173,7 +178,11 @@ export const mountMcp = (app: Express, options: McpAppOptions): void => {
   const factory = serverFactory(identity, options.tools, options.log, options.instructions);
   const handler = createMcpHandler(factory, {
     legacy: 'stateless',
-    onerror: (err) => options.log.warn('mcp request refused', { reason: err.message }),
+    onerror: (err) =>
+      options.log.warn('mcp request refused', {
+        ...refusedRequest.getStore()?.(),
+        reason: err.message,
+      }),
   });
   const raw = readRaw();
   for (const path of options.paths ?? [MCP_PATH]) {

@@ -26,8 +26,8 @@ change is proven in containers before it ships.
 
 A repo of extensions calls `.github/workflows/_extension-ci.yml` and `_extension-release.yml` of
 this repo instead of keeping its own copy. The caller keeps `on:`, `concurrency:`, `permissions:`
-and a `ci-required` job that needs the called CI. Pin the call to a commit of this repo with a `# v`
-comment. The release runs `release --changed` once per folder, with the `@agentage/cli` in the
+and a `ci-required` job that needs the called CI. Pin the call to a commit of this repo
+(next section). The release runs `release --changed` once per folder, with the `@agentage/cli` in the
 lockfile of that folder, so no hand pin is needed. It runs `verify` only in the folders that
 `release --changed --dry-run` lists. When the plan of a folder fails, it verifies that folder. The
 release input `runner` (default `ubuntu-latest`) sets the runner label; it must have Docker. A
@@ -40,6 +40,28 @@ default. A runner needs `git` and `jq`; `docker-runner` also needs Docker with c
 Chromium OS libraries, and must be a fresh host for each job: the jobs start fixed container names
 and ports (ClickHouse on 8123) and leave them behind. Do not run pull requests from forks on a
 self-hosted runner: the jobs run code of the pull request.
+
+## The pins of the reusable workflows
+
+`pin-workflows.yml` runs when a merge to master changes one of the two files. In each repo with an
+old pin it opens or updates one PR (`chain/workflow-pin`) that changes only the old `uses:` lines.
+
+- **Pin:** the last commit on master that changed that file. The bot never moves a pin back.
+- **Comment:** `# master after v<newest tag before the commit> (kit #<PR>)`. Do not write an exact
+  `# vX.Y.Z`: Dependabot then moves the pin by itself, with no gate.
+- **Order:** `examples` first. The gate waits for its merge (30 minutes at most), then for a green
+  `Release` run on the merge commit (20 minutes at most). No PR CI runs `_extension-release.yml`.
+  Then `host-core`, `host-platform`, `host-admin`, `web` and `project-factory` get their PR.
+- **Red gate:** find the cause, then run the failed jobs again. Do not dispatch a new run:
+  `examples` has the new pin already, so the gate passes and does not check its release.
+- **Contract:** the PR has no auto-merge when an input or a secret was removed or renamed, or a new
+  one is required. A changed type, default, `required` or top-level `permissions` also stops it.
+  The PR body gives the reason, and a person checks the caller and merges.
+- **Auto-merge:** as in the chain; in a repo that does not allow it the PR waits for a person.
+- **Stop:** it runs only while `RELEASE_AUTOMATION` is `on`. A deleted variable also stops it.
+
+By hand: `gh workflow run pin-workflows.yml -R agentage/kit -f dry_run=true` only prints.
+`-f only=<repo>` takes one repo; one other than `examples` gets its PR with no gate.
 
 ## The release PR by workflow
 
@@ -76,7 +98,7 @@ The tag, for each `chore(release)` commit on master:
   ("Non-extension packages"). It never moves a tag, and it does nothing when the tags exist.
 - It reads only the last commit of a push. A squash merge is one commit.
 
-Stop both: `gh variable set RELEASE_AUTOMATION -R agentage/kit --body off`. Delete the variable to
+Stop both: `gh variable set RELEASE_AUTOMATION -R agentage/kit --body off`. Set it to `on` to
 start it again. An open PR still merges: `gh pr merge <number> -R agentage/kit --disable-auto`.
 
 Recovery:

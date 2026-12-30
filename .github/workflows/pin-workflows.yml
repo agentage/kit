@@ -1,0 +1,104 @@
+name: Pin workflows
+
+# A change of a shared extension workflow moves its pin in each caller repo (docs/release.md).
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/_extension-ci.yml
+      - .github/workflows/_extension-release.yml
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Print the old and new pins, open no PR'
+        type: boolean
+        default: false
+      only:
+        description: 'One repo; one other than examples gets its PR without the examples gate'
+        type: choice
+        default: all
+        options: [all, examples, host-core, host-platform, host-admin, web, project-factory]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pin-workflows
+  cancel-in-progress: false
+
+jobs:
+  examples:
+    name: Pin in ${{ matrix.repo }}
+    # The other jobs need this one, so the switch stops them all. A branch commit is never a pin.
+    if: vars.RELEASE_AUTOMATION == 'on' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        repo: [examples]
+    outputs:
+      pr: ${{ steps.pin.outputs.pr }}
+    steps: &pin
+      - name: Checkout the kit (all history and tags)
+        uses: actions/checkout@v7
+        with:
+          path: kit
+          fetch-depth: 0
+          persist-credentials: false
+
+      # PAT_TOKEN: a push or a PR by GITHUB_TOKEN starts no workflow.
+      - name: Checkout the target
+        if: ${{ (inputs.only || 'all') == 'all' || inputs.only == matrix.repo }}
+        uses: actions/checkout@v7
+        with:
+          repository: agentage/${{ matrix.repo }}
+          ref: master
+          path: target
+          token: ${{ secrets.PAT_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Move the pins and open the PR
+        id: pin
+        if: ${{ (inputs.only || 'all') == 'all' || inputs.only == matrix.repo }}
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+          REPO: agentage/${{ matrix.repo }}
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          node kit/scripts/chain/workflow-pin.mjs --repo "$REPO" --root target $DRY_RUN
+
+  # A PR runs only _extension-ci.yml: the Release run of the merge commit proves _extension-release.yml.
+  gate:
+    name: Wait for the examples merge and its release
+    needs: examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Wait until the examples PR is merged and released
+        if: ${{ !inputs.dry_run && needs.examples.outputs.pr != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+          PR: ${{ needs.examples.outputs.pr }}
+        run: node scripts/chain/gate.mjs "$PR" release.yml
+
+  consumers:
+    name: Pin in ${{ matrix.repo }}
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: [host-core, host-platform, host-admin, web, project-factory]
+    steps: *pin

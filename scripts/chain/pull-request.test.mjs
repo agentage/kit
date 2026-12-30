@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { autoMergeBlocker, openPullRequest, waitForMerge } from './pull-request.mjs';
+import { autoMergeBlocker, openPullRequest, waitForMerge, waitForRun } from './pull-request.mjs';
 
 const REPO = 'agentage/examples';
 const URL = `https://github.com/${REPO}/pull/7`;
@@ -18,14 +18,15 @@ const github = ({ rules = [CHECKS], autoMerge = true, open } = {}) =>
   });
 const run = (options) => {
   const gh = github(options);
-  const [push, warn] = [vi.fn(), vi.fn()];
+  const isDisarmed = () => gh.mock.calls.some(([args]) => args.includes('--disable-auto'));
+  const [push, warn] = [vi.fn(isDisarmed), vi.fn()];
   const url = openPullRequest({
     ...{ repo: REPO, branch: 'chain/pin-examples', title: 't', body: 'b' },
-    ...{ gh, push, warn },
+    ...{ gh, push, warn, hold: options?.hold },
   });
   const calls = gh.mock.calls.map(([args]) => args.join(' '));
   const has = (text) => calls.some((call) => call.includes(text));
-  return { url, push, warn, has };
+  return { url, push, warn, has, disarmed: push.mock.results[0]?.value };
 };
 
 describe('the chain PR', () => {
@@ -56,6 +57,15 @@ describe('the chain PR', () => {
     expect(armed.has('pr create')).toBe(false);
     expect(armed.has('pr merge')).toBe(false);
     expect(run({ open: { commits: 1, auto_merge: null } }).has('pr merge')).toBe(true);
+  });
+
+  it('is never armed on hold, and an armed one is disarmed before the push', () => {
+    const fresh = run({ hold: 'why' });
+    expect(fresh.has('--auto')).toBe(false);
+    expect(fresh.warn).toHaveBeenCalledOnce();
+    const armed = run({ hold: 'why', open: { commits: 1, auto_merge: {} } });
+    expect(armed.has('--auto ')).toBe(false);
+    expect(armed.disarmed).toBe(true);
   });
 
   it('is left alone when someone added commits to it', () => {
@@ -89,5 +99,26 @@ describe('the gate', () => {
     const { result, sleep } = await wait();
     expect(result).toBe('timeout');
     expect(sleep.mock.calls.reduce((sum, [ms]) => sum + ms, 0)).toBe(30 * 60_000);
+  });
+});
+
+describe('the release run', () => {
+  const wait = async (...answers) => {
+    const answer = (path) =>
+      path.includes('/runs?')
+        ? { workflow_runs: answers.shift() ?? [] }
+        : { merge_commit_sha: 'abc' };
+    const gh = vi.fn(([, path]) => JSON.stringify(answer(path)));
+    const sleep = vi.fn();
+    const result = await waitForRun(URL, 'release.yml', { gh, sleep });
+    expect(gh.mock.calls[1][0][1]).toContain('release.yml/runs?event=push&head_sha=abc');
+    return [result, sleep.mock.calls.length];
+  };
+
+  it('waits for the end of the run on the merge commit, 20 minutes at most', async () => {
+    const ended = (conclusion) => [{ status: 'completed', conclusion }];
+    expect(await wait([], [{ status: 'in_progress' }], ended('success'))).toEqual(['success', 2]);
+    expect(await wait(ended('cancelled'))).toEqual(['cancelled', 0]);
+    expect(await wait()).toEqual(['timeout', 20]);
   });
 });

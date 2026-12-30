@@ -39,10 +39,6 @@ describe('the origin of a remote row', () => {
     )
   );
 
-  it('a name that a URL cannot hold refuses: it never falls back to core', () => {
-    expect(() => hostOf('{xn--a}')).toThrow(/catalog has the origin \{xn--a\}/);
-  });
-
   it('a row that names this host refuses', () => {
     expect(() => hostOf('{platform-host}')).toThrow(
       /remotes: catalog has the origin \{platform-host\}, which is this host/

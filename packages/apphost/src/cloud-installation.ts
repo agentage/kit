@@ -57,8 +57,8 @@ const RowSchema = z.strictObject({
     .describe('A cookie session gets the plain admin token for this row. Needs `access.role`.'),
 });
 
-// {core} or {<host>}, never an address: a token of a user goes there (cloud-remote.ts).
-const REMOTE_ORIGIN = /^\{[a-z][a-z0-9-]{0,62}\}$/;
+// {core} or {<host>}, never an address: a token of a user goes there. No xn--: Node versions parse it differently.
+const REMOTE_ORIGIN = /^\{(?!xn--)[a-z][a-z0-9-]{0,62}\}$/;
 
 // An api answered by another host: /api/{id}/* is forwarded there (cloud-remote.ts).
 const RemoteSchema = z.strictObject({

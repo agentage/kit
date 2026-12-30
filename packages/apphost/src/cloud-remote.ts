@@ -43,8 +43,7 @@ const siblingOf = (core: string, name: string): string | undefined => {
   const { protocol, hostname, port } = new URL(core);
   const [, ...site] = hostname.split('.');
   if (isIP(hostname) || site.length < 2 || site.includes('')) return undefined;
-  const origin = `${protocol}//${[name, ...site].join('.')}${port && `:${port}`}`;
-  return URL.canParse(origin) && new URL(origin).origin === origin ? origin : undefined;
+  return `${protocol}//${[name, ...site].join('.')}${port && `:${port}`}`;
 };
 
 type RemoteEnv = Pick<CloudEnv, 'core' | 'own' | 'installationFile'>;

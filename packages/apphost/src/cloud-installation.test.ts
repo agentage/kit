@@ -29,7 +29,7 @@ describe('the remotes key', () => {
   );
 
   const ADDRESSES = 'https://core.b.io https://{core} {core}/x {core}:8443 {core}.evil.io';
-  const NAMES = 'core {evil.io} {evil.io/} {a@b} {127.0.0.1} {Core} {-a} {}';
+  const NAMES = 'core {evil.io} {evil.io/} {a@b} {127.0.0.1} {Core} {-a} {xn--a} {}';
   const LONG = `{${'a'.repeat(64)}}`;
   it.each([...ADDRESSES.split(' '), ...NAMES.split(' '), '{core}\n', LONG, '', null])(
     'refuses the origin %j',

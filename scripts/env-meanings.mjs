@@ -31,7 +31,7 @@ export const MEANINGS = {
   ),
   AGENTAGE_CORE_URL: row(
     'estate',
-    'The origin of the core host: the target of the remote rows, and the value of `{core}` in a setting.'
+    'The origin of the core host: the target and the site of the remote rows, and `{core}` in a setting.'
   ),
   AGENTAGE_DATA_BODY_BUDGET_MB: row(service, 'The request bytes that may be in flight.'),
   AGENTAGE_DATA_BODY_TIMEOUT_MS: row(service, 'The time that a request body may take to arrive.'),

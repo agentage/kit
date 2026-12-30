@@ -198,7 +198,7 @@
           },
           "origin": {
             "type": "string",
-            "pattern": "^\\{[a-z][a-z0-9-]{0,62}\\}$",
+            "pattern": "^\\{(?!xn--)[a-z][a-z0-9-]{0,62}\\}$",
             "description": "`{core}`: the host of `AGENTAGE_CORE_URL`. `{<host>}`: another host of the same site."
           }
         },

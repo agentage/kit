@@ -129,6 +129,7 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
 - `origin` names the host of the row. It is never an address, because the token of a user goes there.
   - `{core}` is `AGENTAGE_CORE_URL`.
   - `{<host>}`, for example `{catalog}`, is `AGENTAGE_CORE_URL` with the first label of its host name replaced. With core at `https://core.example.com` it is `https://catalog.example.com`.
+  - The site is each label after the first. Do not put core directly under a shared suffix such as `github.io`: its other names belong to other people.
 - The start refuses the key with no `AGENTAGE_CORE_URL`, and a row whose host is this host (`AGENTAGE_URL`).
 - The start also refuses `{<host>}` when `AGENTAGE_CORE_URL` is an IP address, `localhost`, or a name with fewer than three labels.
 - The other host has the id as a row, not as a remote of its own. No check finds two hosts that forward one id to each other.

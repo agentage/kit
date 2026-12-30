@@ -45,32 +45,30 @@ afterEach(async () => {
 
 interface Sent {
   path?: string;
+  method?: string;
   headers?: Record<string, string>;
   body?: string | Buffer;
 }
 
 // node:http sends a path and headers as given; fetch would clean them.
-const setup = async (worker: RequestListener) => {
+const setup = async (worker: RequestListener, answerMs?: number) => {
   const seen: IncomingMessage[] = [];
   const server = createServer((req, res) => (seen.push(req), worker(req, res)));
   await once(server.listen(0, '127.0.0.1'), 'listening');
   closing.push(() => (server.closeAllConnections(), server.close()));
   const { port } = server.address() as AddressInfo;
-  const { routes } = createAgentForward({
-    pkg,
-    tokenCheck,
-    workerUrl: `http://127.0.0.1:${port}`,
-  });
   const lines: string[] = [];
   const log = createLog({ extension: 'one', part: 'api' }, (line) => void lines.push(line));
+  const workerUrl = `http://127.0.0.1:${port}`;
+  const { routes } = createAgentForward({ pkg, log, tokenCheck, workerUrl, answerMs });
   const mount = (app: Express) => void app.use(routes);
   const build = { commit: 'c', builtAt: '' };
   const main = await startOn(createPartApp({ pkg, log, build, part: 'api', mount } as never));
   closing.push(main.close);
   const at = Number(new URL(main.url).port);
-  const send = async ({ path = PATH, headers = {}, body }: Sent = {}) => {
+  const send = async ({ path = PATH, headers = {}, body, ...sent }: Sent = {}) => {
     const all = { authorization: `Bearer ${TOKEN}`, ...headers };
-    const method = body === undefined ? 'GET' : 'POST';
+    const method = sent.method ?? (body === undefined ? 'GET' : 'POST');
     const to = { host: '127.0.0.1', port: at, path, method, headers: all, agent: false } as const;
     const [res] = (await once(request(to).end(body), 'response')) as [IncomingMessage];
     return { status: res.statusCode, headers: res.headers, body: await text(res) };
@@ -84,11 +82,11 @@ const unknown: RequestOptions['lookup'] = (name, _options, done) =>
   done(Object.assign(new Error(`ENOTFOUND ${name}`), { code: 'ENOTFOUND' }), '');
 
 it.each([
-  ['a name that does not resolve', unknown, 0],
-  ['a connect that never completes', () => undefined, 1900],
+  ['a name that does not resolve', unknown, 0, 'ENOTFOUND'],
+  ['a connect that never completes', () => undefined, 1900, 'CONNECT_TIMEOUT'],
 ])(
   '%s is a 503, and neither the answer nor the log has the token',
-  async (_name, lookup, least) => {
+  async (_name, lookup, least, code) => {
     dial.options = { host: 'one-worker', lookup };
     const { send, seen, lines } = await setup(answer);
     const from = performance.now();
@@ -99,11 +97,12 @@ it.each([
     expect(ms).toBeLessThan(3000);
     expect(seen).toHaveLength(0);
     expect(lines.join()).toContain('do not answer');
+    expect(lines.join()).toContain(`"code":"${code}"`);
     expect(res.body + lines.join()).not.toMatch(new RegExp(`${TOKEN}|one-worker|127\\.0\\.0\\.1`));
   }
 );
 
-it('only the connect has a limit: a slow answer and a quiet stream are not cut', async () => {
+it('an answer after the connect limit and a quiet stream are not cut', async () => {
   const { send } = await setup(async (req, res) => {
     const stream = req.url!.endsWith('/events');
     if (stream) res.writeHead(200, { 'content-type': 'text/event-stream' }).write(': open\n\n');
@@ -157,12 +156,47 @@ it('the body limit is that of the worker: a 413 comes back in the envelope', asy
   const quiet = createLog({ extension: 'one', part: 'worker' }, () => undefined);
   const worker = express().use(express.json({ limit: BODY_LIMIT }), errorHandler(quiet));
   const { send } = await setup(worker);
-  const headers = { 'content-type': 'application/json' };
+  // With no length, the worker is the one that counts.
+  const headers = { 'content-type': 'application/json', 'transfer-encoding': 'chunked' };
   const res = await send({ headers, body: Buffer.alloc(3 * 1024 * 1024, 'a') });
   expect([res.status, JSON.parse(res.body)]).toMatchObject([
     413,
-    { error: { code: 'PAYLOAD_TOO_LARGE' } },
+    { error: { code: 'PAYLOAD_TOO_LARGE', message: 'Body too large' } },
   ]);
+});
+
+it('a length over the body limit is the same 413 before the worker is asked', async () => {
+  const { send, seen } = await setup((req, res) => void req.resume().on('end', () => res.end()));
+  const limit = 1024 * 1024;
+  expect((await send({ body: Buffer.alloc(limit) })).status).toBe(200);
+  const res = await send({ body: Buffer.alloc(limit + 1) });
+  const error = { code: 'PAYLOAD_TOO_LARGE', message: 'Body too large' };
+  expect([res.status, JSON.parse(res.body)]).toMatchObject([413, { success: false, error }]);
+  expect(seen).toHaveLength(1);
+});
+
+it.each<Record<string, string>>([{ 'content-length': '4' }, { 'transfer-encoding': 'chunked' }])(
+  'a GET with a body (%o) sends no body to the worker',
+  async (headers) => {
+    const { send, seen } = await setup(async (req, res) => void res.end(`[${await text(req)}]`));
+    expect((await send({ method: 'GET', headers, body: 'body' })).body).toBe('[]');
+    expect(seen[0]!.headers).not.toHaveProperty('content-length');
+    expect(seen[0]!.headers).not.toHaveProperty('transfer-encoding');
+  }
+);
+
+it('an upload that takes longer than the limit of the answer is not cut', async () => {
+  const { at } = await setup(async (req, res) => void res.end(await text(req)), 400);
+  const headers = { authorization: `Bearer ${TOKEN}` };
+  const up = request({ host: '127.0.0.1', port: at, path: PATH, method: 'POST', headers });
+  const answered = once(up, 'response');
+  for (const part of ['a', 'b', 'c', 'd', 'e', 'f']) {
+    up.write(part);
+    await sleep(100);
+  }
+  up.end();
+  const [res] = (await answered) as [IncomingMessage];
+  expect([res.statusCode, await text(res)]).toEqual([200, 'abcdef']);
 });
 
 it('a 503 in the middle of an upload leaves the connection of the client usable', async () => {
@@ -174,8 +208,10 @@ it('a 503 in the middle of an upload leaves the connection of the client usable'
   const head = `HTTP/1.1\r\nhost: a\r\nauthorization: Bearer ${TOKEN}\r\n`;
   let got = '';
   socket.on('data', (chunk) => (got += chunk));
-  socket.write(`POST ${PATH} ${head}content-length: ${body.length}\r\n\r\n`);
+  socket.write(`POST ${PATH} ${head}transfer-encoding: chunked\r\n\r\n`);
+  socket.write(`${body.length.toString(16)}\r\n`);
   socket.write(body);
+  socket.write('\r\n0\r\n\r\n');
   socket.write(`GET /health ${head}\r\n`);
   await vi.waitFor(() => expect(got).toMatch(/ 503 [^]*HTTP\/1\.1 200 /), 2000);
 });

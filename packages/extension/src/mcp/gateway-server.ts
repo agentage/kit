@@ -12,8 +12,7 @@ const REASON_CHARS = 300;
 export const invalidParams = (text: string) =>
   new ProtocolError(ProtocolErrorCode.InvalidParams, text);
 
-// The SDK answers params that fail its schema with -32603 and the text of the validator.
-// The callbacks throw a ProtocolError only, so any other error is a refusal of the params.
+// Hides the validator text of the SDK; no wrapped callback throws InvalidParams, only the SDK does.
 export class GatewayServer extends Server {
   constructor(
     info: Implementation,
@@ -30,7 +29,7 @@ export class GatewayServer extends Server {
       try {
         return await inner(...args);
       } catch (err) {
-        if (err instanceof ProtocolError) throw err;
+        if (err instanceof ProtocolError && err.code !== ProtocolErrorCode.InvalidParams) throw err;
         const reason = messageOf(err).slice(0, REASON_CHARS);
         this.log.warn('mcp request refused', { ...this.fields(), reason, method });
         throw invalidParams(`Invalid params for ${method}`);

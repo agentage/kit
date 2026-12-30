@@ -172,10 +172,12 @@ describe('Frame', () => {
     const sep = el.querySelector<HTMLElement>('[aria-label="Resize right panel"]')!;
     await press('ArrowLeft', { shiftKey: true }, sep);
     expect(sep.getAttribute('aria-valuenow')).toBe('504');
+    // jsdom captures only its mouse pointer, id 1.
+    const mouse = { bubbles: true, pointerId: 1 };
     await act(async () => {
-      sep.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 900 }));
-      sep.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 880 }));
-      sep.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+      sep.dispatchEvent(new PointerEvent('pointerdown', { ...mouse, clientX: 900 }));
+      sep.dispatchEvent(new PointerEvent('pointermove', { ...mouse, clientX: 880 }));
+      sep.dispatchEvent(new PointerEvent('pointerup', mouse));
     });
     expect(sep.getAttribute('aria-valuenow')).toBe('524');
     expect(localStorage.getItem('ag.aside')).toBe('524');

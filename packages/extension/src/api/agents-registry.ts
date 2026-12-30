@@ -26,6 +26,8 @@ export interface ServeAgents {
   maxSeconds?(agent: AgentDefinition, caller: AgentCaller): number | undefined;
   // The most live runs in this process, 2 when left out; a start over it is a 429.
   maxLive?: number;
+  // The most live runs of one caller, no limit when left out; a start over it is a 429.
+  maxLiveOfCaller?: number;
   // The display label of the model of an agent, the same text as in its runs.
   modelLabelOf?(agent: AgentFile): string | undefined;
 }

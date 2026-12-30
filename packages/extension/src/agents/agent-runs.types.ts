@@ -50,6 +50,8 @@ export interface AgentRunsDeps<Caller> {
   maxSeconds?(agent: AgentDefinition, caller: Caller): number | undefined;
   // The most runs that may be live in this process; a start over it is a 429.
   maxLive?: number;
+  // The most live runs of the callers with one key scope; a start over it is a 429.
+  maxLiveOfCaller?: number;
   // Asked right before each run starts; throws when the host lets none start any more.
   assertOpen?(): void;
   where?: 'local' | 'cloud';

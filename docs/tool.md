@@ -123,7 +123,7 @@ The host document then lists the agents of the extension ([part-image.md](part-i
 - The service can give and keep the earlier turns of a `session` with `historyOf(caller)`; the kit does not limit them. The kit makes no work folder.
 - `modelLabelOf(agent)` gives a short display label of the model. The rows of `GET /agent/{id}` carry it as `modelLabel`; the host document does not have it.
 
-A start is a 409 `AGENT_NOT_CLOUD` when the file has no `cloud: true`. It is a 401 `TOKEN_ENDS_SOON` under 30 seconds of token life. It is a 429 `TOO_MANY_RUNS` over `maxLive` (default 2) live runs. `refuseStart` adds its own refusals, for example a budget.
+A start is a 409 `AGENT_NOT_CLOUD` when the file has no `cloud: true`. It is a 401 `TOKEN_ENDS_SOON` under 30 seconds of token life. It is a 429 `TOO_MANY_RUNS` over `maxLive` (default 2) live runs. `maxLiveOfCaller` is the most live runs of one caller, with no limit when left out; a start over it is a 429 `TOO_MANY_RUNS`. `refuseStart` adds its own refusals, for example a budget.
 
 A worker can serve them in place of the api part: make the same call in `create` of the `worker` part. With `AGENTAGE_PARTS=worker` the paths, the checks and the limits are the same, on the port of the worker.
 

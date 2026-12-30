@@ -38,7 +38,7 @@ export interface CloudParts {
   shell?: Shell | undefined;
   // The access key of installation.json: only that role gets the routes after the public ones.
   access?: CloudAccess | undefined;
-  // The remote rows: /api/{id}/* of these ids goes to core, and their tools are at /mcp.
+  // The remote rows: /api/{id}/* of these ids goes to another host, and their tools are at /mcp.
   remote?: Remote | undefined;
   // The merged MCP endpoint; unset: no /mcp.
   gateway?: Gateway | undefined;

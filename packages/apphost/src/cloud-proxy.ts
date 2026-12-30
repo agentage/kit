@@ -28,7 +28,7 @@ const passes = ([name, value]: [string, unknown]) =>
   !name.startsWith('x-agentage-') ||
   (typeof value === 'string' && CLIENT_HEADERS.get(name)?.test(value) === true);
 
-// The x-agentage-* headers a client sent that may go on: the remote api rows send them to core.
+// The x-agentage-* headers a client sent that may go on: the remote api rows send them too.
 export const clientHeaders = (headers: IncomingHttpHeaders): Record<string, string> =>
   Object.fromEntries(
     [...CLIENT_HEADERS.keys()].flatMap((name) => {

@@ -18,7 +18,7 @@ export interface CloudEnv {
   exchangeBudget: number;
   // AGENTAGE_ROUTER_KEY_FILE: the file with the router key sent to auth on an exchange; unset, none.
   routerKey?: string;
-  // AGENTAGE_CORE_URL: where the remote api rows go (cloud-remote.ts); unset, none.
+  // AGENTAGE_CORE_URL: core, and the site of every remote api row (cloud-remote.ts); unset, none.
   core?: string;
   build: { version: string; commit: string; buildTime: string };
 }

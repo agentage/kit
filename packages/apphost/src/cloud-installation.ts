@@ -57,12 +57,18 @@ const RowSchema = z.strictObject({
     .describe('A cookie session gets the plain admin token for this row. Needs `access.role`.'),
 });
 
-// An api answered by core: /api/{id}/* is forwarded to AGENTAGE_CORE_URL (cloud-remote.ts).
+// {core} or {<host>}, never an address: a token of a user goes there (cloud-remote.ts).
+const REMOTE_ORIGIN = /^\{[a-z][a-z0-9-]{0,62}\}$/;
+
+// An api answered by another host: /api/{id}/* is forwarded there (cloud-remote.ts).
 const RemoteSchema = z.strictObject({
   id: IdSchema.describe('The id. It is no row of this host.'),
   origin: z
-    .literal('{core}', { error: 'is {core}, the only remote origin' })
-    .describe('The core host, as `AGENTAGE_CORE_URL` names it.'),
+    .string()
+    .regex(REMOTE_ORIGIN, { error: 'is {core} or {<host>}, never an address' })
+    .describe(
+      '`{core}`: the host of `AGENTAGE_CORE_URL`. `{<host>}`: another host of the same site.'
+    ),
 });
 
 // No dot, percent sign, query or last slash: the shell adds `?limit=` and `/<id>` to it as text.
@@ -160,7 +166,7 @@ export const CloudInstallationSchema = z.strictObject({
     .max(8)
     .optional()
     .describe(
-      'Ids whose `/api/<id>/*` the core host answers. Their tools can be sources of `gateway`.'
+      'Ids whose `/api/<id>/*` another host answers. Their tools can be sources of `gateway`.'
     ),
   accepts: z
     .array(IdSchema)

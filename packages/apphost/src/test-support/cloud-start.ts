@@ -49,8 +49,8 @@ export interface Rows {
   // The primary extension (D3): its pages are at / and /<page>, its api part the files at /.
   primary?: string;
   access?: Record<string, unknown>;
-  // The remote api rows: ids forwarded to AGENTAGE_CORE_URL.
-  remotes?: string[];
+  // The remote api rows: an id alone is forwarded to AGENTAGE_CORE_URL.
+  remotes?: (string | { id: string; origin: string })[];
   // The ids whose /api takes an exchange token of their id as sent.
   accepts?: string[];
   // The merged MCP endpoint.
@@ -68,7 +68,9 @@ export const cloudEnv = async (rows: Rows, extra: Record<string, string> = {}) =
   const shell = rows.shell && { shell: rows.shell };
   const primary = rows.primary !== undefined && { primary: rows.primary };
   const access = rows.access && { access: rows.access };
-  const remotes = rows.remotes && { remotes: rows.remotes.map((id) => ({ id, origin: '{core}' })) };
+  const remoteRow = (row: string | object) =>
+    typeof row === 'string' ? { id: row, origin: '{core}' } : row;
+  const remotes = rows.remotes && { remotes: rows.remotes.map(remoteRow) };
   const accepts = rows.accepts && { accepts: rows.accepts };
   const gateway = rows.gateway && { gateway: rows.gateway };
   const aliases = rows.aliases && { aliases: rows.aliases };

@@ -1,6 +1,6 @@
 {
   "name": "@agentage/data",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "description": "The agentage data service of one app host; an image, never on npm",
   "type": "module",

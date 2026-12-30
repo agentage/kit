@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.27
+
+- Internal changes only.
+
 ## 0.30.26
 
 - Serve an extension through a version mismatch.

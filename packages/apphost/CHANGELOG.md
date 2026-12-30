@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.14.23
+
+- It carries `@agentage/shell-dashboard` 0.7.11 and `@agentage/shell-docs` 0.4.4, and needs `@agentage/extension` 0.30.27 or later.
+
 ## 0.14.22
 
 - Serve an extension through a version mismatch.

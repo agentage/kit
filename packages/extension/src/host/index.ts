@@ -1,5 +1,6 @@
 export {
   combineHost,
+  type AcceptBuild,
   type Answer,
   type CallerState,
   type Combined,

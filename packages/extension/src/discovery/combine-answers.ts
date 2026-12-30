@@ -66,8 +66,10 @@ const rowRefusal = (doc: DiscoveryDocument, row: AnswerRow | undefined) => {
   return row.enabled === false ? 'disabled' : entryRefusal(doc);
 };
 
-const mismatchOf = (doc: DiscoveryDocument, row?: AnswerRow, first?: Served) => {
+// Only a service of the same version can be another build: a tolerated old one refuses no new one.
+const mismatchOf = (doc: DiscoveryDocument, row?: AnswerRow, served: Served[] = []) => {
   if (row && doc.version !== row.version) return `version ${doc.version}, not ${row.version}`;
+  const first = served.find((s) => s.doc.version === doc.version);
   return first && first.doc.commit !== doc.commit ? `another build than ${first.doc.commit}` : null;
 };
 
@@ -97,7 +99,7 @@ const judge = ({ rows, listed, byId, accept }: Context, answer: Answer): Refusal
   const row = rows.find((r) => r.id === doc.id);
   const bad = rowRefusal(doc, row);
   if (bad) return { upstream, id: doc.id, reason: bad };
-  const mismatch = mismatchOf(doc, row, byId.get(doc.id)?.[0]);
+  const mismatch = mismatchOf(doc, row, byId.get(doc.id));
   const taken = accept(upstream, mismatch) || mismatch === null;
   return taken ? { upstream, doc } : { upstream, id: doc.id, reason: mismatch };
 };

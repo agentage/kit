@@ -21,8 +21,12 @@ import {
 afterEach(closeUpstreams);
 
 // One supervisor entry whose run gives this address, as the upstream runner does.
-const entriesAt = (id: string, ...addresses: string[]): Entries => {
-  const lane = { child: { addresses: () => addresses } } as unknown as Lane;
+const entriesAt = (id: string, address: string, ...more: string[]): Entries =>
+  entriesOver(id, () => [address, ...more]);
+
+// The same with a list that changes: an address can leave the rows and come back.
+const entriesOver = (id: string, addresses: () => string[]): Entries => {
+  const lane = { child: { addresses } } as unknown as Lane;
   return new Map([[id, { id, install: { id }, state: 'running', version: '1.0.0', lane }]]);
 };
 
@@ -285,9 +289,10 @@ describe('a document of another build during a deploy', () => {
     const extensions = [{ id: 'echo', version: installed, expose: { api: 'public' as const } }];
     const log = { ...quietLog(), warn: vi.fn() };
     const clock = { ms: 0 };
+    const rows = ups.map((up) => up.address);
     const d = createCloudDiscovery({
       installation: { host: 'site', extensions },
-      entries: entriesAt('echo', ...ups.map((up) => up.address)),
+      entries: entriesOver('echo', () => rows),
       own: OWN,
       log,
       onChange: vi.fn(),
@@ -301,7 +306,7 @@ describe('a document of another build during a deploy', () => {
       return `${row?.state} ${row?.version}`;
     };
     const warned = () => log.warn.mock.calls.map(([line]) => line as string);
-    return { d, up: ups[0]!, ups, pass, warned };
+    return { d, up: ups[0]!, ups, rows, pass, warned };
   };
 
   it.each([
@@ -360,5 +365,28 @@ describe('a document of another build during a deploy', () => {
     const [api, pages] = ups.map((up) => up.address);
     expect([await pass(0), d.servedBy('echo')]).toEqual(['running 1.0.0', [api, pages]]);
     expect([await pass(GRACE_MS), d.servedBy('echo')]).toEqual(['running 2.0.0', [pages]]);
+  });
+
+  it('a service that matches is not refused when an old one is still tolerated', async () => {
+    const { d, ups, pass } = await router(NEW, build(NEW, ['api']), build(OLD, ['pages']));
+    const [api, pages] = ups.map((up) => up.address);
+    await pass(0);
+    ups[0]!.doc = build(OLD, ['api']);
+    ups[1]!.doc = build(NEW, ['pages']);
+    expect([await pass(10_000), d.servedBy('echo')]).toEqual(['running 1.0.0', [api, pages]]);
+    expect([await pass(GRACE_MS), d.servedBy('echo')]).toEqual(['running 1.0.0', [api, pages]]);
+    expect([await pass(70_000), d.servedBy('echo')]).toEqual(['running 2.0.0', [pages]]);
+  });
+
+  it('an upstream that leaves the rows drops its clock: a new time when it is back', async () => {
+    const { rows, pass, warned } = await router(OLD, build(NEW));
+    await pass(0);
+    const [address] = rows.splice(0);
+    await pass(30_000);
+    rows.push(address!);
+    expect(await pass(50_000)).toBe('running 2.0.0');
+    expect(await pass(50_000 + GRACE_MS - 1)).toBe('running 2.0.0');
+    expect(await pass(50_000 + GRACE_MS)).toBe('down 1.0.0');
+    expect(warned().filter((line) => line.includes('another build'))).toHaveLength(2);
   });
 });

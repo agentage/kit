@@ -16,7 +16,7 @@ import {
 import { routeTable, type Route, type Served } from './route-table.js';
 import { SERVES_KINDS } from './served.schema.js';
 
-export { entryOfDocument, type Answer, type Refusal } from './combine-answers.js';
+export { entryOfDocument, type AcceptBuild, type Answer, type Refusal } from './combine-answers.js';
 export { type Route } from './route-table.js';
 
 // The rows of installation.json the combine reads; other keys are ignored.

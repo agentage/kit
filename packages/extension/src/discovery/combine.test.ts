@@ -85,14 +85,16 @@ describe('combineHost', () => {
     const acceptBuild = vi.fn(() => true);
     const answers = [
       at('probe', { ...probe, version: '0.3.9', serves: ['api'], app: undefined }),
-      { upstream: 'http://probe-2:8080', document: { ...probe, commit: 'f'.repeat(40) } },
+      at('probe-2', probe),
+      at('probe-3', { ...probe, commit: 'f'.repeat(40) }),
     ];
     const out = combineHost({ kind: 'cloud', installation, answers, acceptBuild });
     expect(out.refused).toEqual([]);
     expect(entry(out, 'probe')).toMatchObject({ state: 'running', version: '0.3.9' });
     expect(acceptBuild.mock.calls).toEqual([
       ['http://probe:8080', 'version 0.3.9, not 0.4.0'],
-      ['http://probe-2:8080', `another build than ${String(probe['commit'])}`],
+      ['http://probe-2:8080', null],
+      ['http://probe-3:8080', `another build than ${String(probe['commit'])}`],
     ]);
   });
 

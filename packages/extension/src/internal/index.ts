@@ -57,6 +57,7 @@ export { type ApiContext } from '../api/routes.js';
 export { ROOT_ROUTE_OWN } from '../api/root-routes.js';
 export { fits, type Setting } from '../context/settings.js';
 export {
+  type AcceptBuild,
   type Answer,
   type CallerState,
   combineHost,

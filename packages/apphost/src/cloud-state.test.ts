@@ -2,6 +2,7 @@ import { createServer as createTlsServer } from 'node:https';
 import { type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GRACE_MS } from './build-grace.js';
 import { createCloudDiscovery, EVERY_MS, headersOf, MISSES, READ_MS } from './cloud-discovery.js';
 import { readDocument } from './document-read.js';
 import { type Entries } from './entries.js';
@@ -20,8 +21,12 @@ import {
 afterEach(closeUpstreams);
 
 // One supervisor entry whose run gives this address, as the upstream runner does.
-const entriesAt = (id: string, address: string): Entries => {
-  const lane = { child: { addresses: () => [address] } } as unknown as Lane;
+const entriesAt = (id: string, address: string, ...more: string[]): Entries =>
+  entriesOver(id, () => [address, ...more]);
+
+// The same with a list that changes: an address can leave the rows and come back.
+const entriesOver = (id: string, addresses: () => string[]): Entries => {
+  const lane = { child: { addresses } } as unknown as Lane;
   return new Map([[id, { id, install: { id }, state: 'running', version: '1.0.0', lane }]]);
 };
 
@@ -269,5 +274,119 @@ describe('one slow or failed read is not an outage (F1)', () => {
     });
     await d.refresh();
     expect(d.current().document.extensions[0]?.state).toBe('starting');
+  });
+});
+
+describe('a document of another build during a deploy', () => {
+  const [OLD, NEW] = ['1.0.0', '2.0.0'];
+  const build = (version: string, serves?: string[]) => ({
+    ...docOf('echo', serves),
+    version,
+    commit: (version === OLD ? 'a' : 'b').repeat(40),
+  });
+  const router = async (installed: string, ...docs: unknown[]) => {
+    const ups = await Promise.all(docs.map((doc) => upstream(doc)));
+    const extensions = [{ id: 'echo', version: installed, expose: { api: 'public' as const } }];
+    const log = { ...quietLog(), warn: vi.fn() };
+    const clock = { ms: 0 };
+    const rows = ups.map((up) => up.address);
+    const d = createCloudDiscovery({
+      installation: { host: 'site', extensions },
+      entries: entriesOver('echo', () => rows),
+      own: OWN,
+      log,
+      onChange: vi.fn(),
+      now: () => clock.ms,
+    });
+    // One pass at this time: the state and the version in the host document.
+    const pass = async (ms: number) => {
+      clock.ms = ms;
+      await d.refresh();
+      const row = d.current().document.extensions[0];
+      return `${row?.state} ${row?.version}`;
+    };
+    const warned = () => log.warn.mock.calls.map(([line]) => line as string);
+    return { d, up: ups[0]!, ups, rows, pass, warned };
+  };
+
+  it.each([
+    ['an old router with a new task', OLD, NEW],
+    ['a new router with an old task', NEW, OLD],
+  ])('%s: served for 60 s with the served version, then down', async (_n, installed, served) => {
+    const { d, up, pass, warned } = await router(installed, build(served));
+    expect(await pass(0)).toBe(`running ${served}`);
+    expect(d.current().routes.map((r) => r.upstream)).toEqual([up.address]);
+    expect(await pass(GRACE_MS - 1)).toBe(`running ${served}`);
+    expect(warned()).toEqual(['document of another build served for now']);
+    expect(await pass(GRACE_MS)).toBe(`down ${installed}`);
+    expect(await pass(GRACE_MS * 2)).toBe(`down ${installed}`);
+    expect(warned()).toEqual(['document of another build served for now', 'document refused']);
+    expect([GRACE_MS, d.servedBy('echo')]).toEqual([60_000, []]);
+  });
+
+  it('a document that matches resets the clock; no answer does not', async () => {
+    const { up, pass } = await router(OLD, build(NEW));
+    await pass(0);
+    up.doc = build(OLD);
+    expect(await pass(30_000)).toBe('running 1.0.0');
+    up.doc = build(NEW);
+    expect(await pass(50_000)).toBe('running 2.0.0');
+    expect(await pass(100_000)).toBe('running 2.0.0');
+    up.doc = undefined;
+    await pass(105_000);
+    up.doc = build(NEW);
+    expect(await pass(110_000)).toBe('down 1.0.0');
+  });
+
+  it.each([
+    ['another id', { ...docOf('other'), version: NEW }],
+    ['a broken schema', { ...build(NEW), serves: undefined }],
+  ])('%s is refused at once, also inside the time', async (_n, bad) => {
+    const { up, pass } = await router(OLD, build(NEW));
+    expect(await pass(0)).toBe('running 2.0.0');
+    up.doc = bad;
+    expect(await pass(5_000)).toBe('down 1.0.0');
+  });
+
+  it('two services of one row on two builds: each upstream has its own clock', async () => {
+    const { d, ups, pass } = await router(OLD, build(OLD, ['api']), build(OLD, ['pages']));
+    const [api, pages] = ups.map((up) => up.address);
+    await pass(0);
+    ups[1]!.doc = build(NEW, ['pages']);
+    expect([await pass(10_000), d.servedBy('echo')]).toEqual(['running 1.0.0', [api, pages]]);
+    ups[0]!.doc = build(NEW, ['api']);
+    expect([await pass(40_000), d.servedBy('echo')]).toEqual(['running 2.0.0', [api, pages]]);
+    expect([await pass(70_000), d.servedBy('echo')]).toEqual(['running 2.0.0', [api]]);
+    expect([await pass(100_000), d.servedBy('echo')]).toEqual(['down 1.0.0', []]);
+  });
+
+  it('a new router with one old service: only the old one is refused after the time', async () => {
+    const { d, ups, pass } = await router(NEW, build(OLD, ['api']), build(NEW, ['pages']));
+    const [api, pages] = ups.map((up) => up.address);
+    expect([await pass(0), d.servedBy('echo')]).toEqual(['running 1.0.0', [api, pages]]);
+    expect([await pass(GRACE_MS), d.servedBy('echo')]).toEqual(['running 2.0.0', [pages]]);
+  });
+
+  it('a service that matches is not refused when an old one is still tolerated', async () => {
+    const { d, ups, pass } = await router(NEW, build(NEW, ['api']), build(OLD, ['pages']));
+    const [api, pages] = ups.map((up) => up.address);
+    await pass(0);
+    ups[0]!.doc = build(OLD, ['api']);
+    ups[1]!.doc = build(NEW, ['pages']);
+    expect([await pass(10_000), d.servedBy('echo')]).toEqual(['running 1.0.0', [api, pages]]);
+    expect([await pass(GRACE_MS), d.servedBy('echo')]).toEqual(['running 1.0.0', [api, pages]]);
+    expect([await pass(70_000), d.servedBy('echo')]).toEqual(['running 2.0.0', [pages]]);
+  });
+
+  it('an upstream that leaves the rows drops its clock: a new time when it is back', async () => {
+    const { rows, pass, warned } = await router(OLD, build(NEW));
+    await pass(0);
+    const [address] = rows.splice(0);
+    await pass(30_000);
+    rows.push(address!);
+    expect(await pass(50_000)).toBe('running 2.0.0');
+    expect(await pass(50_000 + GRACE_MS - 1)).toBe('running 2.0.0');
+    expect(await pass(50_000 + GRACE_MS)).toBe('down 1.0.0');
+    expect(warned().filter((line) => line.includes('another build'))).toHaveLength(2);
   });
 });

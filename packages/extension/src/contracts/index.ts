@@ -11,6 +11,7 @@ export {
 export {
   combineHost,
   entryOfDocument,
+  type AcceptBuild,
   type Answer,
   type CallerState,
   type Combined,

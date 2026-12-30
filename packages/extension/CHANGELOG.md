@@ -2,6 +2,12 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.26
+
+- Serve an extension through a version mismatch.
+- A part with no store does not warn 'store unavailable'.
+- Name method, version and client on a refused MCP line.
+
 ## 0.30.25
 
 - A fault in modelLabelOf does not break the agent list.

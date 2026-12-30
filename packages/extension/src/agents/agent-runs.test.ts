@@ -5,7 +5,7 @@ import { parseAgentFile } from './agent-file.js';
 import { createAgentRoutes } from './agent-routes.js';
 import { type RunReads } from './agent-run-rows.js';
 import { createAgentRuns } from './agent-runs.js';
-import { type AgentRunsDeps, type RunHistory } from './agent-runs.types.js';
+import { type AgentRunsDeps, type RunEngine, type RunHistory } from './agent-runs.types.js';
 import { createFakeEngine } from './fake-engine.js';
 import { createMemoryRunStore } from './memory-run-store.js';
 
@@ -100,6 +100,56 @@ it('stop cancels the live runs and lets no new one start', async () => {
   await stop();
   expect(await runsOf('ann').store.read(id)).toMatchObject({ status: 'cancelled' });
   await expect(ask('ann')).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+});
+
+it('over maxLiveOfCaller a second live run of one caller is a 429; another caller and a later run go on', async () => {
+  const { ask, runner, runsOf, stop } = service({ maxLiveOfCaller: 1 }, 'loop');
+  const { id } = await ask('ann');
+  await expect(ask('ann')).rejects.toMatchObject({ status: 429, code: 'TOO_MANY_RUNS' });
+  expect(runsOf('ann').notes.size).toBe(1);
+  const other = await ask('bob');
+  expect(other.id).not.toBe(id);
+  await runner.handle(id)?.cancel();
+  const again = await ask('ann');
+  expect(again.id).not.toBe(id);
+  expect(runner.handle(again.id)).toBeDefined();
+  await stop();
+});
+
+it('a start that fails gives the place of its caller back', async () => {
+  const echo = () => createFakeEngine({ callTool: async () => 'pong' });
+  const noEngine = { start: () => Promise.reject(new Error('no engine')) };
+  // The first engine has no model name, so no run starts; the second fails in its `start`.
+  let engines = 0;
+  const engineOf = (): RunEngine => {
+    engines += 1;
+    return {
+      engine: engines === 2 ? noEngine : echo(),
+      model: { provider: 'fake', name: engines === 1 ? '' : 'echo' },
+    };
+  };
+  const { ask, runner, runsOf } = service({ maxLiveOfCaller: 1, engineOf });
+  await expect(ask('ann')).rejects.toMatchObject({ reason: 'spec-invalid' });
+  expect(runsOf('ann').notes.size).toBe(0);
+  const { id } = await ask('ann');
+  // The run of the engine that failed ends at once; a new start goes on after it.
+  await vi.waitFor(async () => {
+    const { id: next } = await ask('ann');
+    await runner.handle(next)?.done;
+    expect(await runsOf('ann').store.read(next)).toMatchObject({ status: 'completed' });
+  });
+  const failed = await runsOf('ann').store.read(id);
+  expect(failed).toMatchObject({ status: 'failed', message: 'no engine' });
+});
+
+it('with no maxLiveOfCaller two runs of one caller can be live', async () => {
+  const { ask, runner, stop } = service({}, 'loop');
+  const one = await ask('ann');
+  const two = await ask('ann');
+  expect(two.id).not.toBe(one.id);
+  expect(runner.handle(one.id)).toBeDefined();
+  expect(runner.handle(two.id)).toBeDefined();
+  await stop();
 });
 
 it('gives the tools of a run a signal that aborts when the run ends, or a stop meets its start', async () => {

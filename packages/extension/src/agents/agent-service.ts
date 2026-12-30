@@ -137,6 +137,7 @@ const runsIn = (input: AgentServiceInput) => {
     keyScopeOf: ({ caller }) => caller.sub,
     maxSeconds: (agent, { caller }) => secondsOf(input, agent, caller),
     maxLive: serve.maxLive ?? 2,
+    ...(serve.maxLiveOfCaller !== undefined && { maxLiveOfCaller: serve.maxLiveOfCaller }),
     where: 'cloud',
     log,
   });

@@ -139,6 +139,10 @@ the chain there: find the cause, then start that step again.
      cli from it. `create` copies `template/` from master at once.
    - each consumer repo: the kit and cli pins and locks of the folders in `extensions/`.
 
+   With the kit pin, the chain moves `@agentage/components` to the version that the pinned
+   `@agentage/extension` names as its peer. It moves `@agentage/widget` and the other public kit
+   packages to their newest version. It changes only entries that a folder already has.
+
    The order: the template PR and the `agentage/examples` PR come first. When the `examples` PR is
    merged, the chain goes on to `agentage/host-platform`, `agentage/host-admin` and `agentage/web`.
    When it is closed, or not merged in 30 minutes, the run ends red and opens nothing there. After

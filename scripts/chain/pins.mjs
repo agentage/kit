@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 const CLI = '@agentage/cli';
 const KIT = '@agentage/extension';
+const COMPONENTS = '@agentage/components';
 const FIELDS = ['dependencies', 'devDependencies'];
 const LOCK = 'package-lock.json';
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
@@ -12,6 +13,11 @@ const minorOf = (version) => version.split('.').slice(0, 2).join('.');
 
 // factory is held on an old kit (.github/release-hold of its repo): the chain never moves it.
 export const EXCLUDED = [{ repo: 'agentage/project-factory', path: 'extensions/factory' }];
+
+// The other public packages of this repo; the kit is pinned by the cli.
+export const TRAIN = ['apphost', 'identity', 'shell-dashboard', 'shell-docs', 'widget'].map(
+  (id) => `@agentage/${id}`
+);
 
 export const isVersion = (text) => /^\d+\.\d+\.\d+$/.test(text ?? '');
 
@@ -24,18 +30,30 @@ export const isOlder = (a, b) => {
 // The version is on npm some minutes after the publish; the kit is the one that this cli pins.
 export const waitForCli = async (version, { view, sleep, tries = 30 }) => {
   for (let left = tries; left > 0; left -= 1) {
-    const kit = view(`${CLI}@${version}`)?.[KIT];
+    const kit = view(`${CLI}@${version}`)?.dependencies?.[KIT];
     if (isVersion(kit) && view(`${KIT}@${kit}`)) return { cli: version, kit };
     if (left > 1) await sleep(10_000);
   }
   throw new Error(`${CLI}@${version} or its kit is not installable from npm`);
 };
 
+// The versions that must move with the kit: npm refuses components other than the exact kit peer.
+export const lockstepOf = (kit, view) => {
+  const published = (spec) => {
+    const found = view(spec);
+    if (!found) throw new Error(`${spec} is not readable from npm`);
+    return found;
+  };
+  const peer = versionOf(published(`${KIT}@${kit}`).peerDependencies?.[COMPONENTS] ?? '');
+  const train = TRAIN.map((name) => [name, published(name).version]);
+  return Object.fromEntries(isVersion(peer) ? [[COMPONENTS, peer], ...train] : train);
+};
+
 // kitFloor: the template takes any patch of its kit minor, so only a new minor moves it.
 // kitOnly: a cli release with no new kit moves nothing.
 export const bumpManifest = (
   manifest,
-  { cli, kit },
+  { cli, kit, lockstep = {} },
   { kitFloor = false, kitOnly = false } = {}
 ) => {
   const next = structuredClone(manifest);
@@ -54,6 +72,7 @@ export const bumpManifest = (
   };
   const cliMoved = set(CLI, cli, cli);
   const kitMoved = set(KIT, kitFloor ? `${minorOf(kit)}.0` : kit, kit);
+  for (const [name, to] of Object.entries(lockstep)) set(name, to, to);
   // An engine floor on a patch of the same minor is a choice of the extension: it stays.
   const engine = next.engines?.agentage;
   if (kitMoved && engine && minorOf(versionOf(engine)) !== minorOf(kit))

@@ -1,11 +1,21 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bumpFolders, bumpManifest, isOlder, isVersion, waitForCli } from './pins.mjs';
+import {
+  bumpFolders,
+  bumpManifest,
+  isOlder,
+  isVersion,
+  lockstepOf,
+  TRAIN,
+  waitForCli,
+} from './pins.mjs';
 
 const CLI = '@agentage/cli';
 const KIT = '@agentage/extension';
+const COMPONENTS = '@agentage/components';
+const WIDGET = '@agentage/widget';
 const WANTED = { cli: '0.86.0', kit: '0.31.2' };
 const manifest = (kit, cli, agentage = '^0.30') => ({
   version: '1.2.3',
@@ -25,7 +35,8 @@ describe('the versions', () => {
   });
 
   it('waits until npm has the cli and the kit that it pins', async () => {
-    const answers = [undefined, { [KIT]: '0.31.2' }, undefined, { [KIT]: '0.31.2' }, {}];
+    const cli = { dependencies: { [KIT]: '0.31.2' } };
+    const answers = [undefined, cli, undefined, cli, {}];
     const sleep = vi.fn();
     expect(await waitForCli('0.86.0', { view: () => answers.shift(), sleep })).toEqual(WANTED);
     expect(sleep).toHaveBeenCalledTimes(2);
@@ -58,6 +69,69 @@ describe('one manifest', () => {
   it('is nothing for the same or a newer pin, so the chain stops', () => {
     expect(bumpManifest(manifest('^0.31.2', '^0.86.0', '^0.31'), WANTED)).toBeNull();
     expect(bumpManifest(manifest('^0.32.0', '^0.87.0', '^0.32'), WANTED)).toBeNull();
+  });
+});
+
+describe('the lockstep packages', () => {
+  const lockstep = { [COMPONENTS]: '0.33.0', [WIDGET]: '0.7.3' };
+  const withDev = (kit, cli, dev) => {
+    const base = manifest(kit, cli, '^0.31');
+    return { ...base, devDependencies: { ...base.devDependencies, ...dev } };
+  };
+  const bump = (dev, wanted = { ...WANTED, lockstep }, options) =>
+    bumpManifest(withDev('0.31.1', '0.85.0', dev), wanted, options);
+
+  it('moves an exact entry and a caret entry, each in its own style', () => {
+    const { next, exact } = bump({ [COMPONENTS]: '0.27.0', [WIDGET]: '^0.7.2' });
+    expect(next.devDependencies).toMatchObject({ [COMPONENTS]: '0.33.0', [WIDGET]: '^0.7.3' });
+    expect(exact.devDependencies).toMatchObject(lockstep);
+    const caret = bump({ [COMPONENTS]: '^0.27.0', [WIDGET]: '0.7.2' });
+    expect(caret.next.devDependencies).toMatchObject({
+      [COMPONENTS]: '^0.33.0',
+      [WIDGET]: '0.7.3',
+    });
+  });
+
+  it('leaves a $ override reference as it is', () => {
+    const reference = `$${COMPONENTS}`;
+    const overrides = { [KIT]: { [COMPONENTS]: reference }, [COMPONENTS]: reference };
+    const old = { ...withDev('0.31.1', '0.85.0', { [COMPONENTS]: '0.27.0' }), overrides };
+    const { next, exact } = bumpManifest(old, { ...WANTED, lockstep });
+    expect([next.overrides, exact.overrides]).toEqual([overrides, overrides]);
+    expect(next.devDependencies[COMPONENTS]).toBe('0.33.0');
+  });
+
+  it('adds no package that the manifest does not list', () => {
+    expect(bump({}).next).toEqual(withDev('0.31.2', '0.86.0', {}));
+  });
+
+  it('moves components in the template also when its kit range stays', () => {
+    const { next } = bump({ [COMPONENTS]: '0.27.0' }, undefined, { kitFloor: true });
+    expect(next.dependencies[KIT]).toBe('0.31.1');
+    expect(next.devDependencies[COMPONENTS]).toBe('0.33.0');
+  });
+
+  it('takes components from the peer of the kit, and the rest from the newest version', () => {
+    const peers = { [`${KIT}@0.31.2`]: { peerDependencies: { [COMPONENTS]: '0.33.0' } } };
+    const versions = lockstepOf('0.31.2', (spec) => peers[spec] ?? { version: '0.7.3' });
+    expect(versions).toMatchObject(lockstep);
+    expect(() => lockstepOf('0.31.2', () => undefined)).toThrow('not readable');
+  });
+
+  it('leaves components alone when the kit declares no peer', () => {
+    const versions = lockstepOf('0.31.2', () => ({ version: '0.7.3' }));
+    expect(versions).not.toHaveProperty([COMPONENTS]);
+    const { next } = bump({ [COMPONENTS]: '0.27.0' }, { ...WANTED, lockstep: versions });
+    expect(next.devDependencies[COMPONENTS]).toBe('0.27.0');
+  });
+
+  it('knows every public package of this repo', () => {
+    const packages = new URL('../../packages/', import.meta.url);
+    const all = readdirSync(packages).map((id) =>
+      JSON.parse(readFileSync(new URL(`${id}/package.json`, packages), 'utf8'))
+    );
+    const names = all.filter((pkg) => !pkg.private).map((pkg) => pkg.name);
+    expect(names.sort()).toEqual([KIT, ...TRAIN].sort());
   });
 });
 

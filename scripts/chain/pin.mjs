@@ -4,7 +4,7 @@ import { appendFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { say, warn } from '../release/run.mjs';
-import { bumpFolders, isVersion, waitForCli } from './pins.mjs';
+import { bumpFolders, isVersion, lockstepOf, waitForCli } from './pins.mjs';
 import { autoMergeBlocker, openPullRequest } from './pull-request.mjs';
 
 const text = { type: 'string' };
@@ -20,11 +20,12 @@ const run = (file, args, options = {}) =>
 const gh = (args) => run('gh', args);
 const git = (...args) => run('git', ['-C', root, ...args]);
 
-// The dependencies of a published version, or undefined while npm does not have it.
+// The version and dependencies of a published spec, or undefined while npm does not have it.
 const view = (spec) => {
   try {
-    const args = ['view', spec, 'version', 'dependencies', '--json', '--prefer-online'];
-    return JSON.parse(run('npm', args, { stdio: ['ignore', 'pipe', 'ignore'] })).dependencies ?? {};
+    const fields = ['version', 'dependencies', 'peerDependencies'];
+    const args = ['view', spec, ...fields, '--json', '--prefer-online'];
+    return JSON.parse(run('npm', args, { stdio: ['ignore', 'pipe', 'ignore'] }));
   } catch {
     return undefined;
   }
@@ -32,7 +33,8 @@ const view = (spec) => {
 const LOCK_ONLY = ['install', '--package-lock-only', '--ignore-scripts', '--no-audit'];
 const install = (cwd) => run('npm', LOCK_ONLY, { cwd });
 
-const wanted = await waitForCli(cli, { view, sleep });
+const pins = await waitForCli(cli, { view, sleep });
+const wanted = { ...pins, lockstep: lockstepOf(pins.kit, view) };
 const kitOnly = values['kit-only'];
 const files = bumpFolders(root, path, wanted, install, { repo, kitOnly });
 const title =

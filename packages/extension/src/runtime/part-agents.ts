@@ -46,5 +46,5 @@ export const forwardIn = ({ workerHere, workerUrl, agentTools, ...input }: Runne
   // The worker part mounts the same paths on the app of this process.
   if (workerHere) return { rows, routes: undefined, stop: undefined };
   if (!workerUrl) log.warn(`${WORKER_URL_ENV} is not set: each request to an agent is a 503`);
-  return { rows, ...createAgentForward({ pkg, tokenCheck, workerUrl }) };
+  return { rows, ...createAgentForward({ pkg, log, tokenCheck, workerUrl }) };
 };

@@ -144,8 +144,8 @@ export const create = (ctx: ApiContext) => {
 
 - `AGENTAGE_WORKER_URL` gives the address of the worker, for example `http://<id>-worker:8080`.
 - The main service checks the token and the scope first. The worker checks them again and owns the runs, the state and the limits.
-- The events pass with no delay and no time limit. When a stream breaks, the run goes on: read `.../events` again with `Last-Event-ID`.
-- With no address, or when the worker does not accept a connection in 2 seconds, a request is a 503 `UNAVAILABLE` with `Retry-After: 5`. The other routes and the tools go on. With no address the log has one warning at the start.
+- The events pass with no delay and no time limit after the start of the answer. When a stream breaks, the run goes on: read `.../events` again with `Last-Event-ID`.
+- With no address, or when the worker does not accept a connection in 2 seconds or start its answer in 30 seconds, a request is a 503 `UNAVAILABLE` with `Retry-After: 5`. The other routes and the tools go on. With no address the log has one warning at the start.
 - The document of the main service lists the agents from the agent files, also when the worker is away.
 - In one process with the `worker` part, `forward` mounts nothing: the `serve` of the worker answers.
 - Run one copy of the worker. Its live runs and idempotency keys are in the memory of its process.

@@ -66,8 +66,8 @@ By hand: `gh workflow run pin-workflows.yml -R agentage/kit -f dry_run=true` onl
 ## The release PR by workflow
 
 `prepare-release.yml` writes the release PR (steps 1 and 2 of the next section) and arms auto-merge.
-When the PR merges, `auto-tag-on-merge.yml` starts `release.yml` (step 3). It runs every day at
-18:37 UTC (GitHub can start it hours later). To stop the daily release, set the repo variable
+When the PR merges, `auto-tag-on-merge.yml` starts `release.yml` (step 3).
+`prepare-release.yml` runs every day at 18:37 UTC (GitHub can start it hours later). To stop the daily release, set the repo variable
 `RELEASE_AUTOMATION` to `off`; this also stops the automatic tag and the workflow pins.
 By hand are only:
 

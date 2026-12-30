@@ -23,9 +23,23 @@ describe('the installation core key', () => {
 describe('the remotes key', () => {
   const remote = (value: unknown) => CloudInstallationSchema.safeParse({ ...BASE, remotes: value });
 
-  it('takes ids with the origin {core} only', () => {
-    expect(remote([{ id: 'platform', origin: '{core}' }]).success).toBe(true);
-    expect(remote([{ id: 'platform', origin: 'https://core.b.io' }]).success).toBe(false);
+  it.each(['{core}', '{catalog}', '{a-1}', `{${'a'.repeat(63)}}`])(
+    'takes the origin %s',
+    (origin) => expect(remote([{ id: 'platform', origin }]).success).toBe(true)
+  );
+
+  const ADDRESSES = 'https://core.b.io https://{core} {core}/x {core}:8443 {core}.evil.io';
+  const NAMES = 'core {evil.io} {evil.io/} {a@b} {127.0.0.1} {Core} {-a} {xn--a} {}';
+  const LONG = `{${'a'.repeat(64)}}`;
+  it.each([...ADDRESSES.split(' '), ...NAMES.split(' '), '{core}\n', LONG, '', null])(
+    'refuses the origin %j',
+    (origin) => {
+      const { error } = remote([{ id: 'platform', origin }]);
+      expect(error?.issues.map(({ path }) => path)).toEqual([['remotes', 0, 'origin']]);
+    }
+  );
+
+  it('refuses another key and a bad id', () => {
     expect(remote([{ id: 'platform', origin: '{core}', version: '1.0.0' }]).success).toBe(false);
     expect(remote([{ id: 'Platform', origin: '{core}' }]).success).toBe(false);
   });

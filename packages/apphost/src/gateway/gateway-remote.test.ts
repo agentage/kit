@@ -1,55 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  closeUpstreams,
-  cloudEnv,
-  docOf,
-  startCloud,
-  type Started,
-  upstream,
-} from '../test-support/cloud-start.js';
-import { exchangeAuth, ISSUER, jwtOf, xtOf } from '../test-support/exchange-auth.js';
-
-type Json = Record<string, unknown>;
+import { closeUpstreams, cloudEnv, startCloud, type Started } from '../test-support/cloud-start.js';
+import { exchangeAuth, jwtOf, xtOf } from '../test-support/exchange-auth.js';
+import { askerOf, LOCAL, type Part, partOf, PAT, rowsOf, SENT } from '../test-support/mcp-part.js';
 
 const hosts: Started[] = [];
 afterEach(async () => {
   await Promise.all(hosts.splice(0).map((h) => h.stop()));
   closeUpstreams();
-});
-
-const LOCAL = { STUB_LOOPBACK_HTTP: '1', AGENTAGE_ISSUER: ISSUER, AGENTAGE_EXCHANGE_ALL: '1' };
-const PAT = `aga_${jwtOf({ jti: `tok_${'a'.repeat(20)}`, scope: 'gate:read' })}`;
-const SENT = {
-  'content-type': 'application/json',
-  accept: 'application/json, text/event-stream',
-  authorization: `Bearer ${PAT}`,
-  cookie: 'better-auth.session_token=s1.sig',
-};
-
-// A part that records its calls and gives one tool.
-const partOf = async (id: string) => {
-  const up = await upstream(docOf(id, ['mcp']));
-  const calls: { method: string; headers: Json }[] = [];
-  up.custom = (req, res) => {
-    if (req.url !== `/mcp/${id}`) return false;
-    let text = '';
-    req.on('data', (chunk) => (text += String(chunk)));
-    req.on('end', () => {
-      const { method } = JSON.parse(text) as { method: string };
-      calls.push({ method, headers: req.headers });
-      const result = method === 'tools/list' ? { tools: [{ name: `${id}_a` }] } : { from: id };
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result }));
-    });
-    return true;
-  };
-  return { id, up, calls };
-};
-type Part = Awaited<ReturnType<typeof partOf>>;
-
-const rowsOf = (parts: Part[]) => ({
-  extensions: parts.map(({ id }) => ({ id, expose: { mcp: 'public' } })),
-  upstreams: parts.map(({ id, up }) => ({ id, address: up.address })),
 });
 
 const started = async (...o: Parameters<typeof startCloud>) => {
@@ -74,14 +31,7 @@ const pair = async (accepts?: string[], status?: Parameters<typeof exchangeAuth>
   const rows = { ...rowsOf([near]), remotes: ['far'], gateway };
   const env = await cloudEnv(rows, { ...LOCAL, AGENTAGE_CORE_URL: core.url });
   const { call } = await started(env, { fetcher: auth.fetcher });
-  const ask = async (method: string, params: Json = {}) => {
-    const body = JSON.stringify({ jsonrpc: '2.0', id: 7, method, params });
-    const answer = await call('/mcp', { method: 'POST', headers: SENT, body });
-    const data = answer.body.split('\n').find((line) => line.startsWith('data:'));
-    return JSON.parse(data?.slice(5) ?? answer.body) as { result?: Json; error?: Json };
-  };
-  const names = async () =>
-    ((await ask('tools/list')).result?.['tools'] as { name: string }[]).map((t) => t.name);
+  const { ask, names } = askerOf(call);
   return { near, far, core, auth, ask, names, call };
 };
 

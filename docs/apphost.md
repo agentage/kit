@@ -113,8 +113,8 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
 
 | Key       | On which host                    | What it adds                                         |
 | --------- | -------------------------------- | ---------------------------------------------------- |
-| `remotes` | The host that sends to core      | `/api/{id}/*` of an id that runs on core             |
-| `accepts` | Core, the host that receives     | The pass for the exchange tokens of the ids it names |
+| `remotes` | The host that sends              | `/api/{id}/*` of an id that runs on another host     |
+| `accepts` | The host that receives           | The pass for the exchange tokens of the ids it names |
 | `gateway` | The host that clients call       | `/mcp`, one MCP server for the tools of many ids     |
 | `aliases` | The host that serves `/mcp/{id}` | One more public address of `/mcp/{id}`               |
 
@@ -123,22 +123,28 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
 
 ### Remote rows (`remotes`)
 
-`"remotes": [{ "id": "platform", "origin": "{core}" }]` lists ids whose api runs on core, not on this host. The router forwards `/api/{id}/*` of such an id to `AGENTAGE_CORE_URL` with the same path and query. The browser calls only its own host. When `gateway` names the id, its tools are at `/mcp` too (below).
+`"remotes": [{ "id": "platform", "origin": "{core}" }]` lists ids whose api runs on another host. The router forwards `/api/{id}/*` of such an id to that host with the same path and query. The browser calls only its own host. When `gateway` names the id, its tools are at `/mcp` too (below).
 
 - A remote row runs nothing here: it is no row of the host document, and `/mcp/{id}`, `/app/{id}/*` and `/files/{id}` of it stay a 404.
-- The start refuses the key with no `AGENTAGE_CORE_URL`, or with `AGENTAGE_CORE_URL` equal to `AGENTAGE_URL`. `origin` takes only `{core}`.
+- `origin` names the host of the row. It is never an address, because the token of a user goes there.
+  - `{core}` is `AGENTAGE_CORE_URL`.
+  - `{<host>}`, for example `{catalog}`, is `AGENTAGE_CORE_URL` with the first label of its host name replaced. With core at `https://core.example.com` it is `https://catalog.example.com`.
+  - The site is each label after the first. Do not put core directly under a shared suffix such as `github.io`: its other names belong to other people.
+- The start refuses the key with no `AGENTAGE_CORE_URL`, and a row whose host is this host (`AGENTAGE_URL`). It also refuses `{<host>}` when `AGENTAGE_CORE_URL` is an IP address, `localhost`, or a name with fewer than three labels.
+- The other host has the id as a row, not as a remote of its own. No check finds two hosts that forward one id to each other.
 - The credential follows the exchange-all rules on every host, also with the exchange off: a session cookie (on a page of this host only: a foreign page is a 403), a session JWT, a PAT or an OAuth bearer becomes auth's 5 minute token of that id (`Bearer aga_<xt>`).
-  - A cookie asks `admin`, then `write`. No credential goes with none, and core decides (a public route). A refusal answers as on a local row. Core passes that token to its part only when its `accepts` key names the id (below).
-- Sent to core: the token, the body, `accept`, `content-type`, `if-match`, `if-none-match`, `cache-control`, the router's `agcid` and `x-agentage-cli-version` in its short form (such as `1.2.3`). Nothing else: no cookie, no `Origin`, no client address, no other `x-agentage-*` header.
-- Answered: core's status and body as sent (the error envelope with its `agcid` too) and the headers `content-type`, `etag`, `last-modified`, `cache-control`, `retry-after`, `ratelimit`, `ratelimit-policy`, `www-authenticate`, `vary`, `deprecation` and `sunset`. No `set-cookie`, no `location`.
-- Limits: a body over 1 MB is a 413 before core is called. Core gets 10 s for the whole answer; the answer has no size cap. No answer is a 503 with `Retry-After: 5`. A redirect (3xx but 304) is never followed: it is a 502.
+  - A cookie asks `admin`, then `write`. No credential goes with none, and the other host decides (a public route). A refusal answers as on a local row. With the exchange on, the other host passes that token only when its `accepts` key names the id (below).
+- Sent to the other host: the token, the body, `accept`, `content-type`, `if-match`, `if-none-match`, `cache-control`, the router's `agcid` and `x-agentage-cli-version` in its short form (such as `1.2.3`). Nothing else: no cookie, no `Origin`, no client address, no other `x-agentage-*` header.
+- Answered: the status and body of that host as sent (the error envelope with its `agcid` too) and the headers `content-type`, `etag`, `last-modified`, `cache-control`, `retry-after`, `ratelimit`, `ratelimit-policy`, `www-authenticate`, `vary`, `deprecation` and `sunset`. No `set-cookie`, no `location`.
+- Limits: a body over 1 MB is a 413 before the other host is called. That host gets 10 s for the whole answer; the answer has no size cap. No answer is a 503 with `Retry-After: 5` that names the host. A redirect (3xx but 304) is never followed: it is a 502.
 
 ### Accepted exchange tokens (`accepts`)
 
-`"accepts": ["platform", "market", "cloud"]` on the receiving host (core) grants the exchange token pass for these ids: the token another host's remote row or `/mcp` forwards, on `/api/{id}/*` and `/mcp/{id}`. The default is closed: with no key or an empty list, every `xt_` token but the plain admin pass is a 401 with no call to auth, as before.
+`"accepts": ["platform", "market", "cloud"]` on the receiving host (here core) grants the exchange token pass for these ids: the token another host's remote row or `/mcp` forwards, on `/api/{id}/*` and `/mcp/{id}`. The default is closed: with no key or an empty list, every `xt_` token but the plain admin pass is a 401 with no call to auth, as before.
 
 - The start refuses the key without `AGENTAGE_EXCHANGE_ALL=1` or without a sign-in service (`AGENTAGE_ISSUER`).
-- The threat it stops: an exchange token that leaked from a part (any host that runs the same id, for example a test host) replayed on core for its last 300 s. Only the ids core grants take it, and never an actor token, which auth mints for a worker that runs untrusted code and is for the data service only.
+- A receiving host with the exchange off needs no `accepts`: an `aga_` token passes as sent there, and the part verifies it.
+- The threat it stops: an exchange token that leaked from a part (any host that runs the same id, for example a test host) replayed on the receiving host for its last 300 s. Only the ids in `accepts` take it, and never an actor token, which auth mints for a worker that runs untrusted code and is for the data service only.
 
 ### One MCP endpoint for many ids (`gateway`)
 
@@ -146,7 +152,7 @@ Four optional keys work together: `remotes`, `accepts`, `gateway` and `aliases`.
 
 - A source is a row or a remote of the host. A row needs a public `mcp` part, else it is left out.
 - With `enabled: true`, the start refuses the key without a sign-in service (`AGENTAGE_ISSUER`). On a host with `access`, a bearer gets the 403 of that key on `/mcp` too.
-- The router calls a remote at `AGENTAGE_CORE_URL` + `/mcp/{id}`, with the same token, limits and headers as a row. The `accepts` key of core must name the id, else core answers 401 and the source is left out.
+- The router calls a remote at the origin of its row + `/mcp/{id}`, with the same token, limits and headers as a row. When that host has the exchange on, its `accepts` key must name the id. Else it answers 401 and the source is left out.
 - `POST` needs an `Authorization` header; a cookie is no credential here. None, or one that auth refuses, is a 401. Its `WWW-Authenticate` names `/.well-known/oauth-protected-resource/mcp`, which the router serves.
   - With `"view": "mcps"` that document names the scopes `mcps:read`, `mcps:write` and `offline_access`. The sign-in service must give these to an OAuth client, else it refuses the sign-in. With another `view`, or none, the document names no scopes.
   - The 401 names no scope, so a client asks the scopes of the document.
@@ -251,10 +257,10 @@ A cloud host codes static text for a client whose `Accept-Encoding` takes `br` o
 
 ## Server-Timing
 
-A cloud host adds `Server-Timing` to each answer of a part or of core that it forwards: `exchange;dur=12.3;desc=hit` and `upstream;dur=40.1`.
+A cloud host adds `Server-Timing` to each answer of a part or of a remote host that it forwards: `exchange;dur=12.3;desc=hit` and `upstream;dur=40.1`.
 
 - `exchange` is the wait for the token of the part. `hit` means the token came from the store of the router; `miss` means auth was asked for at least one level.
-- `upstream` is the wait from the forward until the answer headers of the part, or of core for a remote row.
+- `upstream` is the wait from the forward until the answer headers of the part, or of the other host for a remote row.
 - A request with no credential has no `exchange` mark. A refusal, a 502 and a 503 of the router have no header.
 - The values are durations and `hit` or `miss` only: no id, host, token or error text. The value of an upstream comes first.
 

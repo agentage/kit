@@ -1,4 +1,5 @@
 import { type IncomingHttpHeaders } from 'node:http';
+import { isIP } from 'node:net';
 import { Readable } from 'node:stream';
 import { type ReadableStream } from 'node:stream/web';
 import { type Request, type RequestHandler } from 'express';
@@ -10,15 +11,17 @@ import { badGateway, clientHeaders, pathLeaves } from './cloud-proxy.js';
 import { type CloudSession } from './cloud-session.js';
 import { clock, mark, withTiming } from './server-timing.js';
 
-// The remote rows of a host: ids that run on core, and core's origin.
-export interface Remote {
-  ids: ReadonlySet<string>;
-  core: string;
+// The host that runs a remote id: `core` or the name in the row, and its origin.
+export interface RemoteHost {
+  name: string;
+  origin: string;
 }
+// The remote rows of a host: each id with the host that runs it.
+export type Remote = ReadonlyMap<string, RemoteHost>;
 
 export const FORWARD_MS = 10_000;
 export const BODY_CAP = 1_000_000;
-// Only these go to core beside the token, the agcid and the cli version: no cookie, no client address, no Origin.
+// Only these go to the remote host beside the token, the agcid and the cli version: no cookie, no client address, no Origin.
 const SENT = ['accept', 'content-type', 'if-match', 'if-none-match', 'cache-control'];
 const ANSWERED = [
   'content-type',
@@ -35,18 +38,35 @@ const ANSWERED = [
 ];
 const API = /^\/api\/([a-z][a-z0-9-]*)(?:\/|$)/;
 
-// A throw refuses the start: a remote row needs core, and core is never this host.
-export const remoteOf = (
-  installation: Pick<CloudInstallation, 'remotes'>,
-  env: Pick<CloudEnv, 'core' | 'own' | 'installationFile'>
-): Remote | undefined => {
-  const ids = new Set((installation.remotes ?? []).map((r) => r.id));
-  if (ids.size === 0) return undefined;
-  const at = `${env.installationFile}: remotes`;
-  if (!env.core) throw new Error(`${at} need AGENTAGE_CORE_URL, which is not set`);
-  if (env.core === env.own) throw new Error(`${at}: AGENTAGE_CORE_URL is this host`);
-  return { ids, core: env.core };
+// The address of core with another first label: scheme, site and port stay, so a token cannot leave the site.
+const siblingOf = (core: string, name: string): string | undefined => {
+  const { protocol, hostname, port } = new URL(core);
+  const [, ...site] = hostname.split('.');
+  if (isIP(hostname) || site.length < 2 || site.includes('')) return undefined;
+  return `${protocol}//${[name, ...site].join('.')}${port && `:${port}`}`;
 };
+
+type RemoteEnv = Pick<CloudEnv, 'core' | 'own' | 'installationFile'>;
+
+// A throw refuses the start: a remote row needs core, and no remote is this host.
+const hostFor = (id: string, name: string, { core, own, installationFile }: RemoteEnv) => {
+  const at = `${installationFile}: remotes`;
+  if (!core) throw new Error(`${at} need AGENTAGE_CORE_URL, which is not set`);
+  if (name === 'core' && core === own) throw new Error(`${at}: AGENTAGE_CORE_URL is this host`);
+  const origin = name === 'core' ? core : siblingOf(core, name);
+  const row = `${at}: ${id} has the origin {${name}}`;
+  if (!origin) throw new Error(`${row}, but AGENTAGE_CORE_URL is not https://<host>.<domain>`);
+  if (origin === own) throw new Error(`${row}, which is this host`);
+  return { name, origin };
+};
+
+export const remoteOf = (
+  { remotes = [] }: Pick<CloudInstallation, 'remotes'>,
+  env: RemoteEnv
+): Remote | undefined =>
+  remotes.length === 0
+    ? undefined
+    : new Map(remotes.map(({ id, origin }) => [id, hostFor(id, origin.slice(1, -1), env)]));
 
 const sentOf = (headers: IncomingHttpHeaders): Record<string, string> =>
   Object.fromEntries(
@@ -84,26 +104,28 @@ const headersOf = async (req: Request, id: string, session: CloudSession, agcid:
   };
 };
 
-const unreachable = () => fail('UNAVAILABLE', 'core did not answer', { retryAfter: 5 });
+const unreachable = (name: string) =>
+  fail('UNAVAILABLE', `${name} did not answer`, { retryAfter: 5 });
 
-// /api/{id}/* of a remote id goes to core with a token of that id; the answer comes back as sent.
+// /api/{id}/* of a remote id goes to its host with a token of that id; the answer comes back as sent.
 export const remoteApi =
   (remote: Remote, session: CloudSession, fetcher: typeof fetch = fetch): RequestHandler =>
   async (req, res, next) => {
     const id = API.exec(req.path)?.[1];
-    if (id === undefined || !remote.ids.has(id)) return next();
+    const host = id === undefined ? undefined : remote.get(id);
+    if (id === undefined || !host) return next();
     res.locals['route'] = `/api/${id}/*`;
     const headers = await headersOf(req, id, session, res.locals['agcid']);
     const body = await bodyOf(req);
-    const target = new URL(req.originalUrl, remote.core);
-    if (target.origin !== remote.core) throw pathLeaves();
+    const target = new URL(req.originalUrl, host.origin);
+    if (target.origin !== host.origin) throw pathLeaves();
     const signal = AbortSignal.timeout(FORWARD_MS);
     const since = clock();
     const init = { method: req.method, headers, redirect: 'manual', signal } as const;
     const answer = await fetcher(target, { ...init, ...(body && { body }) }).catch(() => {
-      throw unreachable();
+      throw unreachable(host.name);
     });
-    // A redirect would send the browser to core: refused (a 304 is no redirect).
+    // A redirect would send the browser to that host: refused (a 304 is no redirect).
     if (answer.status >= 300 && answer.status < 400 && answer.status !== 304) {
       void answer.body?.cancel();
       throw badGateway(id);

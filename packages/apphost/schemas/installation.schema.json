@@ -184,7 +184,7 @@
       "description": "The extensions of the host, one row each."
     },
     "remotes": {
-      "description": "Ids whose `/api/<id>/*` the core host answers. Their tools can be sources of `gateway`.",
+      "description": "Ids whose `/api/<id>/*` another host answers. Their tools can be sources of `gateway`.",
       "maxItems": 8,
       "type": "array",
       "items": {
@@ -198,8 +198,8 @@
           },
           "origin": {
             "type": "string",
-            "const": "{core}",
-            "description": "The core host, as `AGENTAGE_CORE_URL` names it."
+            "pattern": "^\\{(?!xn--)[a-z][a-z0-9-]{0,62}\\}$",
+            "description": "`{core}`: the host of `AGENTAGE_CORE_URL`. `{<host>}`: another host of the same site."
           }
         },
         "required": [

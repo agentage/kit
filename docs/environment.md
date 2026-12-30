@@ -21,7 +21,7 @@ The acceptance script of the template (`npm run accept`, [template/docs/run-loca
 | `AGENTAGE_AGENT_MODEL`            | apphost                  | user           | The model name, for the engines `own-key` and `local`.                                              |
 | `AGENTAGE_AUDIENCE`               | data, extension          | estate         | The host that a user token is valid for: one host, or `*.{domain}`.                                 |
 | `AGENTAGE_CLOCK_RATE`             | apphost, extension       | internal       | Tests only: how many times faster the clock of the worker runs, 1 to 3600.                          |
-| `AGENTAGE_CORE_URL`               | apphost, extension       | estate         | The origin of the core host: the target of the remote rows, and the value of `{core}` in a setting. |
+| `AGENTAGE_CORE_URL`               | apphost, extension       | estate         | The origin of the core host: the target and the site of the remote rows, and `{core}` in a setting. |
 | `AGENTAGE_DATA_BODY_BUDGET_MB`    | data                     | estate         | The request bytes that may be in flight.                                                            |
 | `AGENTAGE_DATA_BODY_TIMEOUT_MS`   | data                     | estate         | The time that a request body may take to arrive.                                                    |
 | `AGENTAGE_DATA_DIR`               | data, extension          | estate, daemon | The data folder: of the store in an extension, of all users in the data service.                    |

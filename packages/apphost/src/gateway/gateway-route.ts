@@ -38,7 +38,7 @@ export interface Gateway {
 export interface GatewayRouteOptions {
   own: string;
   gateway: Gateway;
-  // The rows on core: a source of these ids is called there, with the same token swap.
+  // The remote rows: a source of these ids is called at its host, with the same token swap.
   remote?: Remote | undefined;
   discovery: Pick<CloudDiscovery, 'current'>;
   session: Pick<CloudSession, 'forward'>;
@@ -98,7 +98,7 @@ const depsOf = ({ gateway, remote, discovery, log }: GatewayRouteOptions) => {
   const upstreamOf = (part: 'api' | 'mcp', of: string) =>
     partRoute(discovery.current().routes, of, part, 'public')?.upstream;
   const targetOf = (source: string) => {
-    const upstream = remote?.ids.has(source) ? remote.core : upstreamOf('mcp', source);
+    const upstream = remote?.get(source)?.origin ?? upstreamOf('mcp', source);
     return upstream === undefined ? undefined : partTargetAt(source, upstream);
   };
   const viewSourceOf = (id: string, agcid?: string) => {

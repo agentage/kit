@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { at, entry, read, setup } from '../test-support/combine-setup.js';
 import { combineHost } from './combine.js';
 import { HostDocumentSchema } from './host-document.schema.js';
@@ -78,6 +78,33 @@ describe('combineHost', () => {
       { upstream: 'http://probe:8080', id: 'probe', reason: 'version 0.3.9, not 0.4.0' },
     ]);
     expect(entry(out, 'probe')?.state).toBe('down');
+  });
+
+  it('acceptBuild takes another version or build; the entry shows what is served', async () => {
+    const { probe, installation } = await setup();
+    const acceptBuild = vi.fn(() => true);
+    const answers = [
+      at('probe', { ...probe, version: '0.3.9', serves: ['api'], app: undefined }),
+      { upstream: 'http://probe-2:8080', document: { ...probe, commit: 'f'.repeat(40) } },
+    ];
+    const out = combineHost({ kind: 'cloud', installation, answers, acceptBuild });
+    expect(out.refused).toEqual([]);
+    expect(entry(out, 'probe')).toMatchObject({ state: 'running', version: '0.3.9' });
+    expect(acceptBuild.mock.calls).toEqual([
+      ['http://probe:8080', 'version 0.3.9, not 0.4.0'],
+      ['http://probe-2:8080', `another build than ${String(probe['commit'])}`],
+    ]);
+  });
+
+  it('acceptBuild is never asked for another id or a broken schema: both are refused', async () => {
+    const { probe, installation } = await setup();
+    const acceptBuild = vi.fn(() => true);
+    const answers = [
+      { ...at('fixture', { ...probe, version: '0.3.9' }), expectedId: 'fixture' },
+      at('probe', { ...probe, version: '0.3.9', serves: undefined }),
+    ];
+    const out = combineHost({ kind: 'cloud', installation, answers, acceptBuild });
+    expect([out.refused.length, acceptBuild.mock.calls.length]).toEqual([2, 0]);
   });
 
   it('a part not reported = no route, even when it is exposed', async () => {

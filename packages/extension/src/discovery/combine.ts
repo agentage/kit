@@ -1,4 +1,10 @@
-import { entryOfDocument, sortAnswers, type Answer, type Refusal } from './combine-answers.js';
+import {
+  entryOfDocument,
+  sortAnswers,
+  type AcceptBuild,
+  type Answer,
+  type Refusal,
+} from './combine-answers.js';
 import {
   HostDocumentSchema,
   type Expose,
@@ -73,6 +79,8 @@ export interface CombineInput {
   states?: Record<string, CallerState>;
   // The program that serves the document (cloud); the document then reports it.
   program?: Program;
+  // Takes an answer of another version or build; unset, each one is refused.
+  acceptBuild?: AcceptBuild;
 }
 
 // No I/O: the installation and each container's answer in; the host document and routes out.
@@ -80,7 +88,7 @@ export interface CombineInput {
 // no live row with a public app part carries); a bad answer is refused.
 export const combineHost = (input: CombineInput): Combined => {
   const { installation, answers, states } = input;
-  const { byId, refused } = sortAnswers(installation.extensions, answers);
+  const { byId, refused } = sortAnswers(installation.extensions, answers, input.acceptBuild);
   const rows = installation.extensions.map((row) => {
     const served = byId.get(row.id) ?? [];
     return { entry: entryOf(row, served, states?.[row.id]), served };

@@ -32,6 +32,10 @@ The bin `agentage-apphost-cloud` runs a cloud app host. It reads `installation.j
 
 The router reads the discovery document of each row every 5 s, with a read time of 3 s. A row that answered before is down only after 2 reads in a row with no answer: one slow read keeps its last document. While a row is still running, an upstream that does not answer gets 502 `BAD_GATEWAY`.
 
+A document of another version than `installation.json`, or of another build than the first upstream of its row, is served for up to 60 s. The time starts at the first mismatch of that upstream, and only a document that matches resets it. In that time the host document shows the served version.
+
+After the 60 s the document is refused. A document of another id or with a broken schema is refused at once.
+
 The router writes one request line per call as extension `host`, part `router`. Its `/.well-known/` reads are sampled ([parts.md](parts.md#logs-and-spans)). Its route names the id of the matched row (`/api/{id}/*` with the real id, also on a 503 of a starting row); a path of no row is `(unmatched)`.
 
 It sends its `agcid` upstream, so the upstream rows carry the same id. Env: `AGENTAGE_URL` is required; `AGENTAGE_CORE_URL` is optional and read only for remote api rows (a value that is set must still be an https origin).

@@ -24,6 +24,9 @@ export interface AnswerRow {
   enabled?: boolean;
 }
 
+// Asked for each document of a good id and schema; null: it matches. True takes a mismatch.
+export type AcceptBuild = (upstream: string, mismatch: string | null) => boolean;
+
 type App = NonNullable<DiscoveryDocument['app']>;
 
 // The build checks app.shell too, but a container answers what it likes: the host drops it here.
@@ -57,20 +60,26 @@ export const entryRefusal = (doc: DiscoveryDocument): string | null => {
   return parsed.success ? null : `invalid entry: ${issuesOf(parsed.error)}`;
 };
 
-// Why an answer is not used for its row, or null when it is.
-const refusalOf = (doc: DiscoveryDocument, row: AnswerRow | undefined, first?: Served) => {
+// Why an answer is never used for its row, or null when only its build can still refuse it.
+const rowRefusal = (doc: DiscoveryDocument, row: AnswerRow | undefined) => {
   if (!row) return 'unknown id';
-  if (row.enabled === false) return 'disabled';
-  if (doc.version !== row.version) return `version ${doc.version}, not ${row.version}`;
-  const bad = entryRefusal(doc);
-  if (bad) return bad;
+  return row.enabled === false ? 'disabled' : entryRefusal(doc);
+};
+
+const mismatchOf = (doc: DiscoveryDocument, row?: AnswerRow, first?: Served) => {
+  if (row && doc.version !== row.version) return `version ${doc.version}, not ${row.version}`;
   return first && first.doc.commit !== doc.commit ? `another build than ${first.doc.commit}` : null;
 };
 
 type Sorted = { byId: Map<string, Served[]>; refused: Refusal[] };
 
 // The ids some answer is listed for: an unlisted answer never joins them.
-type Context = { rows: AnswerRow[]; listed: Set<string>; byId: Sorted['byId'] };
+type Context = {
+  rows: AnswerRow[];
+  listed: Set<string>;
+  byId: Sorted['byId'];
+  accept: AcceptBuild;
+};
 
 const idRefusal = (doc: DiscoveryDocument, expectedId: string | undefined, listed: Set<string>) => {
   if (expectedId === undefined) return listed.has(doc.id) ? 'not listed for this id' : null;
@@ -78,19 +87,19 @@ const idRefusal = (doc: DiscoveryDocument, expectedId: string | undefined, liste
 };
 
 // The answer's refusal, or the container it adds to its id.
-const judge = ({ rows, listed, byId }: Context, answer: Answer): Refusal | Served => {
+const judge = ({ rows, listed, byId, accept }: Context, answer: Answer): Refusal | Served => {
   const { upstream, document, expectedId } = answer;
   const parsed = DiscoveryDocumentSchema.safeParse(document);
   if (!parsed.success) return { upstream, reason: `invalid: ${issuesOf(parsed.error)}` };
   const doc = parsed.data;
   const claim = idRefusal(doc, expectedId, listed);
   if (claim) return { upstream, id: expectedId ?? doc.id, reason: claim };
-  const reason = refusalOf(
-    doc,
-    rows.find((r) => r.id === doc.id),
-    byId.get(doc.id)?.[0]
-  );
-  return reason ? { upstream, id: doc.id, reason } : { upstream, doc };
+  const row = rows.find((r) => r.id === doc.id);
+  const bad = rowRefusal(doc, row);
+  if (bad) return { upstream, id: doc.id, reason: bad };
+  const mismatch = mismatchOf(doc, row, byId.get(doc.id)?.[0]);
+  const taken = accept(upstream, mismatch) || mismatch === null;
+  return taken ? { upstream, doc } : { upstream, id: doc.id, reason: mismatch };
 };
 
 const sortOne = (context: Context, refused: Refusal[], answer: Answer) => {
@@ -101,9 +110,13 @@ const sortOne = (context: Context, refused: Refusal[], answer: Answer) => {
 };
 
 // Each valid answer under its id, in answer order; every other answer is refused with its reason.
-export const sortAnswers = (rows: AnswerRow[], answers: Answer[]): Sorted => {
+export const sortAnswers = (
+  rows: AnswerRow[],
+  answers: Answer[],
+  accept: AcceptBuild = () => false
+): Sorted => {
   const listed = new Set(answers.flatMap((a) => (a.expectedId ? [a.expectedId] : [])));
-  const context: Context = { rows, listed, byId: new Map() };
+  const context: Context = { rows, listed, byId: new Map(), accept };
   const refused: Refusal[] = [];
   for (const answer of answers)
     if (answer.document !== null && answer.document !== undefined)

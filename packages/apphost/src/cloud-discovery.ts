@@ -6,6 +6,7 @@ import {
   type Log,
   type Program,
 } from '@agentage/extension/internal';
+import { type BuildGrace, createBuildGrace } from './build-grace.js';
 import { hostInstallationOf } from './cloud-check.js';
 import { type CloudRows } from './cloud-installation.js';
 import { readDocument } from './document-read.js';
@@ -45,6 +46,7 @@ export interface DiscoveryOptions {
   onChange(): void;
   readMs?: number;
   everyMs?: number;
+  now?: () => number;
 }
 
 interface Seen {
@@ -55,6 +57,7 @@ interface Seen {
   said: string;
   // Per upstream: the last document read and the reads in a row with no answer since.
   kept: Map<string, { document: unknown; misses: number }>;
+  grace: BuildGrace;
 }
 
 // As a browser asks through the edge (own name, https): the document then names the public host.
@@ -83,6 +86,7 @@ const combineOf = (o: DiscoveryOptions, seen: Seen) =>
     installation: hostInstallationOf(o.installation, o.shell),
     answers: seen.answers,
     states: statesOf(o.installation, seen.named),
+    acceptBuild: seen.grace.accept,
     ...(o.program && { program: o.program }),
   });
 
@@ -128,6 +132,7 @@ const readOf = (o: DiscoveryOptions, seen: Seen) => async () => {
   );
   const now = new Set(rows.map((row) => row.upstream));
   for (const upstream of seen.kept.keys()) if (!now.has(upstream)) seen.kept.delete(upstream);
+  seen.grace.keepOnly(now);
   seen.answers = rows.map((row, i) => ({ ...row, document: docs[i] }));
   // Any answer, even a refused one, means the container is up: a refused row is down.
   rows.forEach((row, i) => docs[i] !== undefined && seen.named.add(row.expectedId));
@@ -150,7 +155,8 @@ const singleFlight = (read: () => Promise<void>, log: Log) => {
 // THE ONE SOURCE OF STATE of a cloud host: combineHost of each upstream row's discovery document.
 // The host document, the routes and the runs' state() read it; no upstream /health is ever read.
 export const createCloudDiscovery = (o: DiscoveryOptions): CloudDiscovery => {
-  const seen: Seen = { answers: [], named: new Set(), said: '', kept: new Map() };
+  const grace = createBuildGrace(o.log, o.now);
+  const seen: Seen = { answers: [], named: new Set(), said: '', kept: new Map(), grace };
   // A throw here (an installation the host schema refuses) refuses the start.
   seen.combined = combineOf(o, seen);
   const current = () => seen.combined as Combined;

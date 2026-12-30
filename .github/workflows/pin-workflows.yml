@@ -48,6 +48,7 @@ jobs:
 
       # PAT_TOKEN: a push or a PR by GITHUB_TOKEN starts no workflow.
       - name: Checkout the target
+        if: ${{ (inputs.only || 'all') == 'all' || inputs.only == matrix.repo }}
         uses: actions/checkout@v7
         with:
           repository: agentage/${{ matrix.repo }}

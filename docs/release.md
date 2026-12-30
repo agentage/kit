@@ -49,14 +49,14 @@ old pin it opens or updates one PR (`chain/workflow-pin`) that changes only the 
 - **Pin:** the last commit on master that changed that file. The bot never moves a pin back.
 - **Comment:** `# master after v<newest tag before the commit> (kit #<PR>)`. Do not write an exact
   `# vX.Y.Z`: Dependabot then moves the pin by itself, with no gate.
-- **Order:** `examples` first. `host-core`, `host-platform`, `host-admin`, `web` and
-  `project-factory` start when its PR is merged (30 minutes at most) and its `Release` run on the
-  merge commit is green (20 minutes at most): the CI of a PR does not run `_extension-release.yml`.
+- **Order:** `examples` first. The gate waits for its merge (30 minutes at most), then for a green
+  `Release` run on the merge commit (20 minutes at most). No PR CI runs `_extension-release.yml`.
+  Then `host-core`, `host-platform`, `host-admin`, `web` and `project-factory` get their PR.
 - **Red gate:** find the cause, then run the failed jobs again. Do not dispatch a new run:
   `examples` has the new pin already, so the gate passes and does not check its release.
-- **Contract:** the PR has no auto-merge when an input or a secret was removed, renamed or became
-  required, a new one is required, a type or a default changed, or the top-level `permissions`
-  changed. The PR body gives the reason, and a person changes the caller and merges.
+- **Contract:** the PR has no auto-merge when an input or a secret was removed or renamed, or a new
+  one is required. A changed type, default, `required` or top-level `permissions` also stops it.
+  The PR body gives the reason, and a person checks the caller and merges.
 - **Auto-merge:** as in the chain; in a repo that does not allow it the PR waits for a person.
 - **Stop:** it runs only while `RELEASE_AUTOMATION` is `on`. A deleted variable also stops it.
 

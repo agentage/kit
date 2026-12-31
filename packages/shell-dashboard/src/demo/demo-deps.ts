@@ -44,8 +44,10 @@ export const demoDeps = (): ShellDeps => ({
     if (url.endsWith('/.well-known/agentage-host.json'))
       return json(DISCOVERY[scenario] ?? DEMO_DISCOVERY);
     if (url.endsWith('/shell/session')) {
-      const session = scenario === 'signed-out' ? DEMO_SIGNED_OUT : DEMO_SESSION;
-      return json({ ...session, host: { kind: demoHostKind() } });
+      // Signed out starts on a cloud host: the page of a local host in a browser has no link.
+      return scenario === 'signed-out'
+        ? json({ ...DEMO_SIGNED_OUT, host: { kind: demoHostKind('cloud') } })
+        : json({ ...DEMO_SESSION, host: { kind: demoHostKind() } });
     }
     if (/\/api\/account\/(expired|denied)$/.test(url)) return unauthorized(url);
     if (url === DEMO_SIGN_OUT) return (setScenario('signed-out'), json({ success: true }));

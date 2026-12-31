@@ -1,0 +1,91 @@
+/* The pages the shell fills itself. Unlayered: the library utilities would beat a layered rule.
+   Sizes are in px, so they do not follow the root font. */
+:root {
+  /* Between the card and accent surfaces: the token set has no step for a control border on black. */
+  --sp-line: #2b2e3a;
+  --sp-text: #adb0b6;
+  --sp-note: #868c94;
+}
+.sp-text {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sp-text :is(h1, h2) {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.18;
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+.sp-text p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--sp-text);
+  overflow-wrap: anywhere;
+}
+.sp-btn {
+  min-height: 44px;
+  height: auto;
+  padding: 0 16px;
+  gap: 10px;
+  border: 1px solid var(--sp-line);
+  border-radius: 8px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.sp-btn:hover {
+  background: var(--color-accent);
+}
+.sp-btn.main {
+  border-color: transparent;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-weight: var(--weight-strong);
+}
+.sp-btn.main:hover {
+  background: var(--color-primary-hover);
+}
+.sp-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.sp-btn svg.i {
+  width: var(--icon);
+  height: var(--icon);
+}
+:is(.sp-btn, .sp-cmd button, .so a, .so-foot button):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.sp-cmd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--sp-line);
+  border-radius: 8px;
+  background: var(--color-card);
+}
+.sp-cmd code {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.sp-cmd button {
+  width: var(--ib);
+  height: var(--ib);
+}
+.sp-cmd button svg {
+  width: var(--icon);
+  height: var(--icon);
+}

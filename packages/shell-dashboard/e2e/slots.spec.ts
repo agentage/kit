@@ -47,7 +47,7 @@ for (const width of [1280, 400]) {
         r.fulfill({ json: { host: 'local', extensions: [] } })
       );
       await page.goto('/');
-      await expect(page.locator('[data-page="welcome"]')).toContainText('No extensions');
+      await expect(page.locator('[data-page="welcome"]')).toContainText('Install your first');
       // No built-in nav row: the left menu comes only from extensions.
       await expect(page.locator('#nav .mid .row:not(.field)')).toHaveCount(0);
       await expect(page.locator('#nav .mid')).not.toContainText('Inbox');

@@ -130,7 +130,7 @@ describe('the nav hides what the user switched off', () => {
     );
     await start('/fixture', () => listOf({ marketplace: false, fixture: false }), 'cloud', doc);
     expect(navTitles()).toEqual(['Probe', 'Marketplace']);
-    expect(main().textContent).toContain('Turn it on again in Marketplace.');
+    expect(main().textContent).toContain('Turn it on in Marketplace');
   });
 
   it('with no manager installed the choices hide nothing (no way back in this shell)', async () => {

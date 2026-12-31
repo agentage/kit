@@ -72,7 +72,7 @@ describe('Frame', () => {
     const rows = [...el.querySelectorAll('[data-shell-area="search"] > .row')];
     expect(rows.map((r) => r.querySelector('.lbl')?.textContent)).toEqual(['Search']);
     expect(el.querySelector('[data-shell-area="apps"] .gempty')?.textContent).toBe(
-      'No extensions installed'
+      'Your apps show here.'
     );
     expect(el.querySelector('[data-shell-area="pinned"]')).toBeNull();
     expect(el.querySelector('[aria-label="Install extension"]')).toBeNull();

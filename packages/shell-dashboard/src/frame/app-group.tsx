@@ -48,7 +48,7 @@ export const AppGroup = ({ rows, order, appRow }: Props) => {
           <Tip label="Reset order" icon={<RotateCcw {...I} />} onClick={reset} />
         </span>
       </GroupHead>
-      {open && !rows.length && <p className="gempty">No extensions installed</p>}
+      {open && !rows.length && <p className="gempty">Your apps show here.</p>}
       {open && rows.length > 0 && (
         <div className="lrows" data-drop-group="apps" data-drop-row="">
           {rows.map((r) => appRow(r, order && drag.itemProps(r.id)))}

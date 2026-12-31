@@ -66,7 +66,7 @@ export const ShellApp = ({
   const prefs = usePreferencesSnapshot(prefStore);
   const ports = useAppPreferencePorts(prefStore, row, row && shellFor(row.id));
   const held = prefs.status === 'pending';
-  const manager = rows.find(managesSwitches)?.app.title;
+  const manager = rows.find(managesSwitches);
   // With no manager installed there is no way back in this shell: the choices then hide nothing.
   const choices = manager ? enabledMapOf(prefs.docs.get(SHELL_DOCUMENT)?.data) : {};
   const [unsaved] = useState(() => () => notices.push('shell', ORDER_NOT_SAVED));
@@ -109,9 +109,9 @@ export const ShellApp = ({
         onEnd={() => shellFor.clear(row.id)}
       />
     );
-  else if (row || !discovery || access === 'pending') page = null;
-  else if (removed) page = <Removed title={removed} />;
-  else if (route.id) page = <NotFound path={location.pathname} />;
+  else if (row || !discovery || held || access === 'pending') page = null;
+  else if (removed) page = <Removed title={removed} apps={shown} manager={manager} />;
+  else if (route.id) page = <NotFound path={location.pathname} apps={shown} />;
   else page = rows.length ? null : <NoExtensions />;
 
   if (access === 'out')

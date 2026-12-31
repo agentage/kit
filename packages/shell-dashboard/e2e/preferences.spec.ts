@@ -53,9 +53,11 @@ test('a row the user switched off is not in the nav; its URL shows the off state
   await expect(nav(page)).toHaveText(['Probe', 'Marketplace']);
   await page.goto('/fixture');
   await expect(page.locator('[data-page="switched-off"]')).toContainText('Fixture is off for you');
-  await expect(page.locator('[data-page="switched-off"]')).toContainText(
-    'Turn it on again in Marketplace.'
-  );
+  await expect(
+    page
+      .locator('[data-page="switched-off"]')
+      .getByRole('link', { name: 'Turn it on in Marketplace' })
+  ).toHaveAttribute('href', '/marketplace');
   await expect(page.locator('[data-app="fixture"]')).toHaveCount(0);
   await page.screenshot({ path: 'shots/preferences-off.png' });
   expect(reads).toBe(2);

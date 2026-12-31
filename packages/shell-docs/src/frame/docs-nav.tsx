@@ -2,7 +2,7 @@ import { NavItem, NavList } from '@agentage/components/nav-list';
 import { activeItem, filterNav, type NavSection } from '../route/nav.js';
 import { useNavOpen } from '../route/nav-open.js';
 import { trim } from '../route/tabs.js';
-import { plainClick } from './plain-click.js';
+import { plainClick } from '@agentage/shell-core';
 
 interface Props {
   // The href of a page of the open app: bare on the primary row where the host serves it (D5).

@@ -1,5 +1,5 @@
 import { NavHeading, NavItem, NavList } from '@agentage/components/nav-list';
-import { plainClick } from './plain-click.js';
+import { plainClick } from '@agentage/shell-core';
 
 export interface SwitchRow {
   id: string;

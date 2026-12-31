@@ -1,5 +1,5 @@
 import type { PageLink } from '@agentage/app';
-import { plainClick } from './plain-click.js';
+import { plainClick } from '@agentage/shell-core';
 import { trim } from '../route/tabs.js';
 
 interface Props {

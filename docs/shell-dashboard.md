@@ -81,8 +81,8 @@ view at the top right.
   only while the open app fills it.
 - `/` opens the app with the lowest `order` (pinned or not) with the path replaced, so Back works.
   With no app row, `main` shows the welcome page: the install command of the first extension
-  (`agentage extension install market`) with a copy button, and the docs link. A path that no
-  installed app answers is "Not found". The
+  (`agentage extension install market`) with a copy button, "Reload", and the docs link. A path that no
+  installed app answers is "Not found", with the list of the user's apps. The
   shell does not check access: a first row the user may not use shows its own app error card.
 - Signed out: the sign-in page takes the whole window, with no frame around it. Its root has
   `data-page="sign-in"` and its main link has `data-sign-in`. It follows `/shell/session`:
@@ -138,7 +138,7 @@ sends the same session and discovery data a real host sends.
 
 - Signed in on a cloud host, the shell sends one `GET <preferences>?limit=200` (no app header, 4 s time-out). The path is `preferences` of `/shell/session`; a host that names none gets `/api/platform/preferences`. Until it settles (at most 4 s) the left panel is pending and the open app waits, so no row shows and then goes. A local or hybrid host sends nothing: the daemon has no preferences route.
 - Any failure (404 with no remote row, 401, 5xx, a time-out, a body that is not the list) shows every row, with no error and no second read. Nothing is written before a read succeeded.
-- The shell document `shell` holds `{ "enabled": { "<id>": false } }`. Such a row leaves the nav, the command list and the `/` redirect. Its URL shows "<Title> is off for you. Turn it on again in <manager title>.", not the app.
+- The shell document `shell` holds `{ "enabled": { "<id>": false } }`. Such a row leaves the nav, the command list and the `/` redirect. Its URL shows "<Title> is off for you" with a link to the manager, not the app.
   - An id with no entry is on. The row with `app.shell: ["extensions"]` in the host document is never hidden, and only that app gets `useAppShell().extensions`. The host serves `app.shell` only for an id that the manifest lets ask for it ([manifest.md](manifest.md)).
   - With no such row installed the choices hide nothing, because this shell would have no way back.
 - Each app gets its own document through `useAppPreferences()` (`packages/shell-core/src/host/preference-ports.ts`).
@@ -207,7 +207,7 @@ primary extension. That extension overrides the default place of an app: its pag
 The dashboard shell reads no primary: `/` opens the first app as before, and the cloud host never
 names a primary for it.
 
-An app that leaves the list while its page is open shows "<Title> was removed". Nav icons are a fixed
+An app that leaves the list while its page is open shows "<Title> is no longer on this host" and the other apps. Nav icons are a fixed
 set of lucide names (`src/route/app-icon.tsx`; all of lucide would be 800 KB or 4700 chunk files); a
 name outside it shows `box`.
 

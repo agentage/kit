@@ -145,6 +145,9 @@ describe('/shell/session (S1.2.1 row 7, K9): the user the children run as', () =
     );
     const html = await res.text();
     expect(html).toContain('<code>agentage setup</code>');
+    expect(html.match(/<h1>/g)).toHaveLength(1);
+    expect(html).toContain('<h1>Sign in from a terminal</h1>');
+    expect(html).toContain('href="/">Back to the dashboard</a>');
     expect(html).not.toContain('<script');
     const query = await fetch(at('/shell/sign-in?next=https://evil.test'));
     expect(await query.text(), 'a query changes nothing').toBe(html);

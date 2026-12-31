@@ -240,7 +240,7 @@ describe('the primary row (D5)', () => {
 
   it('a name the host keeps is not a page of the primary', async () => {
     await start('/health', primaryDoc('a', 'a', 'b'));
-    expect(document.querySelector('[data-page="not-found"]')).not.toBeNull();
+    expect(document.querySelector('[data-page="not-found"] a[href="/"]')).not.toBeNull();
   });
 
   it('the site name link is / while the primary row is open', async () => {
@@ -325,6 +325,8 @@ describe('page states', () => {
     await act(async () => host.emit('extensions', { op: 'remove', id: 'b' }));
     await flush();
     expect(document.querySelector('[data-page="removed"]')?.textContent).toContain('B was removed');
+    act(() => document.querySelector<HTMLElement>('[data-page="removed"] a[href="/"]')?.click());
+    expect(location.pathname).toBe('/a');
   });
 });
 

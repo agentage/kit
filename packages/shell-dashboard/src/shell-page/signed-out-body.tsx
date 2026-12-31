@@ -1,7 +1,16 @@
 import type { ProviderLink, SessionAccess } from '@agentage/shell-core';
-import { CircleAlert, Cloud, ExternalLink, LogIn, Mail, Monitor, RefreshCw } from 'lucide-react';
+import {
+  CircleAlert,
+  Cloud,
+  ExternalLink,
+  House,
+  LogIn,
+  Mail,
+  Monitor,
+  RefreshCw,
+} from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { HOST_LABEL, pickHost } from '../frame/host-state.js';
+import { HOST_LABEL, kindHere, pickHost } from '../frame/host-state.js';
 import { DesktopWaiting } from './desktop-waiting.js';
 import { ActionButton, ActionLink, CommandLine, OutLink, PageText } from './page-parts.js';
 import { PROVIDER } from './provider-marks.js';
@@ -24,8 +33,25 @@ const Terms = ({ site }: { site: string }) => (
   </p>
 );
 
+const OtherHost = ({ local }: { local: boolean }) => {
+  const other = local ? 'cloud' : 'local';
+  return (
+    <ActionButton
+      icon={local ? <Cloud {...I} /> : <Monitor {...I} />}
+      onClick={() => pickHost(other)}
+    >
+      Use {HOST_LABEL[other]} in this window
+    </ActionButton>
+  );
+};
+
 // The session read failed, or the host sent no link the shell may follow.
-const Failed = ({ failed, local }: { failed: boolean; local: boolean }) => (
+const Failed = ({
+  failed,
+  local,
+  desktop,
+  site,
+}: Pick<Props, 'desktop' | 'site'> & { failed: boolean; local: boolean }) => (
   <>
     <PageText as="h1" title={failed ? 'This host does not answer' : 'You cannot sign in here now'}>
       {failed
@@ -40,9 +66,18 @@ const Failed = ({ failed, local }: { failed: boolean; local: boolean }) => (
         {!failed && local && ` Run ${SETUP} in a terminal.`}
       </span>
     </div>
-    <ActionButton main icon={<RefreshCw {...I} />} onClick={() => location.reload()}>
-      Try again
-    </ActionButton>
+    <div className="so-actions">
+      <ActionButton main icon={<RefreshCw {...I} />} onClick={() => location.reload()}>
+        Try again
+      </ActionButton>
+      {desktop ? (
+        <OtherHost local={local} />
+      ) : (
+        <ActionLink href={site} icon={<House {...I} />}>
+          Go to {new URL(site).host}
+        </ActionLink>
+      )}
+    </div>
   </>
 );
 
@@ -73,9 +108,7 @@ const DesktopCloud = ({ signIn, site }: DesktopProps) => (
       <ActionLink main data-sign-in href={signIn} icon={<LogIn {...I} />}>
         Sign in
       </ActionLink>
-      <ActionButton icon={<Monitor {...I} />} onClick={() => pickHost('local')}>
-        Use {HOST_LABEL.local} in this window
-      </ActionButton>
+      <OtherHost local={false} />
     </div>
     <Terms site={site} />
   </>
@@ -101,9 +134,7 @@ const DesktopLocal = ({ signIn, site }: DesktopProps) => {
         >
           Sign in with your browser
         </ActionLink>
-        <ActionButton icon={<Cloud {...I} />} onClick={() => pickHost('cloud')}>
-          Use {HOST_LABEL.cloud} in this window
-        </ActionButton>
+        <OtherHost local />
       </div>
       <Terms site={site} />
     </>
@@ -149,9 +180,9 @@ const CloudPage = ({
 // The one way in that fits this host and this window.
 export const SignedOutBody = ({ access, desktop, site }: Props) => {
   const { signIn, providers } = access;
-  const local = access.kind === 'local';
+  const local = (access.kind ?? kindHere()) === 'local';
   const failed = !access.session?.host;
-  if (failed || !signIn) return <Failed failed={failed} local={local} />;
+  if (failed || !signIn) return <Failed {...{ failed, local, desktop, site }} />;
   if (local && desktop) return <DesktopLocal signIn={signIn} site={site} />;
   if (local) return <Terminal />;
   if (desktop) return <DesktopCloud signIn={signIn} site={site} />;

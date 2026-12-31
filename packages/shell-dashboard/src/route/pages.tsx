@@ -1,5 +1,5 @@
 import { navigate, plainClick } from '@agentage/shell-core';
-import { BookOpen, ChevronRight, RefreshCw } from 'lucide-react';
+import { BookOpen, ChevronRight, House, RefreshCw } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 import { DOCS } from '../frame/links.js';
 import { ActionButton, ActionLink, CommandLine, PageText } from '../shell-page/page-parts.js';
@@ -35,6 +35,15 @@ const Page = ({
   </div>
 );
 
+// Always there: the start page opens the first app, or the welcome page.
+const ToStart = ({ main }: { main?: boolean }) => (
+  <ActionLink main={main} href="/" onClick={(e) => go(e, '/')} icon={<House {...I} />}>
+    Go to the start page
+  </ActionLink>
+);
+
+const Row = ({ children }: { children: ReactNode }) => <div className="sp-row">{children}</div>;
+
 // The apps of the user, as a way on from a page with no app.
 const AppList = ({ apps }: { apps: AppExtension[] }) =>
   apps.length > 0 && (
@@ -59,7 +68,7 @@ export const NoExtensions = () => (
     text="Extensions add the apps that you use here. Run this command on the host, then reload this page."
   >
     <CommandLine command={FIRST_INSTALL} />
-    <div className="sp-row">
+    <Row>
       <ActionButton main icon={<RefreshCw {...I} />} onClick={() => location.reload()}>
         Reload
       </ActionButton>
@@ -68,7 +77,18 @@ export const NoExtensions = () => (
           Build your own<span className="sr-only">, opens in a new window</span>
         </span>
       </ActionLink>
-    </div>
+    </Row>
+  </Page>
+);
+
+// The host document, the session or the preferences do not come.
+export const NoAnswer = () => (
+  <Page name="no-answer" title="This host does not answer" text="We could not read your apps.">
+    <Row>
+      <ActionButton main icon={<RefreshCw {...I} />} onClick={() => location.reload()}>
+        Try again
+      </ActionButton>
+    </Row>
   </Page>
 );
 
@@ -84,6 +104,9 @@ export const NotFound = ({ path, apps }: { path: string; apps: AppExtension[] })
     }
   >
     <AppList apps={apps} />
+    <Row>
+      <ToStart main={!apps.length} />
+    </Row>
   </Page>
 );
 
@@ -102,6 +125,9 @@ export const Removed = ({ title, apps, manager }: Gone & { apps: AppExtension[] 
     }`}
   >
     <AppList apps={apps} />
+    <Row>
+      <ToStart main={!apps.length} />
+    </Row>
   </Page>
 );
 
@@ -112,8 +138,8 @@ export const SwitchedOff = ({ title, manager }: Gone) => (
     title={`${title} is off for you`}
     text="You switched it off, so it is not in your list. Turn it on again to open this page."
   >
-    {manager && (
-      <div className="sp-row">
+    <Row>
+      {manager && (
         <ActionLink
           main
           href={`/${manager.id}`}
@@ -122,7 +148,8 @@ export const SwitchedOff = ({ title, manager }: Gone) => (
         >
           Turn it on in {manager.app.title}
         </ActionLink>
-      </div>
-    )}
+      )}
+      <ToStart main={!manager} />
+    </Row>
   </Page>
 );

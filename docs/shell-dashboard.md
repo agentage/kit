@@ -82,7 +82,8 @@ view at the top right.
 - `/` opens the app with the lowest `order` (pinned or not) with the path replaced, so Back works.
   With no app row, `main` shows the welcome page: the install command of the first extension
   (`agentage extension install market`) with a copy button, "Reload", and the docs link. A path that no
-  installed app answers is "Not found", with the list of the user's apps. The
+  installed app answers is "Not found", with the list of the user's apps. Not found, a removed app and a switched-off app
+  always have "Go to the start page" (`/`). A host that gives no apps for 8 seconds shows "Try again". The
   shell does not check access: a first row the user may not use shows its own app error card.
 - Signed out: the sign-in page takes the whole window, with no frame around it. Its root has
   `data-page="sign-in"` and its main link has `data-sign-in`. It follows `/shell/session`:
@@ -94,7 +95,10 @@ view at the top right.
   - the desktop window after a click on that link: a waiting page until the session has a user, or for
     5 minutes. A desktop of version 0.2.3 or newer gets two links there, `/shell/sign-in?do=again`
     and `/shell/sign-in?do=cancel`; an older one gets "Back", which only changes the page.
-  - no answer, or no `signIn`: an alert and "Try again".
+  - no answer, or no `signIn`: an alert and "Try again", with a link to the main site in a browser, or
+    a button that changes the host on the desktop. With no session, the address of the page tells the
+    kind of the host: loopback is the daemon.
+  - On a cloud host in a browser the mark links to the main site.
   - The Memory picture shows from 900 px, only when the host lists the extension `memory`.
 - The shell keeps `signIn` only when it is an `https:` URL or a same-origin path (`/...`, never `//`
   or `/\`); on a loopback http page it also takes `http:`. Any other value is the same as no

@@ -13,7 +13,7 @@ import { Help } from '../frame/center-header.js';
 import { FrameDialogs, KEYS, PALETTE, useFramePopups } from '../frame/dialogs.js';
 import type { Command, ShellExtras } from '../frame/frame.types.js';
 import { HostSelect } from '../frame/host-select.js';
-import { HOST_LABEL, initHost } from '../frame/host-state.js';
+import { HOST_LABEL, initHost, kindHere } from '../frame/host-state.js';
 import { HostTitle, hostTitleOf } from '../frame/host-title.js';
 import { DOCS } from '../frame/links.js';
 import { Logo, LogoShape } from '../frame/logo.js';
@@ -52,11 +52,25 @@ const Head = ({
   discovery,
   desktop,
 }: Pick<Props, 'access' | 'discovery'> & { desktop: boolean }) => {
-  const title = access.kind === 'local' ? HOST_LABEL.local : hostTitleOf(discovery);
-  return (
-    <header className="so-head">
+  const local = (access.kind ?? kindHere()) === 'local';
+  const title = local ? HOST_LABEL.local : hostTitleOf(discovery);
+  const brand = (
+    <>
       <Logo />
       <span className="so-name">agentage</span>
+    </>
+  );
+  return (
+    <header className="so-head">
+      {/* A link to the site would leave the desktop window. */}
+      {desktop || local ? (
+        <span className="so-brand">{brand}</span>
+      ) : (
+        <a className="so-brand" href={siteOf(discovery)}>
+          {brand}
+          <span className="sr-only">, main site</span>
+        </a>
+      )}
       {desktop ? <HostSelect icon /> : title && <HostTitle name={{ title }} />}
     </header>
   );

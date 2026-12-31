@@ -754,3 +754,8 @@ dd {
   color: var(--color-destructive);
   margin: 20px 28px;
 }
+.card-retry {
+  margin-left: 6px;
+  text-decoration: underline;
+  cursor: pointer;
+}

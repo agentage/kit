@@ -31,6 +31,9 @@ interface Props {
 export const ErrorCard = ({ title, message }: { title: string; message: string }) => (
   <div role="alert" className="card-err" data-error-card={title}>
     <strong>{title} failed.</strong> {message}
+    <button type="button" className="card-retry" onClick={() => location.reload()}>
+      Reload
+    </button>
   </div>
 );
 

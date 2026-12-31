@@ -110,31 +110,43 @@ describe('the shell with no extension', () => {
 describe('the shell signed out', () => {
   const OUT: Session = { user: null, host: { kind: 'local' }, signIn: '/shell/sign-in' };
 
-  it('shows the sign-in page with the safe link, focus on it, no apps', async () => {
-    await start(DOC, OUT, '/probe');
-    const link = page('sign-in')?.querySelector('a');
-    expect(link?.getAttribute('href')).toBe('/shell/sign-in');
-    expect(document.activeElement).toBe(link);
-    expect(page('sign-in')?.textContent).toContain(`Local host, ${location.origin}`);
-    expect(document.querySelector('[data-app="probe"]')).toBeNull();
-    expect(rowLabels()).toEqual(['Search']);
-    expect(document.querySelector('[data-shell-area="apps"]')).toBeNull();
+  const link = () => page('sign-in')?.querySelector('a[data-sign-in]') ?? null;
+
+  it('shows the sign-in page in place of the frame, focus on its main', async () => {
+    const signIn = 'https://auth.agentage.io/sign-in';
+    await start(DOC, { ...OUT, host: { kind: 'cloud' }, signIn }, '/probe');
+    expect(link()?.getAttribute('href')).toBe(signIn);
+    expect(document.activeElement).toBe(document.querySelector('#main'));
+    expect(document.title).toBe('Sign in - agentage');
+    for (const part of ['[data-app="probe"]', 'nav.side', '[data-region]', 'aside'])
+      expect(document.querySelector(part), part).toBeNull();
     expect(document.querySelectorAll('h1')).toHaveLength(1);
-    expect(document.querySelector('aside')).toBeNull();
+    expect(document.querySelector('.desk-reserve')).not.toBeNull();
+    expect(document.querySelector('a.skip')?.getAttribute('href')).toBe('#main');
+  });
+
+  it('shows the Memory picture only when the host lists memory', async () => {
+    const memory = { ...DOC.extensions[0]!, id: 'memory' };
+    await start({ ...DOC, extensions: [memory] }, OUT);
+    expect(document.querySelector('.so-picture h2')?.textContent).toContain('Owned by you.');
+    act(() => root?.unmount());
+    document.body.innerHTML = '';
+    await start(DOC, OUT);
+    expect(document.querySelector('.so-picture')).toBeNull();
   });
 
   it('a signIn link that fails safeSignIn gives an error and no sign-in button', async () => {
     await start(DOC, { ...OUT, signIn: 'javascript:alert(1)' });
-    expect(page('sign-in')?.querySelector('a')).toBeNull();
+    expect(link()).toBeNull();
     expect(page('sign-in')?.querySelector('[role="alert"]')?.textContent).toContain('no sign-in');
   });
 
   it('a session that cannot be read: an error line and Try again', async () => {
     await start(DOC, null);
     expect(page('sign-in')?.querySelector('[role="alert"]')?.textContent).toContain(
-      'could not be read'
+      'sent no session'
     );
-    expect(page('sign-in')?.querySelector('a')).toBeNull();
+    expect(link()).toBeNull();
     expect(page('sign-in')?.textContent).toContain('Try again');
   });
 

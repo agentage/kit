@@ -2,7 +2,6 @@ import { LogOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Account } from './frame.types.js';
 import { Menu, MenuItem } from './menu.js';
-import { SignInLink } from './sign-in-link.js';
 
 const SIGNED_OUT = 'Not signed in, run agentage setup';
 
@@ -45,8 +44,6 @@ const Head = ({ account }: { account: Account }): ReactNode => (
 // The account of the left foot: who (outside the menu role) and Sign out; with no sign-out, plain text.
 export const AccountPopover = (p: AccountPopoverProps) => {
   const { account } = p;
-  if (!account.label && account.signIn)
-    return <SignInLink href={account.signIn} version={p.version} />;
   if (!account.onSignOut)
     return (
       <div className={account.pending ? 'acct pending' : 'acct'}>

@@ -1,65 +1,158 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-// A cloud host signed out: the account region is a Sign in link in the same box (owner 2026-11-17, S4 A4).
-const account = (page: Page) => page.locator('[data-region="account"]');
+// Signed out, the sign-in page takes the window in place of the frame.
+const signIn = (page: Page) => page.locator('[data-page="sign-in"]');
+const link = (page: Page) => signIn(page).locator('a[data-sign-in]');
 const lab = (page: Page, op: string) => page.request.post(`/__lab/session/${op}`);
-const box = async (page: Page) => account(page).locator('.acct').boundingBox();
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const axe = async (page: Page) =>
+  (await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map((v) => v.id);
+
+const AUTH = 'https://auth.example.test';
+const PROVIDERS = ['github', 'google', 'microsoft'].map((id) => ({
+  id,
+  href: `${AUTH}/sign-in/social?provider=${id}`,
+}));
+// A cloud host as the router gives it: the lab document has no Memory and is local.
+const cloudHost = async (page: Page, session: object = {}) => {
+  const memory = { id: 'memory', version: '1.0.0', app: { title: 'Memory', entry: '/m.js' } };
+  await page.route('**/.well-known/agentage-host.json', (r) =>
+    r.fulfill({ json: { host: 'platform', extensions: [memory] } })
+  );
+  const json = { user: null, host: { kind: 'cloud' }, signIn: `${AUTH}/sign-in`, ...session };
+  await page.route('**/shell/session', (r) => r.fulfill({ json }));
+};
 
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1280, height: 800 } });
 test.afterEach(async ({ page }) => void (await lab(page, 'in')));
 
-test('signed out on a cloud host: a Sign in link, the same box, 0 axe violations', async ({
-  page,
-}) => {
+test('a sign-out elsewhere replaces the frame with the sign-in page', async ({ page }) => {
   await page.goto('/');
-  await expect(account(page)).toContainText('Alex Doe');
-  const signedIn = await box(page);
+  await expect(page.locator('[data-region="account"]')).toContainText('Alex Doe');
   await lab(page, 'out');
-  const link = account(page).getByRole('link', { name: 'Sign in' });
-  await expect(link).toHaveAttribute('href', '/__sign-in?next=%2F');
-  await expect(account(page)).not.toContainText('agentage setup');
-  expect(await box(page), 'no layout shift').toEqual(signedIn);
-  const axe = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  await expect(link(page)).toHaveAttribute('href', '/__sign-in?next=%2F');
+  await expect(page.locator('[data-region="account"]')).toHaveCount(0);
+  await expect(page.getByText('Alex Doe')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
 });
 
-test('the mobile header: the avatar is the Sign in link', async ({ page }) => {
-  await page.setViewportSize({ width: 400, height: 800 });
+for (const width of [1280, 390]) {
+  test(`${width}: a cloud host with providers`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await cloudHost(page, { providers: PROVIDERS });
+    await page.goto('/');
+    for (const { id, href } of PROVIDERS)
+      await expect(signIn(page).getByRole('link', { name: `with ${id}` })).toHaveAttribute(
+        'href',
+        href
+      );
+    await expect(link(page)).toHaveText('Continue with email');
+    await expect(page.locator('.so-picture')).toBeVisible({ visible: width >= 900 });
+    const wide = await page.locator('.so').evaluate((e) => e.scrollWidth > e.clientWidth);
+    expect(wide, 'no sideways scroll').toBe(false);
+    expect(await axe(page)).toEqual([]);
+  });
+}
+
+test('a short window scrolls to the end of the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 420 });
+  await cloudHost(page, { providers: PROVIDERS });
   await page.goto('/');
-  await lab(page, 'out');
-  await expect(page.locator('.mh').getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await page.getByRole('link', { name: 'Documentation' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('link', { name: 'Documentation' })).toBeInViewport();
 });
 
-test('signed out on the daemon: the same Sign in link and box as on a cloud host', async ({
+test('a late host document does not move the page', async ({ page }) => {
+  await cloudHost(page);
+  let send = () => {};
+  const held = new Promise<void>((done) => (send = done));
+  await page.route('**/.well-known/agentage-host.json', async (r) => (await held, r.fallback()));
+  await page.goto('/');
+  await expect(link(page)).toHaveText('Continue');
+  const document = page.waitForResponse('**/.well-known/agentage-host.json');
+  send();
+  await document;
+  await expect(signIn(page).locator('.htitle')).toHaveText('Platform');
+  await expect(page.locator('.so-picture')).toHaveCount(0);
+});
+
+test('the size of the page does not follow the root font', async ({ page }) => {
+  await cloudHost(page, { providers: PROVIDERS });
+  await page.goto('/');
+  const boxes = () =>
+    page.locator('.so :is(h1, .sp-btn, .so-head, .so-foot)').evaluateAll((all) =>
+      all.map((e) => {
+        const { x, y, width, height } = e.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round);
+      })
+    );
+  await expect(link(page)).toBeVisible();
+  const before = await boxes();
+  await page.evaluate(() => document.documentElement.style.setProperty('font-size', '20px'));
+  expect(await boxes()).toEqual(before);
+});
+
+test('the daemon in a browser: the command, no link; an older daemon keeps the hint', async ({
   page,
 }) => {
-  await page.goto('/');
-  await lab(page, 'out');
-  const link = account(page).getByRole('link', { name: 'Sign in' });
-  await expect(link).toHaveAttribute('href', '/__sign-in?next=%2F');
-  const cloud = { box: await box(page), cls: await link.getAttribute('class') };
-  expect(cloud.box).not.toBeNull();
   await lab(page, 'local');
-  await expect(link).toHaveAttribute('href', '/shell/sign-in');
-  expect(await link.getAttribute('class')).toBe(cloud.cls);
-  expect(await box(page)).toEqual(cloud.box);
+  await page.goto('/');
+  await expect(signIn(page)).toContainText('agentage setup');
+  await expect(link(page)).toHaveCount(0);
+  await lab(page, 'bare');
+  await expect(signIn(page).getByRole('alert')).toContainText('agentage setup');
+  await expect(link(page)).toHaveCount(0);
 });
 
-test('an older daemon (no signIn) keeps its hint', async ({ page }) => {
-  await page.goto('/');
-  await lab(page, 'bare');
-  await expect(account(page).getByRole('link')).toHaveCount(0);
-  await expect(account(page)).toContainText('agentage setup');
+for (const width of [1280, 700]) {
+  test(`${width}: the desktop window keeps the room of its buttons`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await lab(page, 'local');
+    await page.goto('/?desktop=1');
+    await expect(link(page)).toHaveAttribute('href', '/shell/sign-in');
+    const top = width < 760 ? 41 : 0;
+    const under = await page.locator('button, a, h1').evaluateAll(
+      (all, y) =>
+        all
+          .map((e) => ({ text: e.textContent, r: e.getBoundingClientRect() }))
+          .filter(({ r }) => r.width > 1 && r.right > innerWidth - 110)
+          .filter(({ r }) => r.top < y + 40 && r.bottom > y)
+          .map(({ text }) => text),
+      top
+    );
+    expect(under).toEqual([]);
+    await signIn(page).getByRole('button', { name: 'Settings' }).click();
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await signIn(page).getByRole('button', { name: 'Help' }).click();
+    await expect(page.getByRole('menuitem').first()).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    expect(await axe(page)).toEqual([]);
+  });
+}
+
+test('the desktop on a cloud host: Sign in in the window, no provider link', async ({ page }) => {
+  await cloudHost(page, { providers: PROVIDERS });
+  await page.goto('/?desktop=1');
+  await expect(link(page)).toHaveText('Sign in');
+  await expect(signIn(page).getByRole('link', { name: 'Continue with' })).toHaveCount(0);
+  await expect(signIn(page).getByRole('button', { name: 'Use this computer' })).toBeVisible();
 });
 
 test('a signIn that is not https or a same-origin path gives no link', async ({ page }) => {
-  await page.goto('/');
-  await expect(account(page)).toContainText('Alex Doe');
   await lab(page, 'hostile');
-  await expect(account(page)).toContainText('agentage setup');
-  await expect(account(page).getByRole('link')).toHaveCount(0);
+  await page.goto('/');
+  await expect(signIn(page).getByRole('alert')).toContainText('sent no sign-in link');
+  await expect(link(page)).toHaveCount(0);
+});
+
+test('a session read that fails: an alert and Try again', async ({ page }) => {
+  await page.route('**/shell/session', (r) => r.fulfill({ status: 503 }));
+  await page.goto('/');
+  await expect(signIn(page).getByRole('alert')).toContainText('sent no session');
+  await page.unroute('**/shell/session');
+  await signIn(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('[data-region="account"]')).toContainText('Alex Doe');
 });

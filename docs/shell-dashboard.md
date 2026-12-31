@@ -84,11 +84,16 @@ view at the top right.
   (`agentage extension install market`) with a copy button, and the docs link. A path that no
   installed app answers is "Not found". The
   shell does not check access: a first row the user may not use shows its own app error card.
-- Signed out: when `/shell/session` has `signIn` (a cloud app host: its auth page; the
-  daemon: `/shell/sign-in`), the account region is a "Sign in" link
-  to it, in the same box as the account menu (no layout shift; on a phone, the avatar). With no
-  `signIn` (a daemon before kit 0.18.9), it keeps "Not signed in, run agentage setup". The
-  shell keeps `signIn` only when it is an `https:` URL or a same-origin path (`/...`, never `//`
+- Signed out: the sign-in page takes the whole window, with no frame around it. Its root has
+  `data-page="sign-in"` and its main link has `data-sign-in`. It follows `/shell/session`:
+  - a cloud host: one link per row of `providers`, then "Continue with email" to `signIn` (the auth
+    page of the host). With no `providers`: one "Continue" link to `signIn`.
+  - the daemon in a browser: the command `agentage setup` with a copy button.
+  - the desktop window: one link to `signIn` (the daemon: `/shell/sign-in`), a button that changes
+    the host, and the host select. It shows no provider links, because they would leave the window.
+  - no answer, or no `signIn`: an alert and "Try again".
+  - The Memory picture shows from 900 px, only when the host lists the extension `memory`.
+- The shell keeps `signIn` only when it is an `https:` URL or a same-origin path (`/...`, never `//`
   or `/\`); on a loopback http page it also takes `http:`. Any other value is the same as no
   `signIn`.
   When the link has an auth `next` on this origin, the shell sets it to the open page, so the
@@ -97,7 +102,7 @@ view at the top right.
   a row with a known id and a link that passes the rule above, and sets its `redirect` in the same way.
 - Sign out: when `/shell/session` names a user and has `signOut` (a cloud app host; the router
   sends `/shell/sign-out`), the account menu has a "Sign out" item. It sends `POST <signOut>`
-  (same-origin, no body) and then reads the session again, so the Sign in link shows with no reload.
+  (same-origin, no body) and then reads the session again, so the sign-in page shows with no reload.
   The shell keeps `signOut` only as a same-origin path. The daemon sends none, so the account is
   plain text there (name and shell version), not a menu.
 

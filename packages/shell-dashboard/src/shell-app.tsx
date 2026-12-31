@@ -30,7 +30,7 @@ import { Toasts } from './notices/notice-list.js';
 import { pageItems } from './route/page-items.js';
 import { appRows, navRowsOf } from './route/nav-rows.js';
 import { NoExtensions, NotFound, Removed, SwitchedOff } from './route/pages.js';
-import { SignInScreen } from './frame/sign-in-screen.js';
+import { SignedOutPage } from './shell-page/signed-out-page.js';
 import { hostNameOf } from './frame/host-title.js';
 import { useAppOrder } from './route/use-app-order.js';
 
@@ -59,7 +59,7 @@ export const ShellApp = ({
   const row = rows.find((r) => r.id === route.id);
   const own = useAppBars(bars, row?.id ?? '');
   const signed = useSessionAccess(deps, session, reloadSession);
-  const { label, signIn, signOut: out } = signed;
+  const { label, signOut: out } = signed;
   const bottom = useSyncExternalStore(regions.subscribe, () => regions.info('bottom'));
   // The rows the user did not switch off; until the one read settles, no row and no app shows.
   const prefStore = useShellPreferences(deps, signed);
@@ -87,23 +87,11 @@ export const ShellApp = ({
   const removed = !row && discovery && seen[route.id];
   const welcome = !route.id && !!discovery && !rows.length;
   const title =
-    access === 'out'
-      ? 'Sign in'
-      : (row?.app.title ??
-        (route.id ? (removed ? removed : 'Not found') : welcome ? 'Welcome' : 'Home'));
+    row?.app.title ?? (route.id ? (removed ? removed : 'Not found') : welcome ? 'Welcome' : 'Home');
   let page = null;
   // `/` opens the first row (lowest order) at once; a row the user may not use answers inside its own app.
   // The app waits for the session: its adapter follows the host kind.
-  if (access === 'out')
-    page = (
-      <SignInScreen
-        href={signIn}
-        kind={signed.kind}
-        failed={!session?.host}
-        origin={location.origin}
-      />
-    );
-  else if (row && (held || off))
+  if (row && (held || off))
     page = held ? null : <SwitchedOff title={row.app.title} manager={manager} />;
   else if (row && session)
     page = (
@@ -126,14 +114,18 @@ export const ShellApp = ({
   else if (route.id) page = <NotFound path={location.pathname} />;
   else page = rows.length ? null : <NoExtensions />;
 
+  if (access === 'out')
+    return (
+      <Toasts notices={notices}>
+        <SignedOutPage {...{ access: signed, discovery, version, view, regions, extras }} />
+      </Toasts>
+    );
   return (
     <Toasts notices={notices}>
       <Frame
         access={access === 'in' && held ? 'pending' : access}
-        bare={access === 'out' || welcome}
-        shellPage={
-          access === 'out' ? 'sign in' : access === 'in' && welcome ? 'welcome' : undefined
-        }
+        bare={welcome}
+        shellPage={access === 'in' && welcome ? 'welcome' : undefined}
         rows={
           access === 'in' && !held
             ? navRowsOf(shown, { id: route.id, page: route.page, pages: own.pages }, extras?.states)
@@ -144,7 +136,6 @@ export const ShellApp = ({
           label,
           initials: initials(label),
           pending: !session,
-          ...(signIn && { signIn }),
           ...(out && { onSignOut: () => void signed.auth.signOut() }),
         }}
         apps={rows.map((r) => ({ id: r.id, version: r.version }))}

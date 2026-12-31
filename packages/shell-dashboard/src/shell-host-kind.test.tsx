@@ -55,9 +55,7 @@ describe('the app adapter follows the session host kind', () => {
   it('a failed session read is the sign-in page with an error, not a local adapter', async () => {
     await start(null);
     expect(main().querySelector('[data-app="probe"]')).toBeNull();
-    expect(main().querySelector('[role="alert"]')?.textContent).toContain(
-      'The session could not be read'
-    );
+    expect(main().querySelector('[role="alert"]')?.textContent).toContain('sent no session');
   });
 
   it('two failed first reads then a good one: the app mounts, no card', async () => {

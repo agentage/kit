@@ -1,0 +1,192 @@
+/* The page of a signed-out person (src/shell-page/signed-out-page.tsx); sizes in px, unlayered. */
+.so {
+  position: relative;
+  height: 100%;
+  display: flex;
+  overflow: hidden auto;
+  background: var(--window-bg);
+}
+.so-column {
+  position: relative;
+  flex: 1 0 min(380px, 100%);
+  min-width: 0;
+  min-height: 100%;
+  height: max-content;
+  padding: 24px clamp(20px, 3vw, 32px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+}
+.so-column main {
+  flex: none;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  outline: none;
+}
+.so-column main:has(.so-alert, .sp-cmd) {
+  gap: 24px;
+}
+.so .sp-text h1 {
+  font-size: 34px;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+.so-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+.so-head .logo {
+  width: 24px;
+  height: 24px;
+}
+.so-name {
+  font-size: 15px;
+  font-weight: var(--weight-strong);
+}
+.so-head .htitle {
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--sp-line);
+  border-radius: 6px;
+  background: none;
+  font-size: 12px;
+  font-weight: var(--weight-normal);
+}
+.so-head .hostbtn {
+  gap: 6px;
+  padding: 0 8px;
+  border-color: var(--sp-line);
+  font-size: 13px;
+}
+.so-actions,
+.so-ways {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.so-ways {
+  gap: 16px;
+}
+.so-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sp-note);
+}
+.so-or::before,
+.so-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.so-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sp-note);
+}
+.so-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--sp-line);
+  border-radius: 8px;
+  background: var(--color-card);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.so-alert span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.so-alert .i {
+  width: 18px;
+  height: 18px;
+  margin-top: 1.5px;
+  color: var(--color-destructive);
+}
+.so :is(.so-note, .so-foot) a {
+  color: var(--sp-text);
+}
+.so-note a {
+  text-decoration: underline;
+}
+.so :is(.so-note, .so-foot) a:hover {
+  color: var(--color-foreground);
+}
+.so-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sp-note);
+}
+.so-version {
+  margin-left: auto;
+}
+/* The Help menu sits at the bottom edge of the window, so it opens up. */
+.so-foot .mwrap > .pop {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+/* The big mark behind the one-column page. */
+.so-shape {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+.so-shape svg {
+  position: absolute;
+  right: -16%;
+  bottom: -36%;
+  width: min(760px, 120%);
+  fill: var(--color-card);
+}
+@media (max-width: 759px) {
+  .so-shape svg {
+    right: -34%;
+    bottom: -46%;
+    width: 440px;
+  }
+  .so-word {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .so[data-picture] .so-shape {
+    display: none;
+  }
+}
+
+/* desktop: the top of the window moves it; the window buttons keep their room (one row lower on a phone width). */
+:root.desktop .so-drag {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 56px;
+  -webkit-app-region: drag;
+}
+:root.desktop .so ~ .winbox {
+  position: fixed;
+  top: 0;
+  right: calc(var(--gap) + 1px);
+  height: calc(var(--reserve-h) / var(--z));
+  pointer-events: none;
+}
+@media (max-width: 759px) {
+  :root.desktop .so ~ .winbox {
+    top: calc(41px / var(--z));
+  }
+}

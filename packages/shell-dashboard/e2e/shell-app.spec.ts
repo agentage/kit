@@ -47,7 +47,7 @@ test('a throwing app is a card in main; the nav still works; back and forward', 
 test('an unknown page is "not found" inside the frame (404)', async ({ page }) => {
   const res = await page.goto('/nope/x');
   expect(res?.status()).toBe(404);
-  await expect(main(page)).toContainText('Not found');
+  await expect(main(page)).toContainText('Nothing is at this address');
   await expect(page.locator('#nav')).toBeVisible();
 });
 
@@ -65,6 +65,17 @@ test('a new build of the open app is live with no reload and keeps state(key)', 
   expect(await page.evaluate('window.__mark')).toBe(1);
 });
 
+test('an unknown address lists the apps; a click opens one with no reload', async ({ page }) => {
+  await page.goto('/reports/2026');
+  const gone = page.locator('[data-page="not-found"]');
+  await expect(gone).toContainText('/reports/2026');
+  await page.evaluate(() => Object.assign(window, { samePage: true }));
+  await gone.getByRole('link', { name: 'Fixture' }).click();
+  await expect(page).toHaveURL(/\/fixture$/);
+  await expect(page.locator('[data-app="fixture"]')).toBeVisible();
+  expect(await page.evaluate(() => 'samePage' in window), 'no page reload').toBe(true);
+});
+
 test('remove takes the row away; the open page says it was removed; add brings it back', async ({
   page,
 }) => {
@@ -72,7 +83,7 @@ test('remove takes the row away; the open page says it was removed; add brings i
   await expect(main(page).getByRole('heading', { name: 'Fixture' })).toBeVisible();
   await page.evaluate('window.__mark = 1');
   await lab(page, 'remove/fixture');
-  await expect(main(page)).toContainText('Fixture was removed');
+  await expect(main(page)).toContainText('Fixture is no longer on this host');
   await expect(page.getByRole('link', { name: 'Fixture' })).toHaveCount(0);
   await lab(page, 'add/fixture');
   await expect(page.getByRole('link', { name: 'Fixture' })).toBeVisible();

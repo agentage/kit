@@ -54,12 +54,12 @@ afterEach(() => {
 describe('the shell with no extension', () => {
   it('shows the welcome page, an empty Apps line and no title select', async () => {
     await start(EMPTY, IN);
-    expect(page('welcome')?.textContent).toContain('Welcome to agentage');
+    expect(page('welcome')?.textContent).toContain('Install your first extension');
     expect(page('welcome')?.querySelector('a')?.getAttribute('href')).toBe(
       'https://agentage.io/docs'
     );
     expect(document.querySelector('[data-shell-area="apps"]')?.textContent).toContain(
-      'No extensions installed'
+      'Your apps show here.'
     );
     const h1 = [...document.querySelectorAll('h1')];
     expect(h1.map((h) => [h.dataset.shellArea, h.textContent])).toEqual([['title', 'Welcome']]);
@@ -81,7 +81,7 @@ describe('the shell with no extension', () => {
     const copy = [...(page('welcome')?.querySelectorAll('button') ?? [])].map(
       (b) => b.getAttribute('aria-label') ?? b.textContent
     );
-    expect(copy.join()).toContain('Copy install command');
+    expect(copy.join()).toContain('Copy the command');
   });
 
   it.each(['/market', '/factory', '/inbox'])(

@@ -3,7 +3,7 @@ import { Kbd } from '@agentage/components/kbd';
 import { Search } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Logo } from './logo.js';
-import { plainClick } from './plain-click.js';
+import { plainClick } from '@agentage/shell-core';
 
 interface Props {
   title: string | null;

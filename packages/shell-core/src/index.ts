@@ -40,6 +40,7 @@ export {
   type Route,
   type RouteHost,
 } from './route/router.js';
+export { plainClick } from './route/plain-click.js';
 export { createPorts, type PortsFactory, initials } from './shell-ports.js';
 export { useHostFeeds } from './host/feeds.js';
 export { PROVIDER_IDS, type ProviderId, type ProviderLink } from './host/safe-providers.js';

@@ -68,11 +68,11 @@ describe('shell chrome', () => {
     expect(shell.el().querySelector<HTMLElement>('section.bottom')!.hidden).toBe(true);
   });
 
-  it('with no extension main is the components empty state', async () => {
+  it('with no extension main is the welcome page', async () => {
     shell.host.state.doc = { ...shell.host.state.doc, extensions: [] };
     await shell.start('/');
     expect(shell.el().querySelector('[data-page="welcome"]')?.textContent).toContain(
-      'No extensions are installed'
+      'Install your first extension'
     );
   });
 });

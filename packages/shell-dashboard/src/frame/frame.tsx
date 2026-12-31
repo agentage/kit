@@ -29,9 +29,9 @@ import { FIRST_SECTION } from '../settings/settings-sections.js';
 import { useRightPanel } from './use-right-panel.js';
 
 export interface FrameProps {
-  // Whether the session is read, has a user (`in`) or none (`out`): out shows only the shell's own parts.
+  // `pending` until the session is read.
   access?: 'pending' | 'in';
-  // The center header shows no lead (the welcome and sign-in pages).
+  // The center header shows no lead (the welcome page).
   bare?: boolean;
   // The name of a page the shell fills itself: the main box is then a shell area, not an app region.
   shellPage?: string;

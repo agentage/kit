@@ -89,3 +89,67 @@
   width: var(--icon);
   height: var(--icon);
 }
+
+/* A page the shell shows in `main`, in place of an app. */
+.sp-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  padding: 40px 24px 96px;
+}
+.sp-stack {
+  width: 100%;
+  max-width: 460px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.sp-text code {
+  font-size: 14px;
+  color: var(--color-foreground);
+}
+.sp-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sp-apps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.sp-apps li {
+  border-bottom: 1px solid var(--line);
+}
+.sp-apps a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 14px;
+  color: var(--color-foreground);
+  text-decoration: none;
+}
+.sp-apps a:hover {
+  background: var(--color-accent);
+}
+.sp-apps a:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+.sp-apps span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sp-apps svg {
+  color: var(--sp-note);
+}
+.sp-apps svg:first-child {
+  width: 18px;
+  height: 18px;
+}

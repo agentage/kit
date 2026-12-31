@@ -2,6 +2,7 @@ import { Kbd } from '@agentage/components/kbd';
 import { ArrowLeft, ArrowRight, PanelLeft, Search, Server, Settings } from 'lucide-react';
 import { type MouseEvent, type ReactNode } from 'react';
 import { AccountPopover, type AccountPopoverProps } from './account-popover.js';
+import { plainClick } from '@agentage/shell-core';
 import type { Platform, RegionName } from '@agentage/app';
 import { AppGroup } from './app-group.js';
 import { AppRow, useAppsOpen, type DragProps } from './app-rows.js';
@@ -66,8 +67,7 @@ export const LeftPanel = ({
 }: Props) => {
   const items = useAppsOpen();
   const go: Go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
-      return;
+    if (!plainClick(e)) return;
     e.preventDefault();
     state.setDrawer(false);
     on.onNavigate(href);

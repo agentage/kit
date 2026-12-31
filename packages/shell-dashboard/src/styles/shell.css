@@ -69,27 +69,8 @@
   .lead:empty {
     display: none;
   }
-  .empty-main {
-    flex: 1;
-    display: grid;
-    place-items: center;
-    padding: 24px;
-  }
   .chead[data-bare] .lead {
     display: none;
-  }
-  .empty-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-  }
-  .empty-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
   }
   .gempty {
     margin: 0 var(--row-mx);

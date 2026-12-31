@@ -87,7 +87,7 @@ describe('ShellApp', () => {
     );
     await start('/');
     expect(location.pathname).toBe('/');
-    expect(main().textContent).toContain('No extensions are installed');
+    expect(main().textContent).toContain('Install your first extension');
   });
 
   it('/ with a first row the user cannot use: the app card shows, the nav still works', async () => {
@@ -172,7 +172,7 @@ describe('ShellApp', () => {
     act(() => root?.unmount());
     document.body.innerHTML = '';
     await start('/nope/x');
-    expect(main().textContent).toContain('Not found');
+    expect(main().textContent).toContain('Nothing is at this address');
     expect(main().textContent).toContain('/nope/x');
   });
 
@@ -211,7 +211,7 @@ describe('ShellApp', () => {
     await act(async () => host.emit('extensions', { op: 'remove', id: 'fixture' }));
     await flush();
     expect([...el().querySelectorAll('a.row')].map((r) => r.textContent)).not.toContain('Fixture');
-    expect(main().textContent).toContain('Fixture was removed');
+    expect(main().textContent).toContain('Fixture is no longer on this host');
   });
 
   it('a session event reloads the user', async () => {

@@ -3,11 +3,12 @@ import type { HostKind } from '@agentage/app';
 const KEY = 'ag.demo.host';
 
 // The demo session's host kind: the host select stores it and loads the page again with it.
-export const demoHostKind = (): HostKind => {
+export const demoHostKind = (first: HostKind = 'local'): HostKind => {
   try {
-    return sessionStorage.getItem(KEY) === 'cloud' ? 'cloud' : 'local';
+    const kept = sessionStorage.getItem(KEY);
+    return kept === 'cloud' || kept === 'local' ? kept : first;
   } catch {
-    return 'local';
+    return first;
   }
 };
 

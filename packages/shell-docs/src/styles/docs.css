@@ -274,6 +274,11 @@ body {
 .approot {
   min-width: 0;
 }
+.card-retry {
+  margin-left: 6px;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .empty-main {
   display: grid;
   place-items: center;

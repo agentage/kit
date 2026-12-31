@@ -156,4 +156,10 @@ describe('the shell signed out', () => {
     expect(document.querySelector('#main')?.textContent).toBe('');
     expect(document.querySelector('nav.side')?.hasAttribute('data-pending')).toBe(true);
   });
+
+  it('on a cloud host in a browser the mark links to the main site', async () => {
+    const site = 'https://main.example';
+    await start({ ...DOC, site }, { ...OUT, host: { kind: 'cloud' }, signIn: '/in' });
+    expect(document.querySelector('.so-head a')?.getAttribute('href')).toBe(site);
+  });
 });

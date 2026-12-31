@@ -29,10 +29,11 @@ import type { ShellExtras } from './frame/frame.types.js';
 import { Toasts } from './notices/notice-list.js';
 import { pageItems } from './route/page-items.js';
 import { appRows, navRowsOf } from './route/nav-rows.js';
-import { NoExtensions, NotFound, Removed, SwitchedOff } from './route/pages.js';
+import { NoAnswer, NoExtensions, NotFound, Removed, SwitchedOff } from './route/pages.js';
 import { SignedOutPage } from './shell-page/signed-out-page.js';
 import { hostNameOf } from './frame/host-title.js';
 import { useAppOrder } from './route/use-app-order.js';
+import { useStuck } from './route/use-stuck.js';
 
 const ORDER_NOT_SAVED = { text: 'The app order was not saved', kind: 'error' } as const;
 
@@ -86,12 +87,16 @@ export const ShellApp = ({
 
   const removed = !row && discovery && seen[route.id];
   const welcome = !route.id && !!discovery && !rows.length;
-  const title =
-    row?.app.title ?? (route.id ? (removed ? removed : 'Not found') : welcome ? 'Welcome' : 'Home');
+  const stuck = useStuck(!discovery || access === 'pending' || held);
+  const title = stuck
+    ? 'No answer'
+    : (row?.app.title ??
+      (route.id ? (removed ? removed : 'Not found') : welcome ? 'Welcome' : 'Home'));
   let page = null;
   // `/` opens the first row (lowest order) at once; a row the user may not use answers inside its own app.
   // The app waits for the session: its adapter follows the host kind.
-  if (row && (held || off))
+  if (stuck) page = <NoAnswer />;
+  else if (row && (held || off))
     page = held ? null : <SwitchedOff title={row.app.title} manager={manager} />;
   else if (row && session)
     page = (

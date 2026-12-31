@@ -101,6 +101,8 @@ test('the daemon in a browser: the command, no link; an older daemon keeps the h
   await page.goto('/');
   await expect(signIn(page)).toContainText('agentage setup');
   await expect(link(page)).toHaveCount(0);
+  await lab(page, 'in');
+  await expect(page.locator('[data-region="account"]')).toContainText('Alex Doe');
   await lab(page, 'bare');
   await expect(signIn(page).getByRole('alert')).toContainText('agentage setup');
   await expect(link(page)).toHaveCount(0);
@@ -187,6 +189,17 @@ test('a signIn that is not https or a same-origin path gives no link', async ({ 
   await page.goto('/');
   await expect(signIn(page).getByRole('alert')).toContainText('sent no sign-in link');
   await expect(link(page)).toHaveCount(0);
+});
+
+test('a host document that never comes: the page offers Try again', async ({ page }) => {
+  await page.route('**/.well-known/agentage-host.json', (r) => r.fulfill({ status: 503 }));
+  await page.goto('/');
+  const stuck = page.locator('[data-page="no-answer"]');
+  await expect(stuck).toBeVisible({ timeout: 12_000 });
+  expect(await axe(page)).toEqual([]);
+  await page.unroute('**/.well-known/agentage-host.json');
+  await stuck.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('[data-app]').first()).toBeVisible();
 });
 
 test('a session read that fails: an alert and Try again', async ({ page }) => {

@@ -72,13 +72,16 @@ describe('the signed-out page', () => {
     ['a failed session', { ...local, session: null }, 'sent no session'],
     ['no link on a cloud host', { ...cloud, signIn: undefined }, 'sent no sign-in link'],
     ['no link on a local host', { ...local, signIn: undefined }, 'Run agentage setup'],
-  ])('%s: an alert, Try again and no link', (_, access, text) => {
+  ])('%s: an alert, Try again and the way out, no sign-in link', (_, access, text) => {
     for (const platform of ['web', 'desktop'] as const) {
       const html = render(access as Access, platform);
       expect(html).toContain('role="alert"');
       expect(html).toContain(text);
       expect(html).toContain('Try again');
-      expect(hrefs(html)).toEqual([]);
+      expect(mainLink(html)).toBeNull();
+      expect(hrefs(html)).toEqual(platform === 'web' ? ['https://example.test'] : []);
+      const other = access.kind === 'local' ? 'Cloud' : 'Local';
+      expect(html.includes(`Use ${other} in this window`)).toBe(platform === 'desktop');
     }
   });
 

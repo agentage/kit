@@ -1,4 +1,5 @@
 import type { HostKind } from '@agentage/app';
+import { isLoopback } from '@agentage/shell-core';
 import { useSyncExternalStore } from 'react';
 
 export const HOST_LABEL: Record<HostKind, string> = {
@@ -11,9 +12,12 @@ let current: HostKind = 'local';
 let picker: ((kind: HostKind) => void) | undefined;
 const subs = new Set<() => void>();
 
-// The session's host kind, set by the frame; with none yet the select shows Local, the first host.
+// The kind by the address of the page, for a host that gave no session.
+export const kindHere = (): HostKind => (isLoopback(location.hostname) ? 'local' : 'cloud');
+
+// The session's host kind, set by the frame; a pick of the current kind does nothing.
 export const initHost = (kind: HostKind | null, pick?: (kind: HostKind) => void) => {
-  current = kind ?? 'local';
+  current = kind ?? kindHere();
   picker = pick;
   subs.forEach((f) => f());
 };

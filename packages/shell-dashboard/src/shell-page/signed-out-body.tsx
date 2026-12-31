@@ -1,6 +1,8 @@
 import type { ProviderLink, SessionAccess } from '@agentage/shell-core';
 import { CircleAlert, Cloud, ExternalLink, LogIn, Mail, Monitor, RefreshCw } from 'lucide-react';
-import { pickHost } from '../frame/host-state.js';
+import { useCallback, useState } from 'react';
+import { HOST_LABEL, pickHost } from '../frame/host-state.js';
+import { DesktopWaiting } from './desktop-waiting.js';
 import { ActionButton, ActionLink, CommandLine, OutLink, PageText } from './page-parts.js';
 import { PROVIDER } from './provider-marks.js';
 
@@ -57,35 +59,56 @@ const Terminal = () => (
 
 const cloudText = () => `Use the apps on ${location.host} with your agentage account.`;
 
-const Desktop = ({ local, signIn, site }: { local: boolean; signIn: string; site: string }) => (
+interface DesktopProps {
+  signIn: string;
+  site: string;
+}
+
+const DesktopCloud = ({ signIn, site }: DesktopProps) => (
   <>
     <PageText as="h1" title="Sign in to agentage">
-      {local
-        ? 'This window shows the apps on your computer. Use them with your agentage account.'
-        : cloudText()}
+      {cloudText()}
     </PageText>
     <div className="so-actions">
-      <ActionLink
-        main
-        data-sign-in
-        href={signIn}
-        icon={local ? <ExternalLink {...I} /> : <LogIn {...I} />}
-      >
-        {local ? 'Sign in with your browser' : 'Sign in'}
+      <ActionLink main data-sign-in href={signIn} icon={<LogIn {...I} />}>
+        Sign in
       </ActionLink>
-      {local ? (
-        <ActionButton icon={<Cloud {...I} />} onClick={() => pickHost('cloud')}>
-          Use Cloud in this window
-        </ActionButton>
-      ) : (
-        <ActionButton icon={<Monitor {...I} />} onClick={() => pickHost('local')}>
-          Use this computer instead
-        </ActionButton>
-      )}
+      <ActionButton icon={<Monitor {...I} />} onClick={() => pickHost('local')}>
+        Use {HOST_LABEL.local} in this window
+      </ActionButton>
     </div>
     <Terms site={site} />
   </>
 );
+
+const DesktopLocal = ({ signIn, site }: DesktopProps) => {
+  const [waiting, setWaiting] = useState(false);
+  const onEnd = useCallback(() => setWaiting(false), []);
+  if (waiting) return <DesktopWaiting signIn={signIn} onEnd={onEnd} />;
+  return (
+    <>
+      <PageText as="h1" title="Sign in to agentage">
+        This window shows the apps on your computer. Use them with your agentage account.
+      </PageText>
+      <div className="so-actions">
+        {/* After the click is done: the link must be on the page while the window reads it. */}
+        <ActionLink
+          main
+          data-sign-in
+          href={signIn}
+          icon={<ExternalLink {...I} />}
+          onClick={() => setTimeout(() => setWaiting(true))}
+        >
+          Sign in with your browser
+        </ActionLink>
+        <ActionButton icon={<Cloud {...I} />} onClick={() => pickHost('cloud')}>
+          Use {HOST_LABEL.cloud} in this window
+        </ActionButton>
+      </div>
+      <Terms site={site} />
+    </>
+  );
+};
 
 const Providers = ({ list }: { list: ProviderLink[] }) => (
   <>
@@ -129,7 +152,8 @@ export const SignedOutBody = ({ access, desktop, site }: Props) => {
   const local = access.kind === 'local';
   const failed = !access.session?.host;
   if (failed || !signIn) return <Failed failed={failed} local={local} />;
-  if (desktop) return <Desktop local={local} signIn={signIn} site={site} />;
+  if (local && desktop) return <DesktopLocal signIn={signIn} site={site} />;
   if (local) return <Terminal />;
+  if (desktop) return <DesktopCloud signIn={signIn} site={site} />;
   return <CloudPage providers={providers} signIn={signIn} site={site} />;
 };

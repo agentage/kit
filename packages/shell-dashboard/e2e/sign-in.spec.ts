@@ -133,12 +133,53 @@ for (const width of [1280, 700]) {
   });
 }
 
+for (const [version, known] of [
+  ['0.2.2', false],
+  ['0.2.3', true],
+] as const)
+  test(`desktop ${version}: the waiting page, and the way out of it`, async ({ browser, page }) => {
+    await lab(page, 'local');
+    const context = await browser.newContext({ userAgent: `x agentage-desktop/${version}` });
+    const win = await context.newPage();
+    // The desktop catches the path and loads nothing, as a 204 does.
+    const caught: string[] = [];
+    await win.route('**/shell/sign-in*', (r) => {
+      caught.push(new URL(r.request().url()).search);
+      return r.fulfill({ status: 204 });
+    });
+    await win.goto('/');
+    await link(win).click();
+    await expect(signIn(win).getByRole('status')).toHaveText('Waiting for your sign-in');
+    await expect(win.locator('#main')).toBeFocused();
+    expect(await axe(win)).toEqual([]);
+    const again = signIn(win).getByRole('link', { name: 'Open it again' });
+    await expect(again).toHaveCount(known ? 1 : 0);
+    if (known) {
+      const box = await again.boundingBox();
+      await again.click();
+      await expect(again).toHaveAttribute('aria-disabled', 'true');
+      expect(await again.boundingBox(), 'no layout shift').toEqual(box);
+      await again.click({ force: true });
+      await expect(again).toHaveAttribute('aria-disabled', 'false');
+      await signIn(win).getByRole('link', { name: 'Cancel' }).click();
+    } else await signIn(win).getByRole('button', { name: 'Back' }).click();
+    await expect(link(win)).toBeVisible();
+    expect(caught).toEqual(known ? ['', '?do=again', '?do=cancel'] : ['']);
+    await link(win).click();
+    await expect(signIn(win).getByRole('status')).toBeVisible();
+    await lab(page, 'in');
+    await expect(win.locator('[data-region="account"]')).toContainText('Alex Doe');
+    await context.close();
+  });
+
 test('the desktop on a cloud host: Sign in in the window, no provider link', async ({ page }) => {
   await cloudHost(page, { providers: PROVIDERS });
   await page.goto('/?desktop=1');
   await expect(link(page)).toHaveText('Sign in');
   await expect(signIn(page).getByRole('link', { name: 'Continue with' })).toHaveCount(0);
-  await expect(signIn(page).getByRole('button', { name: 'Use this computer' })).toBeVisible();
+  await expect(
+    signIn(page).getByRole('button', { name: 'Use Local in this window' })
+  ).toBeVisible();
 });
 
 test('a signIn that is not https or a same-origin path gives no link', async ({ page }) => {

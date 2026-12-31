@@ -65,7 +65,7 @@ describe('the signed-out page', () => {
     const html = render({ ...cloud, providers }, 'desktop');
     expect(mainLink(html)).toContain(`href="${cloud.signIn}"`);
     expect(html).not.toContain('Continue with');
-    expect(html).toContain('Use this computer instead');
+    expect(html).toContain('Use Local in this window');
   });
 
   it.each([

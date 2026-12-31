@@ -89,6 +89,39 @@
   height: 1px;
   background: var(--line);
 }
+/* The desktop waits for the browser. */
+.so-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--sp-line);
+  border-radius: 8px;
+  background: var(--color-card);
+  font-size: 14px;
+}
+.so-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .so-dot {
+    animation: so-breathe 1.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes so-breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+.so-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
 .so-note {
   margin: 0;
   font-size: 13px;

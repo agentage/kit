@@ -12,6 +12,9 @@ const HostNameSchema = z.string().max(63).regex(NAME);
 const IdSchema = z.string().max(EXTENSION_ID_MAX).regex(NAME);
 // The auth role of an admin: the one of `access.role`, and the one that gets `shell.hosts`.
 export const ADMIN_ROLE = 'admin';
+// The sign-in providers of auth that a shell may name.
+const PROVIDERS = ['github', 'google', 'microsoft'] as const;
+export type ProviderId = (typeof PROVIDERS)[number];
 const MACHINE_ONLY = 'is for a machine only, not a cloud app host';
 
 // The JSON schema of a pipe shows its input only, so the pattern of the version is given by hand.
@@ -96,6 +99,13 @@ const ShellSchema = z.strictObject({
     .refine((hosts) => new Set(hosts).size === hosts.length, { error: 'lists a host twice' })
     .optional()
     .describe('The hosts that an admin switches between in the shell, this host included.'),
+  providers: z
+    .array(z.enum(PROVIDERS))
+    .min(1)
+    .max(PROVIDERS.length)
+    .refine((ids) => new Set(ids).size === ids.length, { error: 'lists a provider twice' })
+    .optional()
+    .describe('The sign-in providers that the signed-out page links to, in this order.'),
 });
 
 const ProgramSchema = z.strictObject(

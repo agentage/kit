@@ -11,6 +11,12 @@ export interface SessionUser {
   role?: string;
 }
 
+// One sign-in provider: its id and auth's link that starts it.
+export interface ProviderLink {
+  id: string;
+  href: string;
+}
+
 // GET /shell/session on every host kind: the first four keys, always; a link the host has not is null.
 export interface Session {
   host: { kind: HostKind };
@@ -21,6 +27,8 @@ export interface Session {
   preferences?: string;
   // An admin on a cloud host with the key shell.hosts; no key for anyone else.
   hosts?: string[];
+  // Signed out on a cloud host with the key shell.providers; no key otherwise.
+  providers?: ProviderLink[];
 }
 
 // Where the signed-in user comes from: the cli user on a machine, the auth session read on a cloud host.

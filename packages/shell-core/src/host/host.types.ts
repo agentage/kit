@@ -66,6 +66,8 @@ export interface Session {
   preferences?: string;
   // An admin on a cloud app host that names its siblings: the host names to switch between.
   hosts?: string[];
+  // Signed out on a cloud app host that names them: auth's link per sign-in provider.
+  providers?: { id: string; href: string }[];
 }
 
 // GET /shell/events (SSE): `extensions` and `session` say "fetch again"; `app` names the new build.

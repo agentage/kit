@@ -124,7 +124,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
   };
   const { issuer, own, local, exchangeAll, exchangeBudget, routerKey } = env;
   const fetcher = o.fetcher && { fetcher: o.fetcher };
-  const { preferences, hosts } = installation.shell ?? {};
+  const { preferences, hosts, providers } = installation.shell ?? {};
   const revoked = issuer === null ? undefined : createRevokedList(issuer, log, Date.now, o.fetcher);
   const session = createCloudSession({
     issuer,
@@ -138,6 +138,7 @@ const partsOf = async (environment: NodeJS.ProcessEnv, o: CloudHostOptions) => {
     accepts,
     ...(preferences && { preferences }),
     ...(hosts && { hosts }),
+    ...(providers && { providers }),
     ...(revoked && { revoked }),
     log,
     ...fetcher,

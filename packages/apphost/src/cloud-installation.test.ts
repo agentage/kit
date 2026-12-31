@@ -125,6 +125,26 @@ describe('the shell.hosts key', () => {
   });
 });
 
+describe('the shell.providers key', () => {
+  const refusalsOf = (providers: unknown) =>
+    checkInstallation({ ...BASE, shell: { package: '@agentage/shell-dashboard', providers } })
+      .refusals;
+
+  it.each([[undefined], [['google']], [['microsoft', 'github', 'google']]])('takes %j', (ids) =>
+    expect(refusalsOf(ids)).toEqual([])
+  );
+
+  it.each([[[]], [['gitlab']], [['GitHub']], [['github', 7]], [7], [null]])('refuses %j', (ids) =>
+    expect(refusalsOf(ids)).toEqual([expect.stringMatching(/^installation\.json shell\.providers/)])
+  );
+
+  it('refuses a duplicate', () => {
+    expect(refusalsOf(['github', 'github'])).toEqual([
+      'installation.json shell.providers: lists a provider twice',
+    ]);
+  });
+});
+
 describe('the gateway key', () => {
   const refusalsOf = (gateway: unknown) =>
     checkInstallation({ ...BASE, remotes: [{ id: 'far', origin: '{core}' }], gateway }).refusals;

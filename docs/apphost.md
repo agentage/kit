@@ -26,6 +26,8 @@ The bin `agentage-apphost-cloud` runs a cloud app host. It reads `installation.j
   - The path is `/api/<id>/<name>`: lowercase letters, digits, `-` and `_`, up to 128 characters. A scheme, a host, a dot, a query and a last slash are refused. The id is a remote, or a row with `expose.api: "public"`.
   - The optional key `shell.hosts` lists the hosts that an admin switches between, such as `["platform", "admin"]`: 2 to 8 host names, each one once, this host included.
   - The host sends the list as `hosts` in `/shell/session` of a cookie session with the auth role `admin`. Anyone else gets no `hosts`. With no key nobody gets it, and the shell shows no switch.
+  - The optional key `shell.providers` lists the sign-in providers of the signed-out page: `github`, `google` and `microsoft`, each one once, in the order of the buttons.
+  - The host sends them as `providers` in `/shell/session` of a signed-out visitor: `[{ "id", "href" }]`, where `href` is the link of the sign-in service that starts that provider. With no key, or with no `AGENTAGE_ISSUER`, there is no `providers`.
   - A program before one of these keys refuses the file. Set the key together with `program.version`, or after it.
   - A host with a shell and an app row with `expose.app: "public"` serves the shell page at `/{id}/*` to a signed-out visitor.
 - `primary` names the primary extension of the host. A host with a shell names at most one: the shell shows its app at `/` and `/<page>`, and its api part answers the files at `/` with the path kept. A root route of that api part (`ctx.rootRoute`, [parts.md](parts.md)) serves them. A host with no primary routes as before, and the local daemon takes no `primary`.

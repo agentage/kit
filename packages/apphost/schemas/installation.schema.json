@@ -69,6 +69,20 @@
             "maxLength": 63,
             "pattern": "^[a-z][a-z0-9-]*$"
           }
+        },
+        "providers": {
+          "description": "The sign-in providers that the signed-out page links to, in this order.",
+          "minItems": 1,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "github",
+              "google",
+              "microsoft"
+            ]
+          }
         }
       },
       "required": [

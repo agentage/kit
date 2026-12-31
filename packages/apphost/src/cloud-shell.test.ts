@@ -82,6 +82,31 @@ describe('the cloud session routes (L7 wired)', () => {
     expect('hosts' in body).toBe(sent !== undefined);
   });
 
+  it('links shell.providers for a signed-out visitor only, in the order of the key', async () => {
+    const providers = ['google', 'github'];
+    const rows = { ...NO_ROWS, shell: { ...SHELL_KEY, providers } };
+    const { fetcher } = fakeAuth();
+    host = await startWithShell(rows, { AGENTAGE_ISSUER: ISSUER }, { fetcher });
+    const signedOut = JSON.parse((await host.call('/shell/session')).body) as object;
+    const back = encodeURIComponent(`${OWN}/`);
+    expect(signedOut).toMatchObject({
+      user: null,
+      providers: providers.map((id) => ({
+        id,
+        href: `${ISSUER}/sign-in/social?provider=${id}&redirect=${back}`,
+      })),
+    });
+    const signedIn = await host.call('/shell/session', { headers: PAGE });
+    expect(JSON.parse(signedIn.body)).not.toHaveProperty('providers');
+  });
+
+  it('sends no providers with no issuer', async () => {
+    const rows = { ...NO_ROWS, shell: { ...SHELL_KEY, providers: ['github'] } };
+    host = await startWithShell(rows, {});
+    const body = JSON.parse((await host.call('/shell/session')).body) as object;
+    expect(body).toEqual({ host: { kind: 'cloud' }, signIn: null, signOut: null, user: null });
+  });
+
   it('a host id auth does not know as an extension (400 at the exchange) still signs in', async () => {
     const { call } = await start(fakeAuth(() => 400));
     const body = JSON.parse((await call('/shell/session', { headers: PAGE })).body) as {

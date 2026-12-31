@@ -12,13 +12,13 @@ import {
   foreignPage,
   withoutCredentials,
 } from './cloud-credentials.js';
-import { ADMIN_ROLE } from './cloud-installation.js';
+import { ADMIN_ROLE, type ProviderId } from './cloud-installation.js';
 import { issuerOf } from './cloud-env.js';
 import { createCloudSignOut } from './cloud-sign-out.js';
 import { type ServiceIngest } from './cloud-ingest.js';
 import { createSwap, mintedLog, type Swap } from './cloud-swap.js';
 import { refusingRevoked, type RevokedList } from './revoked-list.js';
-import { type Session, sessionOf, type SignInSource } from './session.js';
+import { type ProviderLink, type Session, sessionOf, type SignInSource } from './session.js';
 
 export const CLOUD_SIGN_OUT = '/shell/sign-out';
 
@@ -48,6 +48,8 @@ export interface CloudSessionOptions {
   preferences?: string;
   // The installation key shell.hosts: the session of an admin names them.
   hosts?: string[];
+  // The installation key shell.providers: the session of a signed-out visitor links to them.
+  providers?: ProviderId[];
   log?: Log;
 }
 
@@ -111,11 +113,19 @@ interface Links {
   signIn: string | null;
   preferences?: string | undefined;
   hosts?: string[] | undefined;
+  providers?: ProviderLink[] | undefined;
 }
+
+// Auth's own provider links; it comes back to this host's root, as `signIn` does.
+const providerLinks = (issuer: string, own: string, ids: ProviderId[]): ProviderLink[] =>
+  ids.map((id) => {
+    const query = new URLSearchParams({ provider: id, redirect: `${own}/` });
+    return { id, href: `${issuer}/sign-in/social?${query}` };
+  });
 
 // The user of the session needs no extension id: a host name is never one.
 const answerOf =
-  (identity: IdentityRead, { issuer, signIn, preferences, hosts }: Links) =>
+  (identity: IdentityRead, { issuer, signIn, preferences, hosts, providers }: Links) =>
   async (req: CloudRequest): Promise<Session> => {
     const credential = credentialOf(req);
     const seen = credential && (await identity.seen(credential, addressOf(req)));
@@ -132,6 +142,7 @@ const answerOf =
       ...sessionOf(source),
       ...(user && preferences && { preferences }),
       ...(seen?.role === ADMIN_ROLE && hosts && { hosts }),
+      ...(!user && providers && { providers }),
     };
   };
 
@@ -151,8 +162,9 @@ export const createCloudSession = (options: CloudSessionOptions): CloudSession =
     },
     ...(options.fetcher && { fetcher: options.fetcher }),
   });
-  const { preferences, hosts } = options;
-  const answer = answerOf(identity, { issuer, signIn, preferences, hosts });
+  const { preferences, hosts, providers: ids } = options;
+  const providers = issuer && ids ? providerLinks(issuer, own, ids) : undefined;
+  const answer = answerOf(identity, { issuer, signIn, preferences, hosts, providers });
   const swap = options.exchangeAll
     ? {
         swap: createSwap(

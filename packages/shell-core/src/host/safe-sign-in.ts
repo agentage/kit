@@ -25,13 +25,19 @@ export const safeSignIn = (value: unknown, origin: string): string | undefined =
   return protocol === 'http:' && loopback ? value : undefined;
 };
 
-// The auth `next` of a sign-in link becomes this page, when it already names this origin (auth
-// takes any `next` on a trusted origin); a link with no such `next` stays as it is.
+// The return address of a sign-in link: `next` on auth's page, `redirect` on a provider link.
+const RETURN_KEYS = ['next', 'redirect'];
+
+// It becomes this page when it already names this origin (auth takes any page of a trusted
+// origin); a link with no such return address stays as it is.
 export const returnHere = (link: string, page: string): string => {
   const here = new URL(page);
   const url = new URL(link, here);
-  const next = url.searchParams.get('next');
-  if (!next || !URL.canParse(next) || new URL(next).origin !== here.origin) return link;
-  url.searchParams.set('next', here.href);
+  const own = RETURN_KEYS.filter((key) => {
+    const to = url.searchParams.get(key);
+    return to && URL.canParse(to) && new URL(to).origin === here.origin;
+  });
+  if (own.length === 0) return link;
+  own.forEach((key) => url.searchParams.set(key, here.href));
   return URL.canParse(link) ? url.href : `${url.pathname}${url.search}${url.hash}`;
 };

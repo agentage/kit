@@ -2,6 +2,7 @@ import { hostKindOf, type AppUser, type HostKind } from '@agentage/app';
 import { useMemo } from 'react';
 import type { Session, SessionUser, ShellDeps } from './host.types.js';
 import { safeHosts } from './safe-hosts.js';
+import { type ProviderLink, safeProviders } from './safe-providers.js';
 import { returnHere, safePath, safeSignIn } from './safe-sign-in.js';
 import { signOut } from './sign-out.js';
 
@@ -30,6 +31,8 @@ export interface SessionAccess {
   preferences?: string;
   // The checked host names an admin switches between; none: no switch.
   hosts?: string[];
+  // Signed out: the checked provider links, back to this page; none: the host names none.
+  providers?: ProviderLink[];
   auth: ShellAuth;
 }
 
@@ -68,6 +71,7 @@ const linksOf = (session: Session | null, user: AppUser | null) => {
     signOut: user ? safePath(session?.signOut, origin) : undefined,
     preferences: user ? safePath(session?.preferences, origin) : undefined,
     hosts: user ? safeHosts(session?.hosts) : undefined,
+    providers: user ? undefined : safeProviders(session?.providers, href),
   };
 };
 

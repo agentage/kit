@@ -93,6 +93,8 @@ view at the top right.
   `signIn`.
   When the link has an auth `next` on this origin, the shell sets it to the open page, so the
   user comes back to the same page after the sign-in. A link with no `next` (the daemon) stays.
+  A signed-out cloud session may also have `providers`, one link per sign-in provider. The shell keeps
+  a row with a known id and a link that passes the rule above, and sets its `redirect` in the same way.
 - Sign out: when `/shell/session` names a user and has `signOut` (a cloud app host; the router
   sends `/shell/sign-out`), the account menu has a "Sign out" item. It sends `POST <signOut>`
   (same-origin, no body) and then reads the session again, so the Sign in link shows with no reload.

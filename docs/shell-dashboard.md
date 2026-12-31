@@ -91,6 +91,9 @@ view at the top right.
   - the daemon in a browser: the command `agentage setup` with a copy button.
   - the desktop window: one link to `signIn` (the daemon: `/shell/sign-in`), a button that changes
     the host, and the host select. It shows no provider links, because they would leave the window.
+  - the desktop window after a click on that link: a waiting page until the session has a user, or for
+    5 minutes. A desktop of version 0.2.3 or newer gets two links there, `/shell/sign-in?do=again`
+    and `/shell/sign-in?do=cancel`; an older one gets "Back", which only changes the page.
   - no answer, or no `signIn`: an alert and "Try again".
   - The Memory picture shows from 900 px, only when the host lists the extension `memory`.
 - The shell keeps `signIn` only when it is an `https:` URL or a same-origin path (`/...`, never `//`

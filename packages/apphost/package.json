@@ -1,6 +1,6 @@
 {
   "name": "@agentage/apphost",
-  "version": "0.14.23",
+  "version": "0.14.24",
   "description": "The agentage app host program: runs extensions through a runner and serves the combined discovery, the session and the shell",
   "type": "module",
   "license": "MIT",
@@ -41,15 +41,15 @@
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {
-    "@agentage/shell-dashboard": "0.7.11",
-    "@agentage/shell-docs": "0.4.4",
+    "@agentage/shell-dashboard": "0.7.12",
+    "@agentage/shell-docs": "0.4.5",
     "express": "^5.1.0",
     "helmet": "^9.0.0",
     "semver": "^7.8.6",
     "zod": "^4.2.0"
   },
   "peerDependencies": {
-    "@agentage/extension": "~0.30.27",
+    "@agentage/extension": "~0.30.29",
     "@microsoft/copilot-sdk": "2.0.16"
   },
   "peerDependenciesMeta": {
@@ -58,7 +58,7 @@
     }
   },
   "devDependencies": {
-    "@agentage/extension": "~0.30.27"
+    "@agentage/extension": "~0.30.29"
   },
   "keywords": [
     "agentage",

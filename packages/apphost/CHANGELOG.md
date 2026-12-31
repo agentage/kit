@@ -2,6 +2,13 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.14.24
+
+- The daemon sign-in page in the new look.
+- sign-in providers in the signed-out session.
+- A remote row can name another host of the site.
+- It carries `@agentage/shell-dashboard` 0.7.12 and `@agentage/shell-docs` 0.4.5, and needs `@agentage/extension` 0.30.29 or later.
+
 ## 0.14.23
 
 - It carries `@agentage/shell-dashboard` 0.7.11 and `@agentage/shell-docs` 0.4.4, and needs `@agentage/extension` 0.30.27 or later.

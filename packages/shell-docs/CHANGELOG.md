@@ -2,6 +2,12 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.4.5
+
+- Every shell page has a way on or home.
+- One look for the welcome, not found, removed and off pages.
+- sign-in providers in the signed-out session.
+
 ## 0.4.4
 
 - Internal changes only.

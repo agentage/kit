@@ -1,0 +1,130 @@
+/* The drawing of Memory on the signed-out page (src/shell-page/memory-picture.tsx). */
+.so-picture {
+  display: none;
+}
+@media (min-width: 900px) {
+  .so-picture {
+    display: block;
+    position: relative;
+    flex: 1.35 1 640px;
+    min-width: 0;
+    overflow: hidden;
+    border-left: 1px solid var(--line);
+    background: var(--color-card);
+  }
+}
+.so-picture h2 {
+  margin: 0;
+  max-width: 620px;
+  padding: 84px 9% 0;
+  font-size: 30px;
+  line-height: 1.25;
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.mp {
+  position: absolute;
+  left: 9%;
+  top: 216px;
+  width: 820px;
+  height: 640px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--sp-line);
+  border-radius: 14px;
+  background: var(--window-bg);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
+  font-size: var(--text-row);
+}
+.mp-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--sp-note);
+}
+.mp-head :is(b, .mp-here) {
+  color: var(--color-foreground);
+}
+.mp :is(.mp-head, .mp-step, [data-open]) > .i {
+  color: var(--color-primary);
+}
+.mp-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.mp-tree {
+  flex: none;
+  width: 236px;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--line);
+  background: var(--card-bg);
+}
+.mp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--row-h);
+  margin: 0 8px;
+  padding: 0 10px;
+  border-radius: var(--row-r);
+  white-space: nowrap;
+  color: var(--sp-note);
+}
+.mp-row.note {
+  padding-left: 26px;
+}
+.mp-row[data-nested] {
+  padding-left: 40px;
+}
+.mp-row[data-open] {
+  background: var(--color-accent);
+  color: var(--color-foreground);
+}
+.mp-count {
+  margin-left: auto;
+  font-size: var(--text-meta);
+}
+.mp-note {
+  flex: 1;
+  min-width: 0;
+  padding: 30px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--sp-text);
+}
+.mp-title {
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.02em;
+  color: var(--color-foreground);
+}
+.mp-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mp-sub {
+  margin-top: 10px;
+  font-size: 17px;
+  font-weight: var(--weight-strong);
+  color: var(--color-foreground);
+}
+.mp-links {
+  display: flex;
+  gap: 18px;
+  color: var(--color-primary);
+}

@@ -61,7 +61,7 @@ const SideToggle = ({ side }: { side: SidePaneState }) => (
   </div>
 );
 
-const Help = ({ onShortcuts }: { onShortcuts: () => void }) => (
+export const Help = ({ onShortcuts }: { onShortcuts: () => void }) => (
   <Menu
     label="Help"
     trigger={(t) => (

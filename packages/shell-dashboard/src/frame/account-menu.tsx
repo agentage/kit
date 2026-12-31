@@ -6,7 +6,6 @@ import {
 import { ChevronUp, Command as CommandIcon, LogOut, PanelLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Account } from './frame.types.js';
-import { SignInLink } from './sign-in-link.js';
 
 interface Props {
   account: Account;
@@ -63,15 +62,14 @@ const Row = ({ children }: { children: ReactNode }) => (
 
 // The account region: who is signed in, the shell version (`shell 0.3.0`), Sign out.
 export const AccountMenu = ({ account, version, apps = [], compact, ...on }: Props) => {
-  if (!account.label && account.signIn)
-    return <SignInLink href={account.signIn} version={version} compact={compact} />;
+  const who = account.label ?? SIGNED_OUT;
   return (
     <DropdownMenu
       side={compact ? 'bottom' : 'top'}
       align={compact ? 'end' : 'start'}
       trigger={trigger({ account, version, compact })}
     >
-      <Row>{account.label ?? SIGNED_OUT}</Row>
+      <Row>{who}</Row>
       <DropdownMenuSeparator />
       <Row>shell {version}</Row>
       {apps.map((a) => (

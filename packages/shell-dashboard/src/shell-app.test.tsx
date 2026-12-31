@@ -106,28 +106,22 @@ describe('ShellApp', () => {
     vi.restoreAllMocks();
   });
 
-  it('signed out on a cloud host: a Sign in link to a safe session signIn; else the hint', async () => {
+  it('signed out on a cloud host: a link to a safe session signIn; a local one gives the command', async () => {
     const signIn = 'https://auth.agentage.io/sign-in?next=x';
     host = fakeHost(structuredClone(DOC), { user: null, host: { kind: 'cloud' }, signIn });
     await start('/');
-    const account = () => el().querySelector('[data-region="account"]')!;
-    expect(account().querySelector('a')?.getAttribute('href')).toBe(signIn);
+    const page = () => el().querySelector('[data-page="sign-in"]')!;
+    const link = () => page().querySelector('a[data-sign-in]');
+    expect(link()?.getAttribute('href')).toBe(signIn);
     act(() => root?.unmount());
     document.body.innerHTML = '';
-    host = fakeHost(structuredClone(DOC), {
-      user: null,
-      host: { kind: 'local' },
-      signIn: '/shell/sign-in',
-    });
-    await start('/');
-    expect(account().querySelector('a.acct.signin')?.getAttribute('href')).toBe('/shell/sign-in');
-    for (const session of [{ signIn: 'javascript:alert(1)' }, {}]) {
+    for (const session of [{ signIn: '/shell/sign-in' }, { signIn: 'javascript:alert(1)' }, {}]) {
       act(() => root?.unmount());
       document.body.innerHTML = '';
       host = fakeHost(structuredClone(DOC), { user: null, host: { kind: 'local' }, ...session });
       await start('/');
-      expect(account().querySelector('a')).toBeNull();
-      expect(account().textContent).toContain('run agentage setup');
+      expect(link()).toBeNull();
+      expect(page().textContent).toContain('agentage setup');
     }
   });
 

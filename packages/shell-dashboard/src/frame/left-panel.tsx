@@ -17,8 +17,8 @@ import type { FrameState } from './use-frame-state.js';
 const I = { className: 'i', 'aria-hidden': true } as const;
 
 interface Props {
-  // `out` keeps the host, history, Search and the foot; `pending` hides the middle until the session is read.
-  access?: 'pending' | 'in' | 'out';
+  // `pending` hides the middle until the session is read.
+  access?: 'pending' | 'in';
   rows: NavRow[];
   order?: AppOrder;
   regionRef: (name: RegionName) => (el: HTMLElement | null) => void;
@@ -64,7 +64,6 @@ export const LeftPanel = ({
   host,
   ...on
 }: Props) => {
-  const out = access === 'out';
   const items = useAppsOpen();
   const go: Go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
@@ -121,12 +120,12 @@ export const LeftPanel = ({
             onClick={() => state.setPalette(true)}
           />
         </div>
-        {!out && pinned.length > 0 && (
+        {pinned.length > 0 && (
           <div className="lgroup" data-shell-area="pinned" role="group" aria-label="Pinned">
             {pinned.map((r) => appRow(r))}
           </div>
         )}
-        {!out && <AppGroup rows={apps} order={order} appRow={appRow} />}
+        <AppGroup rows={apps} order={order} appRow={appRow} />
         <div className="lgroup lapp" data-region="nav" ref={regionRef('nav')} />
       </div>
       <div className="foot" data-shell-area="account">

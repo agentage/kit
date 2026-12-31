@@ -27,8 +27,6 @@ export interface Account {
   initials: string;
   // Session not read yet: the text is hidden, so its arrival shifts nothing (CLS 0).
   pending?: boolean;
-  // A cloud host's sign-in page; signed out with it, the account region is a Sign in link.
-  signIn?: string;
   // The session's sign-out action; with none the account region is plain text, no menu.
   onSignOut?: () => void;
 }

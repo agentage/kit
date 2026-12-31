@@ -30,7 +30,7 @@ import { useRightPanel } from './use-right-panel.js';
 
 export interface FrameProps {
   // Whether the session is read, has a user (`in`) or none (`out`): out shows only the shell's own parts.
-  access?: 'pending' | 'in' | 'out';
+  access?: 'pending' | 'in';
   // The center header shows no lead (the welcome and sign-in pages).
   bare?: boolean;
   // The name of a page the shell fills itself: the main box is then a shell area, not an app region.
@@ -76,10 +76,9 @@ export const Frame = (p: FrameProps) => {
   useEffect(() => void (document.title = `${p.title} - agentage`), [p.title]);
   const app = p.rows.find((r) => r.current)?.id;
   const x = p.extras ?? {};
-  const locked = p.access === 'out';
   const right = useRightPanel({ tab: p.tab, setTab: p.setTab, seed: x.tab, typed, app });
   const { tabs } = right;
-  const full = tabs.open && !locked && tabs.mode === 'full';
+  const full = tabs.open && tabs.mode === 'full';
   const side = useSidePane();
   const [bottomOpen, setBottomOpen] = useBottomOpen(app ?? '');
   const narrow = useNarrow(p.view, () => tabs.open && tabs.closePanel(false));
@@ -88,7 +87,7 @@ export const Frame = (p: FrameProps) => {
       ...p,
       onDetails: right.onDetails,
       onSettings: () => setSettings(FIRST_SECTION),
-      onToggleRight: locked ? undefined : right.toggleRight,
+      onToggleRight: right.toggleRight,
       onToggleBottom: p.bottom && (() => setBottomOpen(!bottomOpen)),
     },
     state
@@ -100,12 +99,7 @@ export const Frame = (p: FrameProps) => {
         Skip to content
       </a>
       <div
-        className={cn(
-          'app',
-          tabs.open && !locked && 'r-open',
-          full && 'r-full',
-          narrow && 'narrow'
-        )}
+        className={cn('app', tabs.open && 'r-open', full && 'r-full', narrow && 'narrow')}
         data-popups={count || undefined}
         data-tab-types={right.types.size || undefined}
       >
@@ -146,7 +140,7 @@ export const Frame = (p: FrameProps) => {
               focusSoon('nav [aria-label="Hide sidebar"]')
             )}
             onNavigate={p.onNavigate}
-            onToggleRight={locked ? undefined : right.toggleRight}
+            onToggleRight={right.toggleRight}
             onShortcuts={() => popups.open(KEYS)}
             notify={p.notify}
           />
@@ -168,7 +162,7 @@ export const Frame = (p: FrameProps) => {
             regionRef={p.regionRef}
           />
         </div>
-        {!locked && <RightPanel tabs={tabs} typed={typed} types={right.types} app={app} />}
+        <RightPanel tabs={tabs} typed={typed} types={right.types} app={app} />
       </div>
       <div className="desk-reserve" aria-hidden="true" />
       <button

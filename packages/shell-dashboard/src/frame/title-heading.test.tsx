@@ -56,7 +56,6 @@ describe('the h1 of the shell', () => {
     ['a current page: its title', { pages: pages(true) }, 'Files'],
     ['pages with none current: the app title', { pages: pages(false) }, 'Memory'],
     ['a bare shell page', { bare: true, shellPage: 'welcome', title: 'Welcome' }, 'Welcome'],
-    ['signed out', { access: 'out', bare: true, title: 'Sign in' }, 'Sign in'],
   ])('is exactly one, %s', async (_name, over, text) => {
     const el = await mount(over);
     expect(headings(el)).toEqual([text]);

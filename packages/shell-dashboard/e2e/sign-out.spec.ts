@@ -9,7 +9,7 @@ test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1280, height: 800 } });
 test.afterEach(async ({ page }) => void (await lab(page, 'in')));
 
-test('a cloud host: Sign out ends the session, the Sign in link shows, no reload', async ({
+test('a cloud host: Sign out ends the session, the sign-in page shows, no reload', async ({
   page,
 }) => {
   await lab(page, 'cloud');
@@ -20,8 +20,9 @@ test('a cloud host: Sign out ends the session, the Sign in link shows, no reload
   const post = page.waitForRequest((r) => r.url().endsWith('/shell/sign-out'));
   await signOut(page).click();
   expect((await post).method()).toBe('POST');
-  await expect(account(page).getByRole('link', { name: 'Sign in' })).toBeVisible();
-  await expect(account(page)).not.toContainText('Alex Doe');
+  await expect(page.locator('[data-page="sign-in"] a[data-sign-in]')).toBeVisible();
+  for (const own of ['Alex Doe', 'lab@example.test'])
+    await expect(page.getByText(own)).toHaveCount(0);
   expect(await page.evaluate(() => 'samePage' in window), 'no page reload').toBe(true);
 });
 

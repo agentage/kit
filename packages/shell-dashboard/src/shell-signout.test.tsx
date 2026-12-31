@@ -64,9 +64,9 @@ describe('Sign out from the session', () => {
       credentials: 'same-origin',
     });
     expect(fetch).toHaveBeenCalledWith('/shell/session', expect.anything());
-    const account = div.querySelector('[data-region="account"]')!;
-    expect(account.querySelector('a')?.textContent).toContain('Sign in');
-    expect(account.textContent).not.toContain('Alex Doe');
+    const link = div.querySelector('[data-page="sign-in"] a[data-sign-in]');
+    expect(link?.getAttribute('href')).toContain('/__sign-in');
+    for (const own of [USER.name, USER.email]) expect(document.body.textContent).not.toContain(own);
   });
 
   it('with the account app installed there is still one Sign out row, the session one', async () => {

@@ -2,6 +2,17 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.7.12
+
+- Every shell page has a way on or home.
+- One look for the welcome, not found, removed and off pages.
+- The desktop waits for the browser sign-in.
+- The signed-out page takes the whole window.
+- The page frame of the new signed-out page.
+- The picture and the frame parts of the signed-out page.
+- The body of the new signed-out page.
+- sign-in providers in the signed-out session.
+
 ## 0.7.11
 
 - Internal changes only.

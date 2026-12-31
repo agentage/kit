@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.30.29
+
+- maxLiveOfCaller limits the live runs of one.
+
 ## 0.30.28
 
 - Limit the wait for the worker's answer in the forward.

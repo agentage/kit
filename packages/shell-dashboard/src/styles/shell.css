@@ -8,6 +8,9 @@
 @import './layout.css' layer(components);
 @import './content.css' layer(components);
 @import './overrides.css';
+@import './shell-page.css';
+@import './memory-picture.css';
+@import './signed-out.css';
 @source '../';
 
 /* Shell additions to the prototype layer: the React root and components wrappers fill their slot. */

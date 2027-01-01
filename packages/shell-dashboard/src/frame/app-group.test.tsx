@@ -47,12 +47,15 @@ describe('the apps group order', () => {
     expect(set).toHaveBeenCalledWith(['b', 'a', 'c']);
   });
 
-  it('shows Reset order only when the order is not the default, and resets it', async () => {
+  it('offers Reset order in a menu only when the order is not the default', async () => {
     const set = vi.fn();
     const el = await mount({ reordered: false, set });
-    expect(el.querySelector('.greset')?.hasAttribute('data-on')).toBe(false);
+    expect(el.querySelector('[aria-label="Apps options"]')).toBeNull();
     const on = await mount({ reordered: true, set });
-    await act(async () => on.querySelector<HTMLElement>('[aria-label="Reset order"]')?.click());
+    await act(async () => on.querySelector<HTMLElement>('[aria-label="Apps options"]')?.click());
+    const item = document.body.querySelector<HTMLElement>('[role="menuitem"]');
+    expect(item?.textContent).toBe('Reset order');
+    await act(async () => item?.click());
     expect(set).toHaveBeenCalledWith([]);
   });
 });

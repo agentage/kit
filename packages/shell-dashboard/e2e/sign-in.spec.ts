@@ -246,10 +246,13 @@ test('a host document that never comes: the page offers Try again', async ({ pag
 });
 
 test('a session read that fails: an alert and Try again', async ({ page }) => {
-  await page.route('**/shell/session', (r) => r.fulfill({ status: 503 }));
+  let down = true;
+  await page.route('**/shell/session', (r) => (down ? r.fulfill({ status: 503 }) : r.continue()));
   await page.goto('/');
   await expect(signIn(page).getByRole('alert')).toContainText('sent no session');
-  await page.unroute('**/shell/session');
-  await signIn(page).getByRole('button', { name: 'Try again' }).click();
+  const again = await signIn(page).getByRole('button', { name: 'Try again' }).elementHandle();
+  down = false;
+  // At once: the page reads the session again by itself too, and then the button is gone.
+  await again!.evaluate((button: HTMLElement) => button.click());
   await expect(page.locator('[data-region="account"]')).toContainText('Alex Doe');
 });

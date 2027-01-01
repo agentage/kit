@@ -2,6 +2,11 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.7.13
+
+- Recover when a shell file is refused.
+- Browser sign-in from the desktop on a cloud host.
+
 ## 0.7.12
 
 - Every shell page has a way on or home.

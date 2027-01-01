@@ -109,6 +109,7 @@ view at the top right.
     kind of the host: loopback is the daemon.
   - On a cloud host in a browser the mark links to the main site.
   - The Memory picture shows from 900 px, only when the host lists the extension `memory`.
+  - From 1024 px the sign-in column is in the right half. The Memory picture or the big mark is on the left.
 - The shell keeps `signIn` only when it is an `https:` URL or a same-origin path (`/...`, never `//`
   or `/\`); on a loopback http page it also takes `http:`. Any other value is the same as no
   `signIn`.

@@ -15,10 +15,10 @@ const PROVIDERS = ['github', 'google', 'microsoft'].map((id) => ({
   href: `${AUTH}/sign-in/social?provider=${id}`,
 }));
 // A cloud host as the router gives it: the lab document has no Memory and is local.
-const cloudHost = async (page: Page, session: object = {}) => {
+const cloudHost = async (page: Page, session: object = {}, withMemory = true) => {
   const memory = { id: 'memory', version: '1.0.0', app: { title: 'Memory', entry: '/m.js' } };
   await page.route('**/.well-known/agentage-host.json', (r) =>
-    r.fulfill({ json: { host: 'platform', extensions: [memory] } })
+    r.fulfill({ json: { host: 'platform', extensions: withMemory ? [memory] : [] } })
   );
   const json = { user: null, host: { kind: 'cloud' }, signIn: `${AUTH}/sign-in`, ...session };
   await page.route('**/shell/session', (r) => r.fulfill({ json }));
@@ -53,6 +53,32 @@ for (const width of [1280, 390]) {
     const wide = await page.locator('.so').evaluate((e) => e.scrollWidth > e.clientWidth);
     expect(wide, 'no sideways scroll').toBe(false);
     expect(await axe(page)).toEqual([]);
+  });
+}
+
+for (const withMemory of [true, false]) {
+  const name = withMemory ? 'with' : 'without';
+  const open = async (page: Page, width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await cloudHost(page, { providers: PROVIDERS }, withMemory);
+    await page.goto('/');
+    await expect(link(page)).toBeVisible();
+    return (await signIn(page).locator('main').boundingBox())!;
+  };
+
+  test(`1440, ${name} Memory: the form is in the right half`, async ({ page }) => {
+    const form = await open(page, 1440, 900);
+    expect(form.x).toBeGreaterThan(720);
+    expect(Math.abs(form.x + form.width / 2 - 1080), 'centred in the half').toBeLessThanOrEqual(1);
+  });
+
+  test(`390, ${name} Memory: the form is centred, no sideways scroll`, async ({ page }) => {
+    const form = await open(page, 390, 844);
+    expect(Math.abs(form.x + form.width / 2 - 195)).toBeLessThanOrEqual(1);
+    const wide = await page
+      .locator('html, .so')
+      .evaluateAll((all) => all.some((e) => e.scrollWidth > e.clientWidth));
+    expect(wide).toBe(false);
   });
 }
 

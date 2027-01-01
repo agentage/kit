@@ -86,7 +86,7 @@ export const MemoryTree = (p: Props) => {
             onChange={(e) => setFilter(e.target.value)}
           />
           <IconButton
-            className="ib sm fend"
+            className="ib sm fend size-6 [&_svg]:size-3.5"
             size="sm"
             label="Collapse folders"
             icon={<ChevronsUpDown className="i sm" aria-hidden="true" />}

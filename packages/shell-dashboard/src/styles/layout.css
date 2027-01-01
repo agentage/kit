@@ -27,11 +27,11 @@
   --weight-strong: 600;
   /* chrome */
   --head-h: 44px;
-  /* One control row at the panel's inner top edge plus the --box-gap under it. */
-  --head-row-h: 36px;
+  /* One --ib control row with --head-pad above and below it. */
+  --head-row-h: 40px;
   /* Equal space above and below the controls, so they sit in the middle of the bar. */
   --head-pad: 4px;
-  --ib: 28px;
+  --ib: 32px;
   --ib-sm: 24px;
   --ib-gap: 4px;
   /* One gap between neighbor area boxes (the panel gap plus its two borders is the same 8px) and the air inside a stacked left box. */
@@ -103,7 +103,7 @@ textarea,
   font-size: var(--text-meta);
 }
 
-/* One icon button: 28px in headers, 24px nested in rows and fields. */
+/* One icon button: 32px in headers, 24px nested in rows and fields. */
 .ib {
   width: var(--ib);
   height: var(--ib);
@@ -173,7 +173,7 @@ textarea,
   display: flex;
   align-items: center;
   gap: var(--row-gap);
-  height: var(--row-h);
+  height: var(--ib);
   margin: 0 var(--row-mx);
   padding: 0 4px 0 calc(var(--row-px) - 1px);
   border-radius: var(--row-r);
@@ -334,7 +334,7 @@ aside.insp > .rz-v {
   padding: var(--head-pad) 0;
   box-sizing: border-box;
 }
-/* The line is a shadow, not a border: the boxes then sit on the same 11 to 39 px band in all three headers. */
+/* The line is a shadow, not a border: the boxes then sit on the same 11 to 43 px band in all three headers. */
 .phead {
   box-shadow: inset 0 -1px var(--line);
 }
@@ -639,7 +639,7 @@ nav.side .foot {
   min-width: 0;
 }
 nav.side .acct {
-  height: var(--row-h);
+  height: var(--ib);
   padding: 0 6px;
   gap: 8px;
   font-size: var(--text-row);

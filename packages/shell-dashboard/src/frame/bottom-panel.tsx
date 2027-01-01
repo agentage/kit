@@ -52,6 +52,7 @@ export const BottomPanel = ({ info, open, onOpen, regionRef }: Props) => {
         <Tooltip content={label} delayMs={TIP_DELAY}>
           <IconButton
             className="ib"
+            size="sm"
             label={label}
             icon={<ChevronUp {...I} />}
             tooltip={false}

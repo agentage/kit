@@ -231,3 +231,24 @@
     top: calc(41px / var(--z));
   }
 }
+
+/* A wide screen: the sign-in is in the right half, the mark or the Memory picture in the left one. */
+@media (min-width: 1024px) {
+  /* 164 = half of the 360 column, less half of the 32 side padding. */
+  .so:not([data-picture]) .so-column main {
+    margin: 0 0 0 calc(75% - 164px);
+  }
+  .so-shape svg {
+    right: auto;
+    left: -16%;
+  }
+  .so[data-picture] .so-column {
+    flex: 0 0 50%;
+  }
+  .so .so-picture {
+    order: -1;
+    flex: 1 1 0;
+    border-left: 0;
+    border-right: 1px solid var(--line);
+  }
+}

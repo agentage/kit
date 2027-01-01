@@ -121,7 +121,7 @@ view at the top right.
   sends `/shell/sign-out`), the account menu has a "Sign out" item. It sends `POST <signOut>`
   (same-origin, no body) and then reads the session again, so the sign-in page shows with no reload.
   The shell keeps `signOut` only as a same-origin path. The daemon sends none, so the account is
-  plain text there (name and shell version), not a menu.
+  plain text there (the name), not a menu. The shell version is in the head of the account menu.
 
 ## What the shell gives with no extensions
 

@@ -30,7 +30,6 @@ const DOCUMENT_WAIT_MS = 1500;
 interface Props {
   access: SessionAccess;
   discovery: Discovery | null;
-  version: string;
   view: ViewSource;
   regions: Pick<ShellRegions, 'popups' | 'tabs'>;
   extras?: ShellExtras;
@@ -76,12 +75,7 @@ const Head = ({
   );
 };
 
-const Foot = (p: {
-  desktop: boolean;
-  version: string;
-  onSettings: () => void;
-  onKeys: () => void;
-}) => (
+const Foot = (p: { desktop: boolean; onSettings: () => void; onKeys: () => void }) => (
   <footer className="so-foot">
     {p.desktop ? (
       <>
@@ -97,10 +91,6 @@ const Foot = (p: {
     ) : (
       <OutLink href={DOCS}>Documentation</OutLink>
     )}
-    <span className="so-version" data-shell-version={p.version}>
-      <span className="so-word">shell </span>
-      {p.version}
-    </span>
   </footer>
 );
 
@@ -116,7 +106,7 @@ const commandsOf = (onSettings: () => void): Command[] => [
 
 // The page of a signed-out person, in place of the frame: it does what the frame does for the
 // window (host select, drag area, room of the window buttons) and keeps the shell dialogs.
-export const SignedOutPage = ({ access, discovery, version, view, regions, extras }: Props) => {
+export const SignedOutPage = ({ access, discovery, view, regions, extras }: Props) => {
   const { popups, section, setSettings } = useFramePopups(regions);
   const main = useRef<HTMLElement>(null);
   const late = useLate(DOCUMENT_WAIT_MS);
@@ -148,12 +138,7 @@ export const SignedOutPage = ({ access, discovery, version, view, regions, extra
             <main id="main" ref={main} tabIndex={-1} aria-label="Sign in" data-shell-area="sign in">
               <SignedOutBody access={access} desktop={desktop} site={siteOf(discovery)} />
             </main>
-            <Foot
-              desktop={desktop}
-              version={version}
-              onSettings={onSettings}
-              onKeys={() => popups.open(KEYS)}
-            />
+            <Foot desktop={desktop} onSettings={onSettings} onKeys={() => popups.open(KEYS)} />
           </div>
         )}
         {picture && <MemoryPicture />}

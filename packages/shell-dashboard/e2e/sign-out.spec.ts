@@ -16,7 +16,9 @@ test('a cloud host: Sign out ends the session, the sign-in page shows, no reload
   await page.goto('/');
   await expect(account(page)).toContainText('Alex Doe');
   await page.evaluate(() => Object.assign(window, { samePage: true }));
+  await expect(account(page)).not.toContainText('shell ');
   await account(page).getByRole('button', { name: 'Account menu' }).click();
+  await expect(page.locator('[data-shell-version]')).toHaveText(/^shell \d+\.\d+\.\d+/);
   const post = page.waitForRequest((r) => r.url().endsWith('/shell/sign-out'));
   await signOut(page).click();
   expect((await post).method()).toBe('POST');

@@ -10,7 +10,7 @@ export interface AccountPopoverProps {
   version: string;
 }
 
-const Who = ({ account, version }: AccountPopoverProps) => (
+const Who = ({ account }: AccountPopoverProps) => (
   <>
     <span className="av" aria-hidden="true">
       {account.initials}
@@ -23,12 +23,11 @@ const Who = ({ account, version }: AccountPopoverProps) => (
           </>
         )}
       </b>
-      <span data-shell-version={version}>shell {version}</span>
     </span>
   </>
 );
 
-const Head = ({ account }: { account: Account }): ReactNode => (
+const Head = ({ account, version }: AccountPopoverProps): ReactNode => (
   <div className="aphead">
     <span className="av lg" aria-hidden="true">
       {account.initials}
@@ -37,6 +36,9 @@ const Head = ({ account }: { account: Account }): ReactNode => (
       <div className="apname">
         <b>{account.label ?? SIGNED_OUT}</b>
       </div>
+      <span className="apver" data-shell-version={version}>
+        shell {version}
+      </span>
     </div>
   </div>
 );
@@ -54,7 +56,7 @@ export const AccountPopover = (p: AccountPopoverProps) => {
     <Menu
       label="Account"
       className="apop"
-      head={<Head account={account} />}
+      head={<Head {...p} />}
       trigger={(t) => (
         <button className={account.pending ? 'acct pending' : 'acct'} {...t}>
           <Who {...p} />

@@ -32,6 +32,7 @@ const shellPackage = () =>
     'package.json': json({ name: '@agentage/shell-dashboard', version: '0.1.0' }),
     'dist/index.html': HTML,
     'dist/vendor/react.js': 'export default 1;',
+    'dist/vendor/chunk-SQE76S5B.js': 'export const a = 1;',
   });
 
 // An app package with a built dist/app, installed and running.
@@ -106,6 +107,15 @@ describe('the shell page (S1.2.1 rows 1, 5, 6, 8)', () => {
       ]);
     }
     expect(await (await fetch(at('/shell/vendor/react.js'))).text()).toBe('export default 1;');
+  });
+
+  it('a shell file with a hash in its name never changes; the others and a 404 do', async () => {
+    await appRunning();
+    const cache = async (name: string) =>
+      (await fetch(at(`/shell/vendor/${name}`))).headers.get('cache-control');
+    expect(await cache('chunk-SQE76S5B.js')).toBe('public, max-age=31536000, immutable');
+    expect(await cache('react.js')).toBe('public, max-age=0');
+    expect(await cache('chunk-AAAAAAAA.js')).toBeNull();
   });
 
   it('discovery: the nav row of each app with its nav items, and the shell package', async () => {

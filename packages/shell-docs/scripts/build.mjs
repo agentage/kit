@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import tailwind from '@tailwindcss/postcss';
 import { build } from 'esbuild';
 import postcss from 'postcss';
+import { withRecover } from '../../shell-core/scripts/with-recover.mjs';
 import { withCsp } from './csp.mjs';
 
 const pkgDir = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -137,7 +138,7 @@ export const buildShell = async ({
   const page = (await readFile(join(pkgDir, 'src/index.html'), 'utf8'))
     .replace('%VERSION%', await readShellVersion())
     .replace('%ENTRY%', name);
-  await writeFile(join(out, html), withCsp(page));
+  await writeFile(join(out, html), withCsp(await withRecover(page)));
 };
 
 export const buildAll = async (out = join(pkgDir, 'dist')) => {

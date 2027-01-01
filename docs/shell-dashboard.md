@@ -85,6 +85,10 @@ view at the top right.
   installed app answers is "Not found", with the list of the user's apps. Not found, a removed app and a switched-off app
   always have "Go to the start page" (`/`). A host that gives no apps for 8 seconds shows "Try again". The
   shell does not check access: a first row the user may not use shows its own app error card.
+- A file of the shell (`/shell/*`) that is refused: an inline script of `index.html` loads the page
+  again after 3 seconds, one time for each tab until a load is good. If a file is refused again, a
+  page with `data-page="not-loaded"` shows "Try again" and "Go to the start page". It uses no file
+  of the shell, and both shells have it (`packages/shell-core/src/boot/`).
 - Signed out: the sign-in page takes the whole window, with no frame around it. Its root has
   `data-page="sign-in"` and its main link has `data-sign-in`. It follows `/shell/session`:
   - a cloud host: one link per row of `providers`, then "Continue with email" to `signIn` (the auth

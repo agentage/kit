@@ -95,6 +95,11 @@ view at the top right.
   - the desktop window after a click on that link: a waiting page until the session has a user, or for
     5 minutes. A desktop of version 0.2.3 or newer gets two links there, `/shell/sign-in?do=again`
     and `/shell/sign-in?do=cancel`; an older one gets "Back", which only changes the page.
+  - the desktop window of version 0.3.0 or newer on a cloud host: the main link is `/shell/sign-in`
+    there too, and the waiting page follows, with no time limit of its own. The desktop runs the
+    sign-in in the system browser and loads the page again at the end. The hash tells a run that did
+    not sign in: `#sign-in=ended`, `#sign-in=failed` (both an alert, and a link to `signIn` in the
+    window) or `#sign-in=cancelled` (a note). An older desktop gets the link to `signIn`.
   - no answer, or no `signIn`: an alert and "Try again", with a link to the main site in a browser, or
     a button that changes the host on the desktop. With no session, the address of the page tells the
     kind of the host: loopback is the daemon.

@@ -9,12 +9,13 @@ const RUN_MINUTES = 5;
 const PAUSE_MS = 1000;
 
 interface Props {
-  // The sign-in path of the daemon, which the desktop catches.
+  // The sign-in path of the host, which the desktop catches.
   signIn: string;
+  // There "Open it again" keeps the run and its time, and the desktop ends it with a new load.
+  cloud?: boolean;
   onEnd: () => void;
 }
 
-// Ends the run and starts a new one, so the time starts again too.
 const OpenAgain = ({ signIn, onAgain }: { signIn: string; onAgain: () => void }) => {
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -39,14 +40,19 @@ const OpenAgain = ({ signIn, onAgain }: { signIn: string; onAgain: () => void })
   );
 };
 
-// The system browser has the sign-in page now; the session feed ends this page when the user is in.
-export const DesktopWaiting = ({ signIn, onEnd }: Props) => {
+const focusMain = () => document.querySelector<HTMLElement>('#main')?.focus();
+
+// The system browser has the sign-in page now; the session feed (on a cloud host the desktop) ends
+// this page when the user is in.
+export const DesktopWaiting = ({ signIn, cloud, onEnd }: Props) => {
   const [run, setRun] = useState(1);
-  useEffect(() => document.querySelector<HTMLElement>('#main')?.focus(), []);
+  // The clicked link leaves the page at both changes, and the focus with it.
+  useEffect(() => (focusMain(), focusMain), []);
   useEffect(() => {
+    if (cloud) return undefined;
     const timer = setTimeout(onEnd, RUN_MINUTES * 60_000);
     return () => clearTimeout(timer);
-  }, [onEnd, run]);
+  }, [cloud, onEnd, run]);
   return (
     <>
       <PageText as="h1" title="Finish in your browser">

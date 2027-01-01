@@ -184,6 +184,49 @@ test('the desktop on a cloud host: Sign in in the window, no provider link', asy
   ).toBeVisible();
 });
 
+for (const width of [1280, 390])
+  test(`${width}: desktop 0.3.0 on a cloud host: the browser run and each end`, async ({
+    browser,
+  }) => {
+    const userAgent = 'x agentage-desktop/0.3.0';
+    const context = await browser.newContext({ userAgent, viewport: { width, height: 800 } });
+    const win = await context.newPage();
+    await cloudHost(win, { providers: PROVIDERS });
+    const caught: string[] = [];
+    await win.route('**/shell/sign-in*', (r) => {
+      caught.push(new URL(r.request().url()).search);
+      return r.fulfill({ status: 204 });
+    });
+    for (const [end, text] of [
+      ['ended', 'did not finish'],
+      ['failed', 'did not work'],
+      ['cancelled', 'You cancelled'],
+    ] as const) {
+      await win.goto(`/?${end}#sign-in=${end}`);
+      const role = end === 'cancelled' ? 'status' : 'alert';
+      await expect(signIn(win).getByRole(role)).toContainText(text);
+      await expect(link(win)).toBeVisible();
+      await expect(signIn(win).getByRole('link', { name: 'email and password' })).toHaveCount(
+        role === 'alert' ? 1 : 0
+      );
+      expect(await axe(win)).toEqual([]);
+    }
+    await link(win).click();
+    await expect(signIn(win).getByRole('status')).toHaveText('Waiting for your sign-in');
+    await expect(win.locator('#main')).toBeFocused();
+    expect(await axe(win)).toEqual([]);
+    const again = signIn(win).getByRole('link', { name: 'Open it again' });
+    const box = await again.boundingBox();
+    await again.click();
+    await expect(again).toHaveAttribute('aria-disabled', 'true');
+    expect(await again.boundingBox(), 'no layout shift').toEqual(box);
+    await signIn(win).getByRole('link', { name: 'Cancel' }).click();
+    await expect(link(win)).toHaveText('Sign in with your browser');
+    await expect(win.locator('#main')).toBeFocused();
+    expect(caught).toEqual(['', '?do=again', '?do=cancel']);
+    await context.close();
+  });
+
 test('a signIn that is not https or a same-origin path gives no link', async ({ page }) => {
   await lab(page, 'hostile');
   await page.goto('/');

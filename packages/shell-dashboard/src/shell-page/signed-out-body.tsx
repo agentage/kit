@@ -1,18 +1,19 @@
 import type { ProviderLink, SessionAccess } from '@agentage/shell-core';
-import {
-  CircleAlert,
-  Cloud,
-  ExternalLink,
-  House,
-  LogIn,
-  Mail,
-  Monitor,
-  RefreshCw,
-} from 'lucide-react';
+import { CircleAlert, ExternalLink, House, LogIn, Mail, RefreshCw } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { HOST_LABEL, kindHere, pickHost } from '../frame/host-state.js';
+import { kindHere } from '../frame/host-state.js';
+import { DesktopCloudRun } from './desktop-cloud-run.js';
+import { knowsCloudRun } from './desktop-run.js';
 import { DesktopWaiting } from './desktop-waiting.js';
-import { ActionButton, ActionLink, CommandLine, OutLink, PageText } from './page-parts.js';
+import {
+  ActionButton,
+  ActionLink,
+  cloudText,
+  CommandLine,
+  OtherHost,
+  PageText,
+  Terms,
+} from './page-parts.js';
 import { PROVIDER } from './provider-marks.js';
 
 const I = { className: 'i', 'aria-hidden': true } as const;
@@ -24,26 +25,6 @@ interface Props {
   // The origin of the main site, for the terms.
   site: string;
 }
-
-const Terms = ({ site }: { site: string }) => (
-  <p className="so-note">
-    Your first sign-in creates an account. By continuing you agree to the{' '}
-    <OutLink href={`${site}/terms`}>Terms</OutLink> and the{' '}
-    <OutLink href={`${site}/privacy`}>Privacy Policy</OutLink>.
-  </p>
-);
-
-const OtherHost = ({ local }: { local: boolean }) => {
-  const other = local ? 'cloud' : 'local';
-  return (
-    <ActionButton
-      icon={local ? <Cloud {...I} /> : <Monitor {...I} />}
-      onClick={() => pickHost(other)}
-    >
-      Use {HOST_LABEL[other]} in this window
-    </ActionButton>
-  );
-};
 
 // The session read failed, or the host sent no link the shell may follow.
 const Failed = ({
@@ -92,13 +73,12 @@ const Terminal = () => (
   </>
 );
 
-const cloudText = () => `Use the apps on ${location.host} with your agentage account.`;
-
 interface DesktopProps {
   signIn: string;
   site: string;
 }
 
+// A desktop before 0.3.0: the auth page opens in the window.
 const DesktopCloud = ({ signIn, site }: DesktopProps) => (
   <>
     <PageText as="h1" title="Sign in to agentage">
@@ -185,6 +165,8 @@ export const SignedOutBody = ({ access, desktop, site }: Props) => {
   if (failed || !signIn) return <Failed {...{ failed, local, desktop, site }} />;
   if (local && desktop) return <DesktopLocal signIn={signIn} site={site} />;
   if (local) return <Terminal />;
+  if (desktop && knowsCloudRun(navigator.userAgent))
+    return <DesktopCloudRun signIn={signIn} site={site} />;
   if (desktop) return <DesktopCloud signIn={signIn} site={site} />;
   return <CloudPage providers={providers} signIn={signIn} site={site} />;
 };

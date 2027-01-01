@@ -1,6 +1,8 @@
 import { Button } from '@agentage/components/button';
 import { CopyButton } from '@agentage/components/copy-button';
+import { Cloud, Monitor } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { HOST_LABEL, pickHost } from '../frame/host-state.js';
 
 // The heading and the text of a page that the shell fills itself.
 export const PageText = ({
@@ -69,3 +71,31 @@ export const CommandLine = ({ command }: { command: string }) => (
     <CopyButton iconOnly text={command} label="Copy the command" title="Copy the command" />
   </div>
 );
+
+export const cloudText = () => `Use the apps on ${location.host} with your agentage account.`;
+
+export const Terms = ({ site }: { site: string }) => (
+  <p className="so-note">
+    Your first sign-in creates an account. By continuing you agree to the{' '}
+    <OutLink href={`${site}/terms`}>Terms</OutLink> and the{' '}
+    <OutLink href={`${site}/privacy`}>Privacy Policy</OutLink>.
+  </p>
+);
+
+export const OtherHost = ({ local }: { local: boolean }) => {
+  const other = local ? 'cloud' : 'local';
+  return (
+    <ActionButton
+      icon={
+        local ? (
+          <Cloud className="i" aria-hidden="true" />
+        ) : (
+          <Monitor className="i" aria-hidden="true" />
+        )
+      }
+      onClick={() => pickHost(other)}
+    >
+      Use {HOST_LABEL[other]} in this window
+    </ActionButton>
+  );
+};

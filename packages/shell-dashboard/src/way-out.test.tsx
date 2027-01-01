@@ -69,6 +69,37 @@ describe('each page has a way on or home', () => {
     expect(main()).toEqual(primary);
   });
 
+  it.each([
+    ['', 'Sign in with your browser', false],
+    ['#sign-in=cancelled', 'Sign in with your browser', false],
+    ['#sign-in=ended', 'Try again in your browser', true],
+    ['#sign-in=failed', 'Try again in your browser', true],
+  ])('the cloud sign-in of a new desktop, %s', async (hash, primary, password) => {
+    const agent = vi.spyOn(navigator, 'userAgent', 'get');
+    agent.mockReturnValue('x agentage-desktop/0.3.0');
+    history.replaceState(null, '', `/memory${hash}`);
+    const next = encodeURIComponent(`${location.origin}/memory${hash}`);
+    show(body(access('cloud', `https://auth.example/sign-in?next=${next}`), true));
+    expect(main()).toEqual([primary]);
+    const button = document.querySelector<HTMLElement>('a[data-sign-in]')!;
+    expect(button.getAttribute('href')).toBe('/shell/sign-in');
+    expect(ways()).toContain('Use Local in this window');
+    const link = [...document.querySelectorAll('a')].find((a) => a.text.includes('password'));
+    expect(!!link).toBe(password);
+    if (link) expect(new URL(link.href).searchParams.get('next')).not.toContain('#');
+    vi.useFakeTimers();
+    act(() => (button.click(), void vi.advanceTimersByTime(60 * 60_000)));
+    expect(ways()).toEqual(['Open it again', 'Cancel']);
+    act(() => {
+      document.querySelector<HTMLElement>('a[href$="?do=cancel"]')?.click();
+      vi.advanceTimersByTime(0);
+    });
+    expect(main()).toEqual(['Sign in with your browser']);
+    expect(document.querySelector('[role="alert"], [role="status"]')).toBeNull();
+    history.replaceState(null, '', '/');
+    agent.mockRestore();
+  });
+
   it('the start page link moves in the page', () => {
     history.replaceState(null, '', '/x');
     show(<NotFound path="/x" apps={[]} />);

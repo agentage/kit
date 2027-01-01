@@ -45,6 +45,7 @@ const start = async () => {
     'package.json': json({ name: SHELL_PACKAGE, version: '9.1.0' }),
     'dist/index.html': `<!doctype html><title>shell</title>${' '.repeat(2000)}`,
     'dist/shell.js': JS,
+    'dist/vendor/chunk-SQE76S5B.js': JS,
     'dist/small.css': 'a{}',
   });
   const rows = {
@@ -73,6 +74,17 @@ const get = (path: string, headers: Record<string, string> = {}, method = 'GET')
 const BR = { 'accept-encoding': 'gzip, deflate, br' };
 
 describe('coded static text on a cloud host', () => {
+  it('a hashed shell file is immutable in both forms; no other file is', async () => {
+    await start();
+    const cache = async (path: string, headers = {}) =>
+      (await get(`/shell/${path}`, headers)).headers['cache-control'];
+    const chunk = 'vendor/chunk-SQE76S5B.js';
+    for (const headers of [BR, {}]) {
+      expect(await cache(chunk, headers)).toBe('public, max-age=31536000, immutable');
+      expect(await cache('shell.js', headers)).toBe('public, max-age=0');
+    }
+  });
+
   it('a shell file: br first, its own ETag and length, Vary; gzip when br is refused', async () => {
     await start();
     const br = await get('/shell/shell.js', BR);

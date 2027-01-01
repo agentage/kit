@@ -94,6 +94,11 @@ export const shellRoutes = (app: Express, { shell, entries, events, user }: Shel
     });
 };
 
+// A chunk of the shell build has a hash of its content in its name: it never changes.
+const CHUNK = /[\\/]chunk-[0-9A-Z]{8}\.js$/;
+const cacheOf = (path: string) =>
+  CHUNK.test(path) ? 'public, max-age=31536000, immutable' : 'public, max-age=0';
+
 // /shell/* (the files of dist/) and the page at / and /{id}: the same on the daemon and a cloud host.
 // With `coded` (a cloud host) a client that takes br or gzip gets the coded form of a text file.
 export const shellFiles = (
@@ -102,10 +107,14 @@ export const shellFiles = (
   rule: PageRule,
   coded?: ShellCoded
 ): void => {
-  const files = express.static(join(shell.dir, 'dist'), { index: false, dotfiles: 'deny' });
+  const files = express.static(join(shell.dir, 'dist'), {
+    index: false,
+    dotfiles: 'deny',
+    setHeaders: (res, path) => res.setHeader('Cache-Control', cacheOf(path)),
+  });
   const codedFile: RequestHandler = async (req, res, next) => {
     if (req.method !== 'GET') return next();
-    res.set('Cache-Control', 'public, max-age=0');
+    res.set('Cache-Control', cacheOf(req.path));
     if (await coded?.(req, res, req.path)) return;
     res.removeHeader('Cache-Control');
     next();

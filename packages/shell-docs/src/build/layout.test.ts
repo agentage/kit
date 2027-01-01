@@ -66,6 +66,12 @@ describe('the content security policy of the built page', () => {
     expect(head.indexOf('Content-Security-Policy')).toBeLessThan(head.indexOf('<link'));
   });
 
+  it('the script that recovers from a refused file runs before the files it watches', () => {
+    const at = page().indexOf('shell-failed');
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(page().indexOf('<link rel="stylesheet"'));
+  });
+
   it('allows the sha256 of each inline script and no unsafe source', () => {
     const inline = [...page().matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)];
     expect(inline.length).toBeGreaterThan(0);

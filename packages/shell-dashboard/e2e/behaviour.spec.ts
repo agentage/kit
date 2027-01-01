@@ -1,9 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-
-const shellVersion = JSON.parse(
-  readFileSync(new URL('../package.json', import.meta.url), 'utf8')
-).version;
 
 const nav = (page: Page) => page.locator('#nav');
 const navSep = (page: Page) => page.getByRole('separator', { name: 'Resize sidebar' });
@@ -30,7 +25,7 @@ test.describe('desktop', () => {
       await expect(page.locator(`[data-region="${r}"]`)).toHaveCount(1);
     const scheme = await page.evaluate(() => getComputedStyle(document.body).colorScheme);
     expect(scheme).toBe('dark');
-    await expect(page.locator('[data-region="account"]')).toContainText(`shell ${shellVersion}`);
+    await expect(page.locator('[data-region="account"]')).not.toContainText('shell ');
   });
 
   test('nav splitter: drag to 340 px, collapse, reload: kept, CLS 0', async ({ page }) => {

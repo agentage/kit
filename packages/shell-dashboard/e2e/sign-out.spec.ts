@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// A cloud host signed in has Sign out in the account menu; the daemon has none.
+// A host that names signOut has Sign out in the account menu; with none the account is plain text.
 const account = (page: Page) => page.locator('[data-region="account"]');
 const lab = (page: Page, op: string) => page.request.post(`/__lab/session/${op}`);
 const signOut = (page: Page) => page.getByRole('menuitem', { name: 'Sign out' });

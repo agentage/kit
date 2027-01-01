@@ -65,10 +65,10 @@ export const shownUserOf = ({ sub, text }: CliUser): SessionUser | null => {
   return { id: sub, ...(email && { email }) };
 };
 
-// The daemon: the cli user; sign-in is the page that says to run agentage setup; no sign-out.
-export const cliUserSource = (user: CliUser): SignInSource => ({
+// The daemon: the cli user; sign-in is the page that says to run agentage setup.
+export const cliUserSource = (user: CliUser, signOut: string | null = null): SignInSource => ({
   kind: 'local',
   user: () => shownUserOf(user),
   signIn: LOCAL_SIGN_IN,
-  signOut: null,
+  signOut,
 });

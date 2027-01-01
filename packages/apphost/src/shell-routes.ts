@@ -4,6 +4,7 @@ import express, { type Express, type Request, type RequestHandler } from 'expres
 import { fail, isKnownPage } from '@agentage/extension/internal';
 import { appRowOf, hasApp } from './app-files.js';
 import { type CliUser } from './cli-user-watch.js';
+import { DAEMON_SIGN_OUT } from './daemon-sign-out.js';
 import { type Entries } from './entries.js';
 import { type ShellCoded } from './shell-coded.js';
 import { type ShellEvents } from './shell-events.js';
@@ -73,10 +74,13 @@ const notAFile: RequestHandler = (req) => {
 
 // S1.2.1: /, /{id}/* (the shell page, 404 for an id with no app), /shell/*, the session, the events,
 // and the page of the Sign in link.
-export const shellRoutes = (app: Express, { shell, entries, events, user }: ShellDeps): void => {
+export const shellRoutes = (app: Express, deps: ShellDeps): void => {
+  const { shell, entries, events, user, signOut } = deps;
+  const source = cliUserSource(user, signOut ? DAEMON_SIGN_OUT : null);
   app.get('/shell/session', async (_req, res) => {
-    res.set('Cache-Control', 'no-store').json(sessionOf(cliUserSource(user)));
+    res.set('Cache-Control', 'no-store').json(sessionOf(source));
   });
+  if (signOut) app.post(DAEMON_SIGN_OUT, signOut);
   app.get(LOCAL_SIGN_IN, signInPage);
   app.get('/shell/events', events.stream);
   if (shell)
@@ -128,4 +132,6 @@ export interface ShellDeps {
   entries: Entries;
   events: ShellEvents;
   user: CliUser;
+  // Absent: no route and no signOut link in the session.
+  signOut?: RequestHandler;
 }

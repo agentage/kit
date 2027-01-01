@@ -12,6 +12,7 @@ import { childRunner } from './runner.js';
 import { type CliUser, syncCliUser, watchCliUser } from './cli-user-watch.js';
 import { shellEvents } from './shell-events.js';
 import { removeDaemonFile, writeDaemonFile } from './daemon-files.js';
+import { daemonSignOut } from './daemon-sign-out.js';
 import { assertNoOtherDaemon } from './daemon-owner.js';
 import { bootInstallation, updateInstallation } from './installation.js';
 import { type Entries } from './entries.js';
@@ -35,6 +36,8 @@ export interface DaemonOptions extends Partial<Limits> {
   configDir: string;
   port?: number;
   install?: Installer;
+  // Signs the cli user out (removes it from auth.json); set, the shell offers Sign out.
+  signOut?: () => Promise<void>;
   version: string;
   startedBy: string;
   // The test clock for every child (AGENTAGE_CLOCK_RATE); 1 when unset. createDaemon only.
@@ -189,7 +192,8 @@ export const startDaemon = async (
   await clearWorkDirs(opts.configDir).catch(warnOf(deps));
   const notes = await readRunNotes(opts.configDir);
   const agents = createAgentRuns({ deps, entries, hostToken, load, notes });
-  const app = daemonApp(deps, entries, () => port, info, hostToken, agents, events);
+  const signOut = opts.signOut && daemonSignOut(opts.signOut, deps, entries, events);
+  const app = daemonApp(deps, entries, () => port, info, hostToken, agents, events, signOut);
   const server = await listen(app, port, '127.0.0.1');
   port = (server.address() as AddressInfo).port;
   const stop = stopper(deps, { server, entries, agents, life });

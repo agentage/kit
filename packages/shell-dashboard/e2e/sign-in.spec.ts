@@ -138,6 +138,8 @@ for (const width of [1280, 700]) {
   test(`${width}: the desktop window keeps the room of its buttons`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await lab(page, 'local');
+    // A desktop that refuses the popup window: the settings show in the page.
+    await page.addInitScript(() => void (window.open = () => null));
     await page.goto('/?desktop=1');
     await expect(link(page)).toHaveAttribute('href', '/shell/sign-in');
     const top = width < 760 ? 41 : 0;

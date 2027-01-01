@@ -14,7 +14,7 @@ export interface RectOptions {
   key: string | null;
 }
 
-const SETTINGS_RECT: RectOptions = {
+export const SETTINGS_RECT: RectOptions = {
   size: { w: 1020, h: 800 },
   min: { w: 720, h: 480 },
   key: 'ag.dlg.size',

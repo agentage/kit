@@ -157,9 +157,20 @@ body.drag-se * {
   min-height: 0;
 }
 /* An app popup: the body scrolls, with the inset of the title (the components DialogFooter bleeds over it). */
-.dlg.popup .dlg-body {
+.popup .dlg-body {
   padding: var(--inset);
   overflow: auto;
+}
+/* A popup in its own OS window (the desktop): it fills the window, with no box and no header. */
+.dlg-window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--card-bg);
+  outline: none;
+}
+.dlg-window > .dlg-body {
+  border-radius: 0;
 }
 .sgrid {
   display: grid;

@@ -48,7 +48,11 @@ export const AccountPopover = (p: AccountPopoverProps) => {
   const { account } = p;
   if (!account.onSignOut)
     return (
-      <div className={account.pending ? 'acct pending' : 'acct'}>
+      <div
+        className={account.pending ? 'acct pending' : 'acct'}
+        title={`shell ${p.version}`}
+        data-shell-version={p.version}
+      >
         <Who {...p} />
       </div>
     );

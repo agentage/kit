@@ -32,5 +32,6 @@ test('the local daemon (no signOut) shows the account as text, with no menu', as
   await page.goto('/');
   await expect(account(page)).toContainText('Alex Doe');
   await expect(account(page).getByRole('button', { name: 'Account menu' })).toHaveCount(0);
+  await expect(account(page).locator('[data-shell-version]')).toHaveAttribute('title', /^shell \d/);
   await expect(signOut(page)).toHaveCount(0);
 });

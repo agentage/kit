@@ -2,7 +2,7 @@
 
 This workspace (`packages/app`, private) is published only inside the kit: the kit build copies its
 `dist` to `dist/vendor/app` (`scripts/inline-app.mjs`). React 19 is an optional
-peer of the kit. The kit lists `@agentage/components` 0.33.0 as an optional peer for the apps
+peer of the kit. The kit lists `@agentage/components` 0.34.0 as an optional peer for the apps
 that build their content with it; `check` accepts `>=0.21.0 <1.0.0` in an app part.
 
 The one import of an agentage app. An app is one root component (the default export of

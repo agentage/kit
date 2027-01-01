@@ -132,8 +132,7 @@ export const AppRow = ({ row, go, open, onOpen, groups, drag }: Props) => {
         </a>
         {items.length > 0 && (
           <IconButton
-            className="ib sm achev aria-expanded:bg-transparent hover:aria-expanded:bg-accent"
-            size="sm"
+            className="ib sm achev size-6 aria-expanded:bg-transparent hover:aria-expanded:bg-accent [&_svg]:size-3.5"
             label={`${open ? 'Hide' : 'Show'} ${row.title} items`}
             icon={<ChevronRight className="i chev" aria-hidden="true" />}
             tooltip={false}

@@ -12,7 +12,7 @@ import { Tip } from './left-rows.js';
 
 const I = { className: 'i', 'aria-hidden': true } as const;
 // One icon button and the gap after it, in px (--ib, --ib-gap).
-const SIZE = 28;
+const SIZE = 32;
 const GAP = 4;
 
 // How many pinned buttons fit in `room` px; when some do not, the "..." button takes one place.

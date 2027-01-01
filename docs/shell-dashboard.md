@@ -191,7 +191,7 @@ shows only while it is open.
 - Tokens: only the Default theme of `@agentage/components` (`styles/tokens.css`, imported by
   `src/styles/shell.css`), dark; the colours are not overridden. The root font is 16 px, so each
   `rem` size of the library and of an app sheet has its documented size (`text-ui` 13 px, `p-4`
-  16 px, an `md` control 28 px); the text of the page itself is 14 px (`body`). `frame.css` reads
+  16 px, an `md` control 32 px); the text of the page itself is 14 px (`body`). `frame.css` reads
   only the token names (`--color-background`, `--color-card`, `--color-accent` = hover surface,
   `--color-primary` = amber).
 - No layout shift: the pre-paint script in `index.html` sets `--nav-full`, `--aside-w`, `--bot-h`

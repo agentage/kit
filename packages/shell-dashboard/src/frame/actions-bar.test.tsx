@@ -25,14 +25,14 @@ const click = (el: Element | null | undefined) =>
 describe('fitCount', () => {
   it('keeps every pinned button while they fit, the "..." button included', () => {
     expect(fitCount(Infinity, 3, true)).toBe(3);
-    expect(fitCount(3 * 32 + 28, 3, true)).toBe(3);
-    expect(fitCount(3 * 32 - 4, 3, false)).toBe(3);
+    expect(fitCount(3 * 36 + 32, 3, true)).toBe(3);
+    expect(fitCount(3 * 36 - 4, 3, false)).toBe(3);
   });
 
   it('moves the last pinned buttons into "..." when the header is narrow', () => {
-    expect(fitCount(3 * 32 - 5, 3, false)).toBe(1);
-    expect(fitCount(100, 4, false)).toBe(2);
-    expect(fitCount(60, 3, false)).toBe(1);
+    expect(fitCount(3 * 36 - 5, 3, false)).toBe(1);
+    expect(fitCount(110, 4, false)).toBe(2);
+    expect(fitCount(70, 3, false)).toBe(1);
     expect(fitCount(20, 3, true)).toBe(0);
   });
 });

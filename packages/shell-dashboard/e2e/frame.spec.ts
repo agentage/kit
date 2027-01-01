@@ -23,7 +23,7 @@ test('the library rem scale has its documented sizes in the frame', async ({ pag
   await page.locator('#nav').waitFor();
   await expect(page.locator('html')).toHaveCSS('font-size', '16px');
   await expect(page.locator('body')).toHaveCSS('font-size', '14px');
-  await expect(page.locator('.chead')).toHaveCSS('height', '36px');
+  await expect(page.locator('.chead')).toHaveCSS('height', '40px');
   const button = page.locator('.chead [data-slot="icon-button"]').first();
-  await expect(button).toHaveCSS('height', '28px');
+  await expect(button).toHaveCSS('height', '32px');
 });

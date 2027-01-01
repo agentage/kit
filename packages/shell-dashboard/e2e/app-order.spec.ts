@@ -3,7 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 const lab = (page: Page, op: string) => page.request.post(`/__lab/session/${op}`);
 const apps = (page: Page) => page.locator('[data-shell-area="apps"] a.row:not([data-depth])');
 const grip = (page: Page, title: string) => page.getByRole('button', { name: `Move ${title}` });
-const reset = (page: Page) => page.getByRole('button', { name: 'Reset order' });
+const more = (page: Page) => page.getByRole('button', { name: 'Apps options' });
+const reset = (page: Page) => page.getByRole('menuitem', { name: 'Reset order' });
+const head = (page: Page) => page.locator('[data-shell-area="apps"] .ghead');
+const shade = (page: Page) => page.locator('[data-shell-area="apps"] .gmore');
+const title = (page: Page) => page.locator('[data-shell-area="apps"] .gtitle');
 
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -15,7 +19,8 @@ test('Alt+ArrowDown on the grip moves a row; the order stays after a reload; Res
   await page.goto('/');
   await expect(page).toHaveURL(/\/probe$/);
   await expect(apps(page)).toHaveText(['Probe', 'Fixture', 'Throws']);
-  await expect(reset(page)).toBeHidden();
+  await head(page).hover();
+  await expect(more(page)).toHaveCount(0);
   await apps(page).first().hover();
   await expect(grip(page, 'Probe')).toBeVisible();
   await grip(page, 'Probe').focus();
@@ -26,9 +31,30 @@ test('Alt+ArrowDown on the grip moves a row; the order stays after a reload; Res
   await page.goto('/');
   await expect(page).toHaveURL(/\/fixture$/);
   await expect(apps(page)).toHaveText(['Fixture', 'Probe', 'Throws']);
+  await page.mouse.move(600, 400);
+  await expect(shade(page)).toHaveCSS('opacity', '0');
+  await head(page).hover();
+  await expect(shade(page)).toHaveCSS('opacity', '1');
+  await page.mouse.move(600, 400);
+  await title(page).focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(title(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(more(page)).toBeFocused();
+  await expect(shade(page)).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Space');
+  await expect(reset(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(reset(page)).toBeHidden();
+  await expect(more(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(reset(page)).toBeVisible();
+  await page.screenshot({ path: 'shots/app-order-menu.png', animations: 'disabled' });
   await reset(page).click();
   await expect(apps(page)).toHaveText(['Probe', 'Fixture', 'Throws']);
-  await expect(reset(page)).toBeHidden();
+  await expect(title(page)).toBeFocused();
+  await expect(more(page)).toHaveCount(0);
 });
 
 test('a pointer drag shows a straight 2 px line and drops the row there', async ({ page }) => {

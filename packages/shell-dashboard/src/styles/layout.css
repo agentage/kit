@@ -956,10 +956,18 @@ main:focus {
   pointer-events: none;
   z-index: 2;
 }
-.greset {
+/* opacity, not visibility: Tab from the title must be able to land on the button. */
+.gmore {
   margin-left: auto;
-  visibility: hidden;
+  opacity: 0;
 }
-.greset[data-on] {
-  visibility: visible;
+.ghead:hover .gmore,
+.ghead:has(:focus-visible) .gmore,
+.gmore:has([aria-expanded='true']) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .gmore {
+    opacity: 1;
+  }
 }

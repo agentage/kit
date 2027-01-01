@@ -1,12 +1,14 @@
+import { DropdownMenu, DropdownMenuItem } from '@agentage/components/dropdown-menu';
+import { IconButton } from '@agentage/components/icon-button';
 import { announce } from '@agentage/components/use-announce';
 import { useDragReorder, type DragMove } from '@agentage/components/use-drag-reorder';
 import { movedIds } from '@agentage/shell-core';
-import { RotateCcw } from 'lucide-react';
+import { Ellipsis, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DragProps } from './app-rows.js';
 import { focusSoon } from './focus.js';
 import type { AppOrder, NavRow } from './frame.types.js';
-import { GroupHead, Tip } from './left-rows.js';
+import { GroupHead } from './left-rows.js';
 
 const I = { className: 'i', 'aria-hidden': true } as const;
 
@@ -32,6 +34,26 @@ const useReorder = (rows: NavRow[], order?: AppOrder) => {
   return { root, drag };
 };
 
+const Options = ({ onReset }: { onReset: () => void }) => (
+  <DropdownMenu
+    align="end"
+    trigger={
+      <IconButton
+        className="ib sm size-6"
+        label="Apps options"
+        icon={<Ellipsis {...I} />}
+        tooltip={false}
+        onClick={() => undefined}
+      />
+    }
+  >
+    <DropdownMenuItem onClick={onReset}>
+      <RotateCcw {...I} />
+      Reset order
+    </DropdownMenuItem>
+  </DropdownMenu>
+);
+
 // The apps group: rows the user can drag, or move with Alt and Up or Down on a row or its grip.
 export const AppGroup = ({ rows, order, appRow }: Props) => {
   const [open, setOpen] = useState(true);
@@ -44,9 +66,11 @@ export const AppGroup = ({ rows, order, appRow }: Props) => {
   return (
     <div className="lgroup" data-shell-area="apps" role="group" aria-label="Apps" ref={root}>
       <GroupHead title="Apps" open={open} onToggle={() => setOpen(!open)}>
-        <span className="greset" data-on={order?.reordered || undefined}>
-          <Tip label="Reset order" icon={<RotateCcw {...I} />} onClick={reset} />
-        </span>
+        {order?.reordered && (
+          <span className="gmore">
+            <Options onReset={reset} />
+          </span>
+        )}
       </GroupHead>
       {open && !rows.length && <p className="gempty">Your apps show here.</p>}
       {open && rows.length > 0 && (

@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.7.15
+
+- The desktop opens the settings in an OS window.
+
 ## 0.7.14
 
 - The shell version is in the account menu, not at the bottom.

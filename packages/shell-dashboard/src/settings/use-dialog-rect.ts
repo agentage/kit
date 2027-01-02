@@ -21,7 +21,7 @@ export const SETTINGS_RECT: RectOptions = {
 };
 
 // Pointer moves are window px; CSS zoom on <html> makes a CSS px larger.
-const zoomOf = () =>
+export const zoomOf = () =>
   Number(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1;
 const view = () => ({ w: window.innerWidth / zoomOf(), h: window.innerHeight / zoomOf() });
 const clampN = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));

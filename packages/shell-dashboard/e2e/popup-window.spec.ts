@@ -58,7 +58,9 @@ test('the desktop opens the settings in a window that follows the page', async (
 test('each side closes the window, and Settings opens it again', async ({ page }) => {
   await page.goto('/probe?desktop=1');
   const first = await open(page);
+  const gone = first.waitForEvent('close');
   await first.close({ runBeforeUnload: true });
+  await gone;
   const second = await open(page);
   const closed = second.waitForEvent('close');
   // The page is gone before the key goes up.

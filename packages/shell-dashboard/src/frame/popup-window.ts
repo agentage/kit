@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import { backOf } from '../settings/dialog-focus.js';
+import { zoomOf } from '../settings/use-dialog-rect.js';
 
 type Size = { w: number; h: number };
 
@@ -8,9 +9,6 @@ let current: Window | null = null;
 
 // A second click on Settings brings the open window to the front.
 export const focusPopupWindow = (): void => current?.focus();
-
-const zoomOf = () =>
-  Number(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1;
 
 // `null` when the desktop refuses the window (version 0.3.0 and older).
 const openChild = ({ w, h }: Size): Window | null => {

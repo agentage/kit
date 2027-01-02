@@ -18,9 +18,13 @@ import { createCloudSignOut } from './cloud-sign-out.js';
 import { type ServiceIngest } from './cloud-ingest.js';
 import { createSwap, mintedLog, type Swap } from './cloud-swap.js';
 import { refusingRevoked, type RevokedList } from './revoked-list.js';
-import { type ProviderLink, type Session, sessionOf, type SignInSource } from './session.js';
-
-export const CLOUD_SIGN_OUT = '/shell/sign-out';
+import {
+  type ProviderLink,
+  type Session,
+  sessionOf,
+  SIGN_OUT_PATH,
+  type SignInSource,
+} from './session.js';
 
 export interface CloudSessionOptions {
   // AGENTAGE_ISSUER; a value that is not an https origin means no sign-in on this host.
@@ -136,7 +140,7 @@ const answerOf =
       user: () => user,
       signIn,
       // Only a cookie session can sign out here; the desktop signs out on its own.
-      signOut: issuer && credential && 'cookie' in credential ? CLOUD_SIGN_OUT : null,
+      signOut: issuer && credential && 'cookie' in credential ? SIGN_OUT_PATH : null,
     };
     return {
       ...sessionOf(source),

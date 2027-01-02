@@ -117,11 +117,12 @@ view at the top right.
   user comes back to the same page after the sign-in. A link with no `next` (the daemon) stays.
   A signed-out cloud session may also have `providers`, one link per sign-in provider. The shell keeps
   a row with a known id and a link that passes the rule above, and sets its `redirect` in the same way.
-- Sign out: when `/shell/session` names a user and has `signOut` (a cloud app host; the router
-  sends `/shell/sign-out`), the account menu has a "Sign out" item. It sends `POST <signOut>`
-  (same-origin, no body) and then reads the session again, so the sign-in page shows with no reload.
-  The shell keeps `signOut` only as a same-origin path. The daemon sends none, so the account is
-  plain text there (the name), not a menu. The shell version is in the head of the account menu.
+- Sign out: when `/shell/session` names a user and has `signOut`, the account menu has a "Sign out"
+  item. It sends `POST <signOut>` (same-origin, no body) and then reads the session again, so the
+  sign-in page shows with no reload. The shell keeps `signOut` only as a same-origin path. A cloud
+  app host sends `/shell/sign-out`. The daemon sends it only when its caller passes the `signOut`
+  option ([daemon.md](daemon.md)). With no `signOut` the account is plain text (the name), not a
+  menu. The shell version is in the head of the account menu.
 
 ## What the shell gives with no extensions
 

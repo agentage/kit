@@ -7,7 +7,7 @@ import { type CliUser } from './cli-user-watch.js';
 import { type Entries } from './entries.js';
 import { type ShellCoded } from './shell-coded.js';
 import { type ShellEvents } from './shell-events.js';
-import { cliUserSource, sessionOf } from './session.js';
+import { cliUserSource, SIGN_OUT_PATH, sessionOf } from './session.js';
 import { LOCAL_SIGN_IN, signInPage } from './sign-in-page.js';
 
 // A shell package (@agentage/shell-dashboard or shellDir): dist/ is served; name and version go in discovery.
@@ -73,10 +73,13 @@ const notAFile: RequestHandler = (req) => {
 
 // S1.2.1: /, /{id}/* (the shell page, 404 for an id with no app), /shell/*, the session, the events,
 // and the page of the Sign in link.
-export const shellRoutes = (app: Express, { shell, entries, events, user }: ShellDeps): void => {
+export const shellRoutes = (app: Express, deps: ShellDeps): void => {
+  const { shell, entries, events, user, signOut } = deps;
+  const source = cliUserSource(user, signOut ? SIGN_OUT_PATH : null);
   app.get('/shell/session', async (_req, res) => {
-    res.set('Cache-Control', 'no-store').json(sessionOf(cliUserSource(user)));
+    res.set('Cache-Control', 'no-store').json(sessionOf(source));
   });
+  if (signOut) app.post(SIGN_OUT_PATH, signOut);
   app.get(LOCAL_SIGN_IN, signInPage);
   app.get('/shell/events', events.stream);
   if (shell)
@@ -128,4 +131,6 @@ export interface ShellDeps {
   entries: Entries;
   events: ShellEvents;
   user: CliUser;
+  // Absent: no route and no signOut link in the session.
+  signOut?: RequestHandler;
 }

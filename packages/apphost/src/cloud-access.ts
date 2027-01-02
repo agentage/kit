@@ -1,7 +1,8 @@
 import { type Request, type RequestHandler } from 'express';
 import { fail } from '@agentage/extension/internal';
 import { type CloudAccess } from './cloud-installation.js';
-import { CLOUD_SIGN_OUT, type CloudSession } from './cloud-session.js';
+import { type CloudSession } from './cloud-session.js';
+import { SIGN_OUT_PATH } from './session.js';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const SESSION = '/shell/session';
@@ -10,7 +11,7 @@ const SESSION = '/shell/session';
 const isPage = (req: Request) =>
   req.method === 'GET' && req.path !== SESSION && /text\/html/.test(req.headers.accept ?? '');
 
-const isSignOut = (req: Request) => req.method === 'POST' && req.path === CLOUD_SIGN_OUT;
+const isSignOut = (req: Request) => req.method === 'POST' && req.path === SIGN_OUT_PATH;
 
 // true: the request goes on as today (signed out, or the role); false: it is refused.
 const allowed = async (access: CloudAccess, session: CloudSession, req: Request) => {

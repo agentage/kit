@@ -121,7 +121,8 @@ export const daemonApp = (
   info: DaemonInfo,
   hostToken: string,
   agents: AgentRuns,
-  events: ShellEvents = shellEvents()
+  events: ShellEvents = shellEvents(),
+  signOut?: RequestHandler
 ): Express => {
   const app = express();
   const proxy = proxyTo(entries, deps, hostToken);
@@ -138,7 +139,7 @@ export const daemonApp = (
   app.use('/host', requireHostToken(hostToken));
   hostRoutes(app, deps, entries, info, events);
   appRoutes(app, entries);
-  shellRoutes(app, { shell: info.shell, entries, events, user: deps.user });
+  shellRoutes(app, { shell: info.shell, entries, events, user: deps.user, signOut });
   app.use(notFound);
   app.use(errorHandler(deps.log));
   return app;

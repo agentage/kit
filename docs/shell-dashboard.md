@@ -173,6 +173,7 @@ popups that do this. In a browser, and for every other popup, the dialog is in t
   title bar. It draws the window controls in a block of 110 x 40 window px at the top right.
 - In that window the shell draws the head of the dialog: the title, with no close button. The head moves
   the window. It keeps the block of the window controls free (`.desk-reserve`).
+  The popup has a border of 1 px there, because a window with no frame has no visible edge.
 - Without the token, the window has its native frame and the shell draws no head.
 - The shell owns the child document: the title, the style sheets and the body, a React portal. The state
   stays in the main page.

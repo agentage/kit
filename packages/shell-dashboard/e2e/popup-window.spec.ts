@@ -35,6 +35,7 @@ test('the desktop opens the settings in a window that follows the page', async (
   await expect(page.locator('[inert]')).toHaveCount(0);
   await expect(popup.locator('.sgrid')).toHaveCSS('display', 'grid');
   await expect(popup.locator('html')).not.toHaveClass(/desktop/);
+  await expect(popup.locator('.dlg-window')).toHaveCSS('border-top-width', '0px');
 
   await popup.getByRole('radio', { name: '125%' }).click();
   await expect.poll(() => zoom(popup)).toBe('1.25');
@@ -108,6 +109,19 @@ test.describe('with no title bar', () => {
     const box = await popup.locator('.desk-reserve').boundingBox();
     const width = await popup.evaluate(() => innerWidth);
     expect(box).toEqual({ x: width - 110, y: 0, width: 110, height: 40 });
+    const edge = await popup.evaluate(() => {
+      const panel = document.querySelector('.dlg-window')!;
+      const { borderStyle, borderRadius, borderColor } = getComputedStyle(panel);
+      const line = getComputedStyle(document.querySelector('.dlg-head')!).borderBottomColor;
+      const { x, y, width, height } = panel.getBoundingClientRect();
+      const { scrollWidth, scrollHeight } = document.documentElement;
+      return {
+        look: [borderStyle, borderRadius, borderColor === line],
+        box: [x, y, Math.round(width - innerWidth), Math.round(height - innerHeight)],
+        scrolls: scrollWidth > innerWidth || scrollHeight > innerHeight,
+      };
+    });
+    expect(edge).toEqual({ look: ['solid', '0px', true], box: [0, 0, 0, 0], scrolls: false });
     const region = (css: string) =>
       popup
         .locator(css)

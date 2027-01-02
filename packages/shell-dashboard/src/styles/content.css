@@ -172,6 +172,11 @@ body.drag-se * {
 .dlg-window > .dlg-body {
   border-radius: 0;
 }
+/* A window with no frame gets no edge from the window manager. */
+:root.desktop.popup-window .dlg-window {
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+}
 /* With no title bar the head moves the window; the title ends before the window controls (window px). */
 .dlg-window > .dlg-head {
   padding-right: calc(var(--reserve-w) / var(--z));

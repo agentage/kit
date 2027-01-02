@@ -33,7 +33,6 @@ afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = '';
   html.removeAttribute('class');
-  html.removeAttribute('data-theme');
   vi.restoreAllMocks();
   onClose.mockClear();
 });

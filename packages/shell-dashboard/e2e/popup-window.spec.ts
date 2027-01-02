@@ -1,13 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// The settings in an OS window: the shell on the desktop opens a child page and owns its document.
 const inPage = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
 const settingsButton = (page: Page) =>
   page.locator('#nav').getByRole('button', { name: 'Settings', exact: true });
 const rows = (popup: Page) => popup.locator('.snav nav button.row');
 const zoom = (page: Page) => page.evaluate(() => document.documentElement.style.zoom);
 
-// The console errors of each page of the context.
 const watch = (page: Page) => {
   const errors: string[] = [];
   page.context().on('console', (m) => m.type() === 'error' && errors.push(m.text()));

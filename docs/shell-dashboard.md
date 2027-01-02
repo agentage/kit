@@ -164,15 +164,16 @@ popups that do this. In a browser, and for every other popup, the dialog is in t
 
 - The shell calls `window.open('about:blank', 'agentage-popup', 'popup=yes,width=<w>,height=<h>')`.
   The answer `null` (desktop 0.3.0 and older) shows the dialog in the page. There is no version check.
+  A second request focuses the open window: the shell never calls `window.open` again while it is open.
 - The desktop gives a blank child window of the same origin with a native frame. It denies each
   navigation of the child and each window that the child opens.
 - The shell owns the child document: the title, the style sheets and the body, a React portal. The state
-  stays in the main page. The classes, the inline style and the `data-*` attributes of `<html>` follow the
-  main page, without the class `desktop`: the child has no drag region and no room for window buttons.
+  stays in the main page.
+- The classes, the inline style and the `data-*` attributes of `<html>` follow the main page, without the
+  class `desktop`. The child has no drag region and no room for window buttons.
 - The popup closes when the person closes the window. The window closes when the popup closes (Escape,
   another popup) or when the main page leaves.
-- A popup with a floating layer of the library (a select, a menu, a tooltip) stays in the page: that
-  layer opens in the main document.
+- A popup with a select, a menu or a tooltip stays in the page: that layer opens in the main document.
 
 ## App order
 

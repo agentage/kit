@@ -123,6 +123,9 @@ view at the top right.
   app host sends `/shell/sign-out`. The daemon sends it only when its caller passes the `signOut`
   option ([daemon.md](daemon.md)). With no `signOut` the account is plain text (the name), not a
   menu. The shell version is in the head of the account menu.
+- Session kind: signed in, the account area shows `Local` (the daemon) or `Cloud` beside the name.
+  It comes from `host.kind` of `/shell/session`; an unknown kind shows no label. The account menu,
+  the plain account and the phone avatar name it too. The sign-in page names the session that it asks for.
 
 ## What the shell gives with no extensions
 

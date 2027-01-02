@@ -6,6 +6,7 @@ import {
 import { ChevronUp, Command as CommandIcon, LogOut, PanelLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Account } from './frame.types.js';
+import { SessionKind, sessionText } from './session-kind.js';
 
 interface Props {
   account: Account;
@@ -20,20 +21,23 @@ interface Props {
 const SIGNED_OUT = 'Not signed in, run agentage setup';
 const I = { className: 'i', 'aria-hidden': true } as const;
 
+const titleOf = ({ label, session }: Account) =>
+  [label ?? SIGNED_OUT, sessionText(session)].filter(Boolean).join(', ');
+
 // A plain element, not a component: the menu's Slot passes its props onto the button.
 const trigger = ({ account, compact }: Pick<Props, 'account' | 'compact'>) =>
   compact ? (
     <button
       className="av"
       aria-label={`${account.initials}, Account menu`}
-      title={account.label ?? SIGNED_OUT}
+      title={titleOf(account)}
     >
       {account.initials}
     </button>
   ) : (
     <button
       className={account.pending ? 'acct pending' : 'acct'}
-      title={account.label ?? SIGNED_OUT}
+      title={titleOf(account)}
       aria-label="Account menu"
     >
       <span className="av" aria-hidden="true">
@@ -47,6 +51,7 @@ const trigger = ({ account, compact }: Pick<Props, 'account' | 'compact'>) =>
             Not signed in<span className="sr-only">, run agentage setup</span>
           </b>
         )}
+        <SessionKind name={account.session} />
       </span>
       <ChevronUp {...I} />
     </button>
@@ -69,6 +74,7 @@ export const AccountMenu = ({ account, version, apps = [], compact, ...on }: Pro
       trigger={trigger({ account, compact })}
     >
       <Row>{who}</Row>
+      {account.session && <Row>{sessionText(account.session)}</Row>}
       <DropdownMenuSeparator />
       <Row>shell {version}</Row>
       {apps.map((a) => (

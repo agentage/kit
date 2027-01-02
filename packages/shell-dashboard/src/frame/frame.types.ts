@@ -25,6 +25,8 @@ export interface Account {
   // The name, else the email, else the user id; null when signed out.
   label: string | null;
   initials: string;
+  // `Local` or `Cloud`: which session is signed in; none when signed out or unknown.
+  session?: string | null;
   // Session not read yet: the text is hidden, so its arrival shifts nothing (CLS 0).
   pending?: boolean;
   // The session's sign-out action; with none the account region is plain text, no menu.

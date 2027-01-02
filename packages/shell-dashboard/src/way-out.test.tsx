@@ -81,6 +81,7 @@ describe('each page has a way on or home', () => {
     const next = encodeURIComponent(`${location.origin}/memory${hash}`);
     show(body(access('cloud', `https://auth.example/sign-in?next=${next}`), true));
     expect(main()).toEqual([primary]);
+    expect(document.querySelector('h1')?.textContent).toBe('Sign in to agentage Cloud');
     const button = document.querySelector<HTMLElement>('a[data-sign-in]')!;
     expect(button.getAttribute('href')).toBe('/shell/sign-in');
     expect(ways()).toContain('Use Local in this window');

@@ -20,6 +20,8 @@ interface Props {
   entries: ExtensionSettings[];
   onNavigate: (href: string) => void;
   platform: Platform;
+  // Ask for an OS window in place of the in-page dialog.
+  windowed?: boolean;
 }
 
 const BODIES: Record<string, () => ReactNode> = {
@@ -52,7 +54,7 @@ const Entries = ({ list, go }: { list: ExtensionSettings[]; go: (href: string) =
 );
 
 // The settings dialog: search and the shell's sections on the left, the chosen section on the right.
-export const SettingsDialog = ({ section, onSection, entries, onNavigate, platform }: Props) => {
+export const SettingsDialog = ({ section, onSection, entries, platform, ...p }: Props) => {
   const [query, setQuery] = useState('');
   const open = section !== null;
   const [wasOpen, setWasOpen] = useState(open);
@@ -65,9 +67,15 @@ export const SettingsDialog = ({ section, onSection, entries, onNavigate, platfo
   const current = section === null ? null : sectionFor(section, platform);
   const list = filterEntries(query, entries);
   const close = useCallback(() => onSection(null), [onSection]);
-  const go = (href: string) => (close(), onNavigate(href), focusSoon('#main'));
+  const go = (href: string) => (close(), p.onNavigate(href), focusSoon('#main'));
   return (
-    <DialogShell open={open} onClose={close} title="Settings" className="settings">
+    <DialogShell
+      open={open}
+      onClose={close}
+      title="Settings"
+      className="settings"
+      windowed={p.windowed}
+    >
       <div className="sgrid">
         <div className="snav">
           <label className="field">

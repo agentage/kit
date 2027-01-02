@@ -67,6 +67,17 @@ describe('the settings dialog', () => {
     expect(document.querySelector('nav [aria-label="Hosts"]')).not.toBeNull();
   });
 
+  it('a second request focuses the open window and opens no other', async () => {
+    const child = document.body.appendChild(document.createElement('iframe')).contentWindow!;
+    const focus = (child.focus = vi.fn<() => void>());
+    const open = vi.spyOn(window, 'open').mockReturnValueOnce(child);
+    await mount([], 'desktop');
+    focus.mockClear();
+    await act(async () => document.querySelector<HTMLElement>('nav [aria-label="Hosts"]')?.click());
+    expect([open.mock.calls.length, focus.mock.calls.length]).toEqual([1, 1]);
+    expect(child.document.querySelector('.smain h3')?.textContent).toBe('Hosts');
+  });
+
   it('has no Hosts footer button on the web', async () => {
     await mount([]);
     expect(document.querySelector('nav [aria-label="Hosts"]')).toBeNull();

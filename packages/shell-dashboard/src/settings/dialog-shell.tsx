@@ -1,7 +1,10 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useDialogRect, type Edge, type RectOptions } from './use-dialog-rect.js';
+import { usePopupWindow } from '../frame/popup-window.js';
+import { backOf, fieldWhenShown } from './dialog-focus.js';
+import { DialogWindow } from './dialog-window.js';
+import { SETTINGS_RECT, useDialogRect, type Edge, type RectOptions } from './use-dialog-rect.js';
 
 interface Props {
   open: boolean;
@@ -15,6 +18,8 @@ interface Props {
   area?: string;
   // The first field of the body takes the focus (the body of an app popup fills a frame later).
   focusField?: boolean;
+  // Ask for an OS window (the desktop); in-page when it is refused.
+  windowed?: boolean;
   children?: ReactNode;
 }
 
@@ -34,31 +39,10 @@ const trap = (e: KeyboardEvent, box: HTMLElement) => {
   else if (!e.shiftKey && here === last) (e.preventDefault(), first.focus());
 };
 
-// A menu item that opened the dialog is gone on close: focus goes back to its menu button.
-const backOf = (el: Element | null): HTMLElement | null => {
-  const menu = el?.closest('[role="menu"]');
-  const button = menu?.id && document.querySelector(`[aria-controls="${CSS.escape(menu.id)}"]`);
-  return (button || el) as HTMLElement | null;
-};
-
-const FIELD = 'input:not(:disabled), textarea:not(:disabled), select:not(:disabled)';
-
-// The app's body comes in a later render: its first field takes the focus once it is there.
-const fieldWhenShown = (box: HTMLElement) => {
-  const take = () => {
-    const field = box.querySelector<HTMLElement>(FIELD);
-    if (field && document.activeElement === box) field.focus();
-    return !!field;
-  };
-  const watch = new MutationObserver(() => take() && watch.disconnect());
-  if (!take()) watch.observe(box, { childList: true, subtree: true });
-  return () => watch.disconnect();
-};
-
 const EDGES: Edge[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 
 // A modal moved by its header and resized by its edges; the library Dialog fixes its size.
-export const DialogShell = ({ open, title, onClose, className, children, ...p }: Props) => {
+const DialogInPage = ({ open, title, onClose, className, children, ...p }: Props) => {
   const { onBody, bodyApi, area, focusField } = p;
   const panel = useRef<HTMLDivElement>(null);
   const { rect, handlers } = useDialogRect(open, p.rect);
@@ -115,4 +99,12 @@ export const DialogShell = ({ open, title, onClose, className, children, ...p }:
     </div>,
     document.body
   );
+};
+
+// A popup in the presentation that `frame/dialogs.tsx` picks for its key.
+export const DialogShell = ({ open, windowed = false, ...p }: Props) => {
+  const size = (p.rect ?? SETTINGS_RECT).size;
+  const body = usePopupWindow(open && windowed, size, p.onClose);
+  if (body) return <DialogWindow into={body} {...p} />;
+  return <DialogInPage open={open && body === null} {...p} />;
 };

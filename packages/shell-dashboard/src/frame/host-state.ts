@@ -8,6 +8,10 @@ export const HOST_LABEL: Record<HostKind, string> = {
   hybrid: 'Hybrid',
 };
 
+// Which session this is, from the session's `host.kind`; `hybrid` is served as local.
+export const sessionKindOf = (kind: HostKind | null): string | null =>
+  kind && HOST_LABEL[kind === 'cloud' ? 'cloud' : 'local'];
+
 let current: HostKind = 'local';
 let picker: ((kind: HostKind) => void) | undefined;
 const subs = new Set<() => void>();

@@ -31,6 +31,7 @@ import { pageItems } from './route/page-items.js';
 import { appRows, navRowsOf } from './route/nav-rows.js';
 import { NoAnswer, NoExtensions, NotFound, Removed, SwitchedOff } from './route/pages.js';
 import { SignedOutPage } from './shell-page/signed-out-page.js';
+import { sessionKindOf } from './frame/host-state.js';
 import { hostNameOf } from './frame/host-title.js';
 import { useAppOrder } from './route/use-app-order.js';
 import { useStuck } from './route/use-stuck.js';
@@ -140,6 +141,7 @@ export const ShellApp = ({
         account={{
           label,
           initials: initials(label),
+          session: label ? sessionKindOf(signed.kind) : null,
           pending: !session,
           ...(out && { onSignOut: () => void signed.auth.signOut() }),
         }}

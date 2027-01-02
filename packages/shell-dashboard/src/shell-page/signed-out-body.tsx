@@ -66,7 +66,8 @@ const Failed = ({
 const Terminal = () => (
   <>
     <PageText as="h1" title="Sign in from a terminal">
-      This page runs on your computer. Run this command, then finish in the browser tab that opens.
+      You sign in to Local, on this computer. Run this command, then finish in the browser tab that
+      opens.
     </PageText>
     <CommandLine command={SETUP} />
     <p className="so-note">This page shows your account a few seconds after you sign in.</p>
@@ -81,7 +82,7 @@ interface DesktopProps {
 // A desktop before 0.3.0: the auth page opens in the window.
 const DesktopCloud = ({ signIn, site }: DesktopProps) => (
   <>
-    <PageText as="h1" title="Sign in to agentage">
+    <PageText as="h1" title="Sign in to agentage Cloud">
       {cloudText()}
     </PageText>
     <div className="so-actions">
@@ -100,7 +101,7 @@ const DesktopLocal = ({ signIn, site }: DesktopProps) => {
   if (waiting) return <DesktopWaiting signIn={signIn} onEnd={onEnd} />;
   return (
     <>
-      <PageText as="h1" title="Sign in to agentage">
+      <PageText as="h1" title="Sign in to this computer (Local)">
         This window shows the apps on your computer. Use them with your agentage account.
       </PageText>
       <div className="so-actions">
@@ -144,7 +145,7 @@ const CloudPage = ({
   site: string;
 }) => (
   <>
-    <PageText as="h1" title="Sign in to agentage">
+    <PageText as="h1" title="Sign in to agentage Cloud">
       {cloudText()}
     </PageText>
     <div className="so-ways">

@@ -2,6 +2,7 @@ import { LogOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Account } from './frame.types.js';
 import { Menu, MenuItem } from './menu.js';
+import { SessionKind } from './session-kind.js';
 
 const SIGNED_OUT = 'Not signed in, run agentage setup';
 
@@ -23,6 +24,7 @@ const Who = ({ account }: AccountPopoverProps) => (
           </>
         )}
       </b>
+      <SessionKind name={account.session} />
     </span>
   </>
 );
@@ -35,6 +37,7 @@ const Head = ({ account, version }: AccountPopoverProps): ReactNode => (
     <div className="apwho">
       <div className="apname">
         <b>{account.label ?? SIGNED_OUT}</b>
+        <SessionKind name={account.session} />
       </div>
       <span className="apver" data-shell-version={version}>
         shell {version}

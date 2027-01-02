@@ -269,11 +269,20 @@ nav.side .sep {
   overflow: hidden;
 }
 .who b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: var(--weight-strong);
   font-size: var(--text-row);
 }
 .who span {
   font-size: var(--text-meta);
+  color: var(--color-muted-foreground);
+}
+.skind {
+  flex: none;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-normal);
   color: var(--color-muted-foreground);
 }
 .menu {

@@ -41,7 +41,7 @@ export const DesktopCloudRun = ({ signIn, site }: { signIn: string; site: string
   const start = () => (setResult(null), setWaiting(true));
   return (
     <>
-      <PageText as="h1" title="Sign in to agentage">
+      <PageText as="h1" title="Sign in to agentage Cloud">
         {cloudText()}
       </PageText>
       {result && <Result result={result} />}

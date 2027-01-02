@@ -168,12 +168,12 @@ popups that do this. In a browser, and for every other popup, the dialog is in t
   A second request focuses the open window: the shell never calls `window.open` again while it is open.
 - The desktop gives a blank child window of the same origin with a native frame. It denies each
   navigation of the child and each window that the child opens.
-- When the root has the class `desktop` and the desktop is 0.3.4 or newer, the shell adds
-  `,chrome=overlay` to the features. In its overlay chrome that desktop gives a window with no title bar.
-  It draws the window controls in a block of 110 x 40 window px at the top right. The class `desktop`
-  does not tell the chrome: a desktop with a strip keeps the native frame, and the head shows below it.
+- When the user agent has the token `agentage-popup/overlay`, the shell adds `,chrome=overlay` to the
+  features. The desktop sends that token only in its overlay chrome. It then gives a window with no
+  title bar. It draws the window controls in a block of 110 x 40 window px at the top right.
 - In that window the shell draws the head of the dialog: the title, with no close button. The head moves
   the window. It keeps the block of the window controls free (`.desk-reserve`).
+- Without the token, the window has its native frame and the shell draws no head.
 - The shell owns the child document: the title, the style sheets and the body, a React portal. The state
   stays in the main page.
 - The classes, the inline style and the `data-*` attributes of `<html>` follow the main page. The

@@ -27,11 +27,11 @@ describe('knowsCloudRun', () => {
 });
 
 it.each([
-  ['agentage-desktop/0.3.4', true],
-  ['agentage-desktop/0.3.10', true],
-  ['agentage-desktop/0.4.0', true],
-  ['agentage-desktop/1.0.0', true],
-  ['agentage-desktop/0.3.3', false],
+  ['x agentage-desktop/0.3.4 agentage-popup/overlay', true],
+  ['agentage-popup/overlay agentage-desktop/0.3.4', true],
+  ['x agentage-desktop/0.3.4', false],
+  ['x agentage-desktop/0.3.4 agentage-popup/overlay2', false],
+  ['x agentage-desktop/0.3.4 my-agentage-popup/overlay', false],
   ['Chrome/140.0.0', false],
 ])('knowsPopupChrome %s: %s', (agent, known) => expect(knowsPopupChrome(agent)).toBe(known));
 

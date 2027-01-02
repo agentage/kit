@@ -92,7 +92,7 @@ test('a refused window and a browser show the dialog in the page', async ({ page
 });
 
 test.describe('with no title bar', () => {
-  test.use({ userAgent: 'x agentage-desktop/0.3.4' });
+  test.use({ userAgent: 'x agentage-desktop/0.3.4 agentage-popup/overlay' });
 
   test('the popup has the head of the dialog, with room for the window controls', async ({
     page,

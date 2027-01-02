@@ -95,14 +95,13 @@ describe('a popup in an OS window', () => {
   });
 
   it.each([
-    ['desktop', '0.3.4', true],
-    ['desktop', '0.3.3', false],
-    ['', '0.3.4', false],
-    ['', '0.3.3', false],
-  ])('root class "%s", desktop %s: the shell draws the head: %s', async (name, version, head) => {
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`x agentage-desktop/${version}`);
+    ['x agentage-desktop/0.3.4 agentage-popup/overlay', true],
+    ['x agentage-desktop/0.3.4', false],
+    ['x', false],
+  ])('user agent "%s": the shell draws the head: %s', async (agent, head) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(agent);
     const open = vi.spyOn(window, 'open').mockReturnValue(child);
-    html.className = name;
+    html.className = 'desktop';
     await render(true);
     const features = /^popup=yes,width=\d+,height=\d+(,chrome=overlay)?$/.exec(
       open.mock.lastCall![2]!

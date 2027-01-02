@@ -13,8 +13,9 @@ export const knowsRun = (agent: string): boolean => atLeast(agent, [0, 2, 3]);
 export const RUN_PATH = '/shell/sign-in';
 export const knowsCloudRun = (agent: string): boolean => atLeast(agent, [0, 3, 0]);
 
-// From 0.3.4 the desktop reads `chrome=overlay` and draws the window controls; an older one keeps the native frame.
-export const knowsPopupChrome = (agent: string): boolean => atLeast(agent, [0, 3, 4]);
+// The desktop sends this token only in its overlay chrome; no version tells that.
+export const knowsPopupChrome = (agent: string): boolean =>
+  /(^|\s)agentage-popup\/overlay(\s|$)/.test(agent);
 
 // How a cloud run ended; the desktop loads the page again with it in the hash.
 export type RunResult = 'ended' | 'failed' | 'cancelled';

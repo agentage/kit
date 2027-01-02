@@ -12,8 +12,7 @@ let current: Window | null = null;
 export const focusPopupWindow = (): void => current?.focus();
 
 // No title bar on the popup: the shell draws the head, the desktop draws the window controls over it.
-export const overlayPopup = (): boolean =>
-  document.documentElement.classList.contains('desktop') && knowsPopupChrome(navigator.userAgent);
+export const overlayPopup = (): boolean => knowsPopupChrome(navigator.userAgent);
 
 // `null` when the desktop refuses the window (version 0.3.0 and older).
 const openChild = ({ w, h }: Size): Window | null => {
@@ -29,7 +28,7 @@ const copied = (name: string) => name === 'lang' || name.startsWith('data-');
 // `desktop` turns on the drag region and the reserve of the head; a native frame needs neither.
 const mirrorRoot = (from: HTMLElement, to: HTMLElement) => {
   to.className = from.className;
-  if (!overlayPopup()) to.classList.remove('desktop');
+  to.classList.toggle('desktop', overlayPopup());
   to.classList.add('popup-window');
   // The policy refuses a `style` attribute, not a CSSOM write.
   to.style.cssText = from.style.cssText;

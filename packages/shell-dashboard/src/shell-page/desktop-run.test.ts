@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { knowsCloudRun, knowsRun, runResultOf } from './desktop-run.js';
+import { knowsCloudRun, knowsPopupChrome, knowsRun, runResultOf } from './desktop-run.js';
 
 describe('knowsRun', () => {
   it.each([
@@ -25,6 +25,15 @@ describe('knowsCloudRun', () => {
   );
   it('a browser does not know it', () => expect(knowsCloudRun('Chrome/140.0.0')).toBe(false));
 });
+
+it.each([
+  ['x agentage-desktop/0.3.4 agentage-popup/overlay', true],
+  ['agentage-popup/overlay agentage-desktop/0.3.4', true],
+  ['x agentage-desktop/0.3.4', false],
+  ['x agentage-desktop/0.3.4 agentage-popup/overlay2', false],
+  ['x agentage-desktop/0.3.4 my-agentage-popup/overlay', false],
+  ['Chrome/140.0.0', false],
+])('knowsPopupChrome %s: %s', (agent, known) => expect(knowsPopupChrome(agent)).toBe(known));
 
 it.each([
   ['#sign-in=ended', 'ended'],

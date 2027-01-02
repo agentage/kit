@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { overlayPopup } from '../frame/popup-window.js';
 import { fieldWhenShown } from './dialog-focus.js';
 
 interface Props {
@@ -15,7 +16,15 @@ interface Props {
   children?: ReactNode;
 }
 
-// A popup in its own OS window: the native frame has the title, the move, the resize and the close.
+// After the title in the DOM: a later no-drag region cuts its block out of the drag region.
+const WindowHead = ({ title }: { title: string }) => (
+  <div className="dlg-head">
+    <h2>{title}</h2>
+    <div className="desk-reserve" aria-hidden="true" />
+  </div>
+);
+
+// A popup in its own OS window: the desktop owns the move, the resize and the close.
 export const DialogWindow = ({ into, title, onClose, className, children, ...p }: Props) => {
   const { onBody, bodyApi, area, focusField } = p;
   const panel = useRef<HTMLElement>(null);
@@ -45,6 +54,7 @@ export const DialogWindow = ({ into, title, onClose, className, children, ...p }
       tabIndex={-1}
       data-shell-area={area}
     >
+      {overlayPopup() && <WindowHead title={title} />}
       <div className="dlg-body" ref={onBody} data-api={bodyApi}>
         {children}
       </div>

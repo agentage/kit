@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
 import { backOf } from '../settings/dialog-focus.js';
 import { zoomOf } from '../settings/use-dialog-rect.js';
+import { knowsPopupChrome } from '../shell-page/desktop-run.js';
 
 type Size = { w: number; h: number };
 
@@ -10,19 +11,24 @@ let current: Window | null = null;
 // A second click on Settings brings the open window to the front.
 export const focusPopupWindow = (): void => current?.focus();
 
+// No title bar on the popup: the shell draws the head, the desktop draws the window controls over it.
+export const overlayPopup = (): boolean => knowsPopupChrome(navigator.userAgent);
+
 // `null` when the desktop refuses the window (version 0.3.0 and older).
 const openChild = ({ w, h }: Size): Window | null => {
   const width = Math.round(Math.min(w * zoomOf(), screen.availWidth));
   const height = Math.round(Math.min(h * zoomOf(), screen.availHeight));
-  return window.open('about:blank', NAME, `popup=yes,width=${width},height=${height}`) ?? null;
+  const chrome = overlayPopup() ? ',chrome=overlay' : '';
+  const features = `popup=yes,width=${width},height=${height}${chrome}`;
+  return window.open('about:blank', NAME, features) ?? null;
 };
 
 const copied = (name: string) => name === 'lang' || name.startsWith('data-');
 
-// The child has a native frame: no `desktop` class, so no drag region and no room for window buttons.
+// `desktop` turns on the drag region and the reserve of the head; a native frame needs neither.
 const mirrorRoot = (from: HTMLElement, to: HTMLElement) => {
   to.className = from.className;
-  to.classList.remove('desktop');
+  to.classList.toggle('desktop', overlayPopup());
   to.classList.add('popup-window');
   // The policy refuses a `style` attribute, not a CSSOM write.
   to.style.cssText = from.style.cssText;

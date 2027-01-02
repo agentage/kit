@@ -1,6 +1,6 @@
 {
   "host": "test",
-  "program": { "version": "0.14.26" },
+  "program": { "version": "0.14.27" },
   "core": "https://core.next.agentage.io",
   "extensions": [
     {

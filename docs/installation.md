@@ -5,7 +5,7 @@
 ```json
 {
   "host": "platform",
-  "program": { "version": "0.14.26" },
+  "program": { "version": "0.14.27" },
   "shell": { "package": "@agentage/shell-dashboard" },
   "extensions": [
     {

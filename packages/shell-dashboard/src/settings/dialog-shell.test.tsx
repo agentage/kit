@@ -93,4 +93,29 @@ describe('a popup in an OS window', () => {
     await act(async () => html.style.removeProperty('--z'));
     expect(to.style.getPropertyValue('--z')).toBe('1.25');
   });
+
+  it.each([
+    ['desktop', '0.3.4', true],
+    ['desktop', '0.3.3', false],
+    ['', '0.3.4', false],
+    ['', '0.3.3', false],
+  ])('root class "%s", desktop %s: the shell draws the head: %s', async (name, version, head) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`x agentage-desktop/${version}`);
+    const open = vi.spyOn(window, 'open').mockReturnValue(child);
+    html.className = name;
+    await render(true);
+    const features = /^popup=yes,width=\d+,height=\d+(,chrome=overlay)?$/.exec(
+      open.mock.lastCall![2]!
+    );
+    expect(features?.[1]).toBe(head ? ',chrome=overlay' : undefined);
+    const to = child.document;
+    expect([...to.documentElement.classList]).toEqual([
+      ...(head ? ['desktop'] : []),
+      'popup-window',
+    ]);
+    expect(to.querySelector('.dlg-head h2')?.textContent).toBe(head ? 'Settings' : undefined);
+    expect(to.querySelector('.dlg-head button')).toBeNull();
+    expect(to.querySelectorAll('.dlg-head > .desk-reserve')).toHaveLength(head ? 1 : 0);
+    expect(to.title).toBe('Settings');
+  });
 });

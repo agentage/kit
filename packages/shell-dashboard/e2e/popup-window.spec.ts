@@ -90,3 +90,33 @@ test('a refused window and a browser show the dialog in the page', async ({ page
   await expect(settingsButton(page)).toBeFocused();
   expect(page.context().pages()).toHaveLength(1);
 });
+
+test.describe('with no title bar', () => {
+  test.use({ userAgent: 'x agentage-desktop/0.3.4' });
+
+  test('the popup has the head of the dialog, with room for the window controls', async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto('/probe');
+    const popup = await open(page);
+    const head = popup.locator('.dlg-head');
+    await expect(head.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(head.getByRole('button')).toHaveCount(0);
+    await popup.getByRole('radio', { name: '125%' }).click();
+    await expect.poll(() => zoom(popup)).toBe('1.25');
+    const box = await popup.locator('.desk-reserve').boundingBox();
+    const width = await popup.evaluate(() => innerWidth);
+    expect(box).toEqual({ x: width - 110, y: 0, width: 110, height: 40 });
+    const region = (css: string) =>
+      popup
+        .locator(css)
+        .first()
+        .evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'));
+    expect(await region('.dlg-head')).toBe('drag');
+    expect(await region('.desk-reserve')).toBe('no-drag');
+    expect(await region('.dlg-body button')).toBe('no-drag');
+    await popup.screenshot({ path: 'shots/popup-head.png' });
+    expect(errors).toEqual([]);
+  });
+});

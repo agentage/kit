@@ -161,7 +161,7 @@ body.drag-se * {
   padding: var(--inset);
   overflow: auto;
 }
-/* A popup in its own OS window (the desktop): it fills the window, with no box and no header. */
+/* A popup in its own OS window (the desktop): it fills the window, with no box. */
 .dlg-window {
   display: flex;
   flex-direction: column;
@@ -171,6 +171,12 @@ body.drag-se * {
 }
 .dlg-window > .dlg-body {
   border-radius: 0;
+}
+/* With no title bar the head moves the window; the title ends before the window controls (window px). */
+.dlg-window > .dlg-head {
+  padding-right: calc(var(--reserve-w) / var(--z));
+  cursor: default;
+  -webkit-app-region: drag;
 }
 .sgrid {
   display: grid;

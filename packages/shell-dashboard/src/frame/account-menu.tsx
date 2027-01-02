@@ -21,7 +21,7 @@ const SIGNED_OUT = 'Not signed in, run agentage setup';
 const I = { className: 'i', 'aria-hidden': true } as const;
 
 // A plain element, not a component: the menu's Slot passes its props onto the button.
-const trigger = ({ account, version, compact }: Pick<Props, 'account' | 'version' | 'compact'>) =>
+const trigger = ({ account, compact }: Pick<Props, 'account' | 'compact'>) =>
   compact ? (
     <button
       className="av"
@@ -47,7 +47,6 @@ const trigger = ({ account, version, compact }: Pick<Props, 'account' | 'version
             Not signed in<span className="sr-only">, run agentage setup</span>
           </b>
         )}
-        <span data-shell-version={version}>shell {version}</span>
       </span>
       <ChevronUp {...I} />
     </button>
@@ -67,7 +66,7 @@ export const AccountMenu = ({ account, version, apps = [], compact, ...on }: Pro
     <DropdownMenu
       side={compact ? 'bottom' : 'top'}
       align={compact ? 'end' : 'start'}
-      trigger={trigger({ account, version, compact })}
+      trigger={trigger({ account, compact })}
     >
       <Row>{who}</Row>
       <DropdownMenuSeparator />

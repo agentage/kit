@@ -174,9 +174,6 @@
   line-height: 1.45;
   color: var(--sp-note);
 }
-.so-version {
-  margin-left: auto;
-}
 /* The Help menu sits at the bottom edge of the window, so it opens up. */
 .so-foot .mwrap > .pop {
   top: auto;
@@ -201,9 +198,6 @@
     right: -34%;
     bottom: -46%;
     width: 440px;
-  }
-  .so-word {
-    display: none;
   }
 }
 @media (min-width: 900px) {

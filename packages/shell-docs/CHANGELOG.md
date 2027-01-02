@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.4.7
+
+- Internal changes only.
+
 ## 0.4.6
 
 - Recover when a shell file is refused.

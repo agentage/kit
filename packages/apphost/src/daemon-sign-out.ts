@@ -5,8 +5,6 @@ import { type Entries } from './entries.js';
 import { type ShellEvents } from './shell-events.js';
 import { type SupervisorDeps } from './supervisor.js';
 
-export const DAEMON_SIGN_OUT = '/shell/sign-out';
-
 // POST /shell/sign-out: run the caller's sign-out, then read auth.json now, not at the next poll.
 export const daemonSignOut =
   (

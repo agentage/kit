@@ -2,6 +2,10 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.7.4
+
+- Internal changes only.
+
 ## 0.7.3
 
 - Internal changes only.

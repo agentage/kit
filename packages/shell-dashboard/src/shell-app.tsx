@@ -122,7 +122,7 @@ export const ShellApp = ({
   if (access === 'out')
     return (
       <Toasts notices={notices}>
-        <SignedOutPage {...{ access: signed, discovery, version, view, regions, extras }} />
+        <SignedOutPage {...{ access: signed, discovery, view, regions, extras }} />
       </Toasts>
     );
   return (

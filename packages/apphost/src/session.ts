@@ -1,6 +1,9 @@
 import { type CliUser } from './cli-user-watch.js';
 import { LOCAL_SIGN_IN } from './sign-in-page.js';
 
+// The sign-out path of both host kinds.
+export const SIGN_OUT_PATH = '/shell/sign-out';
+
 // The kind of the app host that answers: a machine (the daemon) or a cloud host (J.4.4).
 export type HostKind = 'local' | 'cloud';
 

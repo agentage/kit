@@ -276,10 +276,6 @@ nav.side .sep {
   font-size: var(--text-meta);
   color: var(--color-muted-foreground);
 }
-.who span[data-shell-version] {
-  flex: none;
-  min-width: 12ch;
-}
 .menu {
   position: fixed;
   z-index: 60;

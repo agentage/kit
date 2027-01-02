@@ -19,7 +19,8 @@ import { type Remote, remoteApi } from './cloud-remote.js';
 import { type Gateway, gatewayDocument, gatewayRoute } from './gateway/gateway-route.js';
 import { hostHeaders } from './security-headers.js';
 import { streamRoutes } from './cloud-streams.js';
-import { CLOUD_SIGN_OUT, type CloudSession } from './cloud-session.js';
+import { type CloudSession } from './cloud-session.js';
+import { SIGN_OUT_PATH } from './session.js';
 import { HOST_DOC, ROUTER_DOC } from './route-of.js';
 import { shellCoded } from './shell-coded.js';
 import { type ShellEvents } from './shell-events.js';
@@ -57,7 +58,7 @@ const shellRoutes = (app: Express, { env, session, events, shell }: CloudParts) 
   app.get('/shell/session', async (req, res) => {
     res.set(NO_STORE).json(await session.answer(req));
   });
-  if (shell || env.issuer) app.post(CLOUD_SIGN_OUT, session.signOut);
+  if (shell || env.issuer) app.post(SIGN_OUT_PATH, session.signOut);
   if (!shell) return;
   // One feed per host: it says what changed for every user, never a session event.
   app.get('/shell/events', (req, res, next) => {

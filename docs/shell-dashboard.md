@@ -121,8 +121,8 @@ view at the top right.
   item. It sends `POST <signOut>` (same-origin, no body) and then reads the session again, so the
   sign-in page shows with no reload. The shell keeps `signOut` only as a same-origin path. A cloud
   app host sends `/shell/sign-out`. The daemon sends it only when its caller passes the `signOut`
-  option ([daemon.md](daemon.md)). With no `signOut` the account is plain text (name and shell
-  version), not a menu.
+  option ([daemon.md](daemon.md)). With no `signOut` the account is plain text (the name), not a
+  menu. The shell version is in the head of the account menu.
 
 ## What the shell gives with no extensions
 

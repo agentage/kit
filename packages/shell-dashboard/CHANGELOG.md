@@ -2,6 +2,13 @@
 
 What a user of the package sees, by version. A version with no note is not listed. The [releases](https://github.com/agentage/kit/releases) list every commit.
 
+## 0.7.14
+
+- The shell version is in the account menu, not at the bottom.
+- Root font 16 px, so rem tokens have their documented size.
+- The sign-in form is on the right on a wide screen.
+- Reset order is in a menu of the Apps header.
+
 ## 0.7.13
 
 - Recover when a shell file is refused.
